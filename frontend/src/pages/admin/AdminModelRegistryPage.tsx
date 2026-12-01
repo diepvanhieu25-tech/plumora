@@ -17,6 +17,8 @@ import {
   apiAdminRollbackModel,
 } from '../../api'
 import { SafetyGateScorecard } from '../../components/admin/SafetyGateScorecard'
+import { Benchmark4TierTable } from '../../components/admin/Benchmark4TierTable'
+import { RlLearningCurveChart } from '../../components/admin/RlLearningCurveChart'
 import type { ModelRegistryItem, OnlineRlStatusResponse } from '../../types/admin'
 
 const PAGE_SIZE = 8
@@ -317,14 +319,30 @@ export function AdminModelRegistryPage() {
         </div>
       </div>
 
+      {status && (
+        <div className="space-y-4">
+          {status.active_model && (
+            <RlLearningCurveChart
+              versionTag={status.active_model.version_tag}
+              trainingHistory={status.active_model.training_history}
+            />
+          )}
+          <Benchmark4TierTable report={status.benchmark_report} />
+        </div>
+      )}
+
       {/* Confirmation Modal for Activate & Rollback with Mandatory Audit Reason */}
       {confirmAction && (
         <div
           role="dialog"
           aria-modal="true"
+          onClick={() => setConfirmAction(null)}
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4"
+          >
             <div className="flex items-center gap-3">
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${

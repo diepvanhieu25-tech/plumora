@@ -130,7 +130,9 @@ export function MultiDomainKgNodeCard({
                 style={{ width: `${Math.max(4, depthPct)}%` }}
               />
             </div>
-            <p className="text-[10px] text-outline">Mốc mở khóa bài sau: 75%</p>
+            <p className="text-[10px] text-outline">
+              Hiệu dụng: <strong className="font-mono text-on-surface">{Math.round((node.effective_mastery ?? node.depth_level_norm * node.retention_ebbinghaus) * 100)}%</strong> • Mở sau: 75%
+            </p>
           </div>
 
           <RetentionMeter
@@ -212,13 +214,21 @@ export function MultiDomainKgNodeCard({
           {node.has_code_challenge && (
             <button
               type="button"
-              disabled={!node.is_eligible || (!node.playbook_completed && node.depth_level_norm < 0.25)}
+              disabled={!node.is_eligible || node.depth_level_norm < 0.75}
               onClick={() => onStartCodeSandbox(node.slug)}
               className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-surface-container text-on-surface hover:bg-surface-container-high disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
-              title="Thực hành lập trình trực tiếp"
+              title={
+                node.depth_level_norm < 0.75
+                  ? 'Đạt Hiểu bản chất (75%) ở Kiểm tra 5 tầng để mở khóa Engineering Lab'
+                  : 'Thực hành Engineering Lab (PR Audit / Incident Triage)'
+              }
             >
-              <Code2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-              <span>Thực hành Code</span>
+              {node.depth_level_norm < 0.75 ? (
+                <Lock className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
+              ) : (
+                <Code2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+              )}
+              <span>Engineering Lab</span>
             </button>
           )}
         </div>

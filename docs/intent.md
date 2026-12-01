@@ -1,8 +1,10 @@
 # Định hướng thực hiện Plumora
 
-Phiên bản: `4.0.0` — **APPROVED (Final Clean Baseline `v4.0.0` — Chủ dự án duyệt tại `D-31`..`D-36` ngày 2026-11-26)**. Nguồn: [brief gốc](brief/project-direction.md) và toàn bộ quyết định của chủ dự án (`D-01`–`D-36`) trong [sổ quyết định](decisions.md).
+Phiên bản: **`5.0.0`** — **APPROVED (Unified SE Learning Platform & Zero-Leakage 12-dim RL Baseline `v5.0` — `D-43`..`D-49` ngày 2026-12-01)**. Nguồn: [brief gốc](brief/project-direction.md) và sổ quyết định (`D-01`–`D-49`) trong [decisions.md](decisions.md). Bản đặc tả lịch sử `v1.0.0` được lưu tại [archive/v1/intent_v1.md](archive/v1/intent_v1.md).
 
-## Mục tiêu
+> **Tóm tắt ranh giới hiện hành (`v5.0`):** Plumora là nền tảng học tập Kỹ sư Phần mềm (SE) cá nhân hóa đa cụm (**33 khái niệm lõi** trên 5 cụm `backend`, `frontend`, `devops`, `data_engineering`, `testing_qa` + **5 Goal Blueprints**), vận hành trên **4 Microservices + API Gateway + PostgreSQL 16 (4 Schema) + Redis 7 + Nginx React 19 SPA**, tách biệt 3 giao diện (*Public Showcase `PUB-01..04`*, *Web Client Học viên*, *Back-Office Console Expert/Admin `SCR-15..22`*) và lõi học tăng cường đồ thị Zero-Torch **`GNN-PPO v5.0` (12-dim, Zero-Leakage, `Critic R² = 0.9572`, Soft Priority Guardrail & Safe Online RL)**.
+
+## Mục tiêu (Lịch sử & Kế thừa)
 
 Xây dựng hệ thống quản lý học tập và khuyến nghị lộ trình cá nhân hóa dùng học tăng cường (Reinforcement Learning), đủ để trình bày, chạy minh chứng và đánh giá trong đồ án tốt nghiệp. Việc triển khai phải đồng thời thể hiện giá trị với người học và có bằng chứng mô hình thực sự được huấn luyện.
 

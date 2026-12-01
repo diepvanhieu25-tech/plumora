@@ -30,6 +30,10 @@ def select_guarded_action(
     feats[:, NodeFeatureIdx.NEEDS_REVIEW] = needs_review.astype(np.float32, copy=False)
     if code_score is not None:
         feats[:, NodeFeatureIdx.CODE_SCORE] = code_score.astype(np.float32, copy=False)
+    if has_code_challenge is not None:
+        feats[:, NodeFeatureIdx.HAS_LAB_FLAG] = has_code_challenge.astype(np.float32, copy=False)
+    else:
+        feats[:, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
 
     decision = PolicyGuardrailStrategy.select_action(
         logits,

@@ -59,18 +59,48 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
+def _resolve_goal_target_slugs_safe(
+    db: Session,
+    user_id: uuid.UUID,
+    domain_slug: str,
+) -> list[str] | None:
+    """Safely read personal target_concept_slugs from assess_svc.user_learning_paths if accessible."""
+    try:
+        from sqlalchemy import select
+
+        from app.db.models import UserLearningPathModel
+
+        with db.begin_nested():
+            row = db.scalars(
+                select(UserLearningPathModel).where(
+                    UserLearningPathModel.user_id == user_id,
+                    UserLearningPathModel.domain_slug == domain_slug,
+                )
+            ).first()
+            if row is not None and row.goal_type == "target_concept" and row.target_concept_slugs_json:
+                return [str(s) for s in row.target_concept_slugs_json]
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
 def build_domain_graph_observation(
     topology: DomainTopologyDTO,
     comp_map: dict[str, UserNodeCompetencyDTO],
     *,
     now: datetime | None = None,
     simulated_time_offset_days: float = 0.0,
+    goal_target_slugs: list[str] | None = None,
 ) -> GraphObservation:
     """Build canonical (N, 8) GraphObservation + normalized adjacencies via GraphObservationBuilder."""
     eval_now = now if now is not None else datetime.now(UTC)
     inputs: list[NodeCompetencyInput] = []
     for n in topology.nodes:
         c = comp_map.get(n.concept_slug)
+        fail_streak_norm = min(1.0, float(getattr(c, "fail_streak", 0)) / 3.0) if c else 0.0
+        hint_rate = float(getattr(c, "hint_usage_rate", 0.0)) if c else 0.0
+        avg_lat = float(getattr(c, "avg_latency_ms", 0)) if c else 0.0
+        friction = min(1.0, 0.6 * hint_rate + 0.4 * min(1.0, avg_lat / 60000.0)) if c else 0.0
         inputs.append(
             NodeCompetencyInput(
                 concept_slug=n.concept_slug,
@@ -84,12 +114,15 @@ def build_domain_graph_observation(
                 code_practice_score=c.code_practice_score if c else 0.0,
                 has_code_challenge=n.has_code_challenge,
                 is_shared=n.is_shared,
+                fail_streak_norm=fail_streak_norm,
+                hint_latency_friction=friction,
             )
         )
     return GraphObservationBuilder.build(
         inputs,
         now=eval_now,
         simulated_time_offset_days=simulated_time_offset_days,
+        goal_target_slugs=goal_target_slugs,
     )
 
 
@@ -326,14 +359,18 @@ def recommend_gnn_ppo_v2(
     comp_map, state_source = _read_through_raw_competencies(
         user_id, domain_slug, topology, u_port
     )
+    goal_targets = _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
 
-    obs = build_domain_graph_observation(topology, comp_map)
+    obs = build_domain_graph_observation(
+        topology, comp_map, goal_target_slugs=goal_targets
+    )
     snapshot = [[round(float(val), 4) for val in row] for row in obs.node_features.tolist()]
 
-    # Completed check: all nodes depth >= 0.75 and no node needs_review
+    # Completed check: all nodes reached 1.00 Mastery (or >=0.75 if no Engineering Lab) and no node needs_review
     depths = obs.node_features[:, NodeFeatureIdx.DEPTH_NORM]
     needs_rev = obs.node_features[:, NodeFeatureIdx.NEEDS_REVIEW] > 0.5
-    if bool(np.all(depths >= 0.75)) and not bool(np.any(needs_rev)):
+    node_complete = np.where(obs.has_code_challenge, depths >= 1.0, depths >= 0.75)
+    if bool(np.all(node_complete)) and not bool(np.any(needs_rev)):
         done_resp = V2RecommendationResponse(
             domain_slug=domain_slug,
             status="completed",
@@ -345,7 +382,9 @@ def recommend_gnn_ppo_v2(
             checkpoint_sha256="",
             node_features_snapshot=snapshot,
         )
-        _record_recommendation_log_safe(db, user_id, done_resp)
+        _record_recommendation_log_safe(
+            db, user_id, done_resp, graph_version=topology.graph_version
+        )
         return done_resp
 
     ckpt: NumpyGnnPredictor | None = None
@@ -423,5 +462,11 @@ def recommend_gnn_ppo_v2(
         checkpoint_sha256=ckpt.sha256,
         node_features_snapshot=snapshot,
     )
-    _record_recommendation_log_safe(db, user_id, resp)
+    _record_recommendation_log_safe(
+        db,
+        user_id,
+        resp,
+        graph_version=topology.graph_version,
+        unmasked_valid=not guardrail_applied,
+    )
     return resp

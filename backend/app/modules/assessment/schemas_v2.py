@@ -29,11 +29,11 @@ class PlacementStartResponse(BaseModel):
 
 
 class PlacementAnswerRequest(BaseModel):
-    """Request for POST /api/v2/domains/{slug}/placement/{session_id}/answer."""
+    """Request for POST /api/v2/domains/{slug}/placement/{session_id}/answer (supports 'UNSURE' anti-guessing)."""
 
     submission_id: uuid.UUID
     question_id: uuid.UUID
-    selected_option: str = Field(min_length=1, max_length=1)
+    selected_option: str = Field(min_length=1, max_length=16)
 
 
 class PlacementInitializedNode(BaseModel):
@@ -43,6 +43,7 @@ class PlacementInitializedNode(BaseModel):
     depth_level_norm: float
     confidence: float
     stability_s: float
+    uncertainty: float = 0.4
 
 
 class PlacementAnswerResponse(BaseModel):
@@ -53,6 +54,7 @@ class PlacementAnswerResponse(BaseModel):
     placement_status: str  # "in_progress" | "completed"
     next_question: PlacementQuestionItem | None
     initialized_nodes: list[PlacementInitializedNode]
+    se_competency_radar: dict[str, float] = Field(default_factory=dict)
 
 
 class PlaybookCompleteRequest(BaseModel):
@@ -66,6 +68,7 @@ class UpdatedCompetencyOut(BaseModel):
     """Updated competency & real Ebbinghaus memory state."""
 
     depth_level_norm: float
+    effective_mastery: float | None = None
     depth_label: str
     confidence: float
     stability_s: float
@@ -121,6 +124,23 @@ class AssessmentSubmitRequest(BaseModel):
     question_id: uuid.UUID
     selected_option: str | None = None
     written_explanation: str | None = None
+    latency_ms: int = Field(default=0, ge=0, le=3_600_000)
+    hint_count: int = Field(default=0, ge=0, le=50)
+
+
+class ZpdFeedbackRequest(BaseModel):
+    """Quick 1-click Pilot ZPD micro-feedback for an attempt (D-45)."""
+
+    zpd_feedback: str = Field(pattern="^(too_easy|just_right|too_hard)$")
+
+
+class LearningPathUpsertRequest(BaseModel):
+    """Request for PUT /api/v2/domains/{slug}/learning-path (D-44)."""
+
+    goal_type: str = Field(default="full_domain", pattern="^(full_domain|target_concept)$")
+    goal_blueprint_slug: str | None = None
+    target_concept_slugs: list[str] = Field(default_factory=list)
+    weekly_minutes: int = Field(default=180, ge=30, le=1200)
 
 
 class TutorFeedbackOut(BaseModel):
@@ -154,12 +174,14 @@ class AssessmentAbandonResponse(BaseModel):
 
 
 class CodeChallengeOut(BaseModel):
-    """Public Code Challenge payload."""
+    """Public Code Challenge / Engineering Lab payload."""
 
     challenge_id: uuid.UUID
     concept_slug: str
     title: str
     language: str
+    lab_type: str = "pr_audit"
+    lab_config: dict[str, Any] = Field(default_factory=dict)
     prompt: str
     buggy_starter_code: str
     public_test_cases: list[dict[str, Any]]
@@ -174,6 +196,8 @@ class CodeSandboxSubmitRequest(BaseModel):
     challenge_id: uuid.UUID
     language: str = Field(pattern="^(python|sql|javascript)$")
     source_code: str = Field(min_length=1, max_length=20000)
+    latency_ms: int = Field(default=0, ge=0, le=3_600_000)
+    runs_to_pass: int = Field(default=1, ge=1, le=200)
 
 
 class CodeSandboxSubmitResponse(BaseModel):

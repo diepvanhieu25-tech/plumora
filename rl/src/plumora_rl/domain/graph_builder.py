@@ -32,35 +32,42 @@ def compute_goal_path_mask(
     prereqs_by_idx: Sequence[Sequence[int]],
     depths: np.ndarray,
     tiers: Sequence[int],
+    target_node_indices: Sequence[int] | None = None,
 ) -> np.ndarray:
-    """Compute reverse-BFS `is_goal_path` mask from unmastered leaf / highest-tier nodes.
+    """Compute reverse-BFS `is_goal_path` mask from personal targets or unmastered leaf/highest-tier nodes.
 
-    A node lies on the goal path if it is an unmastered target (leaf node or Tier-4 node
-    with depth < 0.75) OR an ancestor of any such unmastered target.
-    If all targets are already mastered (depth >= 0.75), mark any remaining node with
+    A node lies on the goal path if it is an unmastered target (personal goal target if supplied,
+    otherwise leaf node or Tier-4 node with depth < 0.75) OR an ancestor of any such unmastered target.
+    If all targets are already mastered (depth >= 0.75), mark any remaining target/node with
     depth < 1.0 (and its ancestors), or all nodes if everything is 1.0.
     """
     if n_nodes == 0:
         return np.zeros(0, dtype=np.float32)
 
-    out_degree = [0] * n_nodes
-    for idx in range(n_nodes):
-        for p in prereqs_by_idx[idx]:
-            if 0 <= p < n_nodes:
-                out_degree[p] += 1
+    valid_targets = [i for i in (target_node_indices or ()) if 0 <= i < n_nodes]
+    if valid_targets:
+        seeds = [i for i in valid_targets if float(depths[i]) < 1.0]
+        if not seeds:
+            seeds = list(valid_targets)
+    else:
+        out_degree = [0] * n_nodes
+        for idx in range(n_nodes):
+            for p in prereqs_by_idx[idx]:
+                if 0 <= p < n_nodes:
+                    out_degree[p] += 1
 
-    max_tier = max(tiers) if tiers else 4
-    seeds = [
-        i
-        for i in range(n_nodes)
-        if float(depths[i]) < PASS_DEPTH_THRESHOLD and (out_degree[i] == 0 or tiers[i] >= max_tier)
-    ]
-    if not seeds:
-        seeds = [i for i in range(n_nodes) if float(depths[i]) < PASS_DEPTH_THRESHOLD]
-    if not seeds:
-        seeds = [i for i in range(n_nodes) if float(depths[i]) < 1.0]
-    if not seeds:
-        return np.ones(n_nodes, dtype=np.float32)
+        max_tier = max(tiers) if tiers else 4
+        seeds = [
+            i
+            for i in range(n_nodes)
+            if float(depths[i]) < PASS_DEPTH_THRESHOLD and (out_degree[i] == 0 or tiers[i] >= max_tier)
+        ]
+        if not seeds:
+            seeds = [i for i in range(n_nodes) if float(depths[i]) < PASS_DEPTH_THRESHOLD]
+        if not seeds:
+            seeds = [i for i in range(n_nodes) if float(depths[i]) < 1.0]
+        if not seeds:
+            return np.ones(n_nodes, dtype=np.float32)
 
     visited = np.zeros(n_nodes, dtype=np.float32)
     queue: deque[int] = deque(seeds)
@@ -102,6 +109,7 @@ class GraphObservationBuilder:
         extra_edges: Sequence[GraphEdgeInput] = (),
         now: datetime | None = None,
         simulated_time_offset_days: float = 0.0,
+        goal_target_slugs: Sequence[str] | None = None,
     ) -> GraphObservation:
         """Build a canonical GraphObservation from domain-agnostic node inputs."""
         ordered = sorted(nodes, key=lambda item: item.node_idx)
@@ -127,7 +135,14 @@ class GraphObservationBuilder:
 
         depths = np.array([float(n.depth_level_norm) for n in ordered], dtype=np.float32)
         tiers = [int(n.tier) for n in ordered]
-        goal_path = compute_goal_path_mask(n_nodes, prereqs_by_idx, depths, tiers)
+        target_indices = (
+            [slug_to_idx[s] for s in goal_target_slugs if s in slug_to_idx]
+            if goal_target_slugs
+            else None
+        )
+        goal_path = compute_goal_path_mask(
+            n_nodes, prereqs_by_idx, depths, tiers, target_node_indices=target_indices
+        )
 
         feats = np.zeros((n_nodes, NODE_FEAT_DIM), dtype=np.float32)
         has_code = np.zeros(n_nodes, dtype=bool)
@@ -160,6 +175,12 @@ class GraphObservationBuilder:
             feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(n.tier) / 4.0
             feats[i, NodeFeatureIdx.CODE_SCORE] = float(n.code_practice_score)
             feats[i, NodeFeatureIdx.IS_GOAL_PATH] = float(goal_path[i])
+            feats[i, NodeFeatureIdx.IS_SHARED_CORE] = 1.0 if n.is_shared else 0.0
+            feats[i, NodeFeatureIdx.FAIL_STREAK_NORM] = max(0.0, min(1.0, float(n.fail_streak_norm)))
+            feats[i, NodeFeatureIdx.HINT_LATENCY_FRICTION] = max(
+                0.0, min(1.0, float(n.hint_latency_friction))
+            )
+            feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0 if n.has_code_challenge else 0.0
             has_code[i] = bool(n.has_code_challenge)
 
         return GraphObservation(

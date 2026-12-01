@@ -52,7 +52,7 @@ def _softmax(flat_logits: np.ndarray) -> np.ndarray:
 class ActorTransition:
     """Single validated transition for KL-regularized micro-batch PPO actor update."""
 
-    node_features: np.ndarray  # (N, 8)
+    node_features: np.ndarray  # (N, 12) or (N, 8)
     adj_in: np.ndarray  # (N, N) row-degree normalized
     adj_out: np.ndarray  # (N, N) row-degree normalized
     action_idx: int
@@ -61,6 +61,7 @@ class ActorTransition:
     done: bool = False
     valid_mask: np.ndarray | None = None
     gamma: float = 0.99
+    behavior_prob: float | None = None
 
 
 @dataclass(frozen=True)
@@ -74,13 +75,19 @@ class MicroBatchUpdateResult:
 
 
 class NumpyGnnPredictor:
-    """Pure-NumPy 3-Layer Directed GNN Actor-Critic predictor (<5ms CPU, zero Torch)."""
+    """Pure-NumPy Dynamic-Layer Directed GNN Actor-Critic predictor (<5ms CPU, zero Torch)."""
 
     def __init__(self, sha256: str, weights: dict[str, np.ndarray]) -> None:
         self.sha256 = sha256
         self.w: dict[str, np.ndarray] = {
             k: v.astype(np.float32, copy=False) for k, v in weights.items()
         }
+        in_w = self.w.get("input_proj__weight")
+        self.input_dim: int = int(in_w.shape[1]) if in_w is not None and in_w.ndim == 2 else 12
+        layer_idx = 0
+        while f"layers__{layer_idx}__w_self__weight" in self.w:
+            layer_idx += 1
+        self.num_layers: int = max(1, layer_idx)
 
     @classmethod
     def from_checkpoint_zip(
@@ -108,27 +115,42 @@ class NumpyGnnPredictor:
             out = out + self.w[f"{prefix}__bias"]
         return cast(np.ndarray, out.astype(np.float32))
 
+    def _adapt_features(self, node_features: np.ndarray) -> np.ndarray:
+        x_f32 = node_features.astype(np.float32, copy=False)
+        if x_f32.ndim == 2 and x_f32.shape[1] != self.input_dim:
+            if x_f32.shape[1] > self.input_dim:
+                return x_f32[:, : self.input_dim]
+            pad = np.zeros((x_f32.shape[0], self.input_dim - x_f32.shape[1]), dtype=np.float32)
+            return np.concatenate([x_f32, pad], axis=1)
+        return x_f32
+
     def forward_with_cache(
         self,
         node_features: np.ndarray,
         adj_in: np.ndarray,
         adj_out: np.ndarray,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        """Run 3-layer Directed GNN forward pass returning (logits, actor_in, a1_pre, a1, g)."""
-        x_f32 = node_features.astype(np.float32, copy=False)
+        """Run dynamic-layer Directed GNN forward pass returning (logits, actor_in, a1_pre, a1, g)."""
+        x_f32 = self._adapt_features(node_features)
         a_in = adj_in.astype(np.float32, copy=False)
         a_out = adj_out.astype(np.float32, copy=False)
 
         h = _gelu(self._linear(x_f32, "input_proj"))
-        for idx in range(3):
+        for idx in range(self.num_layers):
             p = f"layers__{idx}"
             msg = (
                 self._linear(h, f"{p}__w_self", has_bias=True)
                 + self._linear(a_in @ h, f"{p}__w_prereq", has_bias=False)
                 + self._linear(a_out @ h, f"{p}__w_dep", has_bias=False)
             )
+            gate_key = f"{p}__res_gate"
+            if gate_key in self.w:
+                alpha = 1.0 / (1.0 + np.exp(-self.w[gate_key].astype(np.float64)))
+                h_next = h + alpha.astype(np.float32) * _gelu(msg)
+            else:
+                h_next = h + _gelu(msg)
             h = _layer_norm(
-                h + _gelu(msg),
+                h_next,
                 self.w[f"{p}__norm__weight"],
                 self.w[f"{p}__norm__bias"],
             )
@@ -250,9 +272,18 @@ class NumpyGnnPredictor:
                     tr.node_features, tr.adj_in, tr.adj_out
                 )
                 cand_probs = _softmax(logits.reshape(-1))
-                old_p = float(prod_probs[tr.action_idx])
-                new_p = float(cand_probs[tr.action_idx])
-                ratio = new_p / (old_p + 1e-8)
+                if tr.valid_mask is not None and bool(np.any(tr.valid_mask)):
+                    m_flat_is = tr.valid_mask.reshape(-1)
+                    masked_cand = _softmax(np.where(m_flat_is, logits.reshape(-1), -1e9))
+                    new_p = float(masked_cand[tr.action_idx])
+                else:
+                    new_p = float(cand_probs[tr.action_idx])
+                if tr.behavior_prob is not None and tr.behavior_prob > 1e-6:
+                    old_p = float(tr.behavior_prob)
+                else:
+                    old_p = float(prod_probs[tr.action_idx])
+                # Cap off-policy IS ratio to prevent extreme gradients when behavior_prob is small
+                ratio = min(new_p / (old_p + 1e-8), 5.0)
 
                 # Explicit KL penalty gradient: d/dz [ -beta_kl * KL(prod || cand) ] = beta_kl * (prod - cand)
                 d_flat = beta_kl * (prod_probs - cand_probs)

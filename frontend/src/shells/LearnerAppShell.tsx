@@ -7,6 +7,7 @@ import {
   Sprout,
 } from 'lucide-react'
 import { apiGetDomains } from '../api'
+import { NotificationPopover } from '../components/learner/NotificationPopover'
 import { useAsyncQuery } from '../hooks/useAsyncQuery'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
 import { CodeSandboxPage } from '../pages/learner/CodeSandboxPage'
@@ -15,7 +16,7 @@ import { LessonPlaybookPage } from '../pages/learner/LessonPlaybookPage'
 import { MultiDomainHubPage } from '../pages/learner/MultiDomainHubPage'
 import { MultiDomainRoadmapPage } from '../pages/learner/MultiDomainRoadmapPage'
 import type { AssessmentSessionMode } from '../core/router'
-import type { ActiveView, DomainRoadmapNode, LearnerUser } from '../types'
+import type { ActiveView, DomainRoadmapNode, LearnerUser, ToastType } from '../types'
 
 interface LearnerAppShellProps {
   user: LearnerUser
@@ -32,6 +33,7 @@ interface LearnerAppShellProps {
     },
   ) => void
   onLogout: () => Promise<void>
+  onNotify?: (message: string, type?: ToastType) => void
 }
 
 export function LearnerAppShell({
@@ -42,14 +44,17 @@ export function LearnerAppShell({
   sessionMode = 'depth_probe',
   onNavigate,
   onLogout,
+  onNotify,
 }: LearnerAppShellProps) {
   const [playbookNode, setPlaybookNode] = useState<DomainRoadmapNode | null>(null)
   const [domainMenuOpen, setDomainMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
-  const { data: domainsData } = useAsyncQuery((signal) => apiGetDomains(signal), [user.id, activeView])
+  const { data: domainsData } = useAsyncQuery((signal) => apiGetDomains(signal), [user.id])
   const domains = domainsData?.domains ?? []
-  const totalDueReviews = domains.reduce((acc, d) => acc + d.user_summary.needs_review_count, 0)
+  const totalDueReviews =
+    domainsData?.unique_needs_review_total ??
+    domains.reduce((acc, d) => acc + d.user_summary.needs_review_count, 0)
   const firstReviewDomain = domains.find((d) => d.user_summary.needs_review_count > 0)
   const activeDomainObj = domains.find((d) => d.slug === domainSlug)
 
@@ -156,6 +161,14 @@ export function LearnerAppShell({
               )}
             </div>
 
+            {/* Notification Center Popover */}
+            <NotificationPopover
+              domains={domains}
+              totalDueReviews={totalDueReviews}
+              onNavigateRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+              onNavigatePlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
+            />
+
             {/* Real-Time Ebbinghaus Due-Review Badge */}
             {totalDueReviews > 0 && firstReviewDomain && (
               <button
@@ -220,6 +233,7 @@ export function LearnerAppShell({
           <MultiDomainRoadmapPage
             domainSlug={domainSlug}
             onBackToHub={() => onNavigate('domains')}
+            onNotify={onNotify}
             onOpenPlaybook={(dSlug, node) => {
               setPlaybookNode(node)
               onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug })

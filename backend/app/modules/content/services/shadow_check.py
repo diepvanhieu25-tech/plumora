@@ -1,0 +1,203 @@
+"""Expert Studio: Zero-Shot Shadow Topology Check using Production GNN-PPO Checkpoint (D-46)."""
+
+from __future__ import annotations
+
+import os
+import urllib.error
+import urllib.request
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+import numpy as np
+from fastapi import HTTPException, status
+from plumora_rl.domain import (
+    NODE_FEAT_DIM,
+    EbbinghausMemoryModel,
+    LearningMode,
+    NodeFeatureIdx,
+    PolicyGuardrailStrategy,
+    normalize_adjacency_rows,
+)
+from plumora_rl.inference import NumpyGnnPredictor
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import DomainConceptMapModel, DomainModel
+from app.modules.auth.security import create_internal_service_token
+from app.shared.events.outbox import record_outbox_event_in_tx, relay_pending_outbox_events
+from app.shared.rl_checkpoint import load_verified_gnn_checkpoint
+
+
+def _load_prod_predictor() -> NumpyGnnPredictor | None:
+    """Load SHA-256 verified production GNN-PPO checkpoint via shared loader."""
+    return load_verified_gnn_checkpoint()
+
+
+def run_shadow_topology_check(
+    db: Session,
+    domain_slug: str,
+    *,
+    episodes: int = 30,
+) -> dict[str, Any]:
+    """Run 20-50 shadow rollout episodes with Production RL checkpoint on the domain's DAG."""
+    dom = db.get(DomainModel, domain_slug)
+    if dom is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
+        )
+    active_nodes = db.scalars(
+        select(DomainConceptMapModel)
+        .where(
+            DomainConceptMapModel.domain_slug == domain_slug,
+            DomainConceptMapModel.lifecycle_status != "archived",
+        )
+        .order_by(DomainConceptMapModel.node_idx)
+    ).all()
+    if not active_nodes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"error_code": "EMPTY_DOMAIN", "message": "Domain has no active concepts."},
+        )
+
+    ckpt = _load_prod_predictor()
+    if ckpt is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"error_code": "CHECKPOINT_UNAVAILABLE", "message": "Production RL checkpoint unavailable."},
+        )
+
+    slugs = [n.concept_slug for n in active_nodes]
+    idx_map = {s: i for i, s in enumerate(slugs)}
+    n_nodes = len(slugs)
+    prereq_indices = [
+        [idx_map[p] for p in (n.prerequisites_json or []) if p in idx_map]
+        for n in active_nodes
+    ]
+    raw_in = np.zeros((n_nodes, n_nodes), dtype=np.float32)
+    raw_out = np.zeros((n_nodes, n_nodes), dtype=np.float32)
+    for i, plist in enumerate(prereq_indices):
+        for p in plist:
+            raw_in[i, p] = 1.0
+            raw_out[p, i] = 1.0
+    adj_in = normalize_adjacency_rows(raw_in)
+    adj_out = normalize_adjacency_rows(raw_out)
+    tiers = [n.tier for n in active_nodes]
+
+    n_eps = max(20, min(episodes, 50))
+    rng = np.random.default_rng(2026)
+    total_steps = 0
+    unmasked_valid_steps = 0
+    masked_violations = 0
+    completed_eps = 0
+
+    for _ in range(n_eps):
+        depth = np.zeros(n_nodes, dtype=np.float32)
+        stability = np.full(n_nodes, EbbinghausMemoryModel.INITIAL_STABILITY_DAYS, dtype=np.float32)
+        dt_days = np.zeros(n_nodes, dtype=np.float32)
+        code_score = np.zeros(n_nodes, dtype=np.float32)
+        max_steps = min(45, max(16, n_nodes * 4))
+
+        for _step in range(max_steps):
+            feats = np.zeros((n_nodes, NODE_FEAT_DIM), dtype=np.float32)
+            for i in range(n_nodes):
+                ret = (
+                    float(EbbinghausMemoryModel.compute_retention(float(dt_days[i]), float(stability[i])))
+                    if depth[i] >= EbbinghausMemoryModel.MIN_DEPTH_FOR_RETENTION
+                    else 1.0
+                )
+                prereq_ok = all(depth[p] >= 0.75 for p in prereq_indices[i])
+                feats[i, NodeFeatureIdx.DEPTH_NORM] = depth[i]
+                feats[i, NodeFeatureIdx.CONFIDENCE] = min(1.0, depth[i] + 0.1) if depth[i] > 0 else 0.0
+                feats[i, NodeFeatureIdx.RETENTION] = ret
+                feats[i, NodeFeatureIdx.IS_ELIGIBLE] = 1.0 if prereq_ok else 0.0
+                feats[i, NodeFeatureIdx.NEEDS_REVIEW] = (
+                    1.0 if EbbinghausMemoryModel.is_review_needed(float(depth[i]), ret) else 0.0
+                )
+                feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(tiers[i]) / 4.0
+                feats[i, NodeFeatureIdx.CODE_SCORE] = code_score[i]
+                feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
+                feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
+
+            logits = ckpt.predict_logits(feats, adj_in, adj_out)
+            valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats)
+            raw_flat = int(np.argmax(logits.reshape(-1)))
+            raw_v, raw_m = divmod(raw_flat, logits.shape[1])
+            if bool(valid_mask[raw_v, raw_m]):
+                unmasked_valid_steps += 1
+            decision = PolicyGuardrailStrategy.select_action(logits, feats)
+            if not bool(valid_mask[decision.node_idx, int(decision.mode)]):
+                masked_violations += 1
+            total_steps += 1
+
+            sel_v = decision.node_idx
+            sel_m = decision.mode
+            dt_days += 0.25
+            dt_days[sel_v] = 0.0
+            passed = bool(rng.random() < 0.78)
+            if passed:
+                if sel_m in (LearningMode.LEARN_NEW, LearningMode.DEEP_PROBE):
+                    depth[sel_v] = min(1.0, float(depth[sel_v]) + 0.25)
+                elif sel_m == LearningMode.CODE_PRACTICE:
+                    code_score[sel_v] = 1.0
+                    depth[sel_v] = max(float(depth[sel_v]), 1.0)
+                stability[sel_v] = EbbinghausMemoryModel.update_stability(
+                    float(stability[sel_v]), 0.85, passed=True
+                )
+            if bool(np.all(depth >= 0.75)):
+                completed_eps += 1
+                break
+
+    unmasked_validity = round(unmasked_valid_steps / max(1, total_steps), 4)
+    masked_violation_rate = round(masked_violations / max(1, total_steps), 4)
+    completion_rate = round(completed_eps / max(1, n_eps), 4)
+    retrain_recommended = unmasked_validity < 0.90 or masked_violation_rate > 0.0 or completion_rate < 0.45
+
+    if retrain_recommended:
+        ev_id = uuid.uuid4()
+        record_outbox_event_in_tx(
+            db,
+            event_id=ev_id,
+            event_type="ShadowTopologyRetrainFlaggedEvent",
+            stream_name="plumora:stream:domain_events",
+            payload={
+                "event_id": str(ev_id),
+                "occurred_at": datetime.now(UTC).isoformat(),
+                "domain_slug": domain_slug,
+                "graph_version": dom.graph_version,
+                "unmasked_validity_rate": unmasked_validity,
+                "completion_rate": completion_rate,
+            },
+        )
+        db.commit()
+        relay_pending_outbox_events(db)
+        rec_url = os.environ.get("RECOMMENDATION_SERVICE_URL", "").strip()
+        if rec_url and rec_url.startswith(("http://", "https://")):
+            req = urllib.request.Request(  # noqa: S310
+                f"{rec_url.rstrip('/')}/api/v2/internal/retrain-recommended",
+                data=b"{}",
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Service-Token": create_internal_service_token("content-kg-service"),
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=2.0):  # noqa: S310
+                    pass
+            except (urllib.error.URLError, OSError):
+                pass
+
+    return {
+        "domain_slug": domain_slug,
+        "graph_version": dom.graph_version,
+        "episodes_evaluated": n_eps,
+        "total_steps": total_steps,
+        "unmasked_validity_rate": unmasked_validity,
+        "masked_violation_rate": masked_violation_rate,
+        "completion_rate": completion_rate,
+        "retrain_recommended": retrain_recommended,
+        "verdict": "WARNING_RETRAIN_RECOMMENDED" if retrain_recommended else "PASSED_ZERO_SHOT",
+        "checkpoint_sha256": ckpt.sha256,
+    }

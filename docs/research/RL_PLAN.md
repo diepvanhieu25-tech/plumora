@@ -1,6 +1,13 @@
 # Khung nghiên cứu RL
 
-Phiên bản: `2.0.0` — **APPROVED (Gate 1 Baseline Giai đoạn 3 — Chủ dự án duyệt tại `D-16`..`D-26` ngày 2026-11-18; bảo lưu trọn vẹn lịch sử Gate 1 Baseline MVP `v1.0.0` duyệt tại `D-04`..`D-08` và `D-14` ngày 2026-11-16)**. Nguồn định hướng: Gymnasium + Stable-Baselines3 `DQN` (MVP `v1.0.0`) và mở rộng `GNN-PPO` + Đa lĩnh vực + `Safe Micro-batch Online RL` (Giai đoạn 3 `v2.0.0`) trong [intent.md](../intent.md) (`v2.0.0`), [spec.md](../spec.md) (`v2.0.0`), [design.md](../design.md) (`v2.0.0`) và [decisions.md](../decisions.md) (`v2.0.0`).
+Phiên bản: **`5.0.0`** — **APPROVED & VERIFIED (Zero-Leakage 12-dim CleanRL Maskable `GNN-PPO` — `D-45`, `D-46`, `D-47`)**.
+Liên kết: [RL Experimental Report (`v5.0`)](../defense/RL_EXPERIMENTAL_REPORT.md), [Decisions](../decisions.md).
+
+> **Hợp đồng thực nghiệm chuẩn `v5.0` (đã huấn luyện & kiểm chứng Gate 3):**
+> - **Biểu diễn trạng thái 12 chiều/node (`NODE_FEAT_DIM = 12`):** `[depth_norm, confidence, retention, is_eligible, needs_review, tier_difficulty, code_score, is_goal_path, is_shared_core, fail_streak_norm, hint_latency_friction, has_lab_flag]`.
+> - **Môi trường (`UnifiedSEStudentSimulatorEnv`):** 5 cụm huấn luyện (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`) + đồ thị giữ ngoài hoàn toàn độc lập (`heldout_data_eng_graph`, 10 node) cho *Zero-Shot Transfer*; 4 tham số ẩn persona $(\alpha, \beta_{\text{code}}, \lambda_{\text{forget}}, \gamma_{\text{load}})$; *Goal Curriculum* & *Implicit DAG Review*; khóa chặt `INV-SEQ-02` (`depth >= 0.75` mới mở `CODE_PRACTICE`).
+> - **Kiến trúc & Thuật toán:** Directed 3-Layer GNN với **Residual Gating** (`res_gate`) + **Orthogonal Init**; **CleanRL Maskable PPO** (`rollout_steps=2048`, `minibatch=256`, `lr=8e-4->1e-4`, scale-aware `v_clip_range=10.0`, `target_kl=0.02`, annealed validity NLL `0.90->0.25`); **3 seeds (`101, 202, 303`) × `120,000` steps/seed**; chọn checkpoint & early-stop **tuyệt đối chỉ trên `TRAIN_DOMAINS` (`val_seed=999`) — không rò rỉ tập Zero-Shot**.
+> - **Safe Micro-batch Online RL:** Lọc theo `graph_version` đồng nhất, `behavior_prob` off-policy IS ratio cap `<= 5.0`, `KL <= 0.02`, 200-episode Safety Evaluation Gate dùng `HAS_LAB_FLAG` & `1.00 Mastery`, `1-Click Rollback` có xác thực `SHA-256`.
 
 ## Hạ tầng huấn luyện và chuỗi bàn giao artifact (`D-04` / `O-01` — Đã chốt)
 

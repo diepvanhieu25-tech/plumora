@@ -48,11 +48,12 @@ class PolicyGuardrailStrategy:
             code_avail = obs.has_code_challenge if has_code_challenge is None else has_code_challenge
         else:
             feats = obs
-            code_avail = (
-                has_code_challenge
-                if has_code_challenge is not None
-                else np.ones(feats.shape[0], dtype=bool)
-            )
+            if has_code_challenge is not None:
+                code_avail = has_code_challenge
+            elif feats.ndim == 2 and feats.shape[1] > int(NodeFeatureIdx.HAS_LAB_FLAG):
+                code_avail = feats[:, NodeFeatureIdx.HAS_LAB_FLAG] > 0.5
+            else:
+                code_avail = np.ones(feats.shape[0], dtype=bool)
 
         n_nodes = int(feats.shape[0])
         mask = np.zeros((n_nodes, NUM_MODES), dtype=bool)
@@ -76,13 +77,9 @@ class PolicyGuardrailStrategy:
             if 0.25 <= depth < 0.75 or (0.75 <= depth < 1.0 and not node_has_code):
                 mask[i, LearningMode.DEEP_PROBE] = True
 
-            # Mode 2: CODE_PRACTICE — requires depth >= 0.25 (INV-SEQ-01), challenge exists (INV-SEQ-03),
-            # and blocked if code_score >= 1.0 while depth < 0.75 (INV-SEQ-02) or depth >= 1.0
-            if (
-                depth >= 0.25
-                and node_has_code
-                and not (code_score >= 1.0 and (depth < 0.75 or depth >= 1.0))
-            ):
+            # Mode 2: CODE_PRACTICE / Engineering Lab — strictly unlocked at depth >= 0.75 (INV-SEQ-02 v5)
+            # when concept has an active lab and hasn't reached 1.00 Mastery yet
+            if depth >= 0.75 and node_has_code and depth < 1.0 and code_score < 1.0:
                 mask[i, LearningMode.CODE_PRACTICE] = True
 
             # Mode 3: SPACED_REVIEW — allowed when needs_review or (depth >= 0.50 and retention < 0.85)
@@ -104,11 +101,12 @@ class PolicyGuardrailStrategy:
             code_avail = obs.has_code_challenge if has_code_challenge is None else has_code_challenge
         else:
             feats = obs
-            code_avail = (
-                has_code_challenge
-                if has_code_challenge is not None
-                else np.ones(feats.shape[0], dtype=bool)
-            )
+            if has_code_challenge is not None:
+                code_avail = has_code_challenge
+            elif feats.ndim == 2 and feats.shape[1] > int(NodeFeatureIdx.HAS_LAB_FLAG):
+                code_avail = feats[:, NodeFeatureIdx.HAS_LAB_FLAG] > 0.5
+            else:
+                code_avail = np.ones(feats.shape[0], dtype=bool)
 
         n_nodes = int(feats.shape[0])
         if n_nodes == 0:
@@ -116,23 +114,34 @@ class PolicyGuardrailStrategy:
 
         needs_review = feats[:, NodeFeatureIdx.NEEDS_REVIEW] > 0.5
         retention = feats[:, NodeFeatureIdx.RETENTION]
+        depth_col = feats[:, NodeFeatureIdx.DEPTH_NORM]
 
-        # 1. Ebbinghaus Due-Review Priority: lowest retention node needing review
-        if bool(np.any(needs_review)):
-            masked_ret = np.where(needs_review, retention, np.inf)
+        # 1. Hard Ebbinghaus Critical-Decay Guard ONLY when retention drops critically (< 0.45).
+        # In the proactive zone (0.45 <= R(t) < 0.85), GNN-PPO freely decides review vs advance.
+        critical_decay = (depth_col >= 0.50) & (retention < 0.45)
+        if bool(np.any(critical_decay)):
+            masked_ret = np.where(critical_decay, retention, np.inf)
             target_v = int(np.argmin(masked_ret))
+            raw_idx_rev = int(np.argmax(logits.reshape(-1)))
+            raw_matches = (
+                (raw_idx_rev // NUM_MODES) == target_v
+                and (raw_idx_rev % NUM_MODES) == int(LearningMode.SPACED_REVIEW)
+            )
             return GuardedActionDecision(
                 node_idx=target_v,
                 mode=LearningMode.SPACED_REVIEW,
-                policy_source="gnn_ppo_masked",
-                guardrail_applied=True,
+                policy_source="gnn_ppo" if raw_matches else "gnn_ppo_masked",
+                guardrail_applied=not raw_matches,
             )
 
-        # 2. Compute valid mask (no due reviews -> disallow mode 3 SPACED_REVIEW during serving)
+        # 2. Compute valid mask (allow proactive SPACED_REVIEW when 0.45 <= R(t) < 0.85 or needs_review)
         mask = PolicyGuardrailStrategy.compute_valid_action_mask(
             feats, has_code_challenge=code_avail
         )
-        mask[:, LearningMode.SPACED_REVIEW] = False
+        if not bool(np.any(needs_review)) and not bool(
+            np.any((depth_col >= 0.50) & (retention < 0.85))
+        ):
+            mask[:, LearningMode.SPACED_REVIEW] = False
 
         # Check raw argmax from GNN-PPO
         raw_idx = int(np.argmax(logits.reshape(-1)))

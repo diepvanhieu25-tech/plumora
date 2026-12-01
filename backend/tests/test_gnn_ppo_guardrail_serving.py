@@ -24,7 +24,7 @@ def _register_fresh(client: TestClient) -> None:
 
 
 def test_pl3_guard_01_v2_recommendations_serves_gnn_ppo_with_guardrail() -> None:
-    """POST /api/v2/recommendations serves verified GNN-PPO with 8-dim node features & p95 < 250ms."""
+    """POST /api/v2/recommendations serves verified GNN-PPO with 12-dim node features & p95 < 250ms."""
     with TestClient(app) as client:
         _register_fresh(client)
         latencies_ms: list[float] = []
@@ -41,7 +41,7 @@ def test_pl3_guard_01_v2_recommendations_serves_gnn_ppo_with_guardrail() -> None
         assert "node_features_snapshot" in last_body
         snap = last_body["node_features_snapshot"]
         assert isinstance(snap, list) and len(snap) == 10
-        assert len(snap[0]) == 8
+        assert len(snap[0]) == 12
 
         latencies_ms.sort()
         p95 = latencies_ms[int(0.95 * len(latencies_ms)) - 1]

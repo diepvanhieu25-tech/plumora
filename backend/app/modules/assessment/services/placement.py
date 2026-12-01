@@ -8,10 +8,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from plumora_rl.domain import (
-    LearningMode,
-    MultiObjectiveRewardCalculator,
-)
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -37,15 +33,12 @@ from app.modules.assessment.schemas_v2 import (
     PlacementStartResponse,
 )
 from app.modules.assessment.services.competency_helpers import (
-    _build_domain_obs_snapshot,
     _bump_user_state_version_if_accessible,
-    _compute_real_retention,
     _get_or_create_competency,
     _invalidate_user_competency_cache,
 )
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.contracts.ports import ContentCatalogPort
-from app.shared.events.outbox import record_outbox_event_in_tx
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +73,10 @@ def start_placement_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "NO_PLACEMENT_QUESTIONS", "message": "No placement questions seeded."},
         )
-    q = min(q_candidates, key=lambda x: (x.depth_tier, x.display_order))
+    q = max(
+        q_candidates,
+        key=lambda x: (1 if x.question_role == "diagnostic" else 0, x.depth_tier, -x.display_order),
+    )
 
     session = AssessmentSessionModel(
         user_id=user.id,
@@ -213,9 +209,12 @@ def submit_placement_answer(
                     },
                 )
 
-            passed = payload.selected_option.upper() == (q.correct_option_key or "").upper()
-            obs_before = _build_domain_obs_snapshot(
-                db, user.id, domain_slug, catalog, nodes=topo.nodes, target_concept_slug=q.concept_slug
+            selected_norm = payload.selected_option.strip().upper()
+            is_unsure = selected_norm == "UNSURE"
+            passed = (
+                False
+                if is_unsure
+                else selected_norm == (q.correct_option_key or "").strip().upper()
             )
             queue: list[str] = list(state.get("queue", []))
             visited: list[str] = list(state.get("visited", []))
@@ -233,32 +232,39 @@ def submit_placement_answer(
             )
 
             now = datetime.now(UTC)
-            primary_comp = _get_or_create_competency(db, user.id, q.concept_slug)
-            depth_before = float(primary_comp.depth_level_norm)
-            ret_before = _compute_real_retention(primary_comp)
-            code_before = float(primary_comp.code_practice_score)
-
             for node_init in inits:
                 comp = _get_or_create_competency(db, user.id, node_init.concept_slug)
-                if node_init.depth_level_norm > comp.depth_level_norm:
-                    comp.depth_level_norm = node_init.depth_level_norm
+                is_direct = node_init.concept_slug == q.concept_slug
+                # Cautious transitive initialization: transitive ancestors cap at 0.50 (Applied) with higher uncertainty
+                effective_init_depth = (
+                    node_init.depth_level_norm
+                    if is_direct
+                    else min(0.50, node_init.depth_level_norm)
+                )
+                init_uncertainty = 0.25 if (passed and is_direct) else (0.55 if passed else 0.90)
+                if effective_init_depth > comp.depth_level_norm:
+                    comp.depth_level_norm = effective_init_depth
                     comp.peak_depth_level_norm = max(
-                        comp.peak_depth_level_norm, node_init.depth_level_norm
+                        comp.peak_depth_level_norm, effective_init_depth
                     )
-                    comp.depth_label = depth_label_for_norm(node_init.depth_level_norm)
+                    comp.effective_mastery = round(effective_init_depth, 4)
+                    comp.uncertainty = init_uncertainty
+                    comp.depth_label = depth_label_for_norm(effective_init_depth)
                     comp.confidence = max(comp.confidence, node_init.confidence)
                     comp.stability_s = node_init.stability_s
                     comp.last_practiced_at = now
                     comp.playbook_completed_at = comp.playbook_completed_at or now
                 elif not passed and comp.confidence == 0.0:
                     comp.confidence = node_init.confidence
+                    comp.uncertainty = 1.0 if is_unsure else 0.85
                 comp.updated_at = now
                 initialized.append(
                     {
                         "concept_slug": node_init.concept_slug,
-                        "depth_level_norm": node_init.depth_level_norm,
+                        "depth_level_norm": effective_init_depth,
                         "confidence": node_init.confidence,
                         "stability_s": node_init.stability_s,
+                        "uncertainty": init_uncertainty,
                     }
                 )
 
@@ -272,15 +278,24 @@ def submit_placement_answer(
                     if nxt_slug in visited:
                         continue
                     visited.append(nxt_slug)
-                    nxt_q = next(
-                        (
-                            cand_q
-                            for cand_q in sorted(topo.questions, key=lambda x: (x.depth_tier, x.display_order))
-                            if cand_q.is_active
-                            and cand_q.concept_slug == nxt_slug
-                            and cand_q.is_placement_eligible
-                        ),
-                        None,
+                    nxt_cands = [
+                        cand_q
+                        for cand_q in topo.questions
+                        if cand_q.is_active
+                        and cand_q.concept_slug == nxt_slug
+                        and cand_q.is_placement_eligible
+                    ]
+                    nxt_q = (
+                        max(
+                            nxt_cands,
+                            key=lambda x: (
+                                1 if x.question_role == "diagnostic" else 0,
+                                x.depth_tier,
+                                -x.display_order,
+                            ),
+                        )
+                        if nxt_cands
+                        else None
                     )
                     if nxt_q is not None:
                         next_q_item = PlacementQuestionItem(
@@ -306,36 +321,14 @@ def submit_placement_answer(
             _bump_user_state_version_if_accessible(db, user.id)
             db.flush()
 
-            obs_after = _build_domain_obs_snapshot(
-                db, user.id, domain_slug, catalog, nodes=topo.nodes, target_concept_slug=q.concept_slug
+            # D-44: Diagnostic Placement ONLY initializes belief state s0 — NEVER emits RL reward into buffer!
+            from app.modules.assessment.services.telemetry_helpers import (
+                compute_se_competency_radar,
             )
-            reward_bd = MultiObjectiveRewardCalculator.compute(
-                depth_before=depth_before,
-                depth_after=float(primary_comp.depth_level_norm),
-                retention_before=ret_before,
-                retention_after=_compute_real_retention(primary_comp),
-                code_before=code_before,
-                code_after=float(primary_comp.code_practice_score),
-                mode=LearningMode.LEARN_NEW,
-                step_passed=passed,
-            )
-            record_outbox_event_in_tx(
-                db,
-                event_type="CompetencyUpdatedEvent",
-                stream_name="plumora:competency_events",
-                payload={
-                    "user_id": str(user.id),
-                    "domain_slug": domain_slug,
-                    "concept_slug": q.concept_slug,
-                    "action_mode": "Learn_New",
-                    "action_node_idx": obs_before.get("action_node_idx"),
-                    "reward": reward_bd.total_reward,
-                    "depth_level_norm": round(primary_comp.depth_level_norm, 4),
-                    "stability_s": round(primary_comp.stability_s, 4),
-                    "obs_before": obs_before,
-                    "obs_after": obs_after,
-                },
-            )
+            from app.shared.contracts.adapters import SqlCompetencyReaderAdapter
+
+            snap_radar = SqlCompetencyReaderAdapter(db).get_user_competency_snapshot(user.id).by_slug()
+            radar = compute_se_competency_radar(topo, snap_radar)
 
             resp_obj = PlacementAnswerResponse(
                 idempotent_replay=False,
@@ -343,6 +336,7 @@ def submit_placement_answer(
                 placement_status=placement_status,
                 next_question=next_q_item,
                 initialized_nodes=[PlacementInitializedNode(**item) for item in initialized],
+                se_competency_radar=radar,
             )
             db.add(
                 AttemptRecordModel(

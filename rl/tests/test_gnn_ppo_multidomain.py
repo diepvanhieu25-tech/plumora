@@ -25,7 +25,7 @@ def test_pl3_rl_01_multidomain_simulator_obs_action_and_no_leakage() -> None:
 
     env = MultiDomainStudentSimulatorEnv(domain_slug="frontend", seed=42)
     obs, info = env.reset(seed=42)
-    assert obs["node_features"].shape == (10, 8)
+    assert obs["node_features"].shape == (10, 12)
     assert np.all(obs["node_features"] >= 0.0)
     assert np.all(obs["node_features"] <= 1.0)
     assert obs["adj_in"].shape == (10, 10)
@@ -59,13 +59,13 @@ def test_pl3_rl_01_gnn_actor_critic_is_domain_size_agnostic() -> None:
 
 
 def test_pl3_rl_01_phase3_checkpoint_and_eval_report_verified() -> None:
-    """Verify gnn_ppo_v2_base.zip, SHA-256 manifest, and 4-way evaluation report exist."""
+    """Verify gnn_ppo_v5_base.zip, SHA-256 manifest, and 4-way evaluation report exist."""
     artifacts_dir = Path(__file__).resolve().parents[1] / "artifacts"
-    ckpt = artifacts_dir / "gnn_ppo_v2_base.zip"
+    ckpt = artifacts_dir / "gnn_ppo_v5_base.zip"
     manifest_path = artifacts_dir / "manifest_phase3.json"
     report_path = artifacts_dir / "evaluation_phase3_report.json"
 
-    assert ckpt.exists(), "gnn_ppo_v2_base.zip must be trained and exported"
+    assert ckpt.exists(), "gnn_ppo_v5_base.zip must be trained and exported"
     assert manifest_path.exists(), "manifest_phase3.json must exist"
     assert report_path.exists(), "evaluation_phase3_report.json must exist"
 

@@ -7,6 +7,8 @@ export type BackOfficeView =
   | 'admin_online_rl'
   | 'admin_registry'
   | 'admin_health'
+  | 'admin_users'
+  | 'admin_pilot'
 
 export type ExpertTaskType =
   | 'mcq'
@@ -35,8 +37,12 @@ export interface ExpertGraphNodeItem {
   title: string
   tier: number
   is_shared: boolean
+  sdlc_cluster?: string
+  lifecycle_status?: string
   prerequisites: string[]
   lesson_markdown: string
+  diagram_dsl_json?: Record<string, unknown> | null
+  implicit_review_weights_json?: Record<string, number>
   question_counts_by_tier: Record<string, number>
   has_code_challenge: boolean
 }
@@ -50,9 +56,113 @@ export interface ExpertDomainGraphResponse {
   domain_slug: string
   title: string
   description: string
+  is_published?: boolean
+  lifecycle_status?: string
   graph_version: number
+  content_version?: number
   nodes: ExpertGraphNodeItem[]
   edges: ExpertGraphEdge[]
+}
+
+export interface ExpertDomainSummaryItem {
+  slug: string
+  title: string
+  description: string
+  is_published: boolean
+  lifecycle_status: string
+  graph_version: number
+  content_version: number
+  node_count: number
+}
+
+export interface ExpertReadinessMatrixRow {
+  concept_slug: string
+  title: string
+  tier: number
+  lifecycle_status: string
+  has_playbook: boolean
+  has_diagram_dsl: boolean
+  question_tiers_count: number
+  has_questions: boolean
+  has_rubrics: boolean
+  has_engineering_lab: boolean
+  is_ready: boolean
+  missing: string[]
+}
+
+export interface ExpertDomainReadinessResponse {
+  domain_slug: string
+  title: string
+  lifecycle_status: string
+  is_published: boolean
+  graph_version: number
+  content_version: number
+  total_active_nodes: number
+  ready_nodes_count: number
+  readiness_pct: number
+  dag_valid: boolean
+  dag_error: string | null
+  unreachable_nodes: string[]
+  can_publish: boolean
+  missing_items: string[]
+  matrix: ExpertReadinessMatrixRow[]
+}
+
+export interface ExpertShadowCheckResponse {
+  domain_slug: string
+  graph_version: number
+  episodes_evaluated: number
+  total_steps: number
+  unmasked_validity_rate: number
+  masked_violation_rate: number
+  completion_rate: number
+  retrain_recommended: boolean
+  verdict: string
+  checkpoint_sha256: string
+}
+
+export interface ExpertGoalBlueprintItem {
+  slug: string
+  title: string
+  description: string
+  target_role: string
+  primary_domain_slug: string
+  goal_nodes: string[]
+  goal_subgraph_slugs: string[]
+  goal_subgraph_count: number
+  default_weekly_minutes: number
+  is_published: boolean
+  created_at: string
+}
+
+export interface ExpertGoalBlueprintPayload {
+  slug: string
+  title: string
+  description: string
+  target_role: string
+  primary_domain_slug: string
+  goal_nodes: string[]
+  default_weekly_minutes: number
+  is_published: boolean
+}
+
+export interface ExpertCopilotDraftResponse {
+  source: string
+  status: string
+  model_name: string
+  latency_ms: number
+  requires_expert_review: boolean
+  draft: {
+    concept_slug: string
+    title: string
+    sdlc_cluster: string
+    tier: number
+    lifecycle_status: string
+    lesson_markdown: string
+    diagram_dsl_json: Record<string, unknown>
+    questions: Array<Record<string, unknown>>
+    engineering_lab: Record<string, unknown>
+  }
 }
 
 export interface ExpertUpdateGraphPayload {
@@ -226,9 +336,20 @@ export interface CohortConceptMetric {
   bottleneck_events: number
 }
 
+export interface CohortFailureHotspot {
+  concept_slug: string
+  title: string
+  bottleneck_tier: number | null
+  bottleneck_events: number
+  fail_pressure: number
+  decay_rate: number
+  severity: 'high' | 'medium'
+}
+
 export interface CohortAnalyticsResponse {
   domain_slug: string
   total_active_learners: number
   total_needs_review_nodes: number
   concepts: CohortConceptMetric[]
+  failure_hotspots?: CohortFailureHotspot[]
 }

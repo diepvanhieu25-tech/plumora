@@ -42,27 +42,14 @@ def test_r3_03_competency_update_records_distinct_before_and_after_observations(
         user_id_str, token = _register_user_and_token(client)
         headers = {"Authorization": f"Bearer {token}"}
 
-        # Start placement in frontend domain
-        start = client.post(
-            "/api/v2/domains/frontend/placement/start",
+        # Complete Tier-1 Playbook in frontend domain (real learning action; placement does not emit RL transitions in v5)
+        concept_slug = "fe-dom-events"
+        pb = client.post(
+            f"/api/v2/domains/frontend/concepts/{concept_slug}/playbook/complete",
+            json={"submission_id": str(uuid.uuid4())},
             headers=headers,
         )
-        assert start.status_code == 201
-        start_body = start.json()
-        session_id = start_body["session_id"]
-        q = start_body["current_question"]
-        concept_slug = q["concept_slug"]
-
-        ans = client.post(
-            f"/api/v2/domains/frontend/placement/{session_id}/answer",
-            json={
-                "question_id": q["question_id"],
-                "selected_option": "A",
-                "submission_id": str(uuid.uuid4()),
-            },
-            headers=headers,
-        )
-        assert ans.status_code == 200
+        assert pb.status_code == 200
 
     # Relay outbox and consume stream into rl_experience_buffer
     with SessionLocal() as db:

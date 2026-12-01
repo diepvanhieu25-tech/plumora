@@ -13,6 +13,8 @@ import {
 } from '../../api'
 import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
 import { AiTutorRubricDrawer } from '../../components/learner/AiTutorRubricDrawer'
+import { ConceptJourneyStepper } from '../../components/learner/ConceptJourneyStepper'
+import { QuickZpdFeedbackBar } from '../../components/learner/QuickZpdFeedbackBar'
 import { DepthProbeQuestionCard } from '../../components/assessment/DepthProbeQuestionCard'
 import { DepthProbeSidebar } from '../../components/assessment/DepthProbeSidebar'
 import { DepthProbeStepperBar } from '../../components/assessment/DepthProbeStepperBar'
@@ -59,6 +61,9 @@ export function DepthProbePage({
   const [tutorFeedback, setTutorFeedback] = useState<TutorFeedbackOut | null>(null)
   const [graderSource, setGraderSource] = useState<string>('deterministic_mcq')
   const [lastScore, setLastScore] = useState<number>(0)
+  const [lastAttemptId, setLastAttemptId] = useState<string | null>(null)
+  const [hintCount, setHintCount] = useState<number>(0)
+  const stepStartedAtRef = useRef<number>(Date.now())
   const [completedTiers, setCompletedTiers] = useState<Array<{ tier: number; score: number }>>([])
   const [mcqFeedback, setMcqFeedback] = useState<{
     passed: boolean
@@ -128,11 +133,14 @@ export function DepthProbePage({
     try {
       const submittedTier = stepItem.depth_tier
       const wasMcq = stepItem.task_type === 'mcq'
+      const latencyMs = Math.max(0, Date.now() - stepStartedAtRef.current)
       const res = await apiSubmitAssessmentV2(sessionId, {
         submission_id: pendingSubmissionId,
         question_id: stepItem.question_id,
         selected_option: wasMcq ? selectedOption : null,
         written_explanation: !wasMcq ? writtenExplanation : null,
+        latency_ms: latencyMs,
+        hint_count: hintCount,
       })
       if (!mountedRef.current) return
 
@@ -140,6 +148,9 @@ export function DepthProbePage({
       setUpdatedComp(res.updated_competency)
       setGraderSource(res.grader_source)
       setLastScore(res.step_score)
+      setLastAttemptId(res.attempt_id)
+      setHintCount(0)
+      stepStartedAtRef.current = Date.now()
       setCompletedTiers((prev) => [...prev, { tier: submittedTier, score: res.step_score }])
       setPendingSubmissionId(generateSubmissionId())
 
@@ -226,7 +237,10 @@ export function DepthProbePage({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsPlaybookOpen(true)}
+              onClick={() => {
+                setHintCount((c) => c + 1)
+                setIsPlaybookOpen(true)
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container/60 text-on-primary-container hover:bg-primary-container text-xs font-bold cursor-pointer transition-colors"
               data-testid="open-playbook-quick-drawer-btn"
             >
@@ -247,7 +261,18 @@ export function DepthProbePage({
         }
       />
 
-      {/* 2. DEDICATED SPACED REVIEW HEADER vs 5-DEPTH STEPPER BAR */}
+      {/* 2. UNIFIED 3-STEP CONCEPT JOURNEY + 5-DEPTH STEPPER BAR */}
+      {!isSpacedReview && (
+        <ConceptJourneyStepper
+          currentStep="depth_probe"
+          playbookCompleted
+          depthNorm={updatedComp?.depth_level_norm ?? 0.25}
+          onSelectStep={(step) => {
+            if (step === 'playbook') setIsPlaybookOpen(true)
+            if (step === 'engineering_lab' && onStartCodeSandbox) onStartCodeSandbox(conceptSlug)
+          }}
+        />
+      )}
       <DepthProbeStepperBar
         isSpacedReview={isSpacedReview}
         sessionStatus={sessionStatus}
@@ -355,7 +380,18 @@ export function DepthProbePage({
                   </div>
                 </div>
 
-                <AdaptiveNextStepCard domainSlug={domainSlug} />
+                {lastAttemptId && <QuickZpdFeedbackBar attemptId={lastAttemptId} />}
+
+                <AdaptiveNextStepCard
+                  domainSlug={domainSlug}
+                  onAction={(slug, mode) => {
+                    if (mode === 'Code_Practice' && onStartCodeSandbox) {
+                      onStartCodeSandbox(slug)
+                    } else {
+                      onBackToRoadmap()
+                    }
+                  }}
+                />
 
                 <div className="flex flex-col sm:flex-row gap-2.5">
                   {updatedComp.depth_level_norm >= 0.75 &&

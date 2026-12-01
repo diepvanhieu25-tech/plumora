@@ -5,17 +5,18 @@
 | Tài liệu | Vai trò / thẩm quyền |
 | --- | --- |
 | [Định hướng gốc](brief/project-direction.md) | Bản sao nguyên byte tài liệu chủ dự án cung cấp; ba giai đoạn sản phẩm |
-| [Intent](intent.md) | Tổng hợp mục tiêu, ranh giới kiến trúc chuẩn `v4.0.0` + KPI định lượng; **Gate 1 Baseline (`v4.0.0` — APPROVED)** |
-| [Spec](spec.md) | Tiêu chí hành vi MVP (`PL-AUTH-01`..`PL-E2E-01`) & Giai đoạn 3 (`PL3-KG-01`..`PL3-ARCH-01`), công thức định lượng và bất biến hệ thống; **Gate 1 Baseline (`v2.0.0` — APPROVED)** |
-| [System Design](design.md) | Kiến trúc lịch sử Modular Monolith (`v1.0.0`) & Kiến trúc chạy thật thống nhất **4 Microservices + API Gateway** (`v2.0.0` / `v3.1`), C4/ERD/Sequence/StateMachine/Security/RL-DFD, hợp đồng `/api/v1/auth/*`, `/api/v1/health`, `/api/v2/*` & `Redis Streams` (`k8s/` giữ ở mức *Experimental Production Blueprint*) |
-| [UI Design System](ui-design-system.md) | Hệ thống thiết kế giao diện Chồi Cây Non (`#15803D` / `#D97706` / `#0D9488`), 100% SVG icons `lucide-react` (không emoji), tách 2 cổng `Web Client` & `Back-Office Console` (`SCR-01`–`SCR-20`), 5+2 trạng thái UX và biên bản Stitch (`D-15`, `D-26`) |
-| [Quyết định](decisions.md) | Sổ quyết định (`D-01`–`D-30`) và biên bản phê duyệt Gate 1 (`v1.0.0`, `v2.0.0` & đợt chuẩn hóa `v3.1`) |
-| [Kế hoạch](plan.md) | Task DAG MVP (`BOOT-01`..`DEFENSE-01`), 4 lát cắt Giai đoạn 3 (`P3-SLICE-1`..`P3-SLICE-4`) và đợt củng cố `v3.1` (`REM-01`..`REM-04`), kèm Ma trận Luận điểm Bảo vệ |
-| [Kế hoạch RL](research/RL_PLAN.md) | Hợp đồng `Student Simulator` 24 chiều (`DQN` `v1.0.0`) và mở rộng Đa lĩnh vực 8 chiều/node, `GNN-PPO` 3 lớp PyTorch Tensor, đối sánh 4 cấp + *Zero-shot Transfer* (`heldout_data_eng_graph` 10 node) & `Safe Micro-batch Online RL`; **Gate 1 Baseline (`v2.0.0` — APPROVED)** |
+| [Intent](intent.md) | Tổng hợp mục tiêu, ranh giới kiến trúc chuẩn **`v5.0`** (`D-43`..`D-49`) + KPI định lượng; **Gate 1 Baseline (`v5.0` — APPROVED)** |
+| [Spec](spec.md) | Tiêu chí hành vi & bất biến hệ thống `v5.0` (Đồ thị SE 5 cụm 33 khái niệm, `INV-SEQ-01..04`, 5-Depth Probing, Engineering Lab, Expert Studio Governance, Safe Online RL & Pilot Study) |
+| [System Design](design.md) | Kiến trúc chạy thật thống nhất **4 Microservices + API Gateway** (`v5.0`), C4/ERD (Alembic `0001`–`0002`), Sequence, Security (`app/shared/rl_checkpoint.py`), `Redis Streams` (`k8s/` giữ ở mức *Experimental Production Blueprint*) |
+| [UI Design System](ui-design-system.md) | Hệ thống thiết kế giao diện Chồi Cây Non (`#15803D` / `#D97706` / `#0D9488`), 100% SVG icons `lucide-react` (0 emoji), Public Showcase (`PUB-01`–`PUB-04`) + 2 cổng `Web Client` & `Back-Office Console` (`SCR-01`–`SCR-22`) |
+| [Quyết định](decisions.md) | Sổ quyết định (`D-01`–`D-49`) và biên bản phê duyệt Gate 1 (`v1.0.0`, `v2.0.0`, `v3.1`, `v4.0`–`v4.2`, **`v5.0`**) |
+| [Kế hoạch](plan.md) | Lộ trình 4 Chặng `v5.0` (`P5-SLICE-1`..`P5-SLICE-4`) kèm Ma trận Luận điểm Bảo vệ |
+| [Kế hoạch RL](research/RL_PLAN.md) | Hợp đồng `UnifiedSEStudentSimulatorEnv` **12 chiều/node**, **Soft Priority Guardrail**, CleanRL Maskable `GNN-PPO` 3 lớp (Residual Gating, Zero-Leakage 3 seeds × `120k` steps), đối sánh 4 cấp + *Zero-shot Transfer* (`heldout_data_eng_graph` 10 node) & `Safe Micro-batch Online RL` |
 | [Workflow](engineering/WORKFLOW.md) | Quy tắc kỹ thuật và mẫu bằng chứng |
-| [Kiểm thử thủ công](verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | Kịch bản kiểm thử hệ thống thực tế theo vai trò (`learner`, `expert`, `admin`) |
-| [Kịch bản Demo](defense/DEMO_RUNBOOK.md) | Kịch bản trình diễn & bảo vệ đồ án |
-| [Báo cáo Thực nghiệm RL](defense/RL_EXPERIMENTAL_REPORT.md) | Kết quả huấn luyện, ablation và đối chứng mô hình `GNN-PPO` trong simulator |
+| [Kiểm thử thủ công](verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | Kịch bản kiểm thử hệ thống thực tế `v5.0` theo vai trò (`learner`, `expert`, `admin`) |
+| [Kịch bản Demo](defense/DEMO_RUNBOOK.md) | Kịch bản trình diễn & bảo vệ đồ án `v5.0` |
+| [Báo cáo Thực nghiệm RL](defense/RL_EXPERIMENTAL_REPORT.md) | Kết quả huấn luyện `v5.0` (Zero-Leakage, `Critic R² = 0.9572`), fair ablation và đối chứng 500 episodes trong simulator |
+| [Lưu trữ di sản v1](archive/v1/) | Bản lưu trữ chỉ đọc các đặc tả lịch sử MVP `v1.0.0` (`intent_v1.md`, `spec_v1.md`, `design_v1.md`, `ui_design_system_v1.md`) |
 | [Phiên hiện tại](../.direwolf_memory/ACTIVE_SESSION.md) | Trạng thái ngắn để tiếp nối công việc |
 
 Không coi sự tồn tại của tài liệu, nhãn DRAFT hay kết quả kiểm tra file là phê duyệt yêu cầu, thành công ứng dụng hoặc hiệu quả RL.

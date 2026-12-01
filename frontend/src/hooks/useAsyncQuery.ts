@@ -21,6 +21,7 @@ export function useAsyncQuery<T>(
   const [reloadTick, setReloadTick] = useState(0)
   const fetcherRef = useRef(fetcher)
   fetcherRef.current = fetcher
+  const hasDataRef = useRef(initialData !== null)
 
   const refetch = useCallback(() => {
     setReloadTick((t) => t + 1)
@@ -33,13 +34,16 @@ export function useAsyncQuery<T>(
     }
     const controller = new AbortController()
     let active = true
-    setLoading(true)
+    if (!hasDataRef.current) {
+      setLoading(true)
+    }
     setError(null)
 
     fetcherRef
       .current(controller.signal)
       .then((res) => {
         if (!active || controller.signal.aborted) return
+        hasDataRef.current = true
         setData(res)
         setLoading(false)
       })

@@ -67,7 +67,7 @@ def test_arch_inv_seq_01_playbook_required_before_depth_probe_and_sandbox() -> N
 
 
 def test_arch_inv_seq_02_double_sandbox_submit_never_reaches_mastery_100() -> None:
-    """INV-SEQ-02: Submitting 100% Code Sandbox 2x without Deep Understanding (>=0.75) caps at 0.50."""
+    """INV-SEQ-02 (v5 D-45): Engineering Lab is locked (409) until Deep Understanding (>=0.75)."""
     with TestClient(app) as client:
         _register_user(client, "inv_seq_02")
         pb = client.post(
@@ -95,12 +95,8 @@ def test_arch_inv_seq_02_double_sandbox_submit_never_reaches_mastery_100() -> No
                     "source_code": sol,
                 },
             )
-            assert sub.status_code == 200
-            body = sub.json()
-            assert body["code_score"] == 1.0
-            assert body["updated_competency"]["depth_level_norm"] <= 0.50, (
-                f"INV-SEQ-02 violated! Double sandbox submit jumped to {body['updated_competency']['depth_level_norm']}"
-            )
+            assert sub.status_code == 409
+            assert sub.json()["detail"]["error_code"] == "SEQUENTIAL_PREREQUISITE_REQUIRED"
 
 
 def test_arch_placement_tier1_pass_unlocks_tier2_on_roadmap() -> None:

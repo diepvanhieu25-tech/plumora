@@ -1,19 +1,25 @@
+import { useCallback, useEffect, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
   BarChart3,
   Code2,
   FileQuestion,
+  FlaskConical,
   GitBranch,
   LogOut,
   Server,
+  Shield,
   ShieldCheck,
   Sprout,
 } from 'lucide-react'
+import { Toast } from '../components/ui/Toast'
 import { AdminModelRegistryPage } from '../pages/admin/AdminModelRegistryPage'
 import { AdminOnlineRlPage } from '../pages/admin/AdminOnlineRlPage'
+import { AdminPilotStudyPage } from '../pages/admin/AdminPilotStudyPage'
 import { AdminRlObservabilityPage } from '../pages/admin/AdminRlObservabilityPage'
 import { AdminSystemHealthPage } from '../pages/admin/AdminSystemHealthPage'
+import { AdminUsersRbacPage } from '../pages/admin/AdminUsersRbacPage'
 import { CohortAnalyticsPage } from '../pages/expert/CohortAnalyticsPage'
 import { ExpertCodeChallengesPage } from '../pages/expert/ExpertCodeChallengesPage'
 import { ExpertDomainsPage } from '../pages/expert/ExpertDomainsPage'
@@ -93,6 +99,18 @@ const MLOPS_NAV_ITEMS: NavItemDef[] = [
     icon: Server,
     testId: 'bo-nav-health',
   },
+  {
+    view: 'admin_pilot',
+    label: 'Pilot Study (N=5–10)',
+    icon: FlaskConical,
+    testId: 'bo-nav-pilot',
+  },
+  {
+    view: 'admin_users',
+    label: 'Tài khoản & RBAC',
+    icon: Shield,
+    testId: 'bo-nav-users',
+  },
 ]
 
 function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView {
@@ -104,7 +122,9 @@ function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView 
     rawView === 'admin_rl_observability' ||
     rawView === 'admin_online_rl' ||
     rawView === 'admin_registry' ||
-    rawView === 'admin_health'
+    rawView === 'admin_health' ||
+    rawView === 'admin_users' ||
+    rawView === 'admin_pilot'
   ) {
     return rawView
   }
@@ -124,6 +144,20 @@ function BackOfficeShellInner({
   const isAdmin = role === 'admin'
   const currentView = normalizeBackOfficeView(activeView, role)
   const studio = useBackOfficeStudio()
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null)
+
+  const handleNotify = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
+    setToast({ message, type: tone })
+  }, [])
+
+  useEffect(() => {
+    if (!studio.pendingNavigationPrompt.open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') studio.pendingNavigationPrompt.cancel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [studio])
 
   function handleGuardedNavigate(
     targetView: BackOfficeView,
@@ -171,7 +205,7 @@ function BackOfficeShellInner({
 
   return (
     <div
-      className="min-h-screen bg-[#F6F8F5] text-[#14241B] flex flex-col lg:flex-row"
+      className="min-h-screen bg-[#F6F8F5] text-[#14241B] flex flex-col lg:flex-row overflow-x-hidden"
       data-testid="backoffice-app-shell"
     >
       {/* 240px Fixed Left Vertical Sidebar */}
@@ -250,7 +284,7 @@ function BackOfficeShellInner({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1680px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 max-w-[1680px] w-full min-w-0 overflow-x-hidden mx-auto">
           {currentView === 'expert_domains' && (
             <ExpertDomainsPage onNavigate={handleGuardedNavigate} />
           )}
@@ -271,8 +305,12 @@ function BackOfficeShellInner({
           )}
           {isAdmin && currentView === 'admin_registry' && <AdminModelRegistryPage />}
           {isAdmin && currentView === 'admin_health' && <AdminSystemHealthPage />}
+          {isAdmin && currentView === 'admin_users' && <AdminUsersRbacPage onNotify={handleNotify} />}
+          {isAdmin && currentView === 'admin_pilot' && <AdminPilotStudyPage onNotify={handleNotify} />}
         </main>
       </div>
+
+      {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
 
       {/* Unsaved Changes Confirmation Modal */}
       {studio.pendingNavigationPrompt.open && (

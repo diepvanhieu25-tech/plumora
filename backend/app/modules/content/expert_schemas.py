@@ -23,7 +23,10 @@ class ExpertGraphNodeIn(BaseModel):
     title: str = Field(min_length=2, max_length=128)
     tier: int = Field(ge=1, le=4)
     is_shared: bool = False
+    sdlc_cluster: str | None = None
     lesson_markdown: str | None = None
+    diagram_dsl_json: dict[str, Any] | None = None
+    implicit_review_weights_json: dict[str, float] | None = None
 
 
 class ExpertGraphEdgeIn(BaseModel):
@@ -137,3 +140,46 @@ class ExpertGraphUpdateResponse(BaseModel):
     total_nodes: int
     shared_nodes_count: int
     published_event_id: uuid.UUID
+
+
+class ExpertGoalBlueprintRequest(BaseModel):
+    """Create or update an SE Goal Blueprint mapping to target concept nodes (D-44, D-46)."""
+
+    slug: str = Field(min_length=2, max_length=64, pattern=r"^[a-z0-9_-]+$")
+    title: str = Field(min_length=3, max_length=128)
+    description: str = ""
+    target_role: str = Field(default="Software Engineer", min_length=2, max_length=64)
+    primary_domain_slug: str = Field(default="backend", min_length=2, max_length=64)
+    goal_nodes: list[str] = Field(min_length=1)
+    default_weekly_minutes: int = Field(default=180, ge=30, le=2400)
+    is_published: bool = True
+
+
+class ExpertDeprecateConceptRequest(BaseModel):
+    """Soft-delete / archive a concept with mandatory Edge Re-wiring for dependent children (D-46)."""
+
+    rewire_edges: dict[str, list[str]] = Field(default_factory=dict)
+    reason: str = Field(default="Deprecated by Expert", min_length=1, max_length=255)
+
+
+class ExpertShadowCheckRequest(BaseModel):
+    """Trigger Shadow Topology Check (20-50 episodes) using Production RL checkpoint."""
+
+    episodes: int = Field(default=30, ge=20, le=50)
+
+
+class ExpertCopilotDraftRequest(BaseModel):
+    """Request AI Authoring Copilot to draft a full SE concept bundle (Human-in-the-Loop)."""
+
+    domain_slug: str = Field(default="backend", min_length=2, max_length=64)
+    sdlc_cluster: str = Field(default="backend", min_length=2, max_length=32)
+    concept_slug: str | None = None
+    title: str = Field(min_length=3, max_length=128)
+    tier: int = Field(default=2, ge=1, le=4)
+    notes: str | None = None
+
+
+class ExpertDiagramPatchRequest(BaseModel):
+    """Patch interactive Architecture Motion Diagram DSL JSON for a single concept."""
+
+    diagram_dsl_json: dict[str, Any]

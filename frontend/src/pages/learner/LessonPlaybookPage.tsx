@@ -10,6 +10,8 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { apiCompletePlaybook, apiGetConceptPlaybook } from '../../api'
+import { ArchitectureMotionPlayer } from '../../components/learner/ArchitectureMotionPlayer'
+import { ConceptJourneyStepper } from '../../components/learner/ConceptJourneyStepper'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { cleanMathText, MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { PageContextBar } from '../../components/ui/PageContextBar'
@@ -41,6 +43,7 @@ export function LessonPlaybookPage({
   const [completedOverride, setCompletedOverride] = useState(false)
   const [selfCheckConfirmed, setSelfCheckConfirmed] = useState(false)
   const [checkedReflections, setCheckedReflections] = useState<Record<string, boolean>>({})
+  const [microCheckAnswers, setMicroCheckAnswers] = useState<Record<string, string>>({})
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     (signal) => apiGetConceptPlaybook(domainSlug, conceptSlug, signal),
@@ -62,7 +65,10 @@ export function LessonPlaybookPage({
     setCompleting(true)
     setCompleteError(null)
     try {
-      await apiCompletePlaybook(domainSlug, node.slug, generateSubmissionId())
+      const quickCheckPayload = Object.entries(microCheckAnswers).map(
+        ([question_id, selected_option]) => ({ question_id, selected_option }),
+      )
+      await apiCompletePlaybook(domainSlug, node.slug, generateSubmissionId(), quickCheckPayload)
       setCompletedOverride(true)
     } catch (err) {
       setCompleteError(
@@ -143,6 +149,17 @@ export function LessonPlaybookPage({
       )}
 
       {node && (
+        <>
+          <ConceptJourneyStepper
+            currentStep="playbook"
+            playbookCompleted={isPlaybookCompleted}
+            depthNorm={node.depth_level_norm}
+            hasCodeChallenge={Boolean(node.has_code_challenge)}
+            onSelectStep={(step) => {
+              if (step === 'depth_probe') onStartDepthProbe(node.slug)
+              if (step === 'engineering_lab') onStartCodeSandbox(node.slug)
+            }}
+          />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Playbook Reader (8 cols) */}
           <article className="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-outline-variant/50 p-6 sm:p-8 space-y-6">
@@ -181,6 +198,16 @@ export function LessonPlaybookPage({
                 Mục tiêu chặng này: nắm chắc mô hình tư duy, cơ chế tầng sâu và các đánh đổi kiến trúc để tự tin bước vào luyện tập thích ứng 5 cấp độ &amp; Code Sandbox.
               </p>
             </header>
+
+            {node.diagram_dsl_json && node.diagram_dsl_json.nodes?.length > 0 && (
+              <ArchitectureMotionPlayer
+                dsl={node.diagram_dsl_json}
+                selectedAnswers={microCheckAnswers}
+                onSelectAnswer={(qid, opt) =>
+                  setMicroCheckAnswers((prev) => ({ ...prev, [qid]: opt }))
+                }
+              />
+            )}
 
             <MarkdownRenderer markdown={markdown} />
 
@@ -416,6 +443,7 @@ export function LessonPlaybookPage({
             </div>
           </aside>
         </div>
+        </>
       )}
     </section>
   )

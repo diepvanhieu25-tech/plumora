@@ -30,8 +30,11 @@ class ConceptNodeDTO(BaseModel):
     title: str
     tier: int
     is_shared: bool = False
+    sdlc_cluster: str = "backend"
     prerequisites: tuple[str, ...] = ()
     lesson_markdown: str = ""
+    diagram_dsl_json: dict[str, Any] | None = None
+    implicit_review_weights_json: dict[str, float] = Field(default_factory=dict)
     has_code_challenge: bool = False
     question_tiers_available: tuple[int, ...] = ()
 
@@ -55,6 +58,7 @@ class DepthQuestionDTO(BaseModel):
     concept_slug: str
     depth_tier: int
     task_type: str
+    question_role: str = "depth_probe"
     prompt: str
     options_json: dict[str, str] | None = None
     correct_option_key: str | None = None
@@ -66,7 +70,7 @@ class DepthQuestionDTO(BaseModel):
 
 
 class CodeChallengeDTO(BaseModel):
-    """Pure isolated Code Sandbox challenge definition."""
+    """Pure isolated Code Sandbox / Engineering Lab challenge definition."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -74,6 +78,8 @@ class CodeChallengeDTO(BaseModel):
     concept_slug: str
     title: str
     language: str
+    lab_type: str = "pr_audit"
+    lab_config_json: dict[str, Any] = Field(default_factory=dict)
     prompt: str
     buggy_starter_code: str
     test_cases_json: list[dict[str, Any]]
@@ -109,13 +115,18 @@ class ConceptBundleDTO(BaseModel):
 
 
 class UserNodeCompetencyDTO(BaseModel):
-    """Pure per-node learner competency & Ebbinghaus memory state."""
+    """Pure per-node learner competency, behavioral telemetry & Ebbinghaus memory state."""
 
     model_config = ConfigDict(frozen=True)
 
     concept_slug: str
     depth_level_norm: float = 0.0
     peak_depth_level_norm: float = 0.0
+    effective_mastery: float = 0.0
+    uncertainty: float = 1.0
+    fail_streak: int = 0
+    hint_usage_rate: float = 0.0
+    avg_latency_ms: int = 0
     depth_label: str = "Untested / Below Surface"
     confidence: float = 0.0
     stability_s: float = 3.0

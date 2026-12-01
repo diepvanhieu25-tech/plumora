@@ -1,9 +1,9 @@
 # Hệ thống Thiết kế Giao diện Plumora (UI Design System)
 
-Phiên bản: `2.0.0` — **APPROVED (Gate 1 Baseline Giai đoạn 3 & 20 Màn hình Stitch `SCR-01`..`SCR-20` — Chủ dự án duyệt tại `D-23`, `D-25`, `D-26` ngày 2026-11-18; bảo lưu trọn vẹn lịch sử Gate 1 Baseline MVP `v1.0.0`/`v1.2.0` duyệt tại `D-13`, `D-14`, `D-15` ngày 2026-11-16)**.
-Tài liệu kiến trúc liên kết: [Thiết kế hệ thống (`docs/design.md`)](design.md) (`v2.0.0`), [Đặc tả hành vi (`docs/spec.md`)](spec.md) (`v2.0.0`), [Sổ quyết định (`docs/decisions.md`)](decisions.md) (`v2.0.0`).
+Phiên bản: **`5.0.0`** — **APPROVED (`D-42`..`D-49` — Public Showcase `PUB-01`..`PUB-04`, Learner SE Flow & Back-Office `SCR-15`..`SCR-22`)**.
+Tài liệu liên kết: [System Design](design.md), [Spec](spec.md), [Decisions](decisions.md). Bản lịch sử `v1.0.0` lưu tại [archive/v1/ui_design_system_v1.md](archive/v1/ui_design_system_v1.md).
 
-> **Lưu ý thẩm quyền:** Toàn bộ bảng phối màu Chồi Cây Non (*Botanical Sprout & Sunlit Canopy*), typography, design tokens, quy tắc 100% SVG vector icons `lucide-react` (cấm tuyệt đối emoji), danh mục 8 màn hình MVP (`SCR-01`–`SCR-08`, duyệt tại `D-13`..`D-15`) và **12 màn hình mở rộng Giai đoạn 3 (`SCR-09`–`SCR-20`, duyệt tại `D-23`, `D-25`, `D-26`)** dưới đây đã được chủ dự án phê duyệt chính thức làm **Gate 1 Baseline (`v2.0.0`)**.
+> **Phạm vi giao diện hiện hành (`v5.0`):** Giữ nguyên bảng màu Chồi Cây Non (*Botanical Sprout & Sunlit Canopy* `#15803D` / `#D97706` / `#0D9488`), 100% SVG icons `lucide-react` (0 emoji), 0px tràn ngang Desktop `1280px` & Mobile `390px`, mỗi file frontend `<= 550 LOC`. Bổ sung đầy đủ: Public Showcase (`PUB-01`..`PUB-04`), `ColdStartGoalWizard`, `SeCompetencyRadarChart`, `ArchitectureMotionPlayer` (tương tác + fullscreen modal), `EngineeringLabWorkspace`, `PathReplanDiffCard`, `QuickZpdFeedbackBar`, Expert Studio Governance (`ReadinessMatrixTable`, `GoalBlueprintEditor`, `DiagramDslEditor`, `AiAuthoringCopilotDrawer`, `ShadowTopologyCheckModal`), và Admin MLOps/Governance (`RlLearningCurveChart`, `Benchmark4TierTable`, `CounterfactualDualInspector`, `AdminUsersRbacPage SCR-21`, `AdminPilotStudyPage SCR-22`).
 
 ---
 

@@ -387,10 +387,11 @@ def test_f10_rollback_restores_previous_active_model_not_newest_unactivated_pass
             m.is_active = False
         db.commit()
 
+        base_rel = f"rl/artifacts/{BASE_CKPT_PATH.name}"
         m_a = ModelRegistryModel(
             id=uuid.uuid4(),
             version_tag=f"f10_a_{uuid.uuid4().hex[:6]}",
-            checkpoint_path="rl/artifacts/gnn_ppo_v2_base.zip",
+            checkpoint_path=base_rel,
             checkpoint_sha256=real_sha,
             kl_divergence=0.0,
             gate_verdict="PASSED",
@@ -401,7 +402,7 @@ def test_f10_rollback_restores_previous_active_model_not_newest_unactivated_pass
         m_b = ModelRegistryModel(
             id=uuid.uuid4(),
             version_tag=f"f10_b_{uuid.uuid4().hex[:6]}",
-            checkpoint_path="rl/artifacts/gnn_ppo_v2_base.zip",
+            checkpoint_path=base_rel,
             checkpoint_sha256=real_sha,
             kl_divergence=0.005,
             gate_verdict="PASSED",
@@ -411,7 +412,7 @@ def test_f10_rollback_restores_previous_active_model_not_newest_unactivated_pass
         m_c = ModelRegistryModel(
             id=uuid.uuid4(),
             version_tag=f"f10_c_{uuid.uuid4().hex[:6]}",
-            checkpoint_path="rl/artifacts/gnn_ppo_v2_base.zip",
+            checkpoint_path=base_rel,
             checkpoint_sha256=real_sha,
             kl_divergence=0.004,
             gate_verdict="PASSED",

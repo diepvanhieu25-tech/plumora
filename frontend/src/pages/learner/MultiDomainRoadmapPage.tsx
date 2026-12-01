@@ -5,16 +5,26 @@ import {
   Check,
   CheckCircle2,
   Compass,
+  GitBranch,
   GitMerge,
   History,
+  LayoutGrid,
 } from 'lucide-react'
-import { apiGetDomainRoadmap, apiGetV2Recommendation } from '../../api'
+import { apiGetDomainRoadmap, apiGetLearningPath, apiGetV2Recommendation } from '../../api'
 import { MultiDomainKgNodeCard } from '../../components/learner/MultiDomainKgNodeCard'
+import { PathReplanDiffCard } from '../../components/learner/PathReplanDiffCard'
+import { RoadmapDagCanvas } from '../../components/learner/RoadmapDagCanvas'
 import { RoadmapRecommendationBanner } from '../../components/learner/RoadmapRecommendationBanner'
 import { PageContextBar } from '../../components/ui/PageContextBar'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
-import type { DomainRoadmapNode, DomainRoadmapResponse, V2RecommendationResponse } from '../../types'
+import type {
+  DomainRoadmapNode,
+  DomainRoadmapResponse,
+  ToastType,
+  UserLearningPathResponse,
+  V2RecommendationResponse,
+} from '../../types'
 
 interface MultiDomainRoadmapPageProps {
   domainSlug: string
@@ -23,6 +33,7 @@ interface MultiDomainRoadmapPageProps {
   onStartDepthProbe: (domainSlug: string, conceptSlug: string) => void
   onStartCodeSandbox: (domainSlug: string, conceptSlug: string) => void
   onStartReview: (domainSlug: string, conceptSlug: string) => void
+  onNotify?: (message: string, type?: ToastType) => void
 }
 
 const TIER_TITLES: Record<number, { title: string; subtitle: string }> = {
@@ -39,25 +50,31 @@ export function MultiDomainRoadmapPage({
   onStartDepthProbe,
   onStartCodeSandbox,
   onStartReview,
+  onNotify,
 }: MultiDomainRoadmapPageProps) {
   const [filterMode, setFilterMode] = useState<'all' | 'recommended' | 'review' | 'shared'>('all')
+  const [viewMode, setViewMode] = useState<'cards' | 'dag'>('cards')
+  const [pathOverride, setPathOverride] = useState<UserLearningPathResponse | null>(null)
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery<{
     roadmap: DomainRoadmapResponse
     rec: V2RecommendationResponse
+    learningPath: UserLearningPathResponse | null
   }>(
     async (signal) => {
-      const [roadmap, rec] = await Promise.all([
+      const [roadmap, rec, learningPath] = await Promise.all([
         apiGetDomainRoadmap(domainSlug, signal),
         apiGetV2Recommendation(domainSlug, signal),
+        apiGetLearningPath(domainSlug, signal).catch(() => null),
       ])
-      return { roadmap, rec }
+      return { roadmap, rec, learningPath }
     },
     [domainSlug],
   )
 
   const roadmap = data?.roadmap ?? null
   const rec = data?.rec ?? null
+  const learningPath = pathOverride ?? data?.learningPath ?? null
 
   const recommendedSlug = rec?.recommended_action?.concept_slug
   const recommendedNode = useMemo(
@@ -261,6 +278,18 @@ export function MultiDomainRoadmapPage({
             </div>
           )}
 
+          {/* Personal SE Goal Target & Subgraph Card (D-44) */}
+          <PathReplanDiffCard
+            domainSlug={domainSlug}
+            learningPath={learningPath}
+            nodes={roadmap.nodes}
+            onPathUpdated={(next) => {
+              setPathOverride(next)
+              onNotify?.('Đã cập nhật mục tiêu lộ trình cá nhân.', 'success')
+              void refetch()
+            }}
+          />
+
           {/* Sunlit Amber AI Learning Recommendation Banner */}
           {rec && (
             <RoadmapRecommendationBanner
@@ -287,11 +316,37 @@ export function MultiDomainRoadmapPage({
             </div>
           )}
 
-          {/* Filter Bar */}
+          {/* Filter & View Mode Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-outline-variant/50">
-            <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-              Danh sách Chủ đề ({filteredNodes.length} / {roadmap.nodes.length})
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                Chủ đề ({filteredNodes.length}/{roadmap.nodes.length})
+              </span>
+              <div className="inline-flex rounded-xl bg-surface-container-low p-0.5 border border-outline-variant/50">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('cards')}
+                  data-testid="roadmap-view-cards-btn"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    viewMode === 'cards' ? 'bg-white text-primary shadow-2xs' : 'text-on-surface-variant'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Thẻ chi tiết</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('dag')}
+                  data-testid="roadmap-view-dag-btn"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    viewMode === 'dag' ? 'bg-white text-primary shadow-2xs' : 'text-on-surface-variant'
+                  }`}
+                >
+                  <GitBranch className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sơ đồ DAG</span>
+                </button>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -361,7 +416,21 @@ export function MultiDomainRoadmapPage({
             </div>
           )}
 
-          {/* 4-Tier Knowledge Graph */}
+          {/* Interactive SVG DAG Flowchart View */}
+          {viewMode === 'dag' && filteredNodes.length > 0 && (
+            <RoadmapDagCanvas
+              nodes={filteredNodes}
+              recommendedSlug={recommendedSlug}
+              goalSubgraphSlugs={learningPath?.goal_subgraph_slugs}
+              onOpenPlaybook={(n) => onOpenPlaybook(domainSlug, n)}
+              onStartDepthProbe={(slug) => onStartDepthProbe(domainSlug, slug)}
+              onStartCodeSandbox={(slug) => onStartCodeSandbox(domainSlug, slug)}
+              onStartReview={(slug) => onStartReview(domainSlug, slug)}
+            />
+          )}
+
+          {/* 4-Tier Knowledge Graph Cards View */}
+          {viewMode === 'cards' && (
           <div className="space-y-6 pt-1">
             {groupedByTier.map(([tier, tierNodes], idx) => {
               const tierInfo = TIER_TITLES[tier] ?? {
@@ -443,6 +512,7 @@ export function MultiDomainRoadmapPage({
               )
             })}
           </div>
+          )}
         </>
       )}
     </section>

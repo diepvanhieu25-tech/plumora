@@ -59,20 +59,20 @@ export function Toast({ toast, onClose }: ToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="max-w-7xl mx-auto mt-3 px-4 sm:px-6 z-50"
+      className="fixed bottom-5 right-5 left-5 sm:left-auto sm:w-[380px] z-[60] pointer-events-none"
       data-testid={`system-toast-${type}`}
     >
       <div
-        className={`border px-4 py-3 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm transition-all animate-fadeIn ${style.container}`}
+        className={`pointer-events-auto border px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-between shadow-lg backdrop-blur-sm transition-all ${style.container}`}
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <IconComponent className={`w-4 h-4 shrink-0 ${style.iconColor}`} aria-hidden="true" />
           <span className="leading-snug">{toast.message}</span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ml-3 ${style.closeBtn}`}
+          className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ml-3 ${style.closeBtn}`}
           aria-label="Đóng thông báo"
           data-testid="toast-close-btn"
         >

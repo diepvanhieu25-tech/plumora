@@ -1,10 +1,13 @@
 # Thiết kế hệ thống Plumora (System Design)
 
-Phiên bản: `2.0.0` — **APPROVED (Gate 1 Baseline Giai đoạn 3 — Chủ dự án duyệt tại `D-16`..`D-26` ngày 2026-11-18; bảo lưu trọn vẹn lịch sử Gate 1 Baseline MVP `v1.0.0` duyệt tại `D-14` / `O-10` ngày 2026-11-16)**.
-Nguồn: [Định hướng gốc (`docs/brief/project-direction.md`)](brief/project-direction.md), [Intent (`docs/intent.md`)](intent.md), [Đặc tả (`docs/spec.md`)](spec.md), [Sổ quyết định (`docs/decisions.md`)](decisions.md) (`v4.0.0`, `D-01`–`D-36`).
-Tài liệu Hệ thống Thiết kế Giao diện liên kết: **[UI Design System (`docs/ui-design-system.md`)](ui-design-system.md) (`v2.0.0` — APPROVED Gate 1 Baseline & 20 Màn hình Stitch `SCR-01`..`SCR-20`)**.
+Phiên bản: **`5.0.0`** — **APPROVED (Unified `v5.0` 4-Microservices + Zero-Torch 12-dim RL Baseline — `D-43`..`D-49`)**.
+Nguồn: [Định hướng gốc](brief/project-direction.md), [Intent](intent.md), [Spec](spec.md), [Decisions](decisions.md) (`D-01`–`D-49`), [UI Design System](ui-design-system.md). Bản thiết kế lịch sử `v1.0.0` lưu tại [archive/v1/design_v1.md](archive/v1/design_v1.md).
 
-> **Lưu ý thẩm quyền:** Tài liệu này bao gồm cả **System Design Baseline MVP (`v1.0.0` — Mục 1..7)** đã hoàn thành Gate 1–4 và **System Design Mở rộng Đích Giai đoạn 3 (`v2.0.0` — Mục 6 & Mục 8)** đã được chủ dự án phê duyệt tại **Gate 1 (`D-16`..`D-26`)**, liên kết hai chiều với **[Design System (`docs/ui-design-system.md`)](ui-design-system.md) (`v2.0.0`)**. Nhiệm vụ `P3-SLICE-1` đang ở trạng thái `ready`; việc viết business logic trong `P3-SLICE-1`..`P3-SLICE-4` bắt buộc tuân thủ quy trình **Gate 2** (nhánh task, Day-0 CI, Docker Compose healthy và RED tests).
+> **Kiến trúc chạy thật hiện hành (`v5.0`):**
+> - **4 Runtime Microservices + API Gateway (`docker-compose.yml`):** `user-auth-service:8001` (`auth_svc`), `content-kg-service:8002` (`content_svc`), `assessment-grader-service:8003` (`assess_svc`), `recommendation-ai-service:8004` (`rec_ai_svc`), `api-gateway:8000` (4 workers + Redis sliding-window rate limit), `db-migrate-seed` (**Alembic `0001_v4_baseline` + `0002_v5_se_platform_schema`**), `frontend:3000` (non-root Nginx SPA).
+> - **Bảo mật & Tách biên (`app/shared/rl_checkpoint.py`):** Tải checkpoint qua một nguồn duy nhất với kiểm tra **path-traversal containment** (`is_allowed_checkpoint_path`) và xác thực **SHA-256** (`load_verified_gnn_checkpoint`), loại bỏ hoàn toàn cross-context import; `model_registry` seeding dùng `pg_advisory_xact_lock` không ghi đè bản ghi lịch sử.
+> - **Kênh Redis 7 thật:** `plumora:raw_comp_state:*`, `plumora:kg:epoch`, `plumora:model_registry:active`, `plumora:competency_events`, `plumora:stream:domain_events`, `plumora:worker:rec_ai_cg`.
+> - **Hạ tầng Kubernetes (`k8s/`):** Blueprint triển khai tối thiểu quyền (`PLUMORA_LLM_*` chỉ gắn trên 3 service AI/Content/Assessment + `api-gateway-hpa`).
 
 ---
 

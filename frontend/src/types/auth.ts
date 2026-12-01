@@ -23,6 +23,8 @@ export type ActiveView =
   | 'admin_online_rl'
   | 'admin_registry'
   | 'admin_health'
+  | 'admin_users'
+  | 'admin_pilot'
 
 export type ToastType = 'success' | 'info' | 'warning' | 'error'
 

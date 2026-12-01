@@ -1,17 +1,19 @@
 {
-  "checkpoint_file": "gnn_ppo_v2_base.zip",
-  "checkpoint_sha256": "824bebf1c988b914e31b293787403de8b65f7f9d3d72c3e6caf68a1f3998d2f6",
-  "simulator_version": "4.0.0",
-  "selected_seed": 101,
+  "checkpoint_file": "gnn_ppo_v5_base.zip",
+  "checkpoint_sha256": "54fbd6f087106c5586be08f626ad759122e0a03b0c76e2a934270a56370b8377",
+  "simulator_version": "5.0.0",
+  "node_feat_dim": 12,
+  "selected_seed": 202,
   "train_seeds": [
     101,
     202,
     303
   ],
-  "timesteps_per_seed": 60000,
+  "timesteps_per_seed": 120000,
   "val_seed": 999,
   "val_episodes": 200,
   "eval_seed": 2026,
   "eval_episodes": 500,
-  "created_at": "2026-11-27T02:45:24.052316+00:00"
+  "final_critic_r2": 0.9572,
+  "created_at": "2026-12-01T15:21:24.518315+00:00"
 }

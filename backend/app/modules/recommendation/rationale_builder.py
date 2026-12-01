@@ -73,20 +73,22 @@ class PedagogicalRationaleBuilder:
                 f"Hãy đào sâu qua tình huống thực tế và đánh đổi kiến trúc (~{est_min} phút) "
                 f"để đạt chuẩn Hiểu bản chất (75%)."
             )
-        else:  # CODE_PRACTICE
-            parts.append(
-                f"Bạn đã hiểu bản chất lý thuyết ({depth_pct}%) của «{target_node.title}». "
-                f"Hãy hoàn thành thử thách sửa lỗi trên Code Sandbox (~{est_min} phút) "
-                f"để đạt mức Làm chủ 100%."
-            )
+        else:  # CODE_PRACTICE / Engineering Lab
+            if depth_pct >= 75:
+                parts.append(
+                    f"Bạn đã đạt chuẩn Hiểu bản chất ({depth_pct}%) của «{target_node.title}». "
+                    f"Hãy hoàn thành Engineering Lab thực chiến (~{est_min} phút) để chạm mức Làm chủ 100%."
+                )
+            else:
+                parts.append(
+                    f"Bạn đang ở mức {depth_pct}% của «{target_node.title}». "
+                    f"Hãy hoàn tất Đào sâu 5 tầng (>= 75%) trước khi mở khóa Engineering Lab."
+                )
 
-        if downstream and mode != LearningMode.SPACED_REVIEW:
+        if downstream and mode != LearningMode.SPACED_REVIEW and depth_pct < 75:
             preview = ", ".join(downstream[:2])
             extra = f" và {len(downstream) - 2} chủ đề khác" if len(downstream) > 2 else ""
-            parts.append(f"Hoàn thành chủ đề này sẽ mở khóa: {preview}{extra}.")
-
-        if target_node.is_shared:
-            parts.append("Kiến thức liên thông: điểm năng lực được tự động đồng bộ sang các lộ trình khác.")
+            parts.append(f"Đạt chuẩn Hiểu bản chất (75%) ở chủ đề này sẽ mở khóa: {preview}{extra}.")
 
         return " ".join(parts)
 
@@ -107,7 +109,7 @@ class PedagogicalRationaleBuilder:
 
         if mode == LearningMode.SPACED_REVIEW:
             factors.append(f"Độ bền trí nhớ đang giảm còn {round(retention * 100)}% (ngưỡng nhắc ôn 60%)")
-            factors.append("Ôn tập 3 phút giúp kéo dài chu kỳ ghi nhớ dài hạn")
+            factors.append("Ôn tập chuyển giao 3 phút giúp củng cố trí nhớ dài hạn")
         elif mode == LearningMode.LEARN_NEW:
             factors.append(f"Phù hợp mức năng lực hiện tại ({depth_pct}%) và đã đủ điều kiện tiên quyết")
             if downstream:
@@ -117,10 +119,10 @@ class PedagogicalRationaleBuilder:
             if downstream:
                 factors.append(f"Đạt 75% sẽ mở khóa: {', '.join(downstream[:2])}")
         else:
-            factors.append(f"Đã đạt lý thuyết ({depth_pct}%), chỉ còn bước thực hành Code để chạm 100% Làm chủ")
-
-        if target_node.is_shared:
-            factors.append("Chủ đề liên thông: kết quả tự đồng bộ sang các chuyên ngành khác")
+            if depth_pct >= 75:
+                factors.append(f"Đã đạt chuẩn lý thuyết ({depth_pct}%), hoàn thành Engineering Lab sẽ đạt 100% Làm chủ")
+            else:
+                factors.append(f"Đang ở mức {depth_pct}% — cần củng cố lên 75% trước khi hoàn tất Lab")
 
         return factors[:3]
 

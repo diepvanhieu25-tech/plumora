@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Code2,
   Cpu,
   FileCode2,
   Play,
@@ -15,8 +14,11 @@ import {
   XCircle,
 } from 'lucide-react'
 import { apiGetCodeChallenge, apiSubmitCodeSandbox } from '../../api'
+import { EngineeringLabWorkspace } from '../../components/assessment/EngineeringLabWorkspace'
 import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
+import { ConceptJourneyStepper } from '../../components/learner/ConceptJourneyStepper'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
+import { QuickZpdFeedbackBar } from '../../components/learner/QuickZpdFeedbackBar'
 import { PageContextBar } from '../../components/ui/PageContextBar'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
@@ -55,6 +57,7 @@ export function CodeSandboxPage({
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const gutterRef = useRef<HTMLDivElement | null>(null)
+  const openedAtRef = useRef<number>(Date.now())
 
   useEffect(() => {
     if (challenge && !code) {
@@ -74,6 +77,7 @@ export function CodeSandboxPage({
           challenge_id: challenge.challenge_id,
           language: challenge.language,
           source_code: code,
+          latency_ms: Math.max(0, Date.now() - openedAtRef.current),
         },
         domainSlug,
       )
@@ -194,24 +198,21 @@ export function CodeSandboxPage({
       )}
 
       {!loading && challenge && (
+        <>
+          <ConceptJourneyStepper
+            currentStep="engineering_lab"
+            playbookCompleted
+            depthNorm={result?.updated_competency.depth_level_norm ?? 0.75}
+            hasCodeChallenge
+            onSelectStep={(step) => {
+              if (step === 'playbook') setIsPlaybookOpen(true)
+              if (step === 'depth_probe' && onStartDepthProbe) onStartDepthProbe(conceptSlug)
+            }}
+          />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* LEFT COLUMN (5 cols): Problem Spec & Public Test Cases */}
+          {/* LEFT COLUMN (5 cols): Engineering Lab Spec & Public Test Cases */}
           <aside className="lg:col-span-5 flex flex-col gap-4">
-            <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 space-y-3.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold">
-                <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Thực hành Đọc &amp; Sửa lỗi ({challenge.language})</span>
-              </span>
-
-              <div>
-                <h1 className="text-lg sm:text-xl font-headline font-extrabold text-on-surface leading-snug">
-                  {challenge.title}
-                </h1>
-                <p className="mt-2 text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                  {challenge.prompt}
-                </p>
-              </div>
-            </div>
+            <EngineeringLabWorkspace challenge={challenge} />
 
             <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 space-y-3">
               <div className="flex items-center justify-between">
@@ -472,8 +473,18 @@ export function CodeSandboxPage({
                           </button>
                         </div>
                       </div>
-                      <AdaptiveNextStepCard domainSlug={domainSlug} />
+                      <QuickZpdFeedbackBar attemptId={result.attempt_id} />
+                      <AdaptiveNextStepCard
+                        domainSlug={domainSlug}
+                        onAction={() => onBackToRoadmap()}
+                      />
                     </div>
+                    )}
+
+                    {result.code_score < 1.0 && (
+                      <div className="space-y-3 pt-1">
+                        <QuickZpdFeedbackBar attemptId={result.attempt_id} />
+                      </div>
                     )}
                   </div>
                 )}
@@ -481,6 +492,7 @@ export function CodeSandboxPage({
             </div>
           </div>
         </div>
+        </>
       )}
 
       <PlaybookQuickDrawer

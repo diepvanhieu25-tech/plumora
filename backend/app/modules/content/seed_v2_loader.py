@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,7 @@ from app.db.models import (
     DomainConceptMapModel,
     DomainModel,
     GradingRubricModel,
+    SeGoalBlueprintModel,
     UserModel,
     UserNodeCompetencyModel,
 )
@@ -27,12 +28,57 @@ from app.modules.content.dag_validator import validate_dag_acyclic
 SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
 
 
+def _default_diagram_dsl(slug: str, title: str, prerequisites: list[str]) -> dict[str, Any]:
+    """Build a clean structured interactive architecture diagram DSL when no custom override exists."""
+    prereq_label = prerequisites[0] if prerequisites else "Yêu cầu đầu vào (Client)"
+    return {
+        "title": f"Luồng Kiến trúc & Cơ chế: {title}",
+        "nodes": [
+            {"id": "in", "label": prereq_label, "role": "client"},
+            {"id": "core", "label": slug, "role": "service"},
+            {"id": "guard", "label": "Kiểm soát & Giám sát", "role": "gateway"},
+            {"id": "out", "label": "Đầu ra Ổn định (SLA)", "role": "database"},
+        ],
+        "edges": [
+            {"from": "in", "to": "core", "label": "1. Tiếp nhận ngữ cảnh"},
+            {"from": "core", "to": "guard", "label": "2. Xử lý & Ràng buộc"},
+            {"from": "guard", "to": "out", "label": "3. Xác nhận kết quả"},
+        ],
+        "steps": [
+            {"step": 1, "active_nodes": ["in", "core"], "caption": f"Đầu vào từ {prereq_label} đi vào thành phần {title}."},
+            {"step": 2, "active_nodes": ["core", "guard"], "caption": f"Áp dụng cơ chế cốt lõi của {title} kèm kiểm soát giới hạn tải/lỗi."},
+            {"step": 3, "active_nodes": ["guard", "out"], "caption": "Đầu ra đạt chuẩn ổn định, sẵn sàng cho các tầng hệ thống kế tiếp."},
+        ],
+        "failure_scenario": {
+            "trigger_label": f"Giả lập sự cố: Quá tải / Cấu hình sai tại {slug}",
+            "failed_node": "core",
+            "impact": f"Nếu bỏ qua kiểm soát biên tại {title}, lỗi sẽ lan truyền dây chuyền sang các thành phần phụ thuộc phía sau.",
+            "mitigation": "Áp dụng kiểm tra điều kiện tiên quyết, timeout/fallback an toàn và giám sát độ trễ p95.",
+        },
+        "micro_checks": [
+            {
+                "id": f"mc-{slug}-1",
+                "prompt": f"Trong sơ đồ kiến trúc của «{title}», điều gì xảy ra nếu tắt lớp Kiểm soát & Giám sát khi xảy ra sự cố quá tải?",
+                "options": {
+                    "A": "Lỗi lan truyền dây chuyền làm ảnh hưởng độ tin cậy của toàn bộ nhánh phụ thuộc phía sau",
+                    "B": "Hệ thống tự động tăng tốc độ xử lý gấp đôi mà không cần tài nguyên",
+                    "C": "Mọi dữ liệu tự động được nén về 0 byte",
+                    "D": "Không có bất kỳ ảnh hưởng nào đến SLA của người dùng",
+                },
+                "correct_key": "A",
+                "explanation": "Lớp kiểm soát biên (timeout, fallback, validation) ngăn lỗi cục bộ lan truyền thành sự cố toàn hệ thống.",
+            }
+        ],
+    }
+
+
 def _upsert_domain_and_nodes(
     db: Session,
     slug: str,
     title: str,
     description: str,
     nodes_data: list[dict[str, Any]],
+    diagrams_by_slug: dict[str, dict[str, Any]],
 ) -> None:
     """Seed domain and concept nodes once without overwriting Expert Studio edits on restart."""
     node_slugs = [str(n["slug"]) for n in nodes_data]
@@ -50,16 +96,31 @@ def _upsert_domain_and_nodes(
             title=title,
             description=description,
             is_published=True,
+            lifecycle_status="published",
             graph_version=1,
+            content_version=1,
         )
         db.add(domain)
         db.flush()
     elif domain.graph_version > 1:
-        # Expert has published graph updates in Studio -> never overwrite domain or nodes on restart
+        # Expert has published graph updates in Studio -> never overwrite edits, only backfill missing v5 diagram DSL
+        for n in nodes_data:
+            c_slug = str(n["slug"])
+            row = db.get(DomainConceptMapModel, (slug, c_slug))
+            if row is not None and row.diagram_dsl_json is None:
+                prereqs = list(row.prerequisites_json or [])
+                row.diagram_dsl_json = diagrams_by_slug.get(c_slug) or _default_diagram_dsl(
+                    c_slug, row.title, prereqs
+                )
         return
 
     for n in nodes_data:
         c_slug = str(n["slug"])
+        prereqs = [str(p) for p in n.get("prerequisites", [])]
+        default_weights = {p: 0.35 for p in prereqs}
+        weights = dict(n.get("implicit_review_weights", default_weights))
+        dsl = diagrams_by_slug.get(c_slug) or _default_diagram_dsl(c_slug, str(n["title"]), prereqs)
+        sdlc_cluster = str(n.get("sdlc_cluster", "core" if bool(n.get("is_shared")) else slug))
         row = db.get(DomainConceptMapModel, (slug, c_slug))
         if row is None:
             row = DomainConceptMapModel(
@@ -69,15 +130,37 @@ def _upsert_domain_and_nodes(
                 title=str(n["title"]),
                 tier=int(n["tier"]),
                 is_shared=bool(n["is_shared"]),
-                prerequisites_json=[str(p) for p in n.get("prerequisites", [])],
+                sdlc_cluster=sdlc_cluster,
+                lifecycle_status="published",
+                prerequisites_json=prereqs,
                 lesson_markdown=str(n.get("lesson_markdown", "")),
+                diagram_dsl_json=dsl,
+                implicit_review_weights_json=weights,
             )
             db.add(row)
+        else:
+            if row.diagram_dsl_json is None:
+                row.diagram_dsl_json = dsl
+            if not row.implicit_review_weights_json and weights:
+                row.implicit_review_weights_json = weights
+            row.sdlc_cluster = sdlc_cluster
 
 
 def _seed_demo_learner_competencies_once(db: Session) -> None:
-    """Seed initial v2 UserNodeCompetencyModel rows for demo learners if they have zero rows yet."""
+    """Seed initial v2/v5 UserNodeCompetencyModel rows for demo learners & mark demo cohort_type."""
     now = datetime.now(UTC)
+    for demo_uname in (
+        "learner_new",
+        "learner_foundation",
+        "learner_api_stage",
+        "expert_demo",
+        "admin_demo",
+    ):
+        u_row = db.scalar(select(UserModel).where(UserModel.username == demo_uname))
+        if u_row is not None and u_row.cohort_type == "standard":
+            u_row.cohort_type = "demo"
+
+    decay_slugs = {"net-internet", "os-basics"}
     for username, preset_key in (
         ("learner_foundation", "foundation_ready"),
         ("learner_api_stage", "api_stage_ready"),
@@ -99,17 +182,26 @@ def _seed_demo_learner_competencies_once(db: Session) -> None:
         for c_slug, depth in comp_map.items():
             if depth <= 0.0:
                 continue
+            # Backdate 2 foundation nodes on learner_foundation by 4 days to expose real Ebbinghaus decay
+            practiced_at = (
+                now - timedelta(days=4)
+                if username == "learner_foundation" and c_slug in decay_slugs
+                else now
+            )
+            eff_mastery = round(depth * (0.48 if practiced_at < now else 1.0), 4)
             db.add(
                 UserNodeCompetencyModel(
                     user_id=user.id,
                     concept_slug=c_slug,
                     depth_level_norm=depth,
                     peak_depth_level_norm=depth,
+                    effective_mastery=eff_mastery,
+                    uncertainty=0.15 if depth >= 0.75 else 0.35,
                     depth_label=depth_label_for_norm(depth),
                     confidence=0.95 if depth >= 1.0 else (0.85 if depth >= 0.75 else 0.65),
                     stability_s=5.4 if depth >= 0.75 else 3.0,
-                    last_practiced_at=now,
-                    playbook_completed_at=now,
+                    last_practiced_at=practiced_at,
+                    playbook_completed_at=practiced_at,
                     code_practice_score=1.0 if depth >= 1.0 else 0.0,
                     updated_at=now,
                 )
@@ -117,20 +209,26 @@ def _seed_demo_learner_competencies_once(db: Session) -> None:
 
 
 def seed_phase3_v2_data(db: Session) -> None:
-    """Idempotently seed Backend/Frontend/DevOps domains, 5-depth questions, rubrics & code challenges."""
+    """Idempotently seed 5-cluster SE KG (33 unique concepts), goal blueprints, diagrams, questions & labs."""
     be_raw = json.loads((SEED_DIR / "backend_12_concepts.json").read_text(encoding="utf-8"))
     fe_raw = json.loads((SEED_DIR / "frontend_10_concepts.json").read_text(encoding="utf-8"))
     do_raw = json.loads((SEED_DIR / "devops_9_concepts.json").read_text(encoding="utf-8"))
+    de_raw = json.loads((SEED_DIR / "data_engineering_6_concepts.json").read_text(encoding="utf-8"))
+    qa_raw = json.loads((SEED_DIR / "testing_qa_5_concepts.json").read_text(encoding="utf-8"))
+    diagrams_raw = json.loads((SEED_DIR / "architecture_diagrams_dsl.json").read_text(encoding="utf-8"))
+    diagrams_by_slug: dict[str, dict[str, Any]] = dict(diagrams_raw.get("diagrams", {}))
 
-    # Map backend 12 concepts using shared flags per D-18
+    # Map backend 12 concepts using shared flags per D-18 + D-44 (db-relational & docker-containers shared)
     shared_slugs = {
         "net-internet",
         "os-basics",
         "web-http",
+        "db-relational",
         "api-rest",
         "cache-redis",
         "sec-authn",
         "sec-api",
+        "docker-containers",
     }
     id_to_slug = {int(c["action_id"]): str(c["slug"]) for c in be_raw["concepts"]}
     be_nodes: list[dict[str, Any]] = []
@@ -143,6 +241,7 @@ def seed_phase3_v2_data(db: Session) -> None:
                 "title": str(c["title"]),
                 "tier": int(c["tier"]),
                 "is_shared": c_slug in shared_slugs,
+                "sdlc_cluster": "core" if c_slug in shared_slugs else "backend",
                 "prerequisites": [id_to_slug[int(pid)] for pid in c["prerequisites"]],
                 "lesson_markdown": str(c["lesson_markdown"]),
             }
@@ -152,38 +251,65 @@ def seed_phase3_v2_data(db: Session) -> None:
         db,
         slug="backend",
         title="Kỹ thuật Backend & Hệ thống Phân tán",
-        description="Lộ trình 12 khái niệm Backend 4 tầng DAG (nền tảng từ MVP v1.0.0).",
+        description="Lộ trình 12 khái niệm Backend 4 tầng DAG (nền tảng hệ thống dịch vụ & chịu tải).",
         nodes_data=be_nodes,
+        diagrams_by_slug=diagrams_by_slug,
     )
-    _upsert_domain_and_nodes(
-        db,
-        slug=str(fe_raw["domain"]["slug"]),
-        title=str(fe_raw["domain"]["title"]),
-        description=str(fe_raw["domain"]["description"]),
-        nodes_data=fe_raw["concepts"],
-    )
-    _upsert_domain_and_nodes(
-        db,
-        slug=str(do_raw["domain"]["slug"]),
-        title=str(do_raw["domain"]["title"]),
-        description=str(do_raw["domain"]["description"]),
-        nodes_data=do_raw["concepts"],
-    )
+    for raw_dom in (fe_raw, do_raw, de_raw, qa_raw):
+        for c in raw_dom["concepts"]:
+            if str(c["slug"]) in shared_slugs:
+                c["is_shared"] = True
+        _upsert_domain_and_nodes(
+            db,
+            slug=str(raw_dom["domain"]["slug"]),
+            title=str(raw_dom["domain"]["title"]),
+            description=str(raw_dom["domain"]["description"]),
+            nodes_data=raw_dom["concepts"],
+            diagrams_by_slug=diagrams_by_slug,
+        )
+
+    # Seed SE Goal Blueprints (D-44)
+    bp_raw = json.loads((SEED_DIR / "se_goal_blueprints.json").read_text(encoding="utf-8"))
+    for bp in bp_raw.get("blueprints", []):
+        bp_slug = str(bp["slug"])
+        if db.get(SeGoalBlueprintModel, bp_slug) is None:
+            db.add(
+                SeGoalBlueprintModel(
+                    slug=bp_slug,
+                    title=str(bp["title"]),
+                    description=str(bp.get("description", "")),
+                    target_role=str(bp.get("target_role", "Software Engineer")),
+                    primary_domain_slug=str(bp.get("primary_domain_slug", "backend")),
+                    goal_nodes_json=[str(x) for x in bp.get("goal_nodes", [])],
+                    default_weekly_minutes=int(bp.get("default_weekly_minutes", 180)),
+                    is_published=bool(bp.get("is_published", True)),
+                )
+            )
     db.flush()
 
-    # Seed depth questions and rubrics strictly once per ID (preserve Expert edits & soft-deletes)
+    # Seed depth questions and rubrics strictly once per ID (both v4 220 + v5 55 = 275 questions)
     dq_raw = json.loads(
         (SEED_DIR / "depth_questions_and_rubrics.json").read_text(encoding="utf-8")
     )
-    for idx, q in enumerate(dq_raw["questions"]):
+    v5_raw = json.loads(
+        (SEED_DIR / "v5_se_questions_and_labs.json").read_text(encoding="utf-8")
+    )
+    all_questions = list(dq_raw["questions"]) + list(v5_raw.get("questions", []))
+    for idx, q in enumerate(all_questions):
         q_id = uuid.UUID(str(q["id"]))
         existing_q = db.get(DepthQuestionModel, q_id)
         if existing_q is None:
+            role_default = (
+                "diagnostic"
+                if bool(q.get("is_placement_eligible", False)) and int(q["depth_tier"]) == 2
+                else ("transfer_review" if int(q["depth_tier"]) == 3 else "depth_probe")
+            )
             existing_q = DepthQuestionModel(
                 id=q_id,
                 concept_slug=str(q["concept_slug"]),
                 depth_tier=int(q["depth_tier"]),
                 task_type=str(q["task_type"]),
+                question_role=str(q.get("question_role", role_default)),
                 prompt=str(q["prompt"]),
                 options_json=q.get("options"),
                 correct_option_key=q.get("correct_option_key"),
@@ -209,9 +335,10 @@ def seed_phase3_v2_data(db: Session) -> None:
                         )
                     )
 
-    # Seed code challenges strictly once per ID (preserve Expert Studio updates & active version flags)
+    # Seed Engineering Labs / Code Challenges (22 v4 + 11 v5 = 33 challenges across all 33 concepts)
     cc_raw = json.loads((SEED_DIR / "code_challenges.json").read_text(encoding="utf-8"))
-    for idx, ch in enumerate(cc_raw["challenges"]):
+    all_challenges = list(cc_raw["challenges"]) + list(v5_raw.get("challenges", []))
+    for idx, ch in enumerate(all_challenges):
         ch_id = uuid.UUID(str(ch["id"]))
         existing_ch = db.get(CodeChallengeModel, ch_id)
         if existing_ch is None:
@@ -221,6 +348,8 @@ def seed_phase3_v2_data(db: Session) -> None:
                     concept_slug=str(ch["concept_slug"]),
                     title=str(ch["title"]),
                     language=str(ch["language"]),
+                    lab_type=str(ch.get("lab_type", "pr_audit")),
+                    lab_config_json=dict(ch.get("lab_config", {})),
                     prompt=str(ch["prompt"]),
                     buggy_starter_code=str(ch["buggy_starter_code"]),
                     solution_code=str(ch["solution_code"]),

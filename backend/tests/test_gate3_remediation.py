@@ -69,6 +69,18 @@ def test_fg3_01_sandbox_blocks_dunder_escape_builtins_and_200mb_ram() -> None:
                 json={"submission_id": str(uuid.uuid4())},
             )
             assert pb.status_code == 200
+            with SessionLocal() as db:
+                u_row = db.scalar(select(UserModel).where(UserModel.username == uname))
+                assert u_row is not None
+                db.execute(
+                    update(UserNodeCompetencyModel)
+                    .where(
+                        UserNodeCompetencyModel.user_id == u_row.id,
+                        UserNodeCompetencyModel.concept_slug == "net-internet",
+                    )
+                    .values(depth_level_norm=0.75, depth_label="Deep Understanding")
+                )
+                db.commit()
             ch = client.get("/api/v2/concepts/net-internet/code-challenge").json()
 
             # 1. getattr(__builtins__, ...)
@@ -244,7 +256,19 @@ def test_fg3_03_concurrent_duplicate_submissions_never_return_500() -> None:
             assert sum(1 for _, replay in depth_results if not replay) == 1
             assert sum(1 for _, replay in depth_results if replay) == 4
 
-            # B. Concurrent Code Sandbox submit
+            # B. Concurrent Code Sandbox submit (unlock Engineering Lab at 0.75 per v5 INV-SEQ-02)
+            with SessionLocal() as db:
+                u_row = db.scalar(select(UserModel).where(UserModel.username == uname))
+                assert u_row is not None
+                db.execute(
+                    update(UserNodeCompetencyModel)
+                    .where(
+                        UserNodeCompetencyModel.user_id == u_row.id,
+                        UserNodeCompetencyModel.concept_slug == "net-internet",
+                    )
+                    .values(depth_level_norm=0.75, depth_label="Deep Understanding")
+                )
+                db.commit()
             ch = client.get("/api/v2/concepts/net-internet/code-challenge", headers=headers).json()
             sb_sub_id = str(uuid.uuid4())
 
@@ -463,28 +487,19 @@ def test_fg3_04_active_model_registry_serving_redis_cache_and_real_online_rl() -
 
 
 def test_fg3_06_outbox_records_competency_updated_event() -> None:
-    """F-G3-06: Placement and Depth submissions record CompetencyUpdatedEvent in outbox_events."""
+    """F-G3-06: Learning actions (Playbook/Depth) record CompetencyUpdatedEvent in outbox_events (Placement stays clean)."""
     uname = ""
     try:
         with TestClient(app) as client:
             uname, token = _register_fresh_user(client)
             headers = {"Authorization": f"Bearer {token}"}
 
-            p_start = client.post("/api/v2/domains/backend/placement/start", headers=headers)
-            assert p_start.status_code == 201
-            p_sid = p_start.json()["session_id"]
-            p_qid = p_start.json()["current_question"]["question_id"]
-
-            p_ans = client.post(
-                f"/api/v2/domains/backend/placement/{p_sid}/answer",
-                json={
-                    "submission_id": str(uuid.uuid4()),
-                    "question_id": p_qid,
-                    "selected_option": "A",
-                },
+            pb = client.post(
+                "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
+                json={"submission_id": str(uuid.uuid4())},
                 headers=headers,
             )
-            assert p_ans.status_code == 200
+            assert pb.status_code == 200
 
             with SessionLocal() as db:
                 u = db.scalar(select(UserModel).where(UserModel.username == uname))

@@ -25,7 +25,7 @@ from plumora_rl.inference import ActorTransition, NumpyGnnPredictor
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import REPO_ROOT, settings
+from app.core.config import REPO_ROOT
 from app.db.models import (
     ModelRegistryModel,
     OnlineEvalRunModel,
@@ -34,19 +34,16 @@ from app.db.models import (
 from app.modules.recommendation.admin_schemas import (
     MicroBatchTrainRequest,
 )
-from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
+from app.modules.recommendation.services.model_registry import (
+    BASE_CKPT_PATH,
+    _ensure_prod_model_seeded,
+)
 from app.modules.recommendation.services.online_rl_eval import (
     _evaluate_candidate_against_active,
     _load_domain_topology_for_rl,
 )
 
 logger = logging.getLogger(__name__)
-_CFG_CKPT_PATH = Path(settings.rl_checkpoint_path)
-BASE_CKPT_PATH = (
-    _CFG_CKPT_PATH
-    if _CFG_CKPT_PATH.exists()
-    else REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
-)
 WORKER_HEARTBEAT_KEY = "plumora:worker:rec_ai_cg"
 COMPETENCY_STREAM_NAME = "plumora:competency_events"
 DOMAIN_STREAM_NAME = "plumora:stream:domain_events"
@@ -66,8 +63,10 @@ def _extract_feature_matrix(obs_raw: Any, expected_node_order: list[str]) -> np.
 
     rows: list[list[float]] = []
     for entry in nodes:
-        if isinstance(entry, dict) and isinstance(entry.get("features"), list) and len(entry["features"]) == 8:
+        if isinstance(entry, dict) and isinstance(entry.get("features"), list) and len(entry["features"]) in (8, 12):
             vec = [float(x) for x in entry["features"]]
+            if len(vec) == 8:
+                vec.extend([0.0, 0.0, 0.0, 1.0])
         elif isinstance(entry, dict):
             vec = [
                 float(entry.get("mastery", 0.0)),
@@ -77,7 +76,11 @@ def _extract_feature_matrix(obs_raw: Any, expected_node_order: list[str]) -> np.
                 1.0 if entry.get("needs_review") else 0.0,
                 float(entry.get("tier_norm", 0.25)),
                 float(entry.get("code_score", 0.0)),
-                1.0,
+                float(entry.get("is_goal_path", 1.0)),
+                1.0 if entry.get("is_shared") else 0.0,
+                float(entry.get("fail_streak_norm", 0.0)),
+                float(entry.get("hint_latency_friction", 0.0)),
+                1.0 if entry.get("has_lab", True) else 0.0,
             ]
         else:
             return None
@@ -152,9 +155,11 @@ def _build_transition_tensors(
             continue
         valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats_before)
         done = bool(
-            np.all(feats_after[:, NodeFeatureIdx.DEPTH_NORM] >= 0.75)
-            and not np.any(feats_after[:, NodeFeatureIdx.NEEDS_REVIEW] > 0.5)
+            np.all(feats_after[:, NodeFeatureIdx.DEPTH_NORM] >= 1.0)
+            and np.all(feats_after[:, NodeFeatureIdx.RETENTION] >= 0.65)
         )
+        b_prob_raw = s.get("behavior_prob") if is_dict else getattr(s, "behavior_prob", None)
+        b_prob = float(b_prob_raw) if isinstance(b_prob_raw, (int, float)) and b_prob_raw > 0 else None
         transitions.append(
             ActorTransition(
                 node_features=feats_before,
@@ -165,7 +170,8 @@ def _build_transition_tensors(
                 next_node_features=feats_after,
                 done=done,
                 valid_mask=valid_mask,
-                gamma=0.995,
+                gamma=0.99,
+                behavior_prob=b_prob,
             )
         )
 
@@ -186,6 +192,8 @@ def _derive_candidate_checkpoint(
     version_tag: str,
     mean_buf_reward: float,
     samples: list[RlExperienceBufferModel] | None = None,
+    *,
+    kl_target_max: float = 0.02,
 ) -> tuple[str, str, dict[str, Any]]:
     """Derive a candidate checkpoint via KL-regularized NumpyGnnPredictor.micro_batch_ppo_update & 200-scenario eval."""
     env_cand_dir = os.environ.get("PLUMORA_CANDIDATES_DIR", "").strip()
@@ -199,7 +207,16 @@ def _derive_candidate_checkpoint(
     valid_transition_count = 0
     measured_buffer_kl: float | None = None
     if samples:
-        built = _build_transition_tensors(db, list(samples))
+        # Keep only the latest homogeneous graph_version per domain (never mix 2 graph_versions in 1 minibatch)
+        latest_gv: dict[str, int] = {}
+        for s in samples:
+            gv = int(getattr(s, "graph_version", 1))
+            if gv > latest_gv.get(s.domain_slug, 0):
+                latest_gv[s.domain_slug] = gv
+        homogeneous_samples = [
+            s for s in samples if int(getattr(s, "graph_version", 1)) == latest_gv.get(s.domain_slug, 1)
+        ]
+        built = _build_transition_tensors(db, homogeneous_samples)
         transitions: list[ActorTransition] = built["transitions"]
         valid_transition_count = len(transitions)
         update_res = base_model.micro_batch_ppo_update(
@@ -209,6 +226,7 @@ def _derive_candidate_checkpoint(
             clip_eps=0.2,
             beta_kl=0.5,
             max_param_step=0.02,
+            target_kl=kl_target_max,
         )
         cand_weights = update_res.updated_weights
         measured_buffer_kl = update_res.mean_kl_divergence
@@ -294,6 +312,7 @@ def run_micro_batch_online_rl(
                 version_tag,
                 mean_buf_reward,
                 samples=list(samples),
+                kl_target_max=payload.kl_target_max,
             )
         except ValueError as exc:
             raise HTTPException(

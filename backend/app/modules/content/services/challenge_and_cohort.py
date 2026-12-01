@@ -324,6 +324,13 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
         tier_hits = bottleneck_agg.get(n.concept_slug, {})
         bottleneck_tier = max(tier_hits, key=lambda t: tier_hits[t]) if tier_hits else None
         bottleneck_events = sum(tier_hits.values())
+        learners_attempted = surface + applied + deep + mastery
+        non_mastery = surface + applied
+        fail_pressure = round(
+            (bottleneck_events + non_mastery) / max(1, learners_attempted + bottleneck_events),
+            3,
+        )
+        decay_rate = round(needs_rev / max(1, learners_attempted), 3) if learners_attempted > 0 else 0.0
 
         heatmap.append(
             {
@@ -337,12 +344,37 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
                 "needs_review_count": needs_rev,
                 "bottleneck_tier": bottleneck_tier,
                 "bottleneck_events": bottleneck_events,
+                "fail_pressure": fail_pressure,
+                "decay_rate": decay_rate,
             }
         )
+
+    failure_hotspots = sorted(
+        [
+            {
+                "concept_slug": item["concept_slug"],
+                "title": item["title"],
+                "bottleneck_tier": item["bottleneck_tier"],
+                "bottleneck_events": item["bottleneck_events"],
+                "fail_pressure": item["fail_pressure"],
+                "decay_rate": item["decay_rate"],
+                "severity": (
+                    "high"
+                    if (item["fail_pressure"] >= 0.65 or item["decay_rate"] >= 0.5)
+                    else "medium"
+                ),
+            }
+            for item in heatmap
+            if item["bottleneck_events"] > 0 or item["needs_review_count"] > 0
+        ],
+        key=lambda x: (x["fail_pressure"], x["bottleneck_events"], x["decay_rate"]),
+        reverse=True,
+    )[:8]
 
     return {
         "domain_slug": target_domain,
         "total_active_learners": len(active_learners),
         "total_needs_review_nodes": total_needs_review,
         "concepts": heatmap,
+        "failure_hotspots": failure_hotspots,
     }

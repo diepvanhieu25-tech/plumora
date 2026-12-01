@@ -184,6 +184,22 @@ spec:
                   key: jwt-secret-key
             - name: ASSESSMENT_SERVICE_URL
               value: "http://assessment-grader-service:8003"
+            - name: RECOMMENDATION_SERVICE_URL
+              value: "http://recommendation-ai-service:8004"
+            - name: PLUMORA_LLM_MODEL
+              value: "gemini-3.8-flash"
+            - name: PLUMORA_LLM_API_URL
+              valueFrom:
+                secretKeyRef:
+                  name: plumora-secrets
+                  key: llm-api-url
+                  optional: true
+            - name: PLUMORA_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: plumora-secrets
+                  key: llm-api-key
+                  optional: true
           livenessProbe:
             httpGet:
               path: /health/live
@@ -255,6 +271,20 @@ spec:
                   key: jwt-secret-key
             - name: CONTENT_SERVICE_URL
               value: "http://content-kg-service:8002"
+            - name: PLUMORA_LLM_MODEL
+              value: "gemini-3.8-flash"
+            - name: PLUMORA_LLM_API_URL
+              valueFrom:
+                secretKeyRef:
+                  name: plumora-secrets
+                  key: llm-api-url
+                  optional: true
+            - name: PLUMORA_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: plumora-secrets
+                  key: llm-api-key
+                  optional: true
           livenessProbe:
             httpGet:
               path: /health/live
@@ -332,6 +362,20 @@ spec:
               value: "http://assessment-grader-service:8003"
             - name: RECOMMENDATION_SERVICE_URL
               value: "http://recommendation-ai-service:8004"
+            - name: PLUMORA_LLM_MODEL
+              value: "gemini-3.8-flash"
+            - name: PLUMORA_LLM_API_URL
+              valueFrom:
+                secretKeyRef:
+                  name: plumora-secrets
+                  key: llm-api-url
+                  optional: true
+            - name: PLUMORA_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: plumora-secrets
+                  key: llm-api-key
+                  optional: true
           volumeMounts:
             - name: rl-candidates
               mountPath: /app/rl/artifacts/candidates

@@ -11,6 +11,8 @@ import {
   Zap,
 } from 'lucide-react'
 import { apiAdminGetRlAnalytics } from '../../api'
+import { CounterfactualDualInspector } from '../../components/admin/CounterfactualDualInspector'
+import { TrainingDataQualityGateCard } from '../../components/admin/TrainingDataQualityGateCard'
 import type { AdminRlAnalyticsResponse } from '../../types/admin'
 import type { BackOfficeView } from '../../types/expert'
 
@@ -75,9 +77,11 @@ export function AdminRlObservabilityPage({ onNavigate }: AdminRlObservabilityPag
             className="px-3 py-2 rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] text-xs font-semibold text-[#14241B]"
           >
             <option value="">Tất cả chuyên ngành</option>
-            <option value="backend">Backend</option>
-            <option value="frontend">Frontend</option>
-            <option value="devops">DevOps</option>
+            {(data?.available_domains ?? ['backend', 'frontend', 'devops', 'data_engineering', 'testing_qa']).map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
           </select>
 
           <button
@@ -110,9 +114,40 @@ export function AdminRlObservabilityPage({ onNavigate }: AdminRlObservabilityPag
         </div>
       )}
 
-      {/* 4 Live Production KPIs */}
+      {/* 4 Live Production KPIs + 4-Layer Scientific Evidence */}
       {data && (
         <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="rounded-xl border border-[#D8E2D8] bg-white p-3.5">
+              <div className="text-[11px] font-semibold text-[#57534E]">Unmasked Policy Accuracy</div>
+              <div className="mt-1 text-lg font-extrabold text-[#15803D]">
+                {((data.unmasked_policy_accuracy ?? 1) * 100).toFixed(1)}%
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#D8E2D8] bg-white p-3.5">
+              <div className="text-[11px] font-semibold text-[#57534E]">Critic Explained Variance (R²)</div>
+              <div className="mt-1 text-lg font-extrabold text-[#0D9488]">
+                {data.critic_explained_variance_r2 != null ? data.critic_explained_variance_r2.toFixed(3) : '--'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#D8E2D8] bg-white p-3.5">
+              <div className="text-[11px] font-semibold text-[#57534E]">ZPD Hit Rate (Thực tế)</div>
+              <div className="mt-1 text-lg font-extrabold text-[#14241B]">
+                {data.zpd_distribution ? `${(data.zpd_distribution.from_outcomes.zpd_hit_rate * 100).toFixed(1)}%` : '--'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#D8E2D8] bg-white p-3.5">
+              <div className="text-[11px] font-semibold text-[#57534E]">Follow-through Rate</div>
+              <div className="mt-1 text-lg font-extrabold text-[#14241B]">
+                {data.follow_through_rate != null ? `${(data.follow_through_rate * 100).toFixed(1)}%` : '--'}
+              </div>
+            </div>
+          </div>
+
+          <TrainingDataQualityGateCard gate={data.training_data_quality_gate_status} />
+
+          <CounterfactualDualInspector availableDomains={data.available_domains ?? []} />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className="p-5 rounded-xl bg-white border border-[#D8E2D8] shadow-xs space-y-1.5">
               <div className="flex items-center justify-between text-xs text-[#57534E]">
@@ -189,7 +224,7 @@ export function AdminRlObservabilityPage({ onNavigate }: AdminRlObservabilityPag
                       <div className="w-full h-2 rounded-full bg-[#E7EFE7] overflow-hidden">
                         <div
                           className="h-full bg-[#15803D] rounded-full"
-                          style={{ width: `${Math.max(4, item.share_pct)}%` }}
+                          style={{ width: `${Math.max(4, item.share_pct ?? 0)}%` }}
                         />
                       </div>
                     </div>

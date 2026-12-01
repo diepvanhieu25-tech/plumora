@@ -18,23 +18,23 @@ const RL_PIPELINE_STAGES = [
   {
     index: '01',
     icon: SlidersHorizontal,
-    title: 'Mã hóa Trạng thái Đồ thị (8 Chiều / Node)',
+    title: 'Mã hóa Trạng thái Đồ thị (12 Chiều / Node)',
     detail:
-      'Mỗi khái niệm trên DAG được biểu diễn bằng vector 8 đặc trưng: mức thông thạo lý thuyết, điểm Code Sandbox, độ bền trí nhớ Ebbinghaus, trạng thái mở khóa tiên quyết, số lần tương tác và chỉ số liên thông đa ngành.',
+      'Mỗi khái niệm trên DAG được biểu diễn bằng vector 12 đặc trưng: mức thông thạo lý thuyết, độ tự tin, trí nhớ Ebbinghaus R(t), trạng thái mở khóa tiên quyết, nhu cầu ôn tập, độ khó tầng, điểm Engineering Lab, đường đi mục tiêu (IS_GOAL_PATH), lõi liên ngành, chuỗi sai liên tiếp, ma sát gợi ý và cờ bài Lab.',
   },
   {
     index: '02',
     icon: Cpu,
-    title: 'Suy luận GNN-PPO (Zero-Torch Kernel)',
+    title: 'Suy luận GNN-PPO v5.0 (Zero-Torch Kernel)',
     detail:
-      'Chính sách GNN-PPO được trích xuất sang gói lõi plumora_rl không phụ thuộc PyTorch lúc phục vụ, cho phép suy luận nhanh trên đồ thị có kích thước bất kỳ và phóng chiếu 3 chặng học tập liên tiếp.',
+      'Mạng 3-Layer Directed GNN có Residual Gating được xuất sang gói lõi plumora_rl không phụ thuộc PyTorch (khớp số học <= 1e-5), cho phép suy luận nhanh trên đồ thị kích thước bất kỳ và phóng chiếu 3 chặng học tập liên tiếp.',
   },
   {
     index: '03',
     icon: ShieldCheck,
-    title: 'Policy Guardrail & Luật Tuần tự',
+    title: 'Soft Priority Policy Guardrail & Luật Tuần tự (INV-SEQ-02)',
     detail:
-      'Trước khi trả kết quả cho học viên, lớp Guardrail lọc bỏ mọi hành động vi phạm tiên quyết DAG, khóa nhánh Đào sâu khi chỉ còn thiếu Code Sandbox và minh bạch hóa lý do ưu tiên (decision_factors).',
+      'Lớp Guardrail chặn mọi hành động vi phạm tiên quyết DAG, khóa cứng Engineering Lab khi depth < 0.75, ép ôn tập khi quên sâu (R < 0.45) và nhường vùng ôn chủ động (0.45..0.85) cho GNN-PPO tự tối ưu kèm giải thích sư phạm.',
   },
   {
     index: '04',
@@ -137,7 +137,7 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
             </h2>
           </div>
           <span className="text-xs font-mono px-3 py-1 rounded-lg bg-surface-container-low border border-[#D8E2D8] text-on-surface-variant self-start sm:self-auto">
-            60,000 steps / seed · dt = 0.25 ngày
+            120,000 steps / seed · Critic R² = 0.9572 · Zero-Leakage
           </span>
         </div>
 
@@ -205,7 +205,7 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
             Trải nghiệm trực tiếp vòng lặp GNN-PPO
           </h2>
           <p className="text-sm text-on-surface-variant">
-            Xem danh sách 31 khái niệm trên 3 lĩnh vực hoặc tạo tài khoản để bắt đầu đánh giá đầu vào.
+            Xem danh sách 33 khái niệm trên 5 cụm SE hoặc tạo tài khoản để bắt đầu đánh giá đầu vào.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">

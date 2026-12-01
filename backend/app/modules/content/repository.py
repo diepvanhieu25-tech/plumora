@@ -40,7 +40,10 @@ class ContentRepository:
         return list(
             self.db.scalars(
                 select(DomainConceptMapModel)
-                .where(DomainConceptMapModel.domain_slug == domain_slug)
+                .where(
+                    DomainConceptMapModel.domain_slug == domain_slug,
+                    DomainConceptMapModel.lifecycle_status != "archived",
+                )
                 .order_by(DomainConceptMapModel.node_idx)
             ).all()
         )

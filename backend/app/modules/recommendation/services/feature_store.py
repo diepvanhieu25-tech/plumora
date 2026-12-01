@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 import redis
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -202,8 +202,14 @@ def _record_recommendation_log_safe(
     db: Session,
     user_id: uuid.UUID,
     resp: V2RecommendationResponse,
+    *,
+    state_version: int = 1,
+    graph_version: int = 1,
+    predicted_value_v: float = 0.0,
+    unmasked_valid: bool = True,
+    behavior_prob: float = 1.0,
 ) -> None:
-    """Persist v2 audit row into rec_ai_svc.recommendation_logs without disrupting read paths."""
+    """Persist v2/v5 audit row into rec_ai_svc.recommendation_logs with F5 deduplication."""
     if not hasattr(db, "add") or not hasattr(db, "commit"):
         return
     try:
@@ -215,17 +221,41 @@ def _record_recommendation_log_safe(
             if not has_tbl:
                 return
         act = resp.recommended_action
+        slug_val = act.concept_slug if act is not None else None
+        mode_val = act.learning_mode if act is not None else None
+        existing = db.scalars(
+            select(RecommendationLogModel)
+            .where(
+                RecommendationLogModel.user_id == user_id,
+                RecommendationLogModel.domain_slug == resp.domain_slug,
+                RecommendationLogModel.state_version == state_version,
+                RecommendationLogModel.outcome_status == "pending",
+            )
+            .order_by(RecommendationLogModel.created_at.desc())
+            .limit(1)
+        ).first()
+        if (
+            existing is not None
+            and existing.recommended_concept_slug == slug_val
+            and existing.recommended_mode == mode_val
+        ):
+            return
         db.add(
             RecommendationLogModel(
                 id=uuid.uuid4(),
                 user_id=user_id,
                 domain_slug=resp.domain_slug,
-                recommended_concept_slug=act.concept_slug if act is not None else None,
-                recommended_mode=act.learning_mode if act is not None else None,
-                state_version=1,
+                recommended_concept_slug=slug_val,
+                recommended_mode=mode_val,
+                state_version=state_version,
+                graph_version=graph_version,
                 policy_source=resp.policy_source,
                 state_source=resp.state_source,
                 guardrail_applied=resp.guardrail_applied,
+                unmasked_valid=unmasked_valid,
+                predicted_value_v=round(float(predicted_value_v), 4),
+                behavior_prob=round(max(1e-6, min(1.0, float(behavior_prob))), 6),
+                outcome_status="pending",
                 checkpoint_sha256=resp.checkpoint_sha256 or None,
             )
         )
