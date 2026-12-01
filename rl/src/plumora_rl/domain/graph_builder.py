@@ -175,6 +175,12 @@ class GraphObservationBuilder:
             feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(n.tier) / 4.0
             feats[i, NodeFeatureIdx.CODE_SCORE] = float(n.code_practice_score)
             feats[i, NodeFeatureIdx.IS_GOAL_PATH] = float(goal_path[i])
+            feats[i, NodeFeatureIdx.IS_SHARED_CORE] = 1.0 if n.is_shared else 0.0
+            feats[i, NodeFeatureIdx.FAIL_STREAK_NORM] = max(0.0, min(1.0, float(n.fail_streak_norm)))
+            feats[i, NodeFeatureIdx.HINT_LATENCY_FRICTION] = max(
+                0.0, min(1.0, float(n.hint_latency_friction))
+            )
+            feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0 if n.has_code_challenge else 0.0
             has_code[i] = bool(n.has_code_challenge)
 
         return GraphObservation(

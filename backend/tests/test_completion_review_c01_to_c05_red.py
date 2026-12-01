@@ -122,9 +122,9 @@ def test_c03_shared_guardrail_enforces_due_review_fresh_and_locked_nodes() -> No
     """C03: Serving and Safety Gate must share pure guardrail selector with identical adversarial behavior."""
     from app.modules.recommendation.guardrail import select_guarded_action
 
-    # 3 nodes: node 0 mastered & due for review, node 1 fresh & eligible, node 2 locked
+    # 3 nodes: node 0 mastered & critically due for review (R < 0.45), node 1 fresh & eligible, node 2 locked
     depth = np.array([0.75, 0.0, 0.0], dtype=np.float32)
-    retention = np.array([0.45, 1.0, 1.0], dtype=np.float32)
+    retention = np.array([0.40, 1.0, 1.0], dtype=np.float32)
     eligible = np.array([True, True, False], dtype=bool)
     needs_review = np.array([True, False, False], dtype=bool)
 

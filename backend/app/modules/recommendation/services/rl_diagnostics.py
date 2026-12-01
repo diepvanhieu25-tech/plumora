@@ -10,6 +10,7 @@ import numpy as np
 from fastapi import HTTPException, status
 from plumora_rl.domain import (
     MODE_NAMES,
+    NODE_FEAT_DIM,
     LearningMode,
     NodeFeatureIdx,
     PolicyGuardrailStrategy,
@@ -364,11 +365,13 @@ def run_policy_sanity_checks(
     adj_out = normalize_adjacency_rows(raw_out)
 
     def _base_feats() -> np.ndarray:
-        f = np.zeros((n_nodes, 8), dtype=np.float32)
+        f = np.zeros((n_nodes, NODE_FEAT_DIM), dtype=np.float32)
         for i, node in enumerate(ordered):
             f[i, NodeFeatureIdx.RETENTION] = 1.0
             f[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(node.tier) / 4.0
             f[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
+            f[i, NodeFeatureIdx.IS_SHARED_CORE] = 1.0 if node.is_shared else 0.0
+            f[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0 if node.has_code_challenge else 0.0
             if not node.prerequisites:
                 f[i, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
         return f
@@ -451,7 +454,7 @@ def run_policy_sanity_checks(
     ]
 
     result = {
-        "model_version": target_row.version_tag if target_row else "gnn_ppo_v2_base",
+        "model_version": target_row.version_tag if target_row else "gnn_ppo_v5_base",
         "checkpoint_sha256": ckpt.sha256,
         "domain_slug": domain_slug,
         "passed_count": sum(1 for c in checks if c["passed"]),

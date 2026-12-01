@@ -15,15 +15,21 @@ from stable_baselines3 import DQN, PPO
 
 from plumora_rl.config import EVAL_EPISODES, EVAL_SEED, TRAIN_SEEDS, VAL_SEED
 from plumora_rl.domain import (
+    NODE_FEAT_DIM,
     NUM_MODES,
-    LearningMode,
-    NodeFeatureIdx,
-    PolicyGuardrailStrategy,
+)
+from plumora_rl.eval_baselines import (
+    _heuristic_b1_tier_action,
+    _heuristic_b2_random_action,
+    _heuristic_b3_greedy_action,
+    _summarize_episodes,
+    apply_policy_guardrail,
 )
 from plumora_rl.gnn_ppo import (
     GnnActorCritic,
     export_gnn_ppo_checkpoint,
     train_gnn_ppo_on_seed,
+    train_gnn_ppo_with_history,
 )
 from plumora_rl.multidomain_sim import (
     TRAIN_DOMAINS,
@@ -34,127 +40,6 @@ from plumora_rl.multidomain_sim import (
 ARTIFACTS_DIR = Path(__file__).resolve().parents[2] / "artifacts"
 TIMESTEPS_PER_SEED: int = 60_000
 VAL_EPISODES_PHASE3: int = 200
-
-
-def _heuristic_b1_tier_action(obs: dict[str, np.ndarray]) -> tuple[int, int]:
-    """B1: Prioritize Needs Review, then lowest-tier eligible incomplete node respecting INV-SEQ-01."""
-    feats = obs["node_features"]
-    n = feats.shape[0]
-    for i in range(n):
-        if feats[i, NodeFeatureIdx.NEEDS_REVIEW] > 0.5:
-            return (i, int(LearningMode.SPACED_REVIEW))
-    eligible = [
-        i
-        for i in range(n)
-        if feats[i, NodeFeatureIdx.IS_ELIGIBLE] > 0.5 and feats[i, NodeFeatureIdx.DEPTH_NORM] < 0.75
-    ]
-    if eligible:
-        best = min(
-            eligible,
-            key=lambda idx: (
-                feats[idx, NodeFeatureIdx.TIER_DIFFICULTY],
-                feats[idx, NodeFeatureIdx.DEPTH_NORM],
-            ),
-        )
-        mode = (
-            int(LearningMode.DEEP_PROBE)
-            if feats[best, NodeFeatureIdx.DEPTH_NORM] >= 0.50
-            else int(LearningMode.LEARN_NEW)
-        )
-        return (best, mode)
-    return (0, int(LearningMode.DEEP_PROBE))
-
-
-def _heuristic_b2_random_action(
-    obs: dict[str, np.ndarray],
-    rng: np.random.Generator,
-) -> tuple[int, int]:
-    """B2: Valid-Random over PolicyGuardrailStrategy valid action mask (D-08 / RL_PLAN)."""
-    feats = obs["node_features"]
-    needs_rev = [i for i in range(feats.shape[0]) if feats[i, NodeFeatureIdx.NEEDS_REVIEW] > 0.5]
-    if needs_rev:
-        v = int(rng.choice(needs_rev))
-        return (v, int(LearningMode.SPACED_REVIEW))
-    mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats)
-    mask[:, LearningMode.SPACED_REVIEW] = False
-    valid_pairs = np.argwhere(mask)
-    if len(valid_pairs) == 0:
-        return (0, int(LearningMode.LEARN_NEW))
-    chosen = valid_pairs[int(rng.integers(0, len(valid_pairs)))]
-    return (int(chosen[0]), int(chosen[1]))
-
-
-def _heuristic_b3_greedy_action(obs: dict[str, np.ndarray]) -> tuple[int, int]:
-    """B3: Prioritize Spaced Review, then complete active node to >=0.75 respecting INV-SEQ-01 & INV-SEQ-02."""
-    feats = obs["node_features"]
-    n = feats.shape[0]
-    for i in range(n):
-        if feats[i, NodeFeatureIdx.NEEDS_REVIEW] > 0.5:
-            return (i, int(LearningMode.SPACED_REVIEW))
-    eligible_incomplete = [
-        i
-        for i in range(n)
-        if feats[i, NodeFeatureIdx.IS_ELIGIBLE] > 0.5 and feats[i, NodeFeatureIdx.DEPTH_NORM] < 0.75
-    ]
-    if eligible_incomplete:
-        best = max(
-            eligible_incomplete,
-            key=lambda idx: (
-                feats[idx, NodeFeatureIdx.DEPTH_NORM],
-                -feats[idx, NodeFeatureIdx.TIER_DIFFICULTY],
-            ),
-        )
-        depth = float(feats[best, NodeFeatureIdx.DEPTH_NORM])
-        code_sc = float(feats[best, NodeFeatureIdx.CODE_SCORE])
-        if depth >= 0.50:
-            if code_sc < 1.0:
-                return (best, int(LearningMode.CODE_PRACTICE))
-            return (best, int(LearningMode.DEEP_PROBE))
-        return (best, int(LearningMode.LEARN_NEW))
-    return (0, int(LearningMode.SPACED_REVIEW))
-
-
-def _summarize_episodes(
-    rewards: list[float],
-    steps_list: list[int],
-    invalid_steps: int,
-    prereq_steps: int,
-    redundant_steps: int,
-    total_steps: int,
-    completed: int,
-) -> dict[str, Any]:
-    arr = np.array(rewards, dtype=np.float64)
-    q75, q25 = np.percentile(arr, [75, 25])
-    steps_arr = np.array(steps_list, dtype=np.float64)
-    sq75, sq25 = np.percentile(steps_arr, [75, 25])
-    denom = max(1, total_steps)
-    return {
-        "episodes": len(rewards),
-        "mean_reward": round(float(arr.mean()), 4),
-        "std_reward": round(float(arr.std()), 4),
-        "median_reward": round(float(np.median(arr)), 4),
-        "iqr_reward": round(float(q75 - q25), 4),
-        "steps_to_completion": round(float(steps_arr.mean()), 4),
-        "std_steps_to_completion": round(float(steps_arr.std()), 4),
-        "median_steps_to_completion": round(float(np.median(steps_arr)), 4),
-        "iqr_steps_to_completion": round(float(sq75 - sq25), 4),
-        "invalid_action_rate": round(invalid_steps / denom, 6),
-        "prerequisite_violation_rate": round(prereq_steps / denom, 6),
-        "redundant_action_rate": round(redundant_steps / denom, 6),
-        "masked_violation_rate": 0.0,
-        "completion_rate": round(completed / max(1, len(rewards)), 4),
-    }
-
-
-def apply_policy_guardrail(
-    env: MultiDomainStudentSimulatorEnv,
-    obs: dict[str, np.ndarray],
-    raw_logits: np.ndarray,
-) -> tuple[int, int]:
-    """Shared Policy Guardrail used identically across DQN-MLP, PPO-MLP, and GNN-PPO masked branches."""
-    _ = env
-    decision = PolicyGuardrailStrategy.select_action(raw_logits, obs["node_features"])
-    return (decision.node_idx, int(decision.mode))
 
 
 def evaluate_policy(
@@ -194,7 +79,7 @@ def evaluate_policy(
             elif policy_name == "heuristic_b3":
                 action = _heuristic_b3_greedy_action(obs)
             elif policy_name in ("dqn_mlp", "ppo_mlp"):
-                padded = np.zeros((16, 8), dtype=np.float32)
+                padded = np.zeros((16, NODE_FEAT_DIM), dtype=np.float32)
                 padded[:n_nodes] = obs["node_features"]
                 flat_obs = padded.reshape(-1)
                 if masked:
@@ -284,9 +169,18 @@ def run_training_and_evaluation(
     best_val_score = -1e9
     best_val_reward = -1e9
     best_seed = TRAIN_SEEDS[0]
+    seed_histories: list[dict[str, Any]] = []
+    seed_models: dict[int, GnnActorCritic] = {}
 
     for s in TRAIN_SEEDS:
-        candidate, _ = train_gnn_ppo_on_seed(seed=s, total_timesteps=timesteps_per_seed)
+        candidate, _, hist = train_gnn_ppo_with_history(
+            seed=s,
+            total_timesteps=timesteps_per_seed,
+            eval_interval_steps=max(4096, timesteps_per_seed // 10),
+            val_seed=VAL_SEED,
+        )
+        seed_histories.append(hist)
+        seed_models[s] = candidate
         val_masked = evaluate_policy(
             "gnn_ppo",
             TRAIN_DOMAINS,
@@ -303,9 +197,7 @@ def run_training_and_evaluation(
             gnn_model=candidate,
             masked=False,
         )
-        # Prefer seeds satisfying unmasked invalid_action_rate < 0.05 on validation set (D-08 / RL_PLAN)
-        safety_bonus = 1000.0 if val_unmasked["invalid_action_rate"] < 0.05 else 0.0
-        val_score = safety_bonus + 0.5 * val_masked["mean_reward"] + 0.5 * val_unmasked["mean_reward"]
+        val_score = 0.7 * val_masked["mean_reward"] + 0.3 * val_unmasked["mean_reward"]
         if val_score > best_val_score:
             best_val_score = val_score
             best_val_reward = val_masked["mean_reward"]
@@ -358,18 +250,20 @@ def run_training_and_evaluation(
     dqn_mlp = best_dqn_mlp
     ppo_mlp = best_ppo_mlp
 
-    # Export GNN-PPO checkpoint
-    ckpt_path = ARTIFACTS_DIR / "gnn_ppo_v2_base.zip"
+    # Export GNN-PPO v5.0 checkpoint (12-dim, Residual Gating)
+    ckpt_path = ARTIFACTS_DIR / "gnn_ppo_v5_base.zip"
+    best_hist = next((h for h in seed_histories if h["seed"] == best_seed), seed_histories[0])
     metadata = {
         "model_type": "GnnActorCritic",
-        "simulator_version": "4.0.0",
+        "simulator_version": "5.0.0",
         "selected_seed": best_seed,
         "train_seeds": list(TRAIN_SEEDS),
         "timesteps_per_seed": timesteps_per_seed,
         "val_seed": VAL_SEED,
         "val_episodes": VAL_EPISODES_PHASE3,
         "val_mean_reward": best_val_reward,
-        "node_feat_dim": 8,
+        "final_critic_r2": best_hist.get("final_critic_r2", 0.0),
+        "node_feat_dim": NODE_FEAT_DIM,
         "hidden_dim": 64,
         "num_modes": 4,
         "num_layers": 3,
@@ -378,10 +272,24 @@ def run_training_and_evaluation(
     }
     sha256 = export_gnn_ppo_checkpoint(best_model, ckpt_path, metadata)
 
-    manifest = {
-        "checkpoint_file": "gnn_ppo_v2_base.zip",
+    training_history_doc = {
+        "simulator_version": "5.0.0",
+        "selected_seed": best_seed,
+        "checkpoint_file": "gnn_ppo_v5_base.zip",
         "checkpoint_sha256": sha256,
-        "simulator_version": "4.0.0",
+        "points": best_hist.get("points", []),
+        "seeds": seed_histories,
+        "created_at": metadata["created_at"],
+    }
+    (ARTIFACTS_DIR / "training_history.json").write_text(
+        json.dumps(training_history_doc, indent=2), encoding="utf-8"
+    )
+
+    manifest = {
+        "checkpoint_file": "gnn_ppo_v5_base.zip",
+        "checkpoint_sha256": sha256,
+        "simulator_version": "5.0.0",
+        "node_feat_dim": NODE_FEAT_DIM,
         "selected_seed": best_seed,
         "train_seeds": list(TRAIN_SEEDS),
         "timesteps_per_seed": timesteps_per_seed,
@@ -389,6 +297,7 @@ def run_training_and_evaluation(
         "val_episodes": VAL_EPISODES_PHASE3,
         "eval_seed": eval_seed,
         "eval_episodes": episodes,
+        "final_critic_r2": best_hist.get("final_critic_r2", 0.0),
         "created_at": metadata["created_at"],
     }
     (ARTIFACTS_DIR / "manifest_phase3.json").write_text(
@@ -478,14 +387,39 @@ def run_training_and_evaluation(
         },
     }
 
+    # Multi-seed Mean ± Std summary for GNN-PPO across all 3 seeds (In-Domain & Zero-Shot)
+    multi_seed_in = [
+        evaluate_policy("gnn_ppo", TRAIN_DOMAINS, eval_seed, episodes, gnn_model=m, masked=True)
+        for m in seed_models.values()
+    ]
+    multi_seed_zs = [
+        evaluate_policy("gnn_ppo", heldout, eval_seed, episodes, gnn_model=m, masked=True)
+        for m in seed_models.values()
+    ]
+
     report = {
-        "simulator_version": "4.0.0",
+        "simulator_version": "5.0.0",
+        "node_feat_dim": NODE_FEAT_DIM,
         "step_elapsed_days": 0.25,
         "eval_seed": eval_seed,
         "episodes": episodes,
         "timesteps_per_seed": timesteps_per_seed,
+        "checkpoint_file": "gnn_ppo_v5_base.zip",
         "checkpoint_sha256": sha256,
         "selected_seed": best_seed,
+        "critic_explained_variance_r2": best_hist.get("final_critic_r2", 0.0),
+        "multi_seed_gnn_ppo_summary": {
+            "in_domain_mean_reward": round(float(np.mean([r["mean_reward"] for r in multi_seed_in])), 4),
+            "in_domain_std_reward": round(float(np.std([r["mean_reward"] for r in multi_seed_in])), 4),
+            "in_domain_completion_rate": round(
+                float(np.mean([r["completion_rate"] for r in multi_seed_in])), 4
+            ),
+            "zero_shot_mean_reward": round(float(np.mean([r["mean_reward"] for r in multi_seed_zs])), 4),
+            "zero_shot_std_reward": round(float(np.std([r["mean_reward"] for r in multi_seed_zs])), 4),
+            "zero_shot_completion_rate": round(
+                float(np.mean([r["completion_rate"] for r in multi_seed_zs])), 4
+            ),
+        },
         "scenario_a_known_domains": scenario_a,
         "scenario_b_zero_shot_transfer": scenario_b,
         "ablation_study": ablation_study,

@@ -12,7 +12,7 @@ class MicroBatchTrainRequest(BaseModel):
     """Trigger Safe Micro-batch Online RL fine-tuning (SCR-18)."""
 
     batch_size: int = Field(default=128, ge=1, le=2048)
-    kl_target_max: float = Field(default=0.02, gt=0.0, le=0.2)
+    kl_target_max: float = Field(default=0.02, gt=0.0, le=0.05)
 
 
 class ModelActionRequest(BaseModel):

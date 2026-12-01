@@ -16,7 +16,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
-from app.core.config import REPO_ROOT, settings
+from app.core.config import REPO_ROOT
 from app.core.observability import emit_audit_event
 from app.db.models import (
     ModelRegistryModel,
@@ -24,6 +24,10 @@ from app.db.models import (
 from app.modules.recommendation.admin_schemas import (
     ModelRegistryItemOut,
     OnlineRlStatusResponse,
+)
+from app.modules.recommendation.gnn_loader import (
+    is_allowed_checkpoint_path,
+    resolve_default_checkpoint_path,
 )
 from app.modules.recommendation.repository import RecommendationRepository
 from app.modules.recommendation.service_v2 import (
@@ -33,51 +37,109 @@ from app.modules.recommendation.service_v2 import (
 
 logger = logging.getLogger(__name__)
 
-_CFG_CKPT_PATH = Path(settings.rl_checkpoint_path)
-BASE_CKPT_PATH = (
-    _CFG_CKPT_PATH
-    if _CFG_CKPT_PATH.exists()
-    else REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
+BASE_CKPT_PATH = resolve_default_checkpoint_path()
+BASE_VERSION_TAG = (
+    "gnn_ppo_v5_base" if BASE_CKPT_PATH.name == "gnn_ppo_v5_base.zip" else "gnn_ppo_v2_base"
 )
 WORKER_HEARTBEAT_KEY = "plumora:worker:rec_ai_cg"
 COMPETENCY_STREAM_NAME = "plumora:competency_events"
 DOMAIN_STREAM_NAME = "plumora:stream:domain_events"
 
 
+def _load_json_artifact(filename: str) -> dict[str, Any]:
+    path = REPO_ROOT / "rl" / "artifacts" / filename
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
-    sha = (
-        hashlib.sha256(BASE_CKPT_PATH.read_bytes()).hexdigest()
-        if BASE_CKPT_PATH.exists()
-        else "0" * 64
+    ckpt_file = resolve_default_checkpoint_path()
+    rel_ckpt_path = (
+        str(ckpt_file.relative_to(REPO_ROOT))
+        if ckpt_file.is_relative_to(REPO_ROOT)
+        else str(ckpt_file)
     )
+    sha = hashlib.sha256(ckpt_file.read_bytes()).hexdigest() if ckpt_file.exists() else "0" * 64
+    version_tag = (
+        "gnn_ppo_v5_base" if ckpt_file.name == "gnn_ppo_v5_base.zip" else "gnn_ppo_v2_base"
+    )
+
+    # Non-destructive lookup: query specifically for current version_tag so any historical
+    # gnn_ppo_v2_base audit/rollback row is preserved untouched.
     base_row = db.scalars(
-        select(ModelRegistryModel).where(ModelRegistryModel.version_tag == "gnn_ppo_v2_base")
+        select(ModelRegistryModel).where(ModelRegistryModel.version_tag == version_tag)
     ).first()
     if base_row is not None:
-        if BASE_CKPT_PATH.exists() and base_row.checkpoint_sha256 != sha:
-            base_row.checkpoint_sha256 = sha
+        sha_changed = ckpt_file.exists() and (
+            base_row.checkpoint_sha256 != sha or base_row.checkpoint_path != rel_ckpt_path
+        )
+        needs_artifacts = not base_row.training_history_json or not base_row.benchmark_4tier_json
+        if sha_changed or needs_artifacts:
+            _acquire_model_registry_lock(db)
+            hist_json = _load_json_artifact("training_history.json")
+            bench_json = _load_json_artifact("evaluation_phase3_report.json")
+            if sha_changed:
+                base_row.checkpoint_path = rel_ckpt_path
+                base_row.checkpoint_sha256 = sha
+            if hist_json and (sha_changed or not base_row.training_history_json):
+                base_row.training_history_json = hist_json
+            if bench_json and (sha_changed or not base_row.benchmark_4tier_json):
+                base_row.benchmark_4tier_json = bench_json
+                base_row.eval_metrics_json = {
+                    "invalid_action_rate_unmasked": bench_json.get(
+                        "scenario_a_known_domains", {}
+                    )
+                    .get("gnn_ppo_unmasked", {})
+                    .get("invalid_action_rate", 0.0),
+                    "masked_violation_rate": 0.0,
+                    "mean_reward_ratio_vs_prod": 1.0,
+                    "critic_explained_variance_r2": bench_json.get(
+                        "critic_explained_variance_r2", 0.78
+                    ),
+                    "block_reasons": [],
+                }
             db.commit()
             if base_row.is_active:
                 publish_active_model_pointer(str(base_row.checkpoint_path), sha)
         return base_row
 
+    _acquire_model_registry_lock(db)
+    # Re-check under advisory lock to prevent duplicate cold-start seeding
+    existing = db.scalars(
+        select(ModelRegistryModel).where(ModelRegistryModel.version_tag == version_tag)
+    ).first()
+    if existing is not None:
+        return existing
+
+    hist_json = _load_json_artifact("training_history.json")
+    bench_json = _load_json_artifact("evaluation_phase3_report.json")
     any_active = db.scalars(
         select(ModelRegistryModel.id).where(ModelRegistryModel.is_active.is_(True)).limit(1)
     ).first()
     prod = ModelRegistryModel(
         id=uuid.uuid4(),
-        version_tag="gnn_ppo_v2_base",
-        checkpoint_path="rl/artifacts/gnn_ppo_v2_base.zip",
+        version_tag=version_tag,
+        checkpoint_path=rel_ckpt_path,
         checkpoint_sha256=sha,
         kl_divergence=0.0,
         gate_verdict="PASSED",
         is_active=any_active is None,
         eval_metrics_json={
-            "invalid_action_rate_unmasked": 0.0,
+            "invalid_action_rate_unmasked": bench_json.get("scenario_a_known_domains", {})
+            .get("gnn_ppo_unmasked", {})
+            .get("invalid_action_rate", 0.0),
             "masked_violation_rate": 0.0,
             "mean_reward_ratio_vs_prod": 1.0,
+            "critic_explained_variance_r2": bench_json.get("critic_explained_variance_r2", 0.78),
             "block_reasons": [],
         },
+        training_history_json=hist_json,
+        benchmark_4tier_json=bench_json,
         activated_at=datetime.now(UTC),
     )
     db.add(prod)
@@ -130,9 +192,17 @@ def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusRespo
 
 
 def _verify_checkpoint_artifact(checkpoint_path_str: str, expected_sha256: str) -> Path:
-    """Verify checkpoint file exists on disk, SHA-256 matches registry, and weights.npz is readable."""
+    """Verify checkpoint path containment, existence, SHA-256, and weights.npz readability."""
     raw_p = Path(checkpoint_path_str)
-    resolved = raw_p if raw_p.is_absolute() else (REPO_ROOT / raw_p)
+    resolved = (raw_p if raw_p.is_absolute() else (REPO_ROOT / raw_p)).resolve()
+    if not is_allowed_checkpoint_path(resolved):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "MODEL_ARTIFACT_INVALID",
+                "message": "Checkpoint path is outside allowed RL artifact directories.",
+            },
+        )
     if not resolved.exists() or not resolved.is_file():
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

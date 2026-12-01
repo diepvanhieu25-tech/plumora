@@ -7,12 +7,12 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 from fastapi import HTTPException, status
 from plumora_rl.domain import (
+    NODE_FEAT_DIM,
     EbbinghausMemoryModel,
     LearningMode,
     NodeFeatureIdx,
@@ -23,22 +23,15 @@ from plumora_rl.inference import NumpyGnnPredictor
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import REPO_ROOT, settings
 from app.db.models import DomainConceptMapModel, DomainModel
 from app.modules.auth.security import create_internal_service_token
 from app.shared.events.outbox import record_outbox_event_in_tx, relay_pending_outbox_events
+from app.shared.rl_checkpoint import load_verified_gnn_checkpoint
 
 
 def _load_prod_predictor() -> NumpyGnnPredictor | None:
-    cfg_path = Path(settings.rl_checkpoint_path)
-    ckpt_path = (
-        cfg_path
-        if cfg_path.exists()
-        else REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
-    )
-    if not ckpt_path.exists():
-        return None
-    return NumpyGnnPredictor.from_checkpoint_zip(ckpt_path)
+    """Load SHA-256 verified production GNN-PPO checkpoint via shared loader."""
+    return load_verified_gnn_checkpoint()
 
 
 def run_shadow_topology_check(
@@ -107,7 +100,7 @@ def run_shadow_topology_check(
         max_steps = min(45, max(16, n_nodes * 4))
 
         for _step in range(max_steps):
-            feats = np.zeros((n_nodes, 8), dtype=np.float32)
+            feats = np.zeros((n_nodes, NODE_FEAT_DIM), dtype=np.float32)
             for i in range(n_nodes):
                 ret = (
                     float(EbbinghausMemoryModel.compute_retention(float(dt_days[i]), float(stability[i])))
@@ -125,6 +118,7 @@ def run_shadow_topology_check(
                 feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(tiers[i]) / 4.0
                 feats[i, NodeFeatureIdx.CODE_SCORE] = code_score[i]
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
+                feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
 
             logits = ckpt.predict_logits(feats, adj_in, adj_out)
             valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats)

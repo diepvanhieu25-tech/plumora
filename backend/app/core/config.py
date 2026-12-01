@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     session_cookie_name: str = "__Host-plumora_session"
     enable_dev_presets: bool = False
-    rl_checkpoint_path: str = str(REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip")
+    rl_checkpoint_path: str = str(REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v5_base.zip")
     rl_manifest_path: str = str(REPO_ROOT / "rl" / "artifacts" / "manifest_phase3.json")
 
     @property

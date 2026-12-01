@@ -8,7 +8,6 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from pathlib import Path
 from typing import Any
 
 import redis
@@ -16,7 +15,6 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.config import REPO_ROOT, settings
 from app.db.models import (
     OutboxEventModel,
 )
@@ -37,12 +35,6 @@ from app.shared.events.outbox import (
 
 logger = logging.getLogger(__name__)
 
-_CFG_CKPT_PATH = Path(settings.rl_checkpoint_path)
-BASE_CKPT_PATH = (
-    _CFG_CKPT_PATH
-    if _CFG_CKPT_PATH.exists()
-    else REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
-)
 WORKER_HEARTBEAT_KEY = "plumora:worker:rec_ai_cg"
 COMPETENCY_STREAM_NAME = "plumora:competency_events"
 DOMAIN_STREAM_NAME = "plumora:stream:domain_events"

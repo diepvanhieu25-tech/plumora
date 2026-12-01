@@ -97,7 +97,7 @@ def test_arch_rl_kernel_and_backend_guardrail_numerical_parity() -> None:
     obs = GraphObservationBuilder.build(nodes, extra_edges=edges)
 
     # 1. Row-degree normalized adjacency check (non-zero rows sum to 1.0)
-    assert obs.node_features.shape == (3, 8)
+    assert obs.node_features.shape == (3, 12)
     for mat in (obs.adj_in, obs.adj_out):
         row_sums = mat.sum(axis=1)
         for s in row_sums:
@@ -157,7 +157,7 @@ def test_arch_rl_kernel_and_backend_guardrail_numerical_parity() -> None:
 
     # 5. Loaded production checkpoint forward pass via NumpyGnnPredictor matches backend loader
     repo_root = Path(__file__).resolve().parents[3]
-    ckpt_zip = repo_root / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
+    ckpt_zip = repo_root / "rl" / "artifacts" / "gnn_ppo_v5_base.zip"
     if ckpt_zip.exists():
         pred = NumpyGnnPredictor.from_checkpoint_zip(ckpt_zip)
         loaded = load_verified_gnn_checkpoint()

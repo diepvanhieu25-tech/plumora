@@ -8,13 +8,13 @@ from enum import IntEnum
 
 import numpy as np
 
-NODE_FEAT_DIM: int = 8
+NODE_FEAT_DIM: int = 12
 NUM_MODES: int = 4
 PASS_DEPTH_THRESHOLD: float = 0.75
 
 
 class NodeFeatureIdx(IntEnum):
-    """Canonical 8-dimensional node feature column indices."""
+    """Canonical 12-dimensional node feature column indices (Plumora v5.0)."""
 
     DEPTH_NORM = 0
     CONFIDENCE = 1
@@ -24,6 +24,10 @@ class NodeFeatureIdx(IntEnum):
     TIER_DIFFICULTY = 5
     CODE_SCORE = 6
     IS_GOAL_PATH = 7
+    IS_SHARED_CORE = 8
+    FAIL_STREAK_NORM = 9
+    HINT_LATENCY_FRICTION = 10
+    HAS_LAB_FLAG = 11
 
 
 class LearningMode(IntEnum):
@@ -68,6 +72,8 @@ class NodeCompetencyInput:
     code_practice_score: float = 0.0
     has_code_challenge: bool = True
     is_shared: bool = False
+    fail_streak_norm: float = 0.0
+    hint_latency_friction: float = 0.0
 
 
 @dataclass(frozen=True)

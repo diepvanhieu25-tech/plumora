@@ -1,8 +1,7 @@
-"""Multi-Domain Student Simulator with 8-dim Node Features, 4 Modes, Ebbinghaus, ZPD & Zero-shot Graph."""
+"""Multi-Domain Student Simulator with 12-dim Node Features, 4 Modes, Ebbinghaus, ZPD & Zero-shot Graph."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 import gymnasium as gym
@@ -22,107 +21,33 @@ from plumora_rl.domain import (
     NodeCompetencyInput,
     PolicyGuardrailStrategy,
 )
+from plumora_rl.domain_graphs import (
+    DOMAIN_GRAPHS,
+    TRAIN_DOMAINS,
+    DomainGraphSpec,
+    DomainNodeSpec,
+    build_normalized_adjacencies,
+)
 
 MAX_NODES_PAD: int = 16
 STEP_ELAPSED_DAYS: float = 0.25
 
-
-@dataclass(frozen=True)
-class DomainNodeSpec:
-    """Single node inside a domain DAG."""
-
-    node_idx: int
-    slug: str
-    tier: int
-    prerequisites: tuple[int, ...]
-    is_shared: bool = False
-
-
-@dataclass(frozen=True)
-class DomainGraphSpec:
-    """Immutable domain DAG specification."""
-
-    slug: str
-    nodes: tuple[DomainNodeSpec, ...]
-
-
-DOMAIN_GRAPHS: dict[str, DomainGraphSpec] = {
-    "backend": DomainGraphSpec(
-        slug="backend",
-        nodes=(
-            DomainNodeSpec(0, "net-internet", 1, (), True),
-            DomainNodeSpec(1, "os-basics", 1, (), True),
-            DomainNodeSpec(2, "web-http", 2, (0,), True),
-            DomainNodeSpec(3, "db-relational", 2, (1,), False),
-            DomainNodeSpec(4, "db-transactions", 2, (3,), False),
-            DomainNodeSpec(5, "db-nosql", 2, (3,), False),
-            DomainNodeSpec(6, "api-rest", 3, (2,), True),
-            DomainNodeSpec(7, "api-validation", 3, (6,), False),
-            DomainNodeSpec(8, "api-data", 3, (4, 6), False),
-            DomainNodeSpec(9, "cache-redis", 3, (5, 6), True),
-            DomainNodeSpec(10, "sec-authn", 4, (6, 9), True),
-            DomainNodeSpec(11, "sec-api", 4, (7, 8, 10), True),
-        ),
-    ),
-    "frontend": DomainGraphSpec(
-        slug="frontend",
-        nodes=(
-            DomainNodeSpec(0, "net-internet", 1, (), True),
-            DomainNodeSpec(1, "fe-dom-events", 1, (), False),
-            DomainNodeSpec(2, "web-http", 2, (0,), True),
-            DomainNodeSpec(3, "fe-js-async", 2, (1,), False),
-            DomainNodeSpec(4, "fe-component-state", 2, (1,), False),
-            DomainNodeSpec(5, "api-rest", 3, (2,), True),
-            DomainNodeSpec(6, "fe-data-fetching", 3, (3, 4, 5), False),
-            DomainNodeSpec(7, "sec-authn", 4, (5,), True),
-            DomainNodeSpec(8, "fe-xss-csrf", 4, (4, 7), False),
-            DomainNodeSpec(9, "fe-perf-caching", 4, (6,), False),
-        ),
-    ),
-    "devops": DomainGraphSpec(
-        slug="devops",
-        nodes=(
-            DomainNodeSpec(0, "os-basics", 1, (), True),
-            DomainNodeSpec(1, "net-internet", 1, (), True),
-            DomainNodeSpec(2, "web-http", 2, (1,), True),
-            DomainNodeSpec(3, "docker-containers", 2, (0, 1), False),
-            DomainNodeSpec(4, "reverse-proxy-caching", 3, (2, 3), False),
-            DomainNodeSpec(5, "cache-redis", 3, (3, 2), True),
-            DomainNodeSpec(6, "ci-cd-pipelines", 3, (3,), False),
-            DomainNodeSpec(7, "k8s-orchestration", 4, (4, 6, 5), False),
-            DomainNodeSpec(8, "sec-api", 4, (4, 7), True),
-        ),
-    ),
-    "heldout_data_eng_graph": DomainGraphSpec(
-        slug="heldout_data_eng_graph",
-        nodes=(
-            DomainNodeSpec(0, "os-basics", 1, (), True),
-            DomainNodeSpec(1, "db-relational", 1, (), True),
-            DomainNodeSpec(2, "db-transactions", 2, (1,), True),
-            DomainNodeSpec(3, "db-nosql", 2, (1,), True),
-            DomainNodeSpec(4, "de-batch-etl", 2, (1, 0), False),
-            DomainNodeSpec(5, "de-columnar-storage", 3, (4, 3), False),
-            DomainNodeSpec(6, "de-data-warehouse", 3, (2, 4), False),
-            DomainNodeSpec(7, "de-stream-kafka", 3, (0, 3), False),
-            DomainNodeSpec(8, "de-spark-distributed", 4, (5, 6, 7), False),
-            DomainNodeSpec(9, "de-data-quality-lineage", 4, (6, 8), False),
-        ),
-    ),
-}
-
-TRAIN_DOMAINS: tuple[str, ...] = ("backend", "frontend", "devops")
-
-
-def build_normalized_adjacencies(graph: DomainGraphSpec) -> tuple[np.ndarray, np.ndarray]:
-    """Build degree-normalized incoming (prereq->node) and outgoing (node->dep) matrices via SSoT."""
-    prereqs = [node.prerequisites for node in sorted(graph.nodes, key=lambda n: n.node_idx)]
-    return GraphObservationBuilder.build_normalized_adjacencies_from_indices(
-        len(graph.nodes), prereqs
-    )
+__all__ = [
+    "DOMAIN_GRAPHS",
+    "DomainGraphSpec",
+    "DomainNodeSpec",
+    "MAX_NODES_PAD",
+    "MultiDomainStudentSimulatorEnv",
+    "PaddedFlatEnvWrapper",
+    "STEP_ELAPSED_DAYS",
+    "TRAIN_DOMAINS",
+    "UnifiedSEStudentSimulatorEnv",
+    "build_normalized_adjacencies",
+]
 
 
 class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
-    """Domain-agnostic Student Simulator with 8-dim node features, ZPD, Surface (0.25) & Ebbinghaus."""
+    """Domain-agnostic Student Simulator with 12-dim node features, ZPD, Surface (0.25) & Ebbinghaus."""
 
     def __init__(
         self,
@@ -165,12 +90,17 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         self._stability = np.full(self._n_nodes, INITIAL_STABILITY_DAYS, dtype=np.float32)
         self._dt = np.zeros(self._n_nodes, dtype=np.float32)
         self._code_score = np.zeros(self._n_nodes, dtype=np.float32)
+        self._fail_streak = np.zeros(self._n_nodes, dtype=np.int32)
+        self._friction = np.zeros(self._n_nodes, dtype=np.float32)
+        self._goal_target_slugs: tuple[str, ...] | None = None
+        self._goal_mask_indices: set[int] = set(range(self._n_nodes))
         self._step_count = 0
 
-        # Hidden learner parameters (never leaked into observation)
+        # 4 Hidden learner persona parameters (never leaked into observation)
         self._alpha = 0.55
         self._lambda_forget = 1.0
         self._beta_code = 0.55
+        self._gamma_load = 0.06
 
     def _compute_retention_vec(self) -> np.ndarray:
         ret = np.ones(self._n_nodes, dtype=np.float32)
@@ -207,10 +137,12 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
                 code_practice_score=float(self._code_score[n.node_idx]),
                 has_code_challenge=True,
                 is_shared=n.is_shared,
+                fail_streak_norm=min(1.0, float(self._fail_streak[n.node_idx]) / 3.0),
+                hint_latency_friction=float(self._friction[n.node_idx]),
             )
             for n in self.graph.nodes
         ]
-        return GraphObservationBuilder.build(inputs)
+        return GraphObservationBuilder.build(inputs, goal_target_slugs=self._goal_target_slugs)
 
     def _get_obs(self) -> dict[str, np.ndarray]:
         raw = self.build_graph_observation().to_dict()
@@ -257,11 +189,40 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         self._stability = np.full(self._n_nodes, INITIAL_STABILITY_DAYS, dtype=np.float32)
         self._dt = np.zeros(self._n_nodes, dtype=np.float32)
         self._code_score = np.zeros(self._n_nodes, dtype=np.float32)
+        self._fail_streak = np.zeros(self._n_nodes, dtype=np.int32)
+        self._friction = np.zeros(self._n_nodes, dtype=np.float32)
         self._step_count = 0
 
-        self._alpha = float(self._rng.uniform(0.35, 0.75))
-        self._lambda_forget = float(self._rng.uniform(0.80, 1.20))
-        self._beta_code = float(self._rng.uniform(0.35, 0.80))
+        self._alpha = float(self._rng.uniform(0.35, 0.78))
+        self._lambda_forget = float(self._rng.uniform(0.80, 1.25))
+        self._beta_code = float(self._rng.uniform(0.35, 0.82))
+        self._gamma_load = float(self._rng.uniform(0.04, 0.09))
+
+        # Goal Curriculum: sample diverse personal goal targets when curriculum_stage < 2
+        curriculum_stage = int(options.get("curriculum_stage", 2)) if options else 2
+        if options and "goal_target_slugs" in options and options["goal_target_slugs"]:
+            self._goal_target_slugs = tuple(str(s) for s in options["goal_target_slugs"])
+        elif curriculum_stage == 0:
+            # Short 4-8 node goal subgraph (pick 1 tier 2-3 target)
+            cands = [n.slug for n in self.graph.nodes if n.tier in (2, 3)]
+            self._goal_target_slugs = (str(self._rng.choice(cands)),) if cands else None
+        elif curriculum_stage == 1:
+            # Medium 6-10 node goal subgraph (pick 1 tier 3-4 target)
+            cands = [n.slug for n in self.graph.nodes if n.tier >= 3]
+            self._goal_target_slugs = (str(self._rng.choice(cands)),) if cands else None
+        else:
+            # Full domain or random 75% full / 25% focused target
+            if float(self._rng.random()) < 0.25:
+                cands = [n.slug for n in self.graph.nodes if n.tier >= 3]
+                self._goal_target_slugs = (str(self._rng.choice(cands)),) if cands else None
+            else:
+                self._goal_target_slugs = None
+
+        obs0 = self.build_graph_observation()
+        goal_col = obs0.node_features[:, 7]
+        self._goal_mask_indices = {i for i in range(self._n_nodes) if float(goal_col[i]) > 0.5}
+        if not self._goal_mask_indices:
+            self._goal_mask_indices = set(range(self._n_nodes))
 
         use_prior = self.include_prior_states
         if options and "include_prior_states" in options:
@@ -323,19 +284,13 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         ret_before_vec = self._compute_retention_vec()
         ret_before = float(ret_before_vec[v])
 
-        # Check redundant / out-of-sequence action (INV-SEQ-01, INV-SEQ-02, D-34)
+        # Check redundant / out-of-sequence action (INV-SEQ-01, INV-SEQ-02 v5, D-34)
         if (
             (m == LearningMode.LEARN_NEW and self._depth[v] >= 0.50)
             or (m == LearningMode.DEEP_PROBE and (self._depth[v] < 0.25 or self._depth[v] >= 0.75))
             or (
                 m == LearningMode.CODE_PRACTICE
-                and (
-                    self._depth[v] < 0.25
-                    or (
-                        self._code_score[v] >= 1.0
-                        and (self._depth[v] < 0.75 or self._depth[v] >= 1.0)
-                    )
-                )
+                and (self._depth[v] < 0.75 or self._depth[v] >= 1.0 or self._code_score[v] >= 1.0)
             )
             or (m == LearningMode.SPACED_REVIEW and (self._depth[v] < 0.50 or ret_before >= 0.85))
         ):
@@ -360,10 +315,11 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         n_unfinished = int(
             np.sum((self._depth > 0.0) & (self._depth < 0.75) & (np.arange(self._n_nodes) != v))
         )
-        cognitive_load_pen = min(0.20, 0.06 * n_unfinished)
+        cognitive_load_pen = min(0.22, self._gamma_load * n_unfinished)
 
         depth_old = float(self._depth[v])
         code_old = float(self._code_score[v])
+        fail_streak_before = int(self._fail_streak[v])
 
         # ZPD dynamics: jumping straight into Deep_Probe or Code_Practice at depth=0 has low pass probability
         if m == LearningMode.CODE_PRACTICE:
@@ -407,6 +363,13 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
 
         if passed:
             self._dt[v] = 0.0
+            self._fail_streak[v] = 0
+            self._friction[v] = max(0.0, float(self._friction[v]) * 0.5)
+            # Implicit DAG Review: passing higher-order concepts refreshes prerequisite memory
+            if m in (LearningMode.DEEP_PROBE, LearningMode.CODE_PRACTICE):
+                for p in node.prerequisites:
+                    if self._depth[p] >= EbbinghausMemoryModel.MIN_DEPTH_FOR_RETENTION:
+                        self._dt[p] = max(0.0, float(self._dt[p]) * 0.65)
             if m == LearningMode.LEARN_NEW:
                 # Learn_New -> Applied (0.50), or Surface (0.25) if learner barely passed from 0.0
                 target = 0.50 if (depth_old >= 0.25 or score >= 0.80) else 0.25
@@ -422,19 +385,19 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
                 )
             elif m == LearningMode.CODE_PRACTICE:
                 self._code_score[v] = max(self._code_score[v], 1.0)
-                # INV-SEQ-02: Passing 100% code when depth < 0.75 caps at 0.50 (Applied);
-                # reaching 1.00 Mastery strictly requires BOTH depth >= 0.75 AND code_score >= 1.0.
                 target = 1.00 if self._depth[v] >= 0.75 else max(float(self._depth[v]), 0.50)
                 self._depth[v] = max(self._depth[v], target)
                 self._confidence[v] = max(self._confidence[v], 0.95 if target >= 1.0 else 0.75)
                 self._stability[v] = EbbinghausMemoryModel.update_stability(
-                    float(self._stability[v]), score, passed=True
+                    float(self._stability[v]), min(1.0, score + 0.08), passed=True
                 )
             elif m == LearningMode.SPACED_REVIEW:
                 self._stability[v] = EbbinghausMemoryModel.update_stability(
                     float(self._stability[v]), score, passed=True
                 )
         else:
+            self._fail_streak[v] = min(5, int(self._fail_streak[v]) + 1)
+            self._friction[v] = min(1.0, float(self._friction[v]) + 0.25)
             # Partial surface progress on Learn_New fail at depth 0.0 if score >= 0.45
             if m == LearningMode.LEARN_NEW and depth_old == 0.0 and score >= 0.45:
                 self._depth[v] = 0.25
@@ -446,7 +409,11 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
 
         ret_after_vec = self._compute_retention_vec()
         ret_after = float(ret_after_vec[v])
-        goal_mastered = bool(np.all(self._depth >= 0.75) and np.all(ret_after_vec >= 0.60))
+        goal_indices = sorted(self._goal_mask_indices)
+        goal_mastered = bool(
+            all(float(self._depth[i]) >= 1.0 for i in goal_indices)
+            and all(float(ret_after_vec[i]) >= 0.65 for i in goal_indices)
+        )
 
         rew_breakdown = MultiObjectiveRewardCalculator.compute(
             depth_before=depth_old,
@@ -458,6 +425,7 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
             mode=m,
             step_passed=passed,
             goal_mastered=goal_mastered,
+            fail_streak_before=fail_streak_before,
         )
         terminated = bool(goal_mastered)
         truncated = bool((not terminated) and (self._step_count >= self.max_steps))
@@ -514,6 +482,8 @@ class PaddedFlatEnvWrapper(gym.Env[Any, Any]):
         return self._pad_obs(obs), reward, terminated, truncated, info
 
 
+UnifiedSEStudentSimulatorEnv = MultiDomainStudentSimulatorEnv
+
 __all__ = [
     "COGNITIVE_COSTS",
     "DOMAIN_GRAPHS",
@@ -526,5 +496,6 @@ __all__ = [
     "DomainNodeSpec",
     "MultiDomainStudentSimulatorEnv",
     "PaddedFlatEnvWrapper",
+    "UnifiedSEStudentSimulatorEnv",
     "build_normalized_adjacencies",
 ]

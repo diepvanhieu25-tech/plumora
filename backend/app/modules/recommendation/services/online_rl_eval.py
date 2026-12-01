@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 from plumora_rl.domain import (
+    NODE_FEAT_DIM,
     EbbinghausMemoryModel,
     GraphObservationBuilder,
     LearningMode,
@@ -18,7 +19,6 @@ from plumora_rl.domain import (
 from plumora_rl.inference import NumpyGnnPredictor
 from sqlalchemy.orm import Session
 
-from app.core.config import REPO_ROOT, settings
 from app.modules.recommendation.guardrail import select_guarded_action
 from app.shared.contracts.adapters import (
     get_content_catalog_port,
@@ -26,12 +26,6 @@ from app.shared.contracts.adapters import (
 
 logger = logging.getLogger(__name__)
 
-_CFG_CKPT_PATH = Path(settings.rl_checkpoint_path)
-BASE_CKPT_PATH = (
-    _CFG_CKPT_PATH
-    if _CFG_CKPT_PATH.exists()
-    else REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
-)
 WORKER_HEARTBEAT_KEY = "plumora:worker:rec_ai_cg"
 COMPETENCY_STREAM_NAME = "plumora:competency_events"
 DOMAIN_STREAM_NAME = "plumora:stream:domain_events"
@@ -116,7 +110,7 @@ def _rollout_policy_eval_on_topologies(
                         EbbinghausMemoryModel.compute_retention(float(dt_days[i]), s_eff)
                     )
 
-            feats = np.zeros((n_nodes, 8), dtype=np.float32)
+            feats = np.zeros((n_nodes, NODE_FEAT_DIM), dtype=np.float32)
             eligible = np.zeros(n_nodes, dtype=bool)
             needs_review = np.zeros(n_nodes, dtype=bool)
             for i in range(n_nodes):
@@ -134,8 +128,9 @@ def _rollout_policy_eval_on_topologies(
                 feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(tiers[i]) / 4.0
                 feats[i, NodeFeatureIdx.CODE_SCORE] = code_score[i]
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
+                feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
 
-            if bool(np.all(depth >= 0.75) and np.all(retention >= 0.60)):
+            if bool(np.all(depth >= 1.0) and np.all(retention >= 0.65)):
                 break
 
             total_steps += 1
@@ -264,7 +259,7 @@ def _rollout_policy_eval_on_topologies(
                         EbbinghausMemoryModel.compute_retention(float(dt_days[u]), s_eff)
                     )
             ret_after = float(ret_after_vec[sel_v])
-            goal_mastered = bool(np.all(depth >= 0.75) and np.all(ret_after_vec >= 0.60))
+            goal_mastered = bool(np.all(depth >= 1.0) and np.all(ret_after_vec >= 0.65))
 
             rb = MultiObjectiveRewardCalculator.compute(
                 depth_before=depth_old,
@@ -359,7 +354,7 @@ def _evaluate_candidate_against_active(
                 idx % len(topologies)
             ]
             n_nodes = len(node_order)
-            feats = np.zeros((n_nodes, 8), dtype=np.float32)
+            feats = np.zeros((n_nodes, NODE_FEAT_DIM), dtype=np.float32)
             mastered_k = int(rng.integers(0, max(1, n_nodes - 1)))
             for i in range(n_nodes):
                 prereq_ok = all(p < mastered_k for p in prereq_indices[i])
@@ -369,6 +364,7 @@ def _evaluate_candidate_against_active(
                 feats[i, NodeFeatureIdx.IS_ELIGIBLE] = 1.0 if prereq_ok else 0.0
                 feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(tiers[i]) / 4.0
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
+                feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
             p_logits = active_model.predict_logits(feats, adj_in, adj_out)
             q_logits = cand_model.predict_logits(feats, adj_in, adj_out)
             kl_values.append(NumpyGnnPredictor.compute_kl_divergence(p_logits, q_logits))

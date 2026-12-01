@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import uuid
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -17,7 +16,6 @@ from plumora_rl.inference import NumpyGnnPredictor
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import REPO_ROOT, settings
 from app.db.models import (
     ModelRegistryModel,
     RlExperienceBufferModel,
@@ -29,19 +27,16 @@ from app.modules.recommendation.gnn_loader import load_verified_gnn_checkpoint
 from app.modules.recommendation.service_v2 import (
     build_domain_graph_observation,
 )
-from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
+from app.modules.recommendation.services.model_registry import (
+    BASE_VERSION_TAG,
+    _ensure_prod_model_seeded,
+)
 from app.shared.contracts.adapters import (
     get_competency_reader_port,
     get_content_catalog_port,
 )
 
 logger = logging.getLogger(__name__)
-_CFG_CKPT_PATH = Path(settings.rl_checkpoint_path)
-BASE_CKPT_PATH = (
-    _CFG_CKPT_PATH
-    if _CFG_CKPT_PATH.exists()
-    else REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
-)
 WORKER_HEARTBEAT_KEY = "plumora:worker:rec_ai_cg"
 COMPETENCY_STREAM_NAME = "plumora:competency_events"
 DOMAIN_STREAM_NAME = "plumora:stream:domain_events"
@@ -140,7 +135,7 @@ def inspect_policy_for_admin(
     *,
     default_user_id: uuid.UUID,
 ) -> dict[str, Any]:
-    """Admin-only Policy Inspector with N x 8 features, raw & guarded action probabilities, and What-If clock."""
+    """Admin-only Policy Inspector with N x 12 features, raw & guarded action probabilities, and What-If clock."""
     c_port = get_content_catalog_port(db)
     u_port = get_competency_reader_port(db)
 
@@ -167,7 +162,7 @@ def inspect_policy_for_admin(
 
     _ensure_prod_model_seeded(db)
     ckpt: NumpyGnnPredictor | None = None
-    version_tag = "gnn_ppo_v2_base"
+    version_tag = BASE_VERSION_TAG
     if payload.checkpoint_model_id is not None:
         m_row = db.get(ModelRegistryModel, payload.checkpoint_model_id)
         if m_row is None:
@@ -200,10 +195,10 @@ def inspect_policy_for_admin(
                 matched_row = db.scalars(
                     select(ModelRegistryModel)
                     .where(ModelRegistryModel.checkpoint_sha256 == ckpt.sha256)
-                    .order_by(ModelRegistryModel.version_tag != "gnn_ppo_v2_base")
+                    .order_by(ModelRegistryModel.version_tag != BASE_VERSION_TAG)
                     .limit(1)
                 ).first()
-                version_tag = matched_row.version_tag if matched_row is not None else "gnn_ppo_v2_base"
+                version_tag = matched_row.version_tag if matched_row is not None else BASE_VERSION_TAG
 
     if ckpt is None:
         raise HTTPException(

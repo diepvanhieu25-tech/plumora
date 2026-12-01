@@ -58,32 +58,37 @@ def test_rem01_guardrail_locks_deep_probe_at_mastery_and_code_below_075() -> Non
     logits = np.full((2, 4), -2.0, dtype=np.float32)
     logits[0, LearningMode.DEEP_PROBE] = 50.0
     logits[1, LearningMode.CODE_PRACTICE] = 40.0
+    logits[1, LearningMode.DEEP_PROBE] = 1.0
     decision = PolicyGuardrailStrategy.select_action(logits, obs)
     assert decision.node_idx == 1
     assert decision.mode == LearningMode.DEEP_PROBE
 
 
 def test_rem01_simulator_enforces_inv_seq_02_ceiling_and_redundant_penalties() -> None:
-    """Simulator must cap CODE_PRACTICE at 0.50 when depth < 0.75 (INV-SEQ-02) and penalize repeat CODE_PRACTICE."""
+    """Simulator v5.0 strictly blocks CODE_PRACTICE when depth < 0.75 (INV-SEQ-02) and unlocks at depth >= 0.75."""
     env = MultiDomainStudentSimulatorEnv(domain_slug="frontend", seed=7)
     env.reset(seed=7)
 
-    # Set root node 0 to Surface (0.25) and high beta_code so CODE_PRACTICE passes deterministically
+    # Set root node 0 to Surface (0.25) and high beta_code
     env._depth[0] = 0.25
     env._beta_code = 10.0
 
-    # 1st CODE_PRACTICE at depth=0.25 (<0.75) -> must cap at 0.50 (NOT jump to 0.75!)
-    _, _, _, _, info1 = env.step((0, int(LearningMode.CODE_PRACTICE)))
-    assert info1["passed"] is True
-    assert float(env._code_score[0]) == 1.0
-    assert float(env._depth[0]) == 0.50, (
-        f"INV-SEQ-02 violated in simulator: depth jumped to {env._depth[0]} instead of capping at 0.50"
-    )
+    # CODE_PRACTICE at depth=0.25 (<0.75) -> strictly blocked as redundant_action (-3.0)
+    _, rew1, _, _, info1 = env.step((0, int(LearningMode.CODE_PRACTICE)))
+    assert info1["redundant_action"] is True
+    assert rew1 == -3.0
 
-    # 2nd CODE_PRACTICE while depth=0.50 (<0.75) and code_score=1.0 -> must be redundant_action (-3.0)
-    _, rew2, _, _, info2 = env.step((0, int(LearningMode.CODE_PRACTICE)))
-    assert info2["redundant_action"] is True
-    assert rew2 == -3.0
+    # Once depth reaches 0.75, CODE_PRACTICE unlocks and advances to 1.00 Mastery
+    env._depth[0] = 0.75
+    _, _, _, _, info2 = env.step((0, int(LearningMode.CODE_PRACTICE)))
+    assert info2["passed"] is True
+    assert float(env._code_score[0]) == 1.0
+    assert float(env._depth[0]) == 1.0
+
+    # Repeat CODE_PRACTICE at 1.00 Mastery -> redundant_action (-3.0)
+    _, rew3, _, _, info3 = env.step((0, int(LearningMode.CODE_PRACTICE)))
+    assert info3["redundant_action"] is True
+    assert rew3 == -3.0
 
 
 def test_rem01_evaluate_policy_reports_steps_to_completion_and_redundant_in_invalid_rate() -> None:

@@ -423,7 +423,7 @@ def test_rem03_policy_inspector_model_version_matches_actual_loaded_checkpoint()
             assert res["model_version"] != ghost_tag, (
                 "Policy Inspector lied about model_version when active checkpoint fell back to base!"
             )
-            assert res["model_version"] == "gnn_ppo_v2_base"
+            assert res["model_version"] == "gnn_ppo_v5_base"
         finally:
             db.rollback()
             g_del = db.get(ModelRegistryModel, ghost_id)

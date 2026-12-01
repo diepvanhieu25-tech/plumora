@@ -97,6 +97,10 @@ def build_domain_graph_observation(
     inputs: list[NodeCompetencyInput] = []
     for n in topology.nodes:
         c = comp_map.get(n.concept_slug)
+        fail_streak_norm = min(1.0, float(getattr(c, "fail_streak", 0)) / 3.0) if c else 0.0
+        hint_rate = float(getattr(c, "hint_usage_rate", 0.0)) if c else 0.0
+        avg_lat = float(getattr(c, "avg_latency_ms", 0)) if c else 0.0
+        friction = min(1.0, 0.6 * hint_rate + 0.4 * min(1.0, avg_lat / 60000.0)) if c else 0.0
         inputs.append(
             NodeCompetencyInput(
                 concept_slug=n.concept_slug,
@@ -110,6 +114,8 @@ def build_domain_graph_observation(
                 code_practice_score=c.code_practice_score if c else 0.0,
                 has_code_challenge=n.has_code_challenge,
                 is_shared=n.is_shared,
+                fail_streak_norm=fail_streak_norm,
+                hint_latency_friction=friction,
             )
         )
     return GraphObservationBuilder.build(

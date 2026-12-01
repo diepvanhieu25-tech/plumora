@@ -183,7 +183,7 @@ def test_inv_online_rl_01_safety_gate_blocks_bad_candidate_and_allows_rollback()
                     ModelRegistryModel(
                         id=passed_id,
                         version_tag=f"cand-passed-{uuid.uuid4().hex[:6]}",
-                        checkpoint_path="rl/artifacts/gnn_ppo_v2_base.zip",
+                        checkpoint_path=f"rl/artifacts/{BASE_CKPT_PATH.name}",
                         checkpoint_sha256=real_sha,
                         kl_divergence=0.01,
                         gate_verdict="PASSED",

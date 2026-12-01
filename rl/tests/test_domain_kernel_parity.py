@@ -70,7 +70,7 @@ def test_graph_observation_builder_row_normalization_and_goal_path() -> None:
     ]
     obs = GraphObservationBuilder.build(nodes)
 
-    assert obs.node_features.shape == (5, 8)
+    assert obs.node_features.shape == (5, 12)
     # n2 has 2 incoming prerequisites -> each row entry must be 0.5
     assert math.isclose(float(obs.adj_in[2, 0]), 0.5, rel_tol=1e-6)
     assert math.isclose(float(obs.adj_in[2, 1]), 0.5, rel_tol=1e-6)
@@ -166,7 +166,7 @@ def test_multi_objective_reward_calculator_verified_formula() -> None:
         step_passed=True,
         goal_mastered=False,
     )
-    expected = -0.4 + 5.0 * 0.25 + 3.0 * 0.55 + 2.5 * 1.0 - 0.35
+    expected = -0.35 + 5.0 * 0.25 + 2.0 * (0.55 * 1.5) + 2.5 * 1.0 - 0.35
     assert math.isclose(rb.total_reward, expected, rel_tol=1e-5)
 
     # Re-submitting already completed code yields zero gain (prevents reward hacking)

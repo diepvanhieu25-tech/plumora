@@ -18,7 +18,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     APP_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=8000 \
-    RL_CHECKPOINT_PATH=/app/rl/artifacts/gnn_ppo_v2_base.zip \
+    RL_CHECKPOINT_PATH=/app/rl/artifacts/gnn_ppo_v5_base.zip \
     RL_MANIFEST_PATH=/app/rl/artifacts/manifest_phase3.json
 
 # Install Node.js runtime for Isolated JavaScript Code Sandbox challenges & create non-root user
