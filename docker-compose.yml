@@ -96,6 +96,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-plumora_local_dev_secret_key_min_32_chars_01}
       ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
       PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
       PLUMORA_LLM_API_KEY: ${PLUMORA_LLM_API_KEY:-}
       PLUMORA_LLM_MODEL: ${PLUMORA_LLM_MODEL:-gemini-3.8-flash}
@@ -158,6 +159,9 @@ services:
       CONTENT_SERVICE_URL: http://content-kg-service:8002
       ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
       RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
+      PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
+      PLUMORA_LLM_API_KEY: ${PLUMORA_LLM_API_KEY:-}
+      PLUMORA_LLM_MODEL: ${PLUMORA_LLM_MODEL:-gemini-3.8-flash}
     volumes:
       - plumora_rl_candidates:/app/rl/artifacts/candidates
     depends_on:
@@ -182,6 +186,7 @@ services:
     command: ["uvicorn", "services.api_gateway:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
     environment:
       APP_ENV: ${APP_ENV:-development}
+      REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-plumora_local_dev_secret_key_min_32_chars_01}
       FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-3000}
       AUTH_SERVICE_URL: http://user-auth-service:8001
@@ -191,6 +196,8 @@ services:
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
+      redis:
+        condition: service_healthy
       user-auth-service:
         condition: service_healthy
       content-kg-service:

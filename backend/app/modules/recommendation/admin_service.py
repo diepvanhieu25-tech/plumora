@@ -26,6 +26,17 @@ from app.modules.recommendation.services.online_rl_inspect import (
     get_online_rl_buffer_summary,
     inspect_policy_for_admin,
 )
+from app.modules.recommendation.services.pilot_study import (
+    export_admin_pilot_csv,
+    get_admin_pilot_summary,
+    list_admin_learners,
+)
+from app.modules.recommendation.services.rl_diagnostics import (
+    get_admin_llm_monitor,
+    get_admin_rl_analytics_v5,
+    ping_admin_llm_gateway,
+    run_policy_sanity_checks,
+)
 from app.modules.recommendation.services.system_health import (
     COMPETENCY_STREAM_NAME,
     DOMAIN_STREAM_NAME,
@@ -55,13 +66,20 @@ __all__ = [
     "_serialize_model",
     "_verify_checkpoint_artifact",
     "activate_candidate_model",
+    "export_admin_pilot_csv",
+    "get_admin_llm_monitor",
+    "get_admin_pilot_summary",
     "get_admin_rl_analytics",
+    "get_admin_rl_analytics_v5",
     "get_online_rl_buffer_summary",
     "get_online_rl_status",
     "get_streams_dlq_entries",
     "get_system_health_status",
     "inspect_policy_for_admin",
+    "list_admin_learners",
+    "ping_admin_llm_gateway",
     "rollback_active_model",
     "run_micro_batch_online_rl",
+    "run_policy_sanity_checks",
     "trigger_manual_outbox_relay",
 ]

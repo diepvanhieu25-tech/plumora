@@ -44,8 +44,9 @@ def _emit_content_mutation_in_tx(
     concept_slug: str | None = None,
     domain_slug: str | None = None,
     change_summary: str,
+    structural: bool = False,
 ) -> list[str]:
-    """Increment graph_version and record DomainGraphUpdatedEvent for all affected domains."""
+    """Increment content_version (or graph_version if structural) and record Outbox event."""
     affected: list[str] = []
     if domain_slug:
         affected.append(domain_slug)
@@ -62,18 +63,23 @@ def _emit_content_mutation_in_tx(
     for d_slug in affected:
         dom = db.get(DomainModel, d_slug)
         if dom is not None:
-            dom.graph_version += 1
+            if structural:
+                dom.graph_version += 1
+            else:
+                dom.content_version += 1
             ev_id = uuid.uuid4()
             record_outbox_event_in_tx(
                 db,
                 event_id=ev_id,
-                event_type="DomainGraphUpdatedEvent",
+                event_type="GraphTopologyUpdatedEvent" if structural else "DomainGraphUpdatedEvent",
                 stream_name="plumora:stream:domain_events",
                 payload={
                     "event_id": str(ev_id),
                     "occurred_at": datetime.now(UTC).isoformat(),
                     "domain_slug": d_slug,
                     "graph_version": dom.graph_version,
+                    "content_version": dom.content_version,
+                    "structural": structural,
                     "change_summary": change_summary,
                 },
             )
@@ -86,8 +92,33 @@ def _flush_content_caches_after_commit(db: Session, affected_domains: list[str])
     relay_pending_outbox_events(db)
 
 
+def list_expert_domains(db: Session) -> dict[str, Any]:
+    """List all domains (both draft and published) for Expert Studio management."""
+    domains = db.scalars(select(DomainModel).order_by(DomainModel.created_at.asc())).all()
+    nodes = db.scalars(select(DomainConceptMapModel)).all()
+    counts: dict[str, int] = {}
+    for n in nodes:
+        if n.lifecycle_status != "archived":
+            counts[n.domain_slug] = counts.get(n.domain_slug, 0) + 1
+    return {
+        "domains": [
+            {
+                "slug": d.slug,
+                "title": d.title,
+                "description": d.description,
+                "is_published": d.is_published,
+                "lifecycle_status": d.lifecycle_status,
+                "graph_version": d.graph_version,
+                "content_version": d.content_version,
+                "node_count": counts.get(d.slug, 0),
+            }
+            for d in domains
+        ]
+    }
+
+
 def create_expert_domain(db: Session, payload: ExpertCreateDomainRequest) -> dict[str, Any]:
-    """Create a new domain in Knowledge Graph."""
+    """Create a new domain in Knowledge Graph (defaults to lifecycle_status='draft', is_published=False per D-46)."""
     if db.get(DomainModel, payload.slug) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -97,13 +128,22 @@ def create_expert_domain(db: Session, payload: ExpertCreateDomainRequest) -> dic
         slug=payload.slug,
         title=payload.title,
         description=payload.description,
-        is_published=True,
+        is_published=False,
+        lifecycle_status="draft",
         graph_version=1,
+        content_version=1,
     )
     db.add(dom)
     db.commit()
     bump_kg_cache_epoch([dom.slug])
-    return {"slug": dom.slug, "title": dom.title, "graph_version": dom.graph_version}
+    return {
+        "slug": dom.slug,
+        "title": dom.title,
+        "is_published": dom.is_published,
+        "lifecycle_status": dom.lifecycle_status,
+        "graph_version": dom.graph_version,
+        "content_version": dom.content_version,
+    }
 
 
 def get_expert_domain_graph(db: Session, domain_slug: str) -> dict[str, Any]:
@@ -164,8 +204,12 @@ def get_expert_domain_graph(db: Session, domain_slug: str) -> dict[str, Any]:
                 "title": n.title,
                 "tier": n.tier,
                 "is_shared": n.is_shared,
+                "sdlc_cluster": n.sdlc_cluster,
+                "lifecycle_status": n.lifecycle_status,
                 "prerequisites": prereqs,
                 "lesson_markdown": n.lesson_markdown,
+                "diagram_dsl_json": n.diagram_dsl_json,
+                "implicit_review_weights_json": dict(n.implicit_review_weights_json or {}),
                 "question_counts_by_tier": counts_by_slug.get(n.concept_slug, {}),
                 "has_code_challenge": n.concept_slug in ch_slugs,
             }
@@ -175,7 +219,10 @@ def get_expert_domain_graph(db: Session, domain_slug: str) -> dict[str, Any]:
         "domain_slug": dom.slug,
         "title": dom.title,
         "description": dom.description,
+        "is_published": dom.is_published,
+        "lifecycle_status": dom.lifecycle_status,
         "graph_version": dom.graph_version,
+        "content_version": dom.content_version,
         "nodes": node_items,
         "edges": edges,
     }
@@ -218,6 +265,10 @@ def update_expert_domain_graph(
         select(DomainConceptMapModel).where(DomainConceptMapModel.domain_slug == domain_slug)
     ).all()
     existing_lessons = {r.concept_slug: r.lesson_markdown for r in existing_rows}
+    existing_diagrams = {r.concept_slug: r.diagram_dsl_json for r in existing_rows}
+    existing_weights = {r.concept_slug: dict(r.implicit_review_weights_json or {}) for r in existing_rows}
+    existing_clusters = {r.concept_slug: r.sdlc_cluster for r in existing_rows}
+    existing_status = {r.concept_slug: r.lifecycle_status for r in existing_rows}
     existing_idx_map = {r.concept_slug: r.node_idx for r in existing_rows}
     used_indices: set[int] = set()
     next_new_idx = (max(existing_idx_map.values()) + 1) if existing_idx_map else 0
@@ -238,6 +289,16 @@ def update_expert_domain_graph(
             if n.lesson_markdown is not None and n.lesson_markdown.strip()
             else existing_lessons.get(n.slug, f"## {n.title}")
         )
+        diagram_dsl = (
+            n.diagram_dsl_json
+            if n.diagram_dsl_json is not None
+            else existing_diagrams.get(n.slug)
+        )
+        weights = (
+            n.implicit_review_weights_json
+            if n.implicit_review_weights_json is not None
+            else existing_weights.get(n.slug, {})
+        )
         db.add(
             DomainConceptMapModel(
                 domain_slug=domain_slug,
@@ -246,8 +307,12 @@ def update_expert_domain_graph(
                 title=n.title,
                 tier=n.tier,
                 is_shared=n.is_shared,
+                sdlc_cluster=n.sdlc_cluster or existing_clusters.get(n.slug, domain_slug),
+                lifecycle_status=existing_status.get(n.slug, "draft" if not dom.is_published else "published"),
                 prerequisites_json=prereq_map[n.slug],
                 lesson_markdown=lesson_md,
+                diagram_dsl_json=diagram_dsl,
+                implicit_review_weights_json=weights,
             )
         )
 
@@ -256,7 +321,7 @@ def update_expert_domain_graph(
     record_outbox_event_in_tx(
         db,
         event_id=ev_id,
-        event_type="DomainGraphUpdatedEvent",
+        event_type="GraphTopologyUpdatedEvent",
         stream_name="plumora:stream:domain_events",
         payload={
             "event_id": str(ev_id),
@@ -321,6 +386,41 @@ def patch_expert_concept_playbook(
         "updated_domains_count": len(rows),
         "affected_domains": sorted({r.domain_slug for r in rows}),
         "markdown_length": len(cleaned),
+    }
+
+
+def patch_expert_concept_diagram(
+    db: Session,
+    concept_slug: str,
+    diagram_dsl_json: dict[str, Any],
+) -> dict[str, Any]:
+    """Patch interactive Architecture Motion Diagram DSL JSON across all domains sharing the concept."""
+    rows = db.scalars(
+        select(DomainConceptMapModel).where(DomainConceptMapModel.concept_slug == concept_slug)
+    ).all()
+    if not rows:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error_code": "CONCEPT_NOT_FOUND",
+                "message": f"Concept '{concept_slug}' not found.",
+            },
+        )
+    for r in rows:
+        r.diagram_dsl_json = diagram_dsl_json
+    affected = _emit_content_mutation_in_tx(
+        db,
+        concept_slug=concept_slug,
+        change_summary=f"Updated Architecture Diagram DSL for {concept_slug}",
+        structural=False,
+    )
+    db.commit()
+    _flush_content_caches_after_commit(db, affected)
+    return {
+        "concept_slug": concept_slug,
+        "updated_domains_count": len(rows),
+        "affected_domains": sorted({r.domain_slug for r in rows}),
+        "nodes_count": len(diagram_dsl_json.get("nodes", [])) if isinstance(diagram_dsl_json, dict) else 0,
     }
 
 

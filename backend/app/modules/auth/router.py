@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.observability import emit_audit_event
+from app.dependencies import require_internal_service
 from app.dependencies.db import DbSession
+from app.modules.auth.models import UserModel
+from app.modules.auth.rbac import require_roles
 from app.modules.auth.repository import UserRepository
 from app.modules.auth.schemas import LoginRequest, RegisterRequest, serialize_user
 from app.modules.auth.security import (
@@ -20,8 +26,15 @@ from app.modules.auth.security import (
     set_auth_cookie,
     verify_password,
 )
+from app.modules.auth.services import (
+    AdminPatchUserRequest,
+    list_admin_users,
+    patch_admin_user,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+admin_users_router = APIRouter(prefix="/api/v2/admin/users", tags=["admin_users"])
+AdminUser = Annotated[UserModel, Depends(require_roles("admin"))]
 
 
 @router.post("/register")
@@ -90,6 +103,24 @@ def login_user(
             content={
                 "error_code": "INVALID_CREDENTIALS",
                 "message": "Tên đăng nhập hoặc mật khẩu không chính xác.",
+                "details": {},
+            },
+        )
+
+    if not getattr(user, "is_active", True):
+        emit_audit_event(
+            action="auth.login",
+            actor_id=str(user.id),
+            role=getattr(user, "role", None),
+            resource="/api/v1/auth/login",
+            outcome="denied",
+            details={"reason": "account_disabled"},
+        )
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error_code": "ACCOUNT_DISABLED",
+                "message": "Tài khoản này đã bị vô hiệu hóa bởi quản trị viên.",
                 "details": {},
             },
         )
@@ -218,3 +249,31 @@ def get_me(
             },
         )
     return JSONResponse(status_code=200, content=serialize_user(user))
+
+
+@router.get("/internal/users", dependencies=[Depends(require_internal_service)])
+def get_internal_users(db: DbSession) -> dict[str, Any]:
+    """Internal read-only user directory for Pilot Study aggregation across microservices."""
+    return list_admin_users(db)
+
+
+@admin_users_router.get("")
+def get_admin_users(
+    _admin: AdminUser,
+    db: DbSession,
+    role: str | None = Query(default=None),
+    cohort_type: str | None = Query(default=None),
+) -> dict[str, Any]:
+    """List accounts in auth_svc.users (admin only)."""
+    return list_admin_users(db, role=role, cohort_type=cohort_type)
+
+
+@admin_users_router.patch("/{user_id}")
+def update_admin_user(
+    user_id: uuid.UUID,
+    admin: AdminUser,
+    payload: AdminPatchUserRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Update a user's role, cohort_type, or is_active flag with audit logging (admin only)."""
+    return patch_admin_user(db, target_user_id=user_id, actor_id=admin.id, payload=payload)

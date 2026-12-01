@@ -1,5 +1,9 @@
 import type {
+  AdminLlmMonitorResponse,
+  AdminPilotLearnerCase,
+  AdminPilotSummaryResponse,
   AdminRlAnalyticsResponse,
+  AdminUserItem,
   ManualOutboxRelayResponse,
   MicroBatchTrainResponse,
   ModelSwitchResponse,
@@ -7,6 +11,7 @@ import type {
   OnlineRlStatusResponse,
   PolicyInspectRequestPayload,
   PolicyInspectResponse,
+  PolicySanityChecksResponse,
   StreamsDlqResponse,
   SystemHealthResponse,
 } from '../types/admin'
@@ -123,5 +128,75 @@ export async function apiAdminGetRlAnalytics(params?: {
     `/api/v2/admin/rl-analytics${suffix}`,
     {},
     'Không thể tải dữ liệu giám sát RL Production',
+  )
+}
+
+export async function apiAdminRunSanityChecks(payload?: {
+  domain_slug?: string
+  checkpoint_model_id?: string | null
+}): Promise<PolicySanityChecksResponse> {
+  return requestJson<PolicySanityChecksResponse>(
+    '/api/v2/admin/policy-inspector/sanity-checks',
+    { method: 'POST', body: JSON.stringify(payload ?? { domain_slug: 'backend' }) },
+    'Không thể chạy 3 bài kiểm thử đơn điệu sư phạm',
+  )
+}
+
+export async function apiAdminGetLlmMonitor(): Promise<AdminLlmMonitorResponse> {
+  return requestJson<AdminLlmMonitorResponse>(
+    '/api/v2/admin/llm-monitor',
+    {},
+    'Không thể tải trạng thái LLM Gateway Monitor',
+  )
+}
+
+export async function apiAdminPingLlmGateway(): Promise<{
+  ok: boolean
+  status: string
+  model_name: string
+  latency_ms: number
+  message: string
+}> {
+  return requestJson(
+    '/api/v2/admin/llm-monitor/ping',
+    { method: 'POST' },
+    'Lỗi kiểm tra kết nối LLM Gateway',
+  )
+}
+
+export async function apiAdminListUsers(params?: {
+  role?: string
+  cohort_type?: string
+}): Promise<{ total: number; users: AdminUserItem[] }> {
+  const qs = new URLSearchParams()
+  if (params?.role) qs.set('role', params.role)
+  if (params?.cohort_type) qs.set('cohort_type', params.cohort_type)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return requestJson(`/api/v2/admin/users${suffix}`, {}, 'Không thể tải danh sách tài khoản')
+}
+
+export async function apiAdminPatchUser(
+  userId: string,
+  payload: { role?: string; cohort_type?: string; is_active?: boolean; reason?: string },
+): Promise<{ user: AdminUserItem; changes: Record<string, unknown> }> {
+  return requestJson(
+    `/api/v2/admin/users/${encodeURIComponent(userId)}`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Không thể cập nhật quyền/trạng thái tài khoản',
+  )
+}
+
+export async function apiAdminListLearners(
+  cohortType?: string,
+): Promise<{ total: number; learners: AdminPilotLearnerCase[] }> {
+  const qs = cohortType ? `?cohort_type=${encodeURIComponent(cohortType)}` : ''
+  return requestJson(`/api/v2/admin/learners${qs}`, {}, 'Không thể tải danh sách học viên')
+}
+
+export async function apiAdminGetPilotSummary(): Promise<AdminPilotSummaryResponse> {
+  return requestJson<AdminPilotSummaryResponse>(
+    '/api/v2/admin/pilot/summary',
+    {},
+    'Không thể tải báo cáo nhóm Pilot Study',
   )
 }

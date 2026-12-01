@@ -219,10 +219,31 @@ def inspect_policy_for_admin(
     valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(obs)
     decision = PolicyGuardrailStrategy.select_action(raw_logits, obs)
 
-    masked_logits = np.where(valid_mask, raw_logits, -1e9)
-    flat_m = masked_logits.reshape(-1)
-    m_exp = np.exp(flat_m.astype(np.float64) - float(np.max(flat_m)))
-    guarded_probs = (m_exp / np.sum(m_exp)).reshape(raw_logits.shape)
+    raw_best_flat = int(np.argmax(raw_logits.reshape(-1)))
+    raw_best_node, raw_best_mode = divmod(raw_best_flat, raw_logits.shape[1])
+    unmasked_valid = bool(valid_mask[raw_best_node, raw_best_mode])
+
+    if bool(np.any(valid_mask)):
+        masked_logits = np.where(valid_mask, raw_logits, -1e9)
+        flat_m = masked_logits.reshape(-1).astype(np.float64)
+        m_exp = np.exp(flat_m - float(np.max(flat_m)))
+        guarded_probs = (m_exp / np.sum(m_exp)).reshape(raw_logits.shape)
+    else:
+        guarded_probs = np.zeros_like(raw_logits, dtype=np.float64)
+        guarded_probs[decision.node_idx, int(decision.mode)] = 1.0
+
+    # Guarantee guarded_probs argmax stays 100% consistent with PolicyGuardrailStrategy.select_action
+    sel_prob = float(guarded_probs[decision.node_idx, int(decision.mode)])
+    max_prob = float(np.max(guarded_probs))
+    if sel_prob < max_prob:
+        guarded_probs = np.zeros_like(raw_logits, dtype=np.float64)
+        guarded_probs[decision.node_idx, int(decision.mode)] = 1.0
+
+    value_estimate_v = (
+        round(float(ckpt.predict_value(obs.node_features, obs.adj_in, obs.adj_out)), 4)
+        if hasattr(ckpt, "predict_value")
+        else 0.0
+    )
 
     rows_out: list[dict[str, Any]] = []
     for i, node in enumerate(ordered_nodes):
@@ -236,6 +257,9 @@ def inspect_policy_for_admin(
                 "features": [round(float(v), 4) for v in obs.node_features[i].tolist()],
                 "valid_modes": {
                     MODE_NAMES[m]: bool(valid_mask[i, m]) for m in range(len(MODE_NAMES))
+                },
+                "raw_logits": {
+                    MODE_NAMES[m]: round(float(raw_logits[i, m]), 4) for m in range(len(MODE_NAMES))
                 },
                 "raw_probs": {
                     MODE_NAMES[m]: round(float(raw_probs[i, m]), 4) for m in range(len(MODE_NAMES))
@@ -254,6 +278,8 @@ def inspect_policy_for_admin(
         "simulated_time_offset_days": payload.simulated_time_offset_days,
         "model_version": version_tag,
         "checkpoint_sha256": ckpt.sha256,
+        "value_estimate_v": value_estimate_v,
+        "unmasked_valid": unmasked_valid,
         "selected_action": {
             "concept_slug": sel_node.concept_slug,
             "node_idx": decision.node_idx,

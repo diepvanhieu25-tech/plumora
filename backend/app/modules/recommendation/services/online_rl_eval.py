@@ -307,7 +307,29 @@ def _evaluate_candidate_against_active(
     active_model = _load_ckpt_weights(active_checkpoint_path)
 
     topologies: list[tuple[str, list[str], np.ndarray, np.ndarray, list[int], list[list[int]]]] = []
-    for dslug in ("backend", "frontend", "devops"):
+    candidate_domains: list[str] = []
+    try:
+        from sqlalchemy import select as sa_select
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from app.db.models import DomainModel
+
+        try:
+            pub_rows = db.scalars(
+                sa_select(DomainModel.slug)
+                .where(DomainModel.is_published.is_(True))
+                .order_by(DomainModel.slug)
+            ).all()
+            candidate_domains = [str(s) for s in pub_rows]
+        except SQLAlchemyError:
+            db.rollback()
+            candidate_domains = []
+    except Exception:
+        candidate_domains = []
+    if not candidate_domains:
+        candidate_domains = ["backend", "frontend", "devops", "data_engineering", "testing_qa"]
+
+    for dslug in candidate_domains:
         try:
             node_order, adj_in, adj_out, _edge_index, tiers, prereq_indices = (
                 _load_domain_topology_for_rl(db, dslug)

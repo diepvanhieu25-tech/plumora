@@ -199,7 +199,7 @@ async def security_headers_middleware(
 
 def _resolve_upstream(path: str) -> str | None:
     """Route /api/v1/auth/* and /api/v2/* to their owning microservice; reject removed v1 routes."""
-    if path.startswith("/api/v1/auth"):
+    if path.startswith(("/api/v1/auth", "/api/v2/admin/users")):
         return AUTH_URL
     if path.startswith("/api/v1/"):
         return None

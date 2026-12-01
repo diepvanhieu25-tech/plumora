@@ -260,7 +260,10 @@ def extract_current_user(request: Request, db: Session) -> UserModel | None:
         return None
     if _can_query_users_table(db):
         try:
-            return db.get(UserModel, user_id)
+            user = db.get(UserModel, user_id)
+            if user is None or not getattr(user, "is_active", True):
+                return None
+            return user
         except SQLAlchemyError:
             db.rollback()
             bind = db.get_bind()

@@ -11,32 +11,53 @@ from app.db.models import DbSession, UserModel
 from app.modules.auth.rbac import require_roles
 from app.modules.content.expert_schemas import (
     ExpertCodeChallengeRequest,
+    ExpertCopilotDraftRequest,
     ExpertCreateDomainRequest,
     ExpertCreateQuestionRequest,
+    ExpertDeprecateConceptRequest,
+    ExpertDiagramPatchRequest,
+    ExpertGoalBlueprintRequest,
     ExpertGraphUpdateResponse,
     ExpertPlaybookPatchRequest,
     ExpertRubricDryRunRequest,
     ExpertRubricDryRunResponse,
+    ExpertShadowCheckRequest,
     ExpertUpdateGraphRequest,
 )
 from app.modules.content.expert_service import (
     create_expert_code_challenge,
     create_expert_domain,
+    create_expert_goal_blueprint,
     create_expert_question,
     delete_expert_question,
+    deprecate_expert_concept,
+    draft_concept_with_copilot,
     dry_run_expert_code_challenge,
     dry_run_expert_rubric,
+    get_domain_readiness,
     get_expert_cohort_analytics,
     get_expert_domain_graph,
     list_expert_code_challenges,
+    list_expert_domains,
+    list_expert_goal_blueprints,
     list_expert_questions,
+    patch_expert_concept_diagram,
     patch_expert_concept_playbook,
+    publish_expert_domain,
+    run_shadow_topology_check,
     update_expert_domain_graph,
+    update_expert_goal_blueprint,
     update_expert_question,
 )
 
 ExpertUser = Annotated[UserModel, Depends(require_roles("expert", "admin"))]
 router = APIRouter(prefix="/api/v2/expert", tags=["expert_v2"])
+
+
+@router.get("/domains")
+def get_expert_domains(_user: ExpertUser, db: DbSession) -> dict[str, Any]:
+    """List all domains (draft & published) with lifecycle_status and graph/content versions."""
+    return list_expert_domains(db)
 
 
 @router.post("/domains", status_code=status.HTTP_201_CREATED)
@@ -45,8 +66,100 @@ def post_expert_domain(
     payload: ExpertCreateDomainRequest,
     db: DbSession,
 ) -> dict[str, Any]:
-    """Create a new domain (expert/admin only)."""
+    """Create a new domain in draft state (expert/admin only)."""
     return create_expert_domain(db, payload)
+
+
+@router.get("/domains/{slug}/readiness")
+def get_expert_domain_readiness(
+    slug: str,
+    _user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Compute 5-column Readiness Matrix, Kahn Cycle & Reachability for Publish Gate."""
+    return get_domain_readiness(db, slug)
+
+
+@router.patch("/domains/{slug}/publish")
+def patch_expert_domain_publish(
+    slug: str,
+    user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Publish a draft domain if and only if Readiness Matrix == 100% and DAG is valid."""
+    return publish_expert_domain(db, slug, user.id)
+
+
+@router.post("/domains/{slug}/concepts/{concept_slug}/deprecate")
+def post_expert_deprecate_concept(
+    slug: str,
+    concept_slug: str,
+    user: ExpertUser,
+    payload: ExpertDeprecateConceptRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Soft-delete (archive) a concept with mandatory Edge Re-wiring for dependent children."""
+    return deprecate_expert_concept(db, slug, concept_slug, user.id, payload)
+
+
+@router.post("/domains/{slug}/shadow-topology-check")
+def post_expert_shadow_topology_check(
+    slug: str,
+    _user: ExpertUser,
+    db: DbSession,
+    payload: ExpertShadowCheckRequest | None = None,
+) -> dict[str, Any]:
+    """Run 20-50 shadow rollout episodes with Production RL checkpoint on current DAG."""
+    episodes = payload.episodes if payload is not None else 30
+    return run_shadow_topology_check(db, slug, episodes=episodes)
+
+
+@router.get("/goal-blueprints")
+def get_expert_goal_blueprints(_user: ExpertUser, db: DbSession) -> dict[str, Any]:
+    """List SE Goal Blueprints with computed IS_GOAL_PATH subgraphs."""
+    return list_expert_goal_blueprints(db)
+
+
+@router.post("/goal-blueprints", status_code=status.HTTP_201_CREATED)
+def post_expert_goal_blueprint(
+    _user: ExpertUser,
+    payload: ExpertGoalBlueprintRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Create an SE Goal Blueprint."""
+    return create_expert_goal_blueprint(db, payload)
+
+
+@router.put("/goal-blueprints/{slug}")
+def put_expert_goal_blueprint(
+    slug: str,
+    _user: ExpertUser,
+    payload: ExpertGoalBlueprintRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Update an SE Goal Blueprint and recompute IS_GOAL_PATH closure."""
+    return update_expert_goal_blueprint(db, slug, payload)
+
+
+@router.post("/copilot/draft-concept")
+def post_expert_copilot_draft(
+    _user: ExpertUser,
+    payload: ExpertCopilotDraftRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Generate a Human-in-the-Loop Draft concept bundle via SharedLlmGateway."""
+    return draft_concept_with_copilot(db, payload)
+
+
+@router.patch("/concepts/{slug}/diagram")
+def patch_expert_diagram(
+    slug: str,
+    _user: ExpertUser,
+    payload: ExpertDiagramPatchRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Patch interactive Architecture Motion Diagram DSL JSON for a concept."""
+    return patch_expert_concept_diagram(db, slug, payload.diagram_dsl_json)
 
 
 @router.get("/domains/{slug}/graph")

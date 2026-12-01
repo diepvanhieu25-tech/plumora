@@ -355,6 +355,40 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
                 </table>
               </div>
             </div>
+
+            {analytics.failure_hotspots && analytics.failure_hotspots.length > 0 && (
+              <div
+                className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-3"
+                data-testid="cohort-failure-hotspots"
+              >
+                <h2 className="text-sm font-extrabold text-[#14241B]">
+                  Điểm nghẽn Học liệu (Item Difficulty &amp; Failure Hotspots)
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {analytics.failure_hotspots.map((h) => (
+                    <div
+                      key={h.concept_slug}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E7EFE7] bg-[#F6F8F5] p-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#14241B] truncate">{h.title}</div>
+                        <div className="text-[11px] text-[#57534E]">
+                          Áp lực trượt: <strong>{(h.fail_pressure * 100).toFixed(0)}%</strong> • Suy giảm nhớ:{' '}
+                          <strong>{(h.decay_rate * 100).toFixed(0)}%</strong>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => jumpToConceptStudio(h.concept_slug, 'expert_questions')}
+                        className="shrink-0 rounded-lg bg-white border border-[#D8E2D8] px-2.5 py-1 font-semibold text-[#15803D] hover:bg-[#F0FDF4] cursor-pointer"
+                      >
+                        Sửa đề
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )
       )}

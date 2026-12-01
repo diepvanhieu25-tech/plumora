@@ -17,7 +17,10 @@ import {
   apiAdminGetSystemHealth,
   apiAdminTriggerOutboxRelay,
 } from '../../api'
+import { apiAdminGetLlmMonitor } from '../../api/adminApi'
+import { LlmGatewayMonitorCard } from '../../components/admin/LlmGatewayMonitorCard'
 import type {
+  AdminLlmMonitorResponse,
   ManualOutboxRelayResponse,
   StreamsDlqResponse,
   SystemHealthResponse,
@@ -83,14 +86,19 @@ export function AdminSystemHealthPage() {
   const [relayStats, setRelayStats] = useState<ManualOutboxRelayResponse | null>(null)
   const [loadingDlq, setLoadingDlq] = useState(false)
   const [dlqData, setDlqData] = useState<StreamsDlqResponse | null>(null)
+  const [llmMonitor, setLlmMonitor] = useState<AdminLlmMonitorResponse | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     const t0 = performance.now()
     try {
-      const data = await apiAdminGetSystemHealth()
+      const [data, llm] = await Promise.all([
+        apiAdminGetSystemHealth(),
+        apiAdminGetLlmMonitor().catch(() => null),
+      ])
       setHealth(data)
+      setLlmMonitor(llm)
       setLatencyMs(Math.round(performance.now() - t0))
       setLastUpdated(new Date().toLocaleTimeString('vi-VN'))
     } catch (e) {
@@ -381,6 +389,8 @@ export function AdminSystemHealthPage() {
               </table>
             </div>
           </div>
+
+          <LlmGatewayMonitorCard monitor={llmMonitor} onRefresh={() => void load()} />
 
           {/* DLQ Inspector Panel */}
           {dlqData && (

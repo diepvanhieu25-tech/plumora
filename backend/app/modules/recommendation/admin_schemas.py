@@ -22,7 +22,7 @@ class ModelActionRequest(BaseModel):
 
 
 class ModelRegistryItemOut(BaseModel):
-    """Model registry entry exposing full Safety Gate eval_metrics and activation timestamp."""
+    """Model registry entry exposing full Safety Gate eval_metrics, Learning Curves & Sanity Checks."""
 
     model_id: uuid.UUID
     version_tag: str
@@ -30,9 +30,20 @@ class ModelRegistryItemOut(BaseModel):
     kl_divergence: float
     gate_verdict: str
     is_active: bool
+    retrain_recommended: bool = False
     created_at: str
     activated_at: str | None = None
     eval_metrics: dict[str, Any] = Field(default_factory=dict)
+    training_history: dict[str, Any] = Field(default_factory=dict)
+    benchmark_4tier: dict[str, Any] = Field(default_factory=dict)
+    sanity_checks: dict[str, Any] = Field(default_factory=dict)
+
+
+class PolicySanityCheckRequest(BaseModel):
+    """Run 3 Pedagogical Monotonicity Sanity Checks on selected RL checkpoint (D-47)."""
+
+    domain_slug: str = Field(default="backend", min_length=1, max_length=64)
+    checkpoint_model_id: uuid.UUID | None = None
 
 
 class OnlineRlStatusResponse(BaseModel):

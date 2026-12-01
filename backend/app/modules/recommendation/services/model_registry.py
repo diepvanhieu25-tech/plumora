@@ -94,9 +94,13 @@ def _serialize_model(m: ModelRegistryModel) -> ModelRegistryItemOut:
         kl_divergence=m.kl_divergence,
         gate_verdict=m.gate_verdict,
         is_active=m.is_active,
+        retrain_recommended=bool(getattr(m, "retrain_recommended", False)),
         created_at=m.created_at.isoformat(),
         activated_at=m.activated_at.isoformat() if m.activated_at else None,
         eval_metrics=dict(m.eval_metrics_json or {}),
+        training_history=dict(getattr(m, "training_history_json", None) or {}),
+        benchmark_4tier=dict(getattr(m, "benchmark_4tier_json", None) or {}),
+        sanity_checks=dict(getattr(m, "sanity_checks_json", None) or {}),
     )
 
 

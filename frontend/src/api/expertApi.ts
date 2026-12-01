@@ -3,9 +3,14 @@ import type {
   ExpertCodeChallengeWritePayload,
   ExpertCodeChallengeWriteResponse,
   ExpertCodeChallengesListResponse,
+  ExpertCopilotDraftResponse,
   ExpertDomainCreatePayload,
   ExpertDomainCreateResponse,
   ExpertDomainGraphResponse,
+  ExpertDomainReadinessResponse,
+  ExpertDomainSummaryItem,
+  ExpertGoalBlueprintItem,
+  ExpertGoalBlueprintPayload,
   ExpertGraphUpdateResponse,
   ExpertQuestionDeleteResponse,
   ExpertQuestionWritePayload,
@@ -13,6 +18,7 @@ import type {
   ExpertQuestionsListResponse,
   ExpertRubricDryRunPayload,
   ExpertRubricDryRunResponse,
+  ExpertShadowCheckResponse,
   ExpertUpdateGraphPayload,
 } from '../types/expert'
 import { requestJson } from './httpClient'
@@ -181,5 +187,106 @@ export async function apiExpertDryRunCodeChallenge(
       body: JSON.stringify(payload),
     },
     'Lỗi chạy thử Code Sandbox (Dry-Run)',
+  )
+}
+
+export async function apiExpertListDomains(): Promise<{ domains: ExpertDomainSummaryItem[] }> {
+  return requestJson('/api/v2/expert/domains', {}, 'Không thể tải danh sách lĩnh vực (Draft & Published)')
+}
+
+export async function apiExpertGetDomainReadiness(
+  domainSlug: string,
+): Promise<ExpertDomainReadinessResponse> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/readiness`,
+    {},
+    'Không thể tải bảng kiểm duyệt Readiness Matrix',
+  )
+}
+
+export async function apiExpertPublishDomain(
+  domainSlug: string,
+): Promise<{ domain_slug: string; lifecycle_status: string; is_published: boolean; graph_version: number }> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/publish`,
+    { method: 'PATCH' },
+    'Chưa đủ điều kiện xuất bản lĩnh vực',
+  )
+}
+
+export async function apiExpertDeprecateConcept(
+  domainSlug: string,
+  conceptSlug: string,
+  rewireEdges: Record<string, string[]>,
+  reason: string,
+): Promise<{ concept_slug: string; lifecycle_status: string; graph_version: number }> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/concepts/${encodeURIComponent(conceptSlug)}/deprecate`,
+    { method: 'POST', body: JSON.stringify({ rewire_edges: rewireEdges, reason }) },
+    'Không thể lưu trữ khái niệm (kiểm tra nối lại cạnh tiên quyết)',
+  )
+}
+
+export async function apiExpertShadowTopologyCheck(
+  domainSlug: string,
+  episodes: number = 30,
+): Promise<ExpertShadowCheckResponse> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/shadow-topology-check`,
+    { method: 'POST', body: JSON.stringify({ episodes }) },
+    'Lỗi chạy Shadow Topology Check',
+  )
+}
+
+export async function apiExpertListGoalBlueprints(): Promise<{
+  blueprints: ExpertGoalBlueprintItem[]
+  total: number
+}> {
+  return requestJson('/api/v2/expert/goal-blueprints', {}, 'Không thể tải khuôn mẫu mục tiêu SE')
+}
+
+export async function apiExpertCreateGoalBlueprint(
+  payload: ExpertGoalBlueprintPayload,
+): Promise<ExpertGoalBlueprintItem> {
+  return requestJson(
+    '/api/v2/expert/goal-blueprints',
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Không thể tạo khuôn mẫu mục tiêu SE',
+  )
+}
+
+export async function apiExpertUpdateGoalBlueprint(
+  slug: string,
+  payload: ExpertGoalBlueprintPayload,
+): Promise<ExpertGoalBlueprintItem> {
+  return requestJson(
+    `/api/v2/expert/goal-blueprints/${encodeURIComponent(slug)}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    'Không thể cập nhật khuôn mẫu mục tiêu SE',
+  )
+}
+
+export async function apiExpertCopilotDraftConcept(payload: {
+  domain_slug: string
+  sdlc_cluster: string
+  title: string
+  tier: number
+  notes?: string
+}): Promise<ExpertCopilotDraftResponse> {
+  return requestJson(
+    '/api/v2/expert/copilot/draft-concept',
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Không thể sinh bản nháp từ AI Authoring Copilot',
+  )
+}
+
+export async function apiExpertPatchDiagram(
+  conceptSlug: string,
+  diagramDslJson: Record<string, unknown>,
+): Promise<{ concept_slug: string; nodes_count: number }> {
+  return requestJson(
+    `/api/v2/expert/concepts/${encodeURIComponent(conceptSlug)}/diagram`,
+    { method: 'PATCH', body: JSON.stringify({ diagram_dsl_json: diagramDslJson }) },
+    'Không thể lưu sơ đồ kiến trúc động (DSL)',
   )
 }

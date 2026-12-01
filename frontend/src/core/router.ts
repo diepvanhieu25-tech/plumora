@@ -69,7 +69,18 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
   ) {
     return { portal: 'admin', view: 'admin_health', isLoginPath: false, isRegisterPath: false }
   }
-  if (clean.startsWith('/backoffice/mlops/') || clean.startsWith('/backoffice/infra/') || clean.startsWith('/admin/')) {
+  if (clean === '/backoffice/admin/users' || clean === '/admin/users') {
+    return { portal: 'admin', view: 'admin_users', isLoginPath: false, isRegisterPath: false }
+  }
+  if (clean === '/backoffice/admin/pilot' || clean === '/admin/pilot') {
+    return { portal: 'admin', view: 'admin_pilot', isLoginPath: false, isRegisterPath: false }
+  }
+  if (
+    clean.startsWith('/backoffice/mlops/') ||
+    clean.startsWith('/backoffice/infra/') ||
+    clean.startsWith('/backoffice/admin/') ||
+    clean.startsWith('/admin/')
+  ) {
     return { portal: 'admin', view: 'admin_online_rl', isLoginPath: false, isRegisterPath: false }
   }
 
@@ -292,5 +303,9 @@ export function pathForView(
       return '/backoffice/mlops/model-registry'
     case 'admin_health':
       return '/backoffice/infra/system-health'
+    case 'admin_users':
+      return '/backoffice/admin/users'
+    case 'admin_pilot':
+      return '/backoffice/admin/pilot'
   }
 }

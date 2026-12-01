@@ -17,6 +17,7 @@ import {
   apiGetDomains,
 } from '../../api'
 import { ExpertDagCanvas } from '../../components/expert/ExpertDagCanvas'
+import { ExpertGovernancePanel } from '../../components/expert/ExpertGovernancePanel'
 import { ExpertNodeInspectorPanel } from '../../components/expert/ExpertNodeInspectorPanel'
 import { useDagTopologyEditor } from '../../hooks/useDagTopologyEditor'
 import { useOptionalBackOfficeStudio } from '../../shells/BackOfficeStudioContext'
@@ -465,14 +466,36 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
         />
       </div>
 
+      <ExpertGovernancePanel
+        domainSlug={selectedDomain}
+        nodes={nodes}
+        selectedConceptSlug={selectedNode?.slug ?? studio?.selectedConceptSlug ?? ''}
+        onSelectConcept={(slug) => selectNode(slug)}
+        onGraphChanged={() => void loadDomainGraph(selectedDomain)}
+        onApplyCopilotDraft={(draft) => {
+          if (selectedNode) {
+            updateNode(selectedNode.slug, { lesson_markdown: draft.lesson_markdown })
+            setStatusMsg(`Đã áp dụng Playbook nháp từ AI Copilot cho '${selectedNode.slug}'.`)
+          }
+        }}
+        onFeedback={(msg, isErr) => {
+          if (isErr) setErrorMsg(msg)
+          else setStatusMsg(msg)
+        }}
+      />
+
       {/* Confirm Remove Node Modal */}
       {confirmRemoveSlug && (
         <div
           role="dialog"
           aria-modal="true"
+          onClick={() => setConfirmRemoveSlug(null)}
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4"
+          >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] flex items-center justify-center text-[#9F1239]">
                 <Trash2 className="w-5 h-5" aria-hidden="true" />

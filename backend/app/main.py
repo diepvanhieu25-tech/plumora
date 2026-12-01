@@ -21,6 +21,7 @@ from app.core.config import settings
 from app.db.models import SessionLocal, engine
 from app.db.redis_pool import get_redis_client
 from app.modules.assessment.router_v2 import router as assessment_v2_router
+from app.modules.auth.router import admin_users_router
 from app.modules.auth.router import router as auth_router
 from app.modules.content import init_db_and_seed
 from app.modules.content.router_expert import router as expert_v2_router
@@ -81,6 +82,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(admin_users_router)
 app.include_router(content_kg_router)
 app.include_router(assessment_v2_router)
 app.include_router(recommendation_v2_router)

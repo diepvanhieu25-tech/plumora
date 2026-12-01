@@ -283,6 +283,52 @@ def post_cohort_analytics_internal(
     }
 
 
+@router.get("/internal/pilot-metrics", dependencies=[Depends(require_internal_service)])
+def get_pilot_metrics_internal(db: DbSession) -> dict[str, Any]:
+    """Internal read-only Pilot Study metrics from assess_svc for recommendation-ai-service."""
+    from sqlalchemy import desc, select
+
+    from app.modules.assessment.models import (
+        AttemptRecordModel,
+        UserLearningPathModel,
+        UserNodeCompetencyModel,
+    )
+
+    comp_by_user: dict[str, list[dict[str, Any]]] = {}
+    for c in db.scalars(select(UserNodeCompetencyModel).limit(3000)).all():
+        comp_by_user.setdefault(str(c.user_id), []).append(
+            {
+                "concept_slug": c.concept_slug,
+                "depth_level_norm": float(c.depth_level_norm),
+                "code_practice_score": float(c.code_practice_score),
+                "fail_streak": int(c.fail_streak),
+            }
+        )
+    attempts_by_user: dict[str, list[dict[str, Any]]] = {}
+    for a in db.scalars(
+        select(AttemptRecordModel).order_by(desc(AttemptRecordModel.created_at)).limit(3000)
+    ).all():
+        attempts_by_user.setdefault(str(a.user_id), []).append(
+            {
+                "concept_slug": a.concept_slug,
+                "attempt_type": a.attempt_type,
+                "is_correct": bool(a.passed),
+                "zpd_self_report": a.zpd_feedback,
+                "latency_ms": a.latency_ms,
+                "created_at": a.created_at.isoformat(),
+            }
+        )
+    goals_by_user: dict[str, list[str]] = {}
+    for p in db.scalars(select(UserLearningPathModel).limit(1000)).all():
+        if p.goal_blueprint_slug:
+            goals_by_user.setdefault(str(p.user_id), []).append(p.goal_blueprint_slug)
+    return {
+        "comp_by_user": comp_by_user,
+        "attempts_by_user": attempts_by_user,
+        "goals_by_user": goals_by_user,
+    }
+
+
 @router.get("/internal/outbox/pending-count", dependencies=[Depends(require_internal_service)])
 def get_outbox_pending_count_internal(db: DbSession) -> dict[str, Any]:
     """Internal endpoint returning pending outbox event count & breakdown by event_type."""

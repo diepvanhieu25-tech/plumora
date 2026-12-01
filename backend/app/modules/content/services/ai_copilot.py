@@ -1,0 +1,220 @@
+"""Expert Studio: AI Authoring Copilot (Human-in-the-Loop Draft Generator via SharedLlmGateway)."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.modules.content.expert_schemas import ExpertCopilotDraftRequest
+from app.shared.llm_gateway import SharedLlmGatewayAdapter
+
+
+def _slugify(value: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
+    return cleaned[:48] or "new_se_concept"
+
+
+def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, Any]:
+    """Deterministic SE-grade structured Draft fallback when LLM API key is absent or times out."""
+    slug = _slugify(payload.concept_slug or payload.title)
+    title = payload.title.strip()
+    cluster = payload.sdlc_cluster
+
+    playbook_md = (
+        f"## 1. Bản chất kỹ thuật của {title}\n"
+        f"**{title}** là khái niệm cốt lõi thuộc cụm **{cluster}** trong quy trình phát triển phần mềm hiện đại. "
+        "Kỹ sư cần hiểu rõ cơ chế vận hành nội tại, giới hạn tài nguyên và tác động lên tính sẵn sàng của hệ thống.\n\n"
+        f"## 2. Kiến trúc & Luồng dữ liệu\n"
+        f"Khi áp dụng **{title}**, luồng xử lý đi qua 3 lớp: tiếp nhận yêu cầu, kiểm tra bất biến trạng thái và "
+        "ghi nhận kết quả có thể quan sát (observability).\n\n"
+        f"## 3. Worked Failure Case (Sự cố thực tế)\n"
+        "> [!WARNING] Lỗi phổ biến khi triển khai vội vàng\n"
+        f"Bỏ qua kiểm soát biên (timeout/idempotency/validation) trong **{title}** dẫn đến lỗi lan truyền (cascading failure) "
+        "khi lưu lượng tăng đột biến.\n\n"
+        "## 4. Trade-offs & Tiêu chuẩn Kỹ sư\n"
+        "- Ưu tiên tính nhất quán và khả năng khôi phục lỗi rõ ràng thay vì tối ưu sớm.\n"
+        "- Luôn đo lường độ trễ p95 và tỷ lệ lỗi sau mỗi lần thay đổi.\n\n"
+        "## 5. Câu hỏi tự phản biện\n"
+        f"- Điều gì xảy ra nếu thành phần phụ thuộc của {title} bị chậm 5 giây?\n"
+        "- Làm sao kiểm chứng thay đổi này không gây hồi quy (regression) trên môi trường staging?\n"
+    )
+
+    diagram_dsl = {
+        "title": f"Luồng Kiến trúc: {title}",
+        "nodes": [
+            {"id": "client", "label": "Client / Caller", "role": "entry", "detail": "Khởi tạo yêu cầu có trace_id"},
+            {"id": "core", "label": title, "role": "processor", "detail": "Thực thi logic lõi & kiểm tra bất biến"},
+            {"id": "store", "label": "State / Storage", "role": "storage", "detail": "Lưu trữ bền vững trạng thái đã xác thực"},
+            {"id": "obs", "label": "Metrics & Logs", "role": "observer", "detail": "Ghi nhận latency, error_rate & cảnh báo"},
+        ],
+        "steps": [
+            {"from": "client", "to": "core", "label": "1. Gửi yêu cầu + Idempotency Key"},
+            {"from": "core", "to": "store", "label": "2. Kiểm tra điều kiện & cập nhật nguyên tử"},
+            {"from": "core", "to": "obs", "label": "3. Phát telemetry & trả phản hồi chuẩn"},
+        ],
+        "failure_mode": {
+            "node_id": "store",
+            "title": f"Mô phỏng sự cố tắc nghẽn tại tầng lưu trữ của {title}",
+            "impact": "Timeout lan truyền nếu thiếu circuit breaker hoặc bounded retry.",
+            "mitigation": "Áp dụng timeout cứng, backoff có jitter và cơ chế fallback an toàn.",
+        },
+        "micro_checks": [
+            {
+                "question": f"Khi tầng phụ thuộc của {title} bị treo, biện pháp nào ngăn sập toàn hệ thống?",
+                "options": {
+                    "A": "Retry vô hạn không có độ trễ",
+                    "B": "Timeout cứng kết hợp Circuit Breaker và Fallback",
+                    "C": "Tắt toàn bộ log để giảm tải CPU",
+                    "D": "Tăng kích thước payload lên gấp đôi",
+                },
+                "correct_option_key": "B",
+                "explanation": "Timeout cứng + Circuit Breaker giúp cắt lỗi nhanh và bảo vệ luồng xử lý chính.",
+            }
+        ],
+    }
+
+    questions = [
+        {
+            "depth_tier": 1,
+            "task_type": "mcq",
+            "prompt": f"Mục tiêu kỹ thuật cốt lõi khi thiết kế {title} trong hệ thống thực tế là gì?",
+            "options": {
+                "A": "Đảm bảo tính đúng đắn, quan sát được và chịu lỗi có kiểm soát",
+                "B": "Bỏ qua kiểm thử để đẩy nhanh tốc độ triển khai",
+                "C": "Gộp mọi thành phần vào một hàm duy nhất",
+                "D": "Chỉ tối ưu cho dữ liệu mẫu nhỏ trên máy cá nhân",
+            },
+            "correct_option_key": "A",
+            "rubric": None,
+        },
+        {
+            "depth_tier": 3,
+            "task_type": "troubleshooting",
+            "prompt": (
+                f"Hệ thống sử dụng {title} đột ngột tăng độ trễ p95 gấp 10 lần trên production. "
+                "Hãy trình bày quy trình khoanh vùng nguyên nhân gốc và phương án giảm thiểu an toàn."
+            ),
+            "options": None,
+            "correct_option_key": None,
+            "rubric": {
+                "criteria": [
+                    {
+                        "name": "Khoanh vùng bằng Telemetry",
+                        "weight": 0.4,
+                        "required_keywords": ["latency", "log", "metric"],
+                        "socratic_hint": "Bạn sẽ dựa vào chỉ số quan sát nào trước khi sửa code?",
+                    },
+                    {
+                        "name": "Giảm thiểu & Bảo vệ hệ thống",
+                        "weight": 0.6,
+                        "required_keywords": ["timeout", "fallback", "rollback"],
+                        "socratic_hint": "Làm sao chặn lỗi lan truyền ngay lập tức trong khi điều tra?",
+                    },
+                ],
+                "reference_explanation": (
+                    "Kiểm tra metrics/logs để tách lỗi ứng dụng với tắc nghẽn phụ thuộc, sau đó áp dụng "
+                    "timeout, fallback hoặc rollback phiên bản gây hồi quy."
+                ),
+            },
+        },
+    ]
+
+    engineering_lab = {
+        "title": f"PR Audit: Chống lỗi biên cho {title}",
+        "language": "python",
+        "lab_type": "pr_audit",
+        "prompt": (
+            f"Một PR triển khai tiện ích cho {title} quên kiểm tra đầu vào rỗng và giới hạn timeout. "
+            "Hãy sửa hàm `validate_and_normalize(items, timeout_ms)` để xử lý an toàn."
+        ),
+        "buggy_starter_code": (
+            "def validate_and_normalize(items, timeout_ms):\n"
+            "    return [x.strip().lower() for x in items]\n"
+        ),
+        "solution_code": (
+            "def validate_and_normalize(items, timeout_ms):\n"
+            "    if timeout_ms <= 0 or timeout_ms > 3000:\n"
+            "        return []\n"
+            "    return [x.strip().lower() for x in items if isinstance(x, str) and x.strip()]\n"
+        ),
+        "test_cases": [
+            {
+                "name": "normalize_valid_items",
+                "call": "validate_and_normalize([' API ', '', '  DB'], 1000)",
+                "expected": ["api", "db"],
+                "is_hidden": False,
+            },
+            {
+                "name": "reject_invalid_timeout",
+                "call": "validate_and_normalize(['API'], 0)",
+                "expected": [],
+                "is_hidden": True,
+            },
+        ],
+    }
+
+    return {
+        "concept_slug": slug,
+        "title": title,
+        "sdlc_cluster": cluster,
+        "tier": payload.tier,
+        "lifecycle_status": "draft",
+        "lesson_markdown": playbook_md,
+        "diagram_dsl_json": diagram_dsl,
+        "questions": questions,
+        "engineering_lab": engineering_lab,
+    }
+
+
+def draft_concept_with_copilot(
+    db: Session,
+    payload: ExpertCopilotDraftRequest,
+) -> dict[str, Any]:
+    """Generate a structured Draft concept bundle via SharedLlmGateway with safe deterministic fallback."""
+    gateway = SharedLlmGatewayAdapter()
+    fallback_draft = _build_deterministic_draft(payload)
+
+    system_prompt = (
+        "You are a Senior Software Engineering Curriculum Architect. "
+        "Return ONLY valid JSON with keys: lesson_markdown (string, 5 sections in Vietnamese), "
+        "diagram_dsl_json (object with title, nodes, steps, failure_mode, micro_checks), "
+        "questions (array of 2 items: tier 1 mcq + tier 3 troubleshooting with rubric weights summing to 1.0). "
+        "Never include markdown fences."
+    )
+    user_payload = {
+        "domain_slug": payload.domain_slug,
+        "sdlc_cluster": payload.sdlc_cluster,
+        "title": payload.title,
+        "tier": payload.tier,
+        "notes": payload.notes or "Focus on production reliability and trade-offs.",
+    }
+
+    resp = gateway.call_json(
+        caller_feature="expert_copilot",
+        system_prompt=system_prompt,
+        user_payload=user_payload,
+        db=db,
+    )
+
+    source = "deterministic_fallback"
+    draft = dict(fallback_draft)
+    if resp.ok and isinstance(resp.payload, dict):
+        parsed = resp.payload
+        if isinstance(parsed.get("lesson_markdown"), str):
+            draft["lesson_markdown"] = parsed["lesson_markdown"]
+        if isinstance(parsed.get("diagram_dsl_json"), dict):
+            draft["diagram_dsl_json"] = parsed["diagram_dsl_json"]
+        if isinstance(parsed.get("questions"), list) and parsed["questions"]:
+            draft["questions"] = parsed["questions"]
+        source = "llm"
+
+    return {
+        "source": source,
+        "status": resp.status,
+        "model_name": resp.model_name,
+        "latency_ms": resp.latency_ms,
+        "requires_expert_review": True,
+        "draft": draft,
+    }
