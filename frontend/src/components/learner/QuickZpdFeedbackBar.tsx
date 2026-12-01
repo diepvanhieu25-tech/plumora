@@ -1,0 +1,89 @@
+import { useState } from 'react'
+import { CheckCircle2, Gauge, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { apiSubmitZpdFeedback } from '../../api'
+
+interface QuickZpdFeedbackBarProps {
+  attemptId: string
+  className?: string
+}
+
+const OPTIONS: Array<{
+  value: 'too_easy' | 'just_right' | 'too_hard'
+  label: string
+  hint: string
+}> = [
+  { value: 'too_easy', label: 'Quá dễ', hint: 'Cần nâng độ khó nhanh hơn' },
+  { value: 'just_right', label: 'Vừa sức (ZPD)', hint: 'Phù hợp vùng phát triển gần nhất' },
+  { value: 'too_hard', label: 'Quá khó', hint: 'Cần thêm ví dụ & gợi ý nền' },
+]
+
+export function QuickZpdFeedbackBar({ attemptId, className = '' }: QuickZpdFeedbackBarProps) {
+  const [selected, setSelected] = useState<'too_easy' | 'just_right' | 'too_hard' | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  async function handleSelect(val: 'too_easy' | 'just_right' | 'too_hard') {
+    if (saving || saved) return
+    setSelected(val)
+    setSaving(true)
+    setErr(null)
+    try {
+      await apiSubmitZpdFeedback(attemptId, val)
+      setSaved(true)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Không thể lưu phản hồi')
+      setSelected(null)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div
+      data-testid="quick-zpd-feedback-bar"
+      className={`rounded-xl border border-outline-variant/50 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
+    >
+      <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+        <Gauge className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+        <span className="font-semibold text-on-surface">
+          Độ khó bài vừa rồi với bạn thế nào?
+        </span>
+      </div>
+
+      {saved ? (
+        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+          <span>Đã ghi nhận phản hồi cá nhân hóa!</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSelect(opt.value)}
+              title={opt.hint}
+              data-testid={`zpd-btn-${opt.value}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+                selected === opt.value
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface-container-low text-on-surface border-outline-variant/60 hover:border-primary/50 hover:bg-primary-container/30'
+              }`}
+            >
+              {opt.value === 'just_right' ? (
+                <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : opt.value === 'too_hard' ? (
+                <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : null}
+              <span>{opt.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {err && <p className="text-[11px] text-error font-medium">{err}</p>}
+    </div>
+  )
+}

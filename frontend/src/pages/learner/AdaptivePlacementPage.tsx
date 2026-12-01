@@ -1,18 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  Compass,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  XCircle,
-} from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Compass, Lock, ShieldCheck, Sparkles, Target, XCircle } from 'lucide-react'
 import { apiStartPlacement, apiSubmitPlacementAnswer } from '../../api'
 import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
+import { SeCompetencyRadarChart } from '../../components/learner/SeCompetencyRadarChart'
 import { PageContextBar } from '../../components/ui/PageContextBar'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
@@ -52,6 +42,7 @@ export function AdaptivePlacementPage({
     isCompleted: boolean
   } | null>(null)
   const [initializedNodes, setInitializedNodes] = useState<PlacementInitializedNode[]>([])
+  const [seRadar, setSeRadar] = useState<Record<string, number>>({})
   const [completed, setCompleted] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -119,6 +110,9 @@ export function AdaptivePlacementPage({
       )
       if (!mountedRef.current) return
       setInitializedNodes(res.initialized_nodes)
+      if (res.se_competency_radar) {
+        setSeRadar(res.se_competency_radar)
+      }
       setAnsweredCount((c) => c + 1)
       setPendingSubmissionId(generateSubmissionId())
       const isDone = res.placement_status === 'completed' || !res.next_question
@@ -308,6 +302,28 @@ export function AdaptivePlacementPage({
                       </label>
                     )
                   })}
+                  <label
+                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl transition-all ${
+                      lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
+                    } ${
+                      selectedOpt === 'UNSURE'
+                        ? 'bg-ai-sunlit-bg border-2 border-tertiary'
+                        : 'bg-surface-container-low/70 hover:bg-surface-container border-2 border-dashed border-outline-variant/60'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="placement-opt"
+                      value="UNSURE"
+                      disabled={Boolean(lastStepFeedback)}
+                      checked={selectedOpt === 'UNSURE'}
+                      onChange={() => setSelectedOpt('UNSURE')}
+                      className="mt-0.5 h-4 w-4 accent-tertiary cursor-pointer shrink-0"
+                    />
+                    <span className="text-xs font-semibold text-on-surface-variant">
+                      Tôi chưa chắc chắn / Chưa học phần này (Tránh đoán mò để AI định vị chuẩn xác)
+                    </span>
+                  </label>
                 </div>
 
                 {/* Immediate Step Feedback */}
@@ -420,7 +436,12 @@ export function AdaptivePlacementPage({
                   </div>
                 )}
 
-                <AdaptiveNextStepCard domainSlug={domainSlug} />
+                {Object.keys(seRadar).length > 0 && <SeCompetencyRadarChart radar={seRadar} />}
+
+                <AdaptiveNextStepCard
+                  domainSlug={domainSlug}
+                  onAction={() => onFinished(domainSlug)}
+                />
 
                 <button
                   type="button"

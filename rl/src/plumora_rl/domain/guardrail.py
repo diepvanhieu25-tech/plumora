@@ -76,13 +76,9 @@ class PolicyGuardrailStrategy:
             if 0.25 <= depth < 0.75 or (0.75 <= depth < 1.0 and not node_has_code):
                 mask[i, LearningMode.DEEP_PROBE] = True
 
-            # Mode 2: CODE_PRACTICE — requires depth >= 0.25 (INV-SEQ-01), challenge exists (INV-SEQ-03),
-            # and blocked if code_score >= 1.0 while depth < 0.75 (INV-SEQ-02) or depth >= 1.0
-            if (
-                depth >= 0.25
-                and node_has_code
-                and not (code_score >= 1.0 and (depth < 0.75 or depth >= 1.0))
-            ):
+            # Mode 2: CODE_PRACTICE / Engineering Lab — strictly unlocked at depth >= 0.75 (INV-SEQ-02 v5)
+            # when concept has an active lab and hasn't reached 1.00 Mastery yet
+            if depth >= 0.75 and node_has_code and depth < 1.0 and code_score < 1.0:
                 mask[i, LearningMode.CODE_PRACTICE] = True
 
             # Mode 3: SPACED_REVIEW — allowed when needs_review or (depth >= 0.50 and retention < 0.85)
@@ -121,11 +117,16 @@ class PolicyGuardrailStrategy:
         if bool(np.any(needs_review)):
             masked_ret = np.where(needs_review, retention, np.inf)
             target_v = int(np.argmin(masked_ret))
+            raw_idx_rev = int(np.argmax(logits.reshape(-1)))
+            raw_matches = (
+                (raw_idx_rev // NUM_MODES) == target_v
+                and (raw_idx_rev % NUM_MODES) == int(LearningMode.SPACED_REVIEW)
+            )
             return GuardedActionDecision(
                 node_idx=target_v,
                 mode=LearningMode.SPACED_REVIEW,
-                policy_source="gnn_ppo_masked",
-                guardrail_applied=True,
+                policy_source="gnn_ppo" if raw_matches else "gnn_ppo_masked",
+                guardrail_applied=not raw_matches,
             )
 
         # 2. Compute valid mask (no due reviews -> disallow mode 3 SPACED_REVIEW during serving)

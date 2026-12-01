@@ -5,17 +5,63 @@ import type {
   CodeChallengeOut,
   CodeSandboxSubmitResponse,
   ConceptPlaybookDetailResponse,
-  DomainListItem,
   DomainRoadmapResponse,
+  DomainsListResponse,
   PlacementAnswerResponse,
   PlacementStartResponse,
   PlaybookCompleteResponse,
+  SeGoalBlueprint,
+  UserLearningPathResponse,
   V2RecommendationResponse,
 } from '../types'
 import { requestJson } from './httpClient'
 
-export async function apiGetDomains(signal?: AbortSignal): Promise<{ domains: DomainListItem[] }> {
+export async function apiGetDomains(signal?: AbortSignal): Promise<DomainsListResponse> {
   return requestJson('/api/v2/domains', { signal }, 'Không thể tải danh sách chuyên ngành')
+}
+
+export async function apiGetGoalBlueprints(
+  signal?: AbortSignal,
+): Promise<{ blueprints: SeGoalBlueprint[] }> {
+  return requestJson('/api/v2/goal-blueprints', { signal }, 'Không thể tải mục tiêu lộ trình SE')
+}
+
+export async function apiGetLearningPath(
+  domainSlug: string,
+  signal?: AbortSignal,
+): Promise<UserLearningPathResponse> {
+  return requestJson(
+    `/api/v2/domains/${encodeURIComponent(domainSlug)}/learning-path`,
+    { signal },
+    'Không thể tải cấu hình mục tiêu lộ trình',
+  )
+}
+
+export async function apiPutLearningPath(
+  domainSlug: string,
+  payload: {
+    goal_type: 'full_domain' | 'target_concept'
+    goal_blueprint_slug?: string | null
+    target_concept_slugs?: string[]
+    weekly_minutes?: number
+  },
+): Promise<UserLearningPathResponse> {
+  return requestJson(
+    `/api/v2/domains/${encodeURIComponent(domainSlug)}/learning-path`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    'Không thể lưu mục tiêu lộ trình cá nhân',
+  )
+}
+
+export async function apiSubmitZpdFeedback(
+  attemptId: string,
+  zpdFeedback: 'too_easy' | 'just_right' | 'too_hard',
+): Promise<{ attempt_id: string; zpd_feedback: string }> {
+  return requestJson(
+    `/api/v2/attempts/${encodeURIComponent(attemptId)}/zpd-feedback`,
+    { method: 'POST', body: JSON.stringify({ zpd_feedback: zpdFeedback }) },
+    'Không thể gửi đánh giá độ phù hợp bài tập',
+  )
 }
 
 export async function apiGetDomainRoadmap(
@@ -115,6 +161,8 @@ export async function apiSubmitAssessmentV2(
     question_id: string
     selected_option?: string | null
     written_explanation?: string | null
+    latency_ms?: number
+    hint_count?: number
   },
 ): Promise<AssessmentSubmitResponse> {
   return requestJson(
@@ -154,6 +202,7 @@ export async function apiSubmitCodeSandbox(
     challenge_id: string
     language: 'python' | 'sql' | 'javascript'
     source_code: string
+    latency_ms?: number
   },
   domainSlug?: string,
 ): Promise<CodeSandboxSubmitResponse> {

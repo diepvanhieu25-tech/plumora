@@ -299,6 +299,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         sessionMode={route.sessionMode}
         onNavigate={navigate}
         onLogout={handleLogout}
+        onNotify={showToast}
       />
     </>
   )

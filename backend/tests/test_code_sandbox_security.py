@@ -29,6 +29,23 @@ def _complete_playbook(client: TestClient, domain_slug: str = "backend", concept
         json={"submission_id": str(uuid.uuid4())},
     )
     assert pb.status_code == 200
+    # v5 INV-SEQ-02 unlocks Engineering Lab once Deep Understanding (0.75) is established
+    from sqlalchemy import update
+
+    from app.db.models import UserNodeCompetencyModel
+    from app.db.session import SessionLocal
+
+    me = client.get("/api/v1/auth/me").json()
+    with SessionLocal() as db:
+        db.execute(
+            update(UserNodeCompetencyModel)
+            .where(
+                UserNodeCompetencyModel.user_id == uuid.UUID(me["id"]),
+                UserNodeCompetencyModel.concept_slug == concept_slug,
+            )
+            .values(depth_level_norm=0.75, depth_label="Deep Understanding")
+        )
+        db.commit()
 
 
 def test_pl3_grader_01_code_sandbox_happy_path_and_idempotency() -> None:

@@ -58,12 +58,15 @@ export function SafetyConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/50 backdrop-blur-[1.5px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="safety-confirm-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onCancel()
+      }}
     >
-      <div className="w-full max-w-md bg-white rounded-2xl border border-outline-variant shadow-xl overflow-hidden">
+      <div className="w-full max-w-md bg-white rounded-2xl border border-outline-variant/80 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-surface-container flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div

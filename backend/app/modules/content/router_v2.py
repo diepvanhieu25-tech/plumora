@@ -11,16 +11,25 @@ from app.modules.content.kg_service import (
     get_concept_playbook_detail,
     get_domain_roadmap_for_user,
     list_domains_for_user,
+    list_se_goal_blueprints,
 )
 from app.modules.content.repository import ContentRepository
 from app.modules.content.schemas_v2 import (
     ConceptPlaybookDetailResponse,
     DomainRoadmapResponse,
     DomainsListResponse,
+    SeGoalBlueprintsResponse,
 )
 from app.shared.events.outbox import relay_pending_outbox_events
 
 router = APIRouter(prefix="/api/v2", tags=["content_kg"])
+
+
+@router.get("/goal-blueprints", response_model=SeGoalBlueprintsResponse)
+def get_goal_blueprints(user: CurrentUser, db: DbSession) -> SeGoalBlueprintsResponse:
+    """List curated Software Engineer goal blueprints for Cold-Start onboarding (D-44)."""
+    _ = user
+    return list_se_goal_blueprints(db)
 
 
 @router.get("/domains", response_model=DomainsListResponse)
@@ -89,7 +98,10 @@ def get_domain_bundle_internal(slug: str, db: DbSession) -> dict[str, Any]:
                 "title": n.title,
                 "tier": n.tier,
                 "is_shared": n.is_shared,
+                "sdlc_cluster": n.sdlc_cluster,
                 "prerequisites_json": list(n.prerequisites_json or []),
+                "diagram_dsl_json": n.diagram_dsl_json,
+                "implicit_review_weights_json": dict(n.implicit_review_weights_json or {}),
                 "has_code_challenge": n.concept_slug in ch_slugs,
             }
             for n in nodes
@@ -100,6 +112,7 @@ def get_domain_bundle_internal(slug: str, db: DbSession) -> dict[str, Any]:
                 "concept_slug": q.concept_slug,
                 "depth_tier": q.depth_tier,
                 "task_type": q.task_type,
+                "question_role": q.question_role,
                 "prompt": q.prompt,
                 "options_json": q.options_json,
                 "correct_option_key": q.correct_option_key,

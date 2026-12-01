@@ -14,6 +14,7 @@ from app.db.models import (
     CodeChallengeModel,
     DomainConceptMapModel,
     DomainModel,
+    SeGoalBlueprintModel,
 )
 from app.modules.content.repository import ContentRepository
 from app.modules.content.schemas_v2 import (
@@ -23,6 +24,8 @@ from app.modules.content.schemas_v2 import (
     DomainRoadmapResponse,
     DomainsListResponse,
     DomainUserSummary,
+    SeGoalBlueprintItem,
+    SeGoalBlueprintsResponse,
 )
 from app.shared.contracts.adapters import get_competency_reader_port
 from app.shared.contracts.dtos import UserCompetencySnapshotDTO, UserNodeCompetencyDTO
@@ -72,16 +75,21 @@ def _build_roadmap_node(
         last_practiced, stability_s, depth_norm
     )
 
+    eff_mastery = round(depth_norm * ret, 4)
     return DomainRoadmapNode(
         node_idx=n.node_idx,
         slug=n.concept_slug,
         title=n.title,
         tier=n.tier,
         is_shared=n.is_shared,
+        sdlc_cluster=n.sdlc_cluster,
         prerequisites=prereqs,
         prerequisite_titles=prereq_titles,
         lesson_markdown=n.lesson_markdown,
+        diagram_dsl_json=n.diagram_dsl_json,
         depth_level_norm=round(depth_norm, 4),
+        effective_mastery=eff_mastery,
+        fail_streak=int(c.fail_streak) if c is not None else 0,
         depth_label=depth_lbl,
         confidence=round(confidence, 4),
         stability_s=round(stability_s, 4),
@@ -121,8 +129,18 @@ def list_domains_for_user(
         nodes_by_domain.setdefault(node.domain_slug, []).append(node)
 
     items: list[DomainListItem] = []
-    order_rank = {"backend": 0, "frontend": 1, "devops": 2}
+    order_rank = {
+        "backend": 0,
+        "frontend": 1,
+        "devops": 2,
+        "data_engineering": 3,
+        "testing_qa": 4,
+    }
     sorted_domains = sorted(domains, key=lambda d: (order_rank.get(d.slug, 99), d.slug))
+    unique_slugs: set[str] = set()
+    unique_learned: set[str] = set()
+    unique_mastery: set[str] = set()
+    unique_needs_rev: set[str] = set()
 
     for d in sorted_domains:
         nodes = nodes_by_domain.get(d.slug, [])
@@ -134,11 +152,14 @@ def list_domains_for_user(
         mastery = 0
         needs_rev = 0
         for n in nodes:
+            unique_slugs.add(n.concept_slug)
             c = comp_map.get(n.concept_slug)
             if c is None or c.depth_level_norm < 0.25:
                 continue
+            unique_learned.add(n.concept_slug)
             if c.depth_level_norm >= 1.0:
                 mastery += 1
+                unique_mastery.add(n.concept_slug)
             elif c.depth_level_norm >= 0.75:
                 deep += 1
             elif c.depth_level_norm >= 0.50:
@@ -151,6 +172,7 @@ def list_domains_for_user(
                 ret = EbbinghausMemoryModel.compute_retention(dt, c.stability_s)
                 if EbbinghausMemoryModel.is_review_needed(c.depth_level_norm, ret):
                     needs_rev += 1
+                    unique_needs_rev.add(n.concept_slug)
 
         items.append(
             DomainListItem(
@@ -171,7 +193,36 @@ def list_domains_for_user(
             )
         )
 
-    return DomainsListResponse(domains=items)
+    return DomainsListResponse(
+        domains=items,
+        unique_concepts_total=len(unique_slugs),
+        unique_learned_total=len(unique_learned),
+        unique_mastery_total=len(unique_mastery),
+        unique_needs_review_total=len(unique_needs_rev),
+    )
+
+
+def list_se_goal_blueprints(db: Session) -> SeGoalBlueprintsResponse:
+    """List published Software Engineer goal blueprints for Cold-Start onboarding (D-44)."""
+    rows = db.scalars(
+        select(SeGoalBlueprintModel)
+        .where(SeGoalBlueprintModel.is_published.is_(True))
+        .order_by(SeGoalBlueprintModel.slug)
+    ).all()
+    return SeGoalBlueprintsResponse(
+        blueprints=[
+            SeGoalBlueprintItem(
+                slug=r.slug,
+                title=r.title,
+                description=r.description,
+                target_role=r.target_role,
+                primary_domain_slug=r.primary_domain_slug,
+                goal_nodes=list(r.goal_nodes_json or []),
+                default_weekly_minutes=r.default_weekly_minutes,
+            )
+            for r in rows
+        ]
+    )
 
 
 def get_domain_roadmap_for_user(

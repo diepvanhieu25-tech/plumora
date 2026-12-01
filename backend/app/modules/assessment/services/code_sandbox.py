@@ -34,8 +34,6 @@ from app.modules.assessment.schemas_v2 import (
     CodeSandboxSubmitResponse,
     PlaybookCompleteRequest,
     PlaybookCompleteResponse,
-    V2RecommendationResponse,
-    V2RecommendedAction,
 )
 from app.modules.assessment.services.competency_helpers import (
     _SANDBOX_WORKER,
@@ -94,14 +92,21 @@ def complete_concept_playbook(
         code_before = float(comp.code_practice_score)
         stab_before = float(comp.stability_s)
 
-        # Evaluate optional Quick Concept Check answers against Tier 1-2 active MCQs
+        # Evaluate optional Quick Concept Check answers against Diagram Micro-Checks & Tier 1-2 MCQs
+        from app.modules.assessment.services.telemetry_helpers import evaluate_diagram_micro_checks
+
+        already_completed = depth_before >= 0.25 and comp.playbook_completed_at is not None
         target_depth = 0.25
         target_conf = 0.55
         if payload.quick_check_answers:
             bundle = catalog.get_concept_bundle(concept_slug)
+            d_correct, d_eval = evaluate_diagram_micro_checks(
+                bundle.node.diagram_dsl_json if bundle else None,
+                payload.quick_check_answers,
+            )
             q_by_id = {str(q.id): q for q in (bundle.questions if bundle else ())}
-            correct = 0
-            evaluated = 0
+            correct = d_correct
+            evaluated = d_eval
             for ans in payload.quick_check_answers:
                 q_obj = q_by_id.get(str(ans.get("question_id", "")))
                 if q_obj is not None and q_obj.correct_option_key:
@@ -121,41 +126,44 @@ def complete_concept_playbook(
             comp.confidence = max(comp.confidence, target_conf)
             if target_depth >= 0.50:
                 comp.last_practiced_at = now
+        ret_after = _compute_real_retention(comp)
+        comp.effective_mastery = round(float(comp.depth_level_norm) * ret_after, 4)
         comp.updated_at = now
         _bump_user_state_version_if_accessible(db, user.id)
         db.flush()
 
-        ret_after = _compute_real_retention(comp)
-        obs_after = _build_domain_obs_snapshot(
-            db, user.id, domain_slug, catalog, target_concept_slug=concept_slug
-        )
-        reward_bd = MultiObjectiveRewardCalculator.compute(
-            depth_before=depth_before,
-            depth_after=float(comp.depth_level_norm),
-            retention_before=ret_before,
-            retention_after=ret_after,
-            code_before=code_before,
-            code_after=float(comp.code_practice_score),
-            mode=LearningMode.LEARN_NEW,
-            step_passed=True,
-        )
-        record_outbox_event_in_tx(
-            db,
-            event_type="CompetencyUpdatedEvent",
-            stream_name="plumora:competency_events",
-            payload={
-                "user_id": str(user.id),
-                "domain_slug": domain_slug,
-                "concept_slug": concept_slug,
-                "action_mode": "Learn_New",
-                "action_node_idx": obs_before.get("action_node_idx"),
-                "reward": reward_bd.total_reward,
-                "depth_level_norm": round(comp.depth_level_norm, 4),
-                "stability_s": round(comp.stability_s, 4),
-                "obs_before": obs_before,
-                "obs_after": obs_after,
-            },
-        )
+        # Skip polluting RL buffer when learner merely re-reads an already completed Playbook
+        if not already_completed or float(comp.depth_level_norm) > depth_before:
+            obs_after = _build_domain_obs_snapshot(
+                db, user.id, domain_slug, catalog, target_concept_slug=concept_slug
+            )
+            reward_bd = MultiObjectiveRewardCalculator.compute(
+                depth_before=depth_before,
+                depth_after=float(comp.depth_level_norm),
+                retention_before=ret_before,
+                retention_after=ret_after,
+                code_before=code_before,
+                code_after=float(comp.code_practice_score),
+                mode=LearningMode.LEARN_NEW,
+                step_passed=True,
+            )
+            record_outbox_event_in_tx(
+                db,
+                event_type="CompetencyUpdatedEvent",
+                stream_name="plumora:competency_events",
+                payload={
+                    "user_id": str(user.id),
+                    "domain_slug": domain_slug,
+                    "concept_slug": concept_slug,
+                    "action_mode": "Learn_New",
+                    "action_node_idx": obs_before.get("action_node_idx"),
+                    "reward": reward_bd.total_reward,
+                    "depth_level_norm": round(comp.depth_level_norm, 4),
+                    "stability_s": round(comp.stability_s, 4),
+                    "obs_before": obs_before,
+                    "obs_after": obs_after,
+                },
+            )
         resp_obj = PlaybookCompleteResponse(
             domain_slug=domain_slug,
             concept_slug=concept_slug,
@@ -213,6 +221,8 @@ def get_code_challenge_for_concept(
         concept_slug=ch.concept_slug,
         title=ch.title,
         language=ch.language,
+        lab_type=ch.lab_type,
+        lab_config=dict(ch.lab_config_json or {}),
         prompt=ch.prompt,
         buggy_starter_code=ch.buggy_starter_code,
         public_test_cases=public_cases,
@@ -263,7 +273,15 @@ def submit_code_sandbox(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "error_code": "PLAYBOOK_NOT_COMPLETED",
-                "message": "Complete the concept Playbook lesson before submitting Code Sandbox solutions.",
+                "message": "Complete the concept Playbook lesson before submitting Engineering Lab solutions.",
+            },
+        )
+    if comp_preview is None or comp_preview.depth_level_norm < 0.75:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "SEQUENTIAL_PREREQUISITE_REQUIRED",
+                "message": "Reach Deep Understanding (>= 75%) in 5-Depth Probing before unlocking the Engineering Lab.",
             },
         )
 
@@ -330,21 +348,36 @@ def submit_code_sandbox(
 
             comp.code_practice_score = max(comp.code_practice_score, exec_res.code_score)
             now = datetime.now(UTC)
-            if exec_res.code_score >= 1.0:
-                # INV-SEQ-02: Passing 100% code when depth < 0.75 caps at 0.50 (Applied);
-                # reaching 1.00 Mastery strictly requires BOTH depth >= 0.75 AND code_practice_score >= 1.0.
+            passed_lab = exec_res.code_score >= 1.0
+            if passed_lab:
                 new_depth = 1.00 if comp.depth_level_norm >= 0.75 else max(comp.depth_level_norm, 0.50)
                 new_depth = max(comp.peak_depth_level_norm, new_depth)
                 comp.depth_level_norm = new_depth
                 comp.peak_depth_level_norm = new_depth
                 comp.depth_label = depth_label_for_norm(new_depth)
                 comp.confidence = max(comp.confidence, 0.95 if new_depth >= 1.0 else 0.75)
+                # FSRS-style deeper stability boost when proving mastery via Engineering Lab
                 comp.stability_s = (
                     update_stability(comp.stability_s, exec_res.code_score, passed=True)
                     if comp.last_practiced_at
-                    else INITIAL_STABILITY_DAYS
+                    else max(INITIAL_STABILITY_DAYS, 4.5)
                 )
                 comp.last_practiced_at = now
+            from app.modules.assessment.services.telemetry_helpers import (
+                apply_implicit_dag_review,
+                update_node_behavioral_telemetry,
+            )
+
+            update_node_behavioral_telemetry(
+                comp,
+                passed=passed_lab,
+                retention=_compute_real_retention(comp),
+                latency_ms=payload.latency_ms,
+                hint_count=0,
+                now=now,
+            )
+            if passed_lab:
+                apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
             comp.updated_at = now
             _bump_user_state_version_if_accessible(db, user.id)
             db.flush()
@@ -421,6 +454,8 @@ def submit_code_sandbox(
                     step_score=exec_res.code_score,
                     passed=exec_res.code_score >= 1.0,
                     grader_source="isolated_sandbox",
+                    latency_ms=payload.latency_ms or exec_res.runtime_ms,
+                    runs_to_pass=1,
                     response_json=resp_obj.model_dump(mode="json"),
                 )
             )
@@ -446,77 +481,3 @@ def submit_code_sandbox(
         cached = dict(replayed.response_json)
         cached["idempotent_replay"] = True
         return CodeSandboxSubmitResponse(**cached)
-
-
-def recommend_v2_next_step(
-    db: Session,
-    user: UserModel,
-    domain_slug: str,
-) -> V2RecommendationResponse:
-    """Rule-guarded fallback recommendation respecting INV-SEQ-01, INV-SEQ-03 & Ebbinghaus review."""
-    from app.modules.content.kg_service import get_domain_roadmap_for_user
-
-    roadmap = get_domain_roadmap_for_user(db, user.id, domain_slug, 0.0)
-    review_nodes = sorted(
-        [n for n in roadmap.nodes if n.needs_review],
-        key=lambda n: n.retention_ebbinghaus,
-    )
-    if review_nodes:
-        target = review_nodes[0]
-        return V2RecommendationResponse(
-            domain_slug=domain_slug,
-            status="active",
-            recommended_action=V2RecommendedAction(
-                concept_slug=target.slug,
-                title=target.title,
-                tier=target.tier,
-                learning_mode="Spaced_Review",
-                reason_vi=f"Độ nhớ Ebbinghaus giảm còn {int(target.retention_ebbinghaus * 100)}% (< 60%), cần ôn tập ngay.",
-            ),
-            policy_source="fallback_rule",
-            state_source="postgres_fallback",
-            guardrail_applied=True,
-            retention_alert=True,
-            checkpoint_sha256="",
-        )
-
-    eligible_incomplete = [n for n in roadmap.nodes if n.is_eligible and n.depth_level_norm < 1.0]
-    if not eligible_incomplete:
-        return V2RecommendationResponse(
-            domain_slug=domain_slug,
-            status="completed",
-            recommended_action=None,
-            policy_source="fallback_rule",
-            state_source="postgres_fallback",
-            guardrail_applied=True,
-            retention_alert=False,
-            checkpoint_sha256="",
-        )
-
-    target = min(eligible_incomplete, key=lambda n: (n.tier, n.depth_level_norm, n.node_idx))
-    if target.depth_level_norm >= 0.75 and target.has_code_challenge and target.code_practice_score < 1.0:
-        mode = "Code_Practice"
-        reason = "Đã hiểu bản chất (75%), hãy thực hành Code Sandbox để đạt Làm chủ (100%)."
-    elif target.depth_level_norm >= 0.25 or target.playbook_completed:
-        mode = "Deep_Probe"
-        reason = "Đã hoàn thành lý thuyết nền tảng, hãy đào sâu 5 tầng để nâng mức hiểu và mở khóa nhánh tiếp theo."
-    else:
-        mode = "Learn_New"
-        reason = "Khái niệm đã mở khóa theo đồ thị tiên quyết DAG, hãy đọc bài giảng Playbook trước."
-
-    return V2RecommendationResponse(
-        domain_slug=domain_slug,
-        status="active",
-        recommended_action=V2RecommendedAction(
-            concept_slug=target.slug,
-            title=target.title,
-            tier=target.tier,
-            learning_mode=mode,
-            reason_vi=reason,
-        ),
-        policy_source="fallback_rule",
-        state_source="postgres_fallback",
-        guardrail_applied=True,
-        retention_alert=False,
-        checkpoint_sha256="",
-    )

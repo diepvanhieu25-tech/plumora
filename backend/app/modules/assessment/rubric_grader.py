@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import time
-import urllib.error
-import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
@@ -203,68 +200,46 @@ class LlmRubricGraderAdapter(RubricGraderPort):
         *,
         hide_missing_keywords: bool = False,
     ) -> tuple[float, str, list[dict[str, Any]], str]:
-        _ = hide_missing_keywords
-        api_url = os.environ.get("PLUMORA_LLM_API_URL", "").strip()
-        api_key = os.environ.get("PLUMORA_LLM_API_KEY", "").strip()
-        if not api_url or not api_key:
-            raise ConnectionError("External LLM API is not configured in local/offline mode.")
-        if not api_url.startswith(("http://", "https://")):
-            raise ValueError("PLUMORA_LLM_API_URL must use http:// or https:// scheme.")
+        from app.shared.llm_gateway import SharedLlmGatewayAdapter
 
-        request_payload = {
-            "model": os.environ.get("PLUMORA_LLM_MODEL", "gpt-4o-mini"),
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "You are an educational rubric grader. Evaluate the student's explanation "
-                        "against the weighted criteria and return JSON with keys: "
-                        "rubric_score (float 0..1), tutor_summary (string), criteria_results (list)."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": json.dumps(
-                        {
-                            "prompt": prompt,
-                            "written_explanation": written_explanation,
-                            "criteria": [
-                                {
-                                    "name": c.name,
-                                    "weight": c.weight,
-                                    "required_keywords": c.required_keywords,
-                                }
-                                for c in criteria
-                            ],
-                            "reference_explanation": reference_explanation,
-                        },
-                        ensure_ascii=False,
-                    ),
-                },
-            ],
-        }
-        req = urllib.request.Request(  # noqa: S310
-            api_url,
-            method="POST",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            data=json.dumps(request_payload).encode("utf-8"),
+        socratic_rule = (
+            "SOCRATIC MODE ACTIVE: Do NOT reveal exact missing keywords or the reference answer in "
+            "tutor_summary or missing_keywords. Ask 1-2 concise Vietnamese Socratic guiding questions."
+            if hide_missing_keywords
+            else "Provide clear Vietnamese constructive feedback referencing the missing criteria."
         )
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310
-            if resp.status >= 400:
-                raise RuntimeError(f"LLM API returned HTTP {resp.status}")
-            raw_bytes = resp.read()
+        system_prompt = (
+            "You are a Software Engineering educational rubric grader. Evaluate the student's "
+            "explanation semantically against the weighted criteria (do not reward keyword stuffing). "
+            f"{socratic_rule} "
+            "Return JSON with keys: rubric_score (float 0..1), tutor_summary (string), criteria_results (list)."
+        )
+        user_payload = {
+            "prompt": prompt,
+            "written_explanation": written_explanation,
+            "hide_missing_keywords": hide_missing_keywords,
+            "criteria": [
+                {
+                    "name": c.name,
+                    "weight": c.weight,
+                    "required_keywords": c.required_keywords,
+                    "socratic_hint": c.socratic_hint,
+                }
+                for c in criteria
+            ],
+            "reference_explanation": reference_explanation,
+        }
+        gw = SharedLlmGatewayAdapter(timeout_s=self.timeout_s)
+        res = gw.call_json(
+            caller_feature="semantic_rubric_grader",
+            system_prompt=system_prompt,
+            user_payload=user_payload,
+            temperature=0.1,
+        )
+        if not res.ok or res.payload is None:
+            raise ConnectionError(res.error or "External LLM API unavailable; falling back.")
 
-        parsed = json.loads(raw_bytes.decode("utf-8"))
-        if "choices" in parsed and isinstance(parsed["choices"], list) and parsed["choices"]:
-            content_str = parsed["choices"][0]["message"]["content"]
-            graded = json.loads(content_str) if isinstance(content_str, str) else content_str
-        else:
-            graded = parsed
-
+        graded = res.payload
         raw_score = float(graded["rubric_score"])
         if not (0.0 <= raw_score <= 1.0):
             raise ValueError(f"LLM rubric_score out of bounds: {raw_score}")
@@ -277,6 +252,10 @@ class LlmRubricGraderAdapter(RubricGraderPort):
                 {"name": c.name, "weight": c.weight, "score": raw_score}
                 for c in criteria
             ]
+        if hide_missing_keywords:
+            for item in crit_results:
+                if isinstance(item, dict):
+                    item["missing_keywords"] = []
         return round(raw_score, 4), tutor_summary, crit_results, "llm_rubric"
 
 

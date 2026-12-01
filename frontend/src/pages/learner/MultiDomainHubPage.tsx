@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import {
   Clock,
   Compass,
-  GitMerge,
   Layers,
   Play,
   Search,
   SlidersHorizontal,
 } from 'lucide-react'
-import { apiGetDomains } from '../../api'
+import { apiGetDomains, apiGetGoalBlueprints } from '../../api'
+import { ColdStartGoalWizard } from '../../components/learner/ColdStartGoalWizard'
 import { DomainHubCard } from '../../components/learner/DomainHubCard'
 import { PageContextBar } from '../../components/ui/PageContextBar'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
@@ -30,12 +30,21 @@ export function MultiDomainHubPage({
   const [searchQuery, setSearchQuery] = useState('')
   const [filterMode, setFilterMode] = useState<DomainFilter>('all')
   const [sortMode, setSortMode] = useState<DomainSort>('default')
+  const [wizardOpen, setWizardOpen] = useState(true)
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
-    (signal) => apiGetDomains(signal),
+    async (signal) => {
+      const [domainsRes, bpRes] = await Promise.all([
+        apiGetDomains(signal),
+        apiGetGoalBlueprints(signal).catch(() => ({ blueprints: [] })),
+      ])
+      return { domainsRes, blueprints: bpRes.blueprints }
+    },
     [],
   )
-  const domains: DomainListItem[] = useMemo(() => data?.domains ?? [], [data])
+  const domainsData = data?.domainsRes ?? null
+  const domains: DomainListItem[] = useMemo(() => domainsData?.domains ?? [], [domainsData])
+  const blueprints = useMemo(() => data?.blueprints ?? [], [data])
 
   const stats = useMemo(() => {
     let totalNodes = 0
@@ -60,26 +69,28 @@ export function MultiDomainHubPage({
       if (d.shared_nodes_count > 0) sharedDomains += 1
     }
 
-    const totalLearned = mastery + deep + applied + surface
-    const totalUnactivated = Math.max(0, totalNodes - totalLearned)
-    const learnedPct = totalNodes > 0 ? Math.round((totalLearned / totalNodes) * 100) : 0
+    const uniqueTotal = domainsData?.unique_concepts_total ?? totalNodes
+    const uniqueLearned = domainsData?.unique_learned_total ?? (mastery + deep + applied + surface)
+    const uniqueReview = domainsData?.unique_needs_review_total ?? needsReview
+    const totalUnactivated = Math.max(0, uniqueTotal - uniqueLearned)
+    const learnedPct = uniqueTotal > 0 ? Math.round((uniqueLearned / uniqueTotal) * 100) : 0
     const reviewDomains = domains.filter((d) => d.user_summary.needs_review_count > 0)
 
     return {
-      totalNodes,
-      totalLearned,
+      totalNodes: uniqueTotal,
+      totalLearned: uniqueLearned,
       totalUnactivated,
       learnedPct,
       mastery,
       deep,
       applied,
       surface,
-      needsReview,
+      needsReview: uniqueReview,
       activeDomains,
       sharedDomains,
       reviewDomains,
     }
-  }, [domains])
+  }, [domains, domainsData])
 
   const visibleDomains = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -194,10 +205,50 @@ export function MultiDomainHubPage({
       {/* Main Loaded Content */}
       {!loading && !errorMessage && (
         <>
-          {/* Summary Strip */}
+          {/* Cold-Start SE Goal Blueprint Wizard (Collapsible to avoid clutter) */}
+          {blueprints.length > 0 && (
+            <div className="space-y-2">
+              {!wizardOpen ? (
+                <div className="bg-white rounded-2xl px-5 py-3.5 border border-outline-variant/60 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <Compass className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                    <span className="font-bold text-on-surface">
+                      Khởi tạo / Đổi Mục tiêu Lộ trình Kỹ sư Phần mềm
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWizardOpen(true)}
+                    className="px-3.5 py-1.5 rounded-xl bg-primary-container/60 hover:bg-primary-container text-on-primary-container text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Mở bộ chọn Mục tiêu ({blueprints.length})
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setWizardOpen(false)}
+                      className="text-[11px] font-semibold text-on-surface-variant hover:text-primary cursor-pointer"
+                    >
+                      Thu gọn bộ chọn mục tiêu
+                    </button>
+                  </div>
+                  <ColdStartGoalWizard
+                    blueprints={blueprints}
+                    onStartDiagnostic={onStartPlacement}
+                    onOpenRoadmap={onSelectDomainRoadmap}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Clean 2-Card Summary Strip (Removed redundant AI-slop filler card) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Card 1: 4-Level Competency Overview */}
-            <div className="lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 flex flex-col justify-between space-y-4">
+            <div className="lg:col-span-8 bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 flex flex-col justify-between space-y-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -251,73 +302,40 @@ export function MultiDomainHubPage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div className="p-2.5 rounded-xl bg-surface-container-low flex items-center justify-between">
                   <span className="flex items-center gap-1.5 font-medium text-on-surface">
                     <span className="w-2.5 h-2.5 rounded-full bg-primary" />
-                    Làm chủ (100%)
+                    Làm chủ
                   </span>
                   <span className="font-mono font-bold text-primary">{stats.mastery}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-surface-container-low flex items-center justify-between">
                   <span className="flex items-center gap-1.5 font-medium text-on-surface">
                     <span className="w-2.5 h-2.5 rounded-full bg-primary-fixed-dim" />
-                    Hiểu bản chất (75%)
+                    Hiểu sâu
                   </span>
                   <span className="font-mono font-bold text-on-surface">{stats.deep}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-surface-container-low flex items-center justify-between">
                   <span className="flex items-center gap-1.5 font-medium text-on-surface">
                     <span className="w-2.5 h-2.5 rounded-full bg-secondary" />
-                    Biết áp dụng (50%)
+                    Áp dụng
                   </span>
                   <span className="font-mono font-bold text-secondary">{stats.applied}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-surface-container-low flex items-center justify-between">
                   <span className="flex items-center gap-1.5 font-medium text-on-surface">
                     <span className="w-2.5 h-2.5 rounded-full bg-outline" />
-                    Khái niệm (25%)
+                    Khái niệm
                   </span>
                   <span className="font-mono font-bold text-on-surface-variant">{stats.surface}</span>
                 </div>
               </div>
             </div>
 
-            {/* Card 2: Cross-Domain Knowledge Sharing */}
+            {/* Card 2: Real-Time Review Schedule */}
             <div className="lg:col-span-4 bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 flex flex-col justify-between space-y-4">
-              <div className="space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-shared-bg text-shared-text border border-shared-border flex items-center justify-center shrink-0">
-                    <GitMerge className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-sm font-headline font-bold text-on-surface">
-                    Kiến thức Liên thông Chuyên ngành
-                  </h2>
-                </div>
-                <p className="text-xs text-on-surface-variant leading-relaxed">
-                  Các chủ đề nền tảng chung (như Mạng, HTTP/HTTPS, Bảo mật API) được đồng bộ tự động giữa{' '}
-                  <strong className="text-on-surface">{stats.sharedDomains} chuyên ngành</strong> để bạn không phải học lặp lại.
-                </p>
-
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {domains.map((d) => (
-                    <span
-                      key={d.slug}
-                      className="px-2.5 py-1 rounded-lg bg-shared-bg text-shared-text border border-shared-border/60 text-[11px] font-semibold"
-                    >
-                      {d.title}: {d.shared_nodes_count} chủ đề chung
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-surface-container-low text-xs text-on-surface-variant">
-                Hoàn thành một chủ đề chung ở bất kỳ lộ trình nào sẽ tự động cập nhật tiến độ cho các chuyên ngành liên quan.
-              </div>
-            </div>
-
-            {/* Card 3: Real-Time Review Schedule */}
-            <div className="lg:col-span-3 bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 flex flex-col justify-between space-y-4">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">

@@ -17,6 +17,93 @@ export interface DomainListItem {
   user_summary: DomainUserSummary
 }
 
+export interface DomainsListResponse {
+  domains: DomainListItem[]
+  unique_concepts_total?: number
+  unique_learned_total?: number
+  unique_mastery_total?: number
+  unique_needs_review_total?: number
+}
+
+export interface SeGoalBlueprint {
+  slug: string
+  title: string
+  description: string
+  target_role: string
+  primary_domain_slug: string
+  goal_nodes: string[]
+  default_weekly_minutes: number
+}
+
+export interface UserLearningPathResponse {
+  domain_slug: string
+  goal_blueprint_slug: string | null
+  goal_type: 'full_domain' | 'target_concept' | string
+  target_concept_slugs: string[]
+  goal_subgraph_slugs: string[]
+  weekly_minutes: number
+  active_graph_version: number
+  status: 'active' | 'completed' | string
+  goal_nodes_total: number
+  goal_nodes_deep_or_more: number
+  goal_nodes_mastered: number
+  progress_pct: number
+}
+
+export interface DiagramNodeSpec {
+  id: string
+  label: string
+  role?: string
+  layer?: string
+  x?: number
+  y?: number
+}
+
+export interface DiagramEdgeSpec {
+  from: string
+  to: string
+  label?: string
+}
+
+export interface DiagramStepSpec {
+  id?: string
+  step?: number
+  title?: string
+  caption?: string
+  description?: string
+  active_nodes?: string[]
+  active_edges?: Array<[string, string]> | string[]
+}
+
+export interface DiagramFailureScenario {
+  title?: string
+  trigger_label?: string
+  description?: string
+  impact?: string
+  failed_node?: string
+  failed_nodes?: string[]
+  failed_edges?: Array<[string, string]> | string[]
+  mitigation?: string
+}
+
+export interface DiagramMicroCheck {
+  id: string
+  question?: string
+  prompt?: string
+  options: Record<string, string>
+  correct_key?: string
+  explanation?: string
+}
+
+export interface DiagramDsl {
+  title: string
+  nodes: DiagramNodeSpec[]
+  edges: DiagramEdgeSpec[]
+  steps: DiagramStepSpec[]
+  failure_scenario?: DiagramFailureScenario | null
+  micro_checks?: DiagramMicroCheck[]
+}
+
 export interface PrerequisiteTitleRef {
   slug: string
   title: string
@@ -28,14 +115,17 @@ export interface DomainRoadmapNode {
   title: string
   tier: number
   is_shared: boolean
+  sdlc_cluster?: string
   prerequisites: string[]
   prerequisite_titles?: PrerequisiteTitleRef[]
   lesson_markdown: string
+  diagram_dsl_json?: DiagramDsl | null
   depth_level_norm: number
   depth_label: string
   confidence: number
   stability_s: number
   retention_ebbinghaus: number
+  effective_mastery?: number
   is_eligible: boolean
   needs_review: boolean
   code_practice_score: number
@@ -86,6 +176,7 @@ export interface PlacementAnswerResponse {
   placement_status: 'in_progress' | 'completed'
   next_question: PlacementQuestionItem | null
   initialized_nodes: PlacementInitializedNode[]
+  se_competency_radar?: Record<string, number>
 }
 
 export interface DepthStepItem {
@@ -162,6 +253,8 @@ export interface CodeChallengeOut {
   concept_slug: string
   title: string
   language: 'python' | 'sql' | 'javascript'
+  lab_type?: 'pr_audit' | 'incident_triage' | 'architecture_debug' | 'code_fix' | string
+  lab_config?: Record<string, unknown>
   prompt: string
   buggy_starter_code: string
   public_test_cases: Array<{ name: string; call: string; expected: unknown }>

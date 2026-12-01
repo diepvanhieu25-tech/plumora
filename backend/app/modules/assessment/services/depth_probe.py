@@ -7,10 +7,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from plumora_rl.domain import (
-    LearningMode,
-    MultiObjectiveRewardCalculator,
-)
+from plumora_rl.domain import LearningMode, MultiObjectiveRewardCalculator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -117,6 +114,13 @@ def start_depth_or_review_session(
         )
 
     initial_highest = max(0, q.depth_tier - 1) if (comp is not None and comp.depth_level_norm >= 0.50) else 0
+    # Snapshot session-start observation & metrics so completion computes true session delta (not 0.0!)
+    start_obs = _build_domain_obs_snapshot(
+        db, user.id, payload.domain_slug, catalog, target_concept_slug=payload.concept_slug
+    )
+    start_depth = float(comp.depth_level_norm) if comp is not None else 0.0
+    start_ret = _compute_real_retention(comp) if comp is not None else 1.0
+    start_code = float(comp.code_practice_score) if comp is not None else 0.0
     session = AssessmentSessionModel(
         user_id=user.id,
         domain_slug=payload.domain_slug,
@@ -130,6 +134,10 @@ def start_depth_or_review_session(
         state_json={
             "current_question_id": str(q.id),
             "seen_question_ids": [str(q.id)],
+            "session_obs_before": start_obs,
+            "session_depth_before": start_depth,
+            "session_ret_before": start_ret,
+            "session_code_before": start_code,
         },
     )
     db.add(session)
@@ -414,14 +422,32 @@ def submit_depth_or_review_step(
                     comp.peak_depth_level_norm = new_depth
                     comp.depth_label = depth_label_for_norm(new_depth)
                     comp.confidence = max(comp.confidence, mapped.confidence)
-                    if new_depth >= 0.50 and grade_out.step_passed:
+                    if new_depth >= 0.50:
                         comp.stability_s = (
-                            update_stability(comp.stability_s, grade_out.step_score, passed=True)
+                            update_stability(comp.stability_s, grade_out.step_score, passed=grade_out.step_passed)
                             if comp.last_practiced_at
                             else INITIAL_STABILITY_DAYS
                         )
-                        comp.last_practiced_at = now
+                        if grade_out.step_passed:
+                            comp.last_practiced_at = now
                     comp.updated_at = now
+
+            from app.modules.assessment.services.telemetry_helpers import (
+                apply_implicit_dag_review,
+                update_node_behavioral_telemetry,
+            )
+
+            ret_now = _compute_real_retention(comp)
+            update_node_behavioral_telemetry(
+                comp,
+                passed=grade_out.step_passed,
+                retention=ret_now,
+                latency_ms=payload.latency_ms,
+                hint_count=payload.hint_count,
+                now=now,
+            )
+            if grade_out.step_passed and session.status in ("completed", "ceiling_reached") and comp.depth_level_norm >= 0.75:
+                apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
 
             session.updated_at = now
             _bump_user_state_version_if_accessible(db, user.id)
@@ -441,19 +467,23 @@ def submit_depth_or_review_step(
                 tutor_feedback=tutor_feedback,
             )
 
-            # INV-DEPTH-01: Emit CompetencyUpdatedEvent ONLY on completed / ceiling transitions
+            # INV-DEPTH-01: Emit CompetencyUpdatedEvent ONLY on completed / ceiling transitions using session-start snapshot!
             if session.status in ("completed", "ceiling_reached"):
                 action_mode = "Spaced_Review" if session.session_mode == "spaced_review" else "Deep_Probe"
                 rl_mode = LearningMode.SPACED_REVIEW if action_mode == "Spaced_Review" else LearningMode.DEEP_PROBE
+                sess_obs_before = sess_state.get("session_obs_before") or obs_before
+                sess_depth_before = float(sess_state.get("session_depth_before", depth_before))
+                sess_ret_before = float(sess_state.get("session_ret_before", ret_before))
+                sess_code_before = float(sess_state.get("session_code_before", code_before))
                 obs_after = _build_domain_obs_snapshot(
                     db, user.id, session.domain_slug, catalog, target_concept_slug=concept_slug
                 )
                 reward_bd = MultiObjectiveRewardCalculator.compute(
-                    depth_before=depth_before,
+                    depth_before=sess_depth_before,
                     depth_after=float(comp.depth_level_norm),
-                    retention_before=ret_before,
+                    retention_before=sess_ret_before,
                     retention_after=_compute_real_retention(comp),
-                    code_before=code_before,
+                    code_before=sess_code_before,
                     code_after=float(comp.code_practice_score),
                     mode=rl_mode,
                     step_passed=grade_out.step_passed,
@@ -467,11 +497,11 @@ def submit_depth_or_review_step(
                         "domain_slug": session.domain_slug,
                         "concept_slug": concept_slug,
                         "action_mode": action_mode,
-                        "action_node_idx": obs_before.get("action_node_idx"),
+                        "action_node_idx": sess_obs_before.get("action_node_idx") if isinstance(sess_obs_before, dict) else None,
                         "reward": reward_bd.total_reward,
                         "depth_level_norm": round(comp.depth_level_norm, 4),
                         "stability_s": round(comp.stability_s, 4),
-                        "obs_before": obs_before,
+                        "obs_before": sess_obs_before,
                         "obs_after": obs_after,
                     },
                 )
@@ -488,6 +518,8 @@ def submit_depth_or_review_step(
                     step_score=grade_out.step_score,
                     passed=grade_out.step_passed,
                     grader_source=grade_out.grader_source,
+                    latency_ms=payload.latency_ms,
+                    hint_count=payload.hint_count,
                     response_json=resp_obj.model_dump(mode="json"),
                 )
             )

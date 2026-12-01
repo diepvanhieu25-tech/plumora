@@ -130,6 +130,7 @@ def _build_competency_out(
     )
     return UpdatedCompetencyOut(
         depth_level_norm=round(comp.depth_level_norm, 4),
+        effective_mastery=round(comp.depth_level_norm * ret_now, 4),
         depth_label=comp.depth_label,
         confidence=round(comp.confidence, 4),
         stability_s=round(comp.stability_s, 4),

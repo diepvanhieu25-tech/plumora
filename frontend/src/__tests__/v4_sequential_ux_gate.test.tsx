@@ -29,8 +29,8 @@ function makeNode(overrides: Partial<DomainRoadmapNode> = {}): DomainRoadmapNode
   }
 }
 
-describe('Plumora v4.0 Explicit Sequential UX Gate (D-36)', () => {
-  it('disables 5-Depth Probe and Code Sandbox buttons until Playbook is completed (INV-SEQ-01)', () => {
+describe('Plumora v5.0 Explicit Sequential UX Gate (D-36 & D-45)', () => {
+  it('disables 5-Depth Probe and Engineering Lab buttons until Playbook is completed (INV-SEQ-01)', () => {
     render(
       <MultiDomainKgNodeCard
         node={makeNode({ is_eligible: true, playbook_completed: false, depth_level_norm: 0 })}
@@ -43,15 +43,15 @@ describe('Plumora v4.0 Explicit Sequential UX Gate (D-36)', () => {
 
     const playbookBtn = screen.getByTestId('open-playbook-net-internet')
     const probeBtn = screen.getByRole('button', { name: /Kiểm tra 5 tầng/i })
-    const codeBtn = screen.getByRole('button', { name: /Thực hành Code/i })
+    const labBtn = screen.getByRole('button', { name: /Engineering Lab/i })
 
     expect(playbookBtn).not.toBeDisabled()
     expect(probeBtn).toBeDisabled()
-    expect(codeBtn).toBeDisabled()
+    expect(labBtn).toBeDisabled()
   })
 
-  it('unlocks 5-Depth Probe and Code Sandbox buttons once Playbook is completed', () => {
-    render(
+  it('unlocks 5-Depth Probe after Playbook (0.25) and Engineering Lab after Deep Understanding (0.75)', () => {
+    const { rerender } = render(
       <MultiDomainKgNodeCard
         node={makeNode({ is_eligible: true, playbook_completed: true, depth_level_norm: 0.25 })}
         onOpenPlaybook={vi.fn()}
@@ -62,6 +62,17 @@ describe('Plumora v4.0 Explicit Sequential UX Gate (D-36)', () => {
     )
 
     expect(screen.getByRole('button', { name: /Kiểm tra 5 tầng/i })).not.toBeDisabled()
-    expect(screen.getByRole('button', { name: /Thực hành Code/i })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: /Engineering Lab/i })).toBeDisabled()
+
+    rerender(
+      <MultiDomainKgNodeCard
+        node={makeNode({ is_eligible: true, playbook_completed: true, depth_level_norm: 0.75 })}
+        onOpenPlaybook={vi.fn()}
+        onStartDepthProbe={vi.fn()}
+        onStartCodeSandbox={vi.fn()}
+        onStartReview={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /Engineering Lab/i })).not.toBeDisabled()
   })
 })

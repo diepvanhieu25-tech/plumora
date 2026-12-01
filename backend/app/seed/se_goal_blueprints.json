@@ -1,0 +1,79 @@
+{
+  "blueprints": [
+    {
+      "slug": "fresher-se-core",
+      "title": "Software Engineer Toàn Diện (SDLC Core Spine)",
+      "description": "Xây nền tư duy kỹ sư phần mềm xuyên suốt vòng đời hệ thống: từ Mạng/OS, HTTP/API, CSDL quan hệ đến Kiểm thử và Triển khai Container.",
+      "target_role": "Software Engineer (Fresher -> Junior)",
+      "primary_domain_slug": "backend",
+      "goal_nodes": [
+        "net-internet",
+        "os-basics",
+        "web-http",
+        "db-relational",
+        "api-rest",
+        "api-validation",
+        "api-data"
+      ],
+      "default_weekly_minutes": 180,
+      "is_published": true
+    },
+    {
+      "slug": "backend-system-design",
+      "title": "Kiến Trúc Backend & Hệ Thống Chịu Tải Cao",
+      "description": "Làm chủ thiết kế API, Transaction Isolation, Caching phân tán Redis và Bảo mật hệ thống ở quy mô lớn.",
+      "target_role": "Backend & System Design Engineer",
+      "primary_domain_slug": "backend",
+      "goal_nodes": [
+        "db-transactions",
+        "cache-redis",
+        "sec-authn",
+        "sec-api"
+      ],
+      "default_weekly_minutes": 240,
+      "is_published": true
+    },
+    {
+      "slug": "frontend-architecture",
+      "title": "Kiến Trúc Giao Diện Web & Hiệu Năng Trình Duyệt",
+      "description": "Tối ưu Critical Rendering Path, bất đồng bộ, quản trị State, bảo mật XSS/CSRF và chiến lược Caching đầu cuối.",
+      "target_role": "Frontend Architecture Engineer",
+      "primary_domain_slug": "frontend",
+      "goal_nodes": [
+        "fe-data-fetching",
+        "fe-xss-csrf",
+        "fe-perf-caching"
+      ],
+      "default_weekly_minutes": 180,
+      "is_published": true
+    },
+    {
+      "slug": "data-reliability-engineer",
+      "title": "Kỹ Thuật Dữ Liệu & Độ Tin Cậy Đường Ống (Data Engineering)",
+      "description": "Mô hình hóa dữ liệu, xây dựng đường ống Batch ETL/Streaming bất biến, Kho dữ liệu phân tích và kiểm soát chất lượng dữ liệu.",
+      "target_role": "Data & Platform Engineer",
+      "primary_domain_slug": "data_engineering",
+      "goal_nodes": [
+        "de-data-warehouse",
+        "de-data-quality",
+        "de-distributed-processing"
+      ],
+      "default_weekly_minutes": 210,
+      "is_published": true
+    },
+    {
+      "slug": "quality-devops-sre",
+      "title": "Đảm Bảo Chất Lượng (Testing/QA) & Vận Hành SRE",
+      "description": "Xây dựng chiến lược kiểm thử hợp đồng, kiểm thử tích hợp Container, chịu tải Chaos và quan sát SLO/SLI dài hạn.",
+      "target_role": "Quality / DevOps / SRE Engineer",
+      "primary_domain_slug": "testing_qa",
+      "goal_nodes": [
+        "qa-contract-testing",
+        "qa-load-chaos-testing",
+        "qa-observability-slo"
+      ],
+      "default_weekly_minutes": 180,
+      "is_published": true
+    }
+  ]
+}

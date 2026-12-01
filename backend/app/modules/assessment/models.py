@@ -46,6 +46,44 @@ class UserNodeCompetencyModel(Base):
         default=None,
     )
     code_practice_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    effective_mastery: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    uncertainty: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    fail_streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    hint_usage_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    avg_latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class UserLearningPathModel(Base):
+    """Goal-conditioned personal SE learning-path configuration per learner & domain (D-44)."""
+
+    __tablename__ = "user_learning_paths"
+    __table_args__ = (
+        UniqueConstraint("user_id", "domain_slug", name="uq_user_learning_paths_user_domain"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    domain_slug: Mapped[str] = mapped_column(String(64), nullable=False, default="backend")
+    goal_blueprint_slug: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
+    goal_type: Mapped[str] = mapped_column(String(24), nullable=False, default="full_domain")
+    target_concept_slugs_json: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=list,
+    )
+    weekly_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=180)
+    active_graph_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -103,6 +141,11 @@ class AttemptRecordModel(Base):
     step_score: Mapped[float] = mapped_column(Float, nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
     grader_source: Mapped[str] = mapped_column(String(32), nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    hint_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    runs_to_pass: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    content_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    zpd_feedback: Mapped[str | None] = mapped_column(String(24), nullable=True, default=None)
     response_json: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=False,

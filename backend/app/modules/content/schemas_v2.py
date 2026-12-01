@@ -31,9 +31,31 @@ class DomainListItem(BaseModel):
 
 
 class DomainsListResponse(BaseModel):
-    """Response for GET /api/v2/domains."""
+    """Response for GET /api/v2/domains with deduplicated cross-domain unique concept counts."""
 
     domains: list[DomainListItem]
+    unique_concepts_total: int = 0
+    unique_learned_total: int = 0
+    unique_mastery_total: int = 0
+    unique_needs_review_total: int = 0
+
+
+class SeGoalBlueprintItem(BaseModel):
+    """Curated Software Engineer goal blueprint item."""
+
+    slug: str
+    title: str
+    description: str
+    target_role: str
+    primary_domain_slug: str
+    goal_nodes: list[str]
+    default_weekly_minutes: int
+
+
+class SeGoalBlueprintsResponse(BaseModel):
+    """Response for GET /api/v2/goal-blueprints."""
+
+    blueprints: list[SeGoalBlueprintItem]
 
 
 class DomainRoadmapNode(BaseModel):
@@ -44,10 +66,14 @@ class DomainRoadmapNode(BaseModel):
     title: str
     tier: int
     is_shared: bool
+    sdlc_cluster: str = "backend"
     prerequisites: list[str]
     prerequisite_titles: list[dict[str, str]] = Field(default_factory=list)
     lesson_markdown: str
+    diagram_dsl_json: dict[str, object] | None = None
     depth_level_norm: float
+    effective_mastery: float = 0.0
+    fail_streak: int = 0
     depth_label: str
     confidence: float
     stability_s: float

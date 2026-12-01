@@ -1,0 +1,241 @@
+"""Goal-conditioned personal SE learning-path lifecycle service (D-44)."""
+
+from __future__ import annotations
+
+import uuid
+from collections import deque
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import UserLearningPathModel, UserModel
+from app.modules.assessment.schemas_v2 import V2RecommendationResponse, V2RecommendedAction
+from app.shared.contracts.adapters import get_competency_reader_port, get_content_catalog_port
+from app.shared.contracts.dtos import DomainTopologyDTO
+
+
+def compute_goal_subgraph_slugs(
+    topology: DomainTopologyDTO,
+    target_slugs: list[str],
+) -> list[str]:
+    """Compute ordered ancestor closure (subgraph) leading to target_slugs inside topology."""
+    node_by_slug = {n.concept_slug: n for n in topology.nodes}
+    valid_targets = [s for s in target_slugs if s in node_by_slug]
+    if not valid_targets:
+        return [n.concept_slug for n in sorted(topology.nodes, key=lambda x: x.node_idx)]
+
+    visited: set[str] = set(valid_targets)
+    queue: deque[str] = deque(valid_targets)
+    while queue:
+        curr = queue.popleft()
+        for prereq in node_by_slug[curr].prerequisites:
+            if prereq in node_by_slug and prereq not in visited:
+                visited.add(prereq)
+                queue.append(prereq)
+
+    return [
+        n.concept_slug
+        for n in sorted(topology.nodes, key=lambda x: x.node_idx)
+        if n.concept_slug in visited
+    ]
+
+
+def get_user_learning_path_for_domain(
+    db: Session,
+    user_id: uuid.UUID,
+    domain_slug: str,
+) -> dict[str, Any]:
+    """Read or return default personal learning-path goal configuration for (user_id, domain_slug)."""
+    c_port = get_content_catalog_port(db)
+    u_port = get_competency_reader_port(db)
+    topology = c_port.get_domain_topology(domain_slug)
+    if topology is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
+        )
+
+    row = db.scalars(
+        select(UserLearningPathModel).where(
+            UserLearningPathModel.user_id == user_id,
+            UserLearningPathModel.domain_slug == domain_slug,
+        )
+    ).first()
+    comp_map = u_port.get_user_competency_snapshot(user_id).by_slug()
+
+    goal_type = row.goal_type if row is not None else "full_domain"
+    goal_bp = row.goal_blueprint_slug if row is not None else None
+    target_slugs = list(row.target_concept_slugs_json or []) if row is not None else []
+    weekly_minutes = int(row.weekly_minutes) if row is not None else 180
+    subgraph = compute_goal_subgraph_slugs(topology, target_slugs)
+
+    mastered_cnt = sum(
+        1
+        for slug in subgraph
+        if (c := comp_map.get(slug)) is not None and c.depth_level_norm >= 1.0
+    )
+    deep_or_more_cnt = sum(
+        1
+        for slug in subgraph
+        if (c := comp_map.get(slug)) is not None and c.depth_level_norm >= 0.75
+    )
+    path_status = "completed" if (subgraph and mastered_cnt == len(subgraph)) else "active"
+
+    return {
+        "domain_slug": domain_slug,
+        "goal_blueprint_slug": goal_bp,
+        "goal_type": goal_type,
+        "target_concept_slugs": target_slugs,
+        "goal_subgraph_slugs": subgraph,
+        "weekly_minutes": weekly_minutes,
+        "active_graph_version": row.active_graph_version if row is not None else topology.graph_version,
+        "status": path_status,
+        "goal_nodes_total": len(subgraph),
+        "goal_nodes_deep_or_more": deep_or_more_cnt,
+        "goal_nodes_mastered": mastered_cnt,
+        "progress_pct": round((mastered_cnt / len(subgraph)) * 100.0, 1) if subgraph else 0.0,
+    }
+
+
+def upsert_user_learning_path(
+    db: Session,
+    user_id: uuid.UUID,
+    domain_slug: str,
+    *,
+    goal_type: str = "full_domain",
+    goal_blueprint_slug: str | None = None,
+    target_concept_slugs: list[str] | None = None,
+    weekly_minutes: int = 180,
+) -> dict[str, Any]:
+    """Create or update a learner's personal SE goal & target concept subgraph for a domain."""
+    c_port = get_content_catalog_port(db)
+    topology = c_port.get_domain_topology(domain_slug)
+    if topology is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
+        )
+
+    valid_node_slugs = {n.concept_slug for n in topology.nodes}
+    resolved_targets = list(target_concept_slugs or [])
+    if goal_type == "target_concept":
+        resolved_targets = [s for s in resolved_targets if s in valid_node_slugs]
+        if not resolved_targets:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "error_code": "INVALID_TARGET_CONCEPTS",
+                    "message": "At least one valid target concept slug in this domain is required.",
+                },
+            )
+    else:
+        goal_type = "full_domain"
+        resolved_targets = []
+
+    now = datetime.now(UTC)
+    row = db.scalars(
+        select(UserLearningPathModel).where(
+            UserLearningPathModel.user_id == user_id,
+            UserLearningPathModel.domain_slug == domain_slug,
+        )
+    ).first()
+    if row is None:
+        row = UserLearningPathModel(
+            user_id=user_id,
+            domain_slug=domain_slug,
+            goal_blueprint_slug=goal_blueprint_slug,
+            goal_type=goal_type,
+            target_concept_slugs_json=resolved_targets,
+            weekly_minutes=max(30, min(1200, int(weekly_minutes))),
+            active_graph_version=topology.graph_version,
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(row)
+    else:
+        row.goal_blueprint_slug = goal_blueprint_slug
+        row.goal_type = goal_type
+        row.target_concept_slugs_json = resolved_targets
+        row.weekly_minutes = max(30, min(1200, int(weekly_minutes)))
+        row.active_graph_version = topology.graph_version
+        row.updated_at = now
+    db.commit()
+    return get_user_learning_path_for_domain(db, user_id, domain_slug)
+
+
+def recommend_v2_next_step(
+    db: Session,
+    user: UserModel,
+    domain_slug: str,
+) -> V2RecommendationResponse:
+    """Rule-guarded fallback recommendation respecting INV-SEQ-01, INV-SEQ-02 & Ebbinghaus review."""
+    from app.modules.content.kg_service import get_domain_roadmap_for_user
+
+    roadmap = get_domain_roadmap_for_user(db, user.id, domain_slug, 0.0)
+    review_nodes = sorted(
+        [n for n in roadmap.nodes if n.needs_review],
+        key=lambda n: n.retention_ebbinghaus,
+    )
+    if review_nodes:
+        target = review_nodes[0]
+        return V2RecommendationResponse(
+            domain_slug=domain_slug,
+            status="active",
+            recommended_action=V2RecommendedAction(
+                concept_slug=target.slug,
+                title=target.title,
+                tier=target.tier,
+                learning_mode="Spaced_Review",
+                reason_vi=f"Độ nhớ Ebbinghaus giảm còn {int(target.retention_ebbinghaus * 100)}% (< 60%), cần ôn tập ngay.",
+            ),
+            policy_source="fallback_rule",
+            state_source="postgres_fallback",
+            guardrail_applied=True,
+            retention_alert=True,
+            checkpoint_sha256="",
+        )
+
+    eligible_incomplete = [n for n in roadmap.nodes if n.is_eligible and n.depth_level_norm < 1.0]
+    if not eligible_incomplete:
+        return V2RecommendationResponse(
+            domain_slug=domain_slug,
+            status="completed",
+            recommended_action=None,
+            policy_source="fallback_rule",
+            state_source="postgres_fallback",
+            guardrail_applied=True,
+            retention_alert=False,
+            checkpoint_sha256="",
+        )
+
+    target = min(eligible_incomplete, key=lambda n: (n.tier, n.depth_level_norm, n.node_idx))
+    if target.depth_level_norm >= 0.75 and target.has_code_challenge and target.code_practice_score < 1.0:
+        mode = "Code_Practice"
+        reason = "Đã hiểu bản chất (75%), hãy thực hành Engineering Lab để đạt Làm chủ (100%)."
+    elif target.depth_level_norm >= 0.25 or target.playbook_completed:
+        mode = "Deep_Probe"
+        reason = "Đã hoàn thành lý thuyết nền tảng, hãy đào sâu 5 tầng để nâng mức hiểu và mở khóa nhánh tiếp theo."
+    else:
+        mode = "Learn_New"
+        reason = "Khái niệm đã mở khóa theo đồ thị tiên quyết DAG, hãy đọc bài giảng Playbook trước."
+
+    return V2RecommendationResponse(
+        domain_slug=domain_slug,
+        status="active",
+        recommended_action=V2RecommendedAction(
+            concept_slug=target.slug,
+            title=target.title,
+            tier=target.tier,
+            learning_mode=mode,
+            reason_vi=reason,
+        ),
+        policy_source="fallback_rule",
+        state_source="postgres_fallback",
+        guardrail_applied=True,
+        retention_alert=False,
+        checkpoint_sha256="",
+    )

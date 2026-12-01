@@ -1,0 +1,97 @@
+{
+  "domain": {
+    "slug": "data_engineering",
+    "title": "Kỹ thuật Dữ liệu & Đường ống Phân tích (Data Engineering)",
+    "description": "Cụm SDLC Kỹ thuật Dữ liệu (8 khái niệm 4 tầng DAG: 2 nút lõi SE liên thông + 6 khái niệm chuyên sâu về Mô hình hóa, ETL, Streaming, Warehouse, Data Quality và Xử lý Phân tán)."
+  },
+  "concepts": [
+    {
+      "node_idx": 0,
+      "slug": "os-basics",
+      "title": "Hệ điều hành, Tiến trình, Bộ nhớ & Hệ thống tệp",
+      "tier": 1,
+      "is_shared": true,
+      "sdlc_cluster": "core",
+      "prerequisites": [],
+      "implicit_review_weights": {},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nTrong đường ống dữ liệu lớn (Batch ETL, Spark, Kafka), hiệu năng đọc-ghi đĩa tuần tự, bộ nhớ đệm trang (OS Page Cache), giới hạn File Descriptor và cgroups quyết định trực tiếp việc job xử lý xong trong 5 phút hay sập vì OOM Kill (`Exit Code 137`).\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Page Cache & Sequential I/O:** Hệ điều hành dùng RAM rảnh để đệm các trang đĩa; ghi nối đuôi tuần tự (Append-only Log) nhanh hơn ghi ngẫu nhiên hàng chục lần.\n- **Virtual Memory & OOM Killer:** Khi tiến trình ETL nạp cả file CSV nhiều GB vào RAM thay vì streaming theo chunk, kernel buộc phải thu hồi bằng `SIGKILL`.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nWorker Python đọc tệp 4GB bằng `json.load()` làm RAM tăng vọt lên 12GB trong container giới hạn 2GB → bị OOM Killer chấm dứt giữa chừng. Cách xử lý chuẩn là chuyển sang đọc streaming từng dòng (NDJSON/Parquet row-group) với bộ đệm cố định.\n\n## 4. Các Bẫy Phổ biến\n\n- Mở hàng nghìn file phân vùng nhỏ (Small Files Problem) làm cạn File Descriptors và tăng chi phí metadata.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Chiến lược đọc dữ liệu | Chi phí RAM | Đánh đổi |\n| --- | --- | --- |\n| **In-memory Load** | Tỷ lệ kích thước file `O(N)` | Nhanh với dữ liệu nhỏ nhưng dễ OOM ở production |\n| **Chunked / Streaming I/O** | Hằng số `O(1)` theo batch | Cần thiết kế trạng thái tổng hợp gia tăng |"
+    },
+    {
+      "node_idx": 1,
+      "slug": "db-relational",
+      "title": "Cơ sở dữ liệu Quan hệ, Chuẩn hóa & B-Tree Index",
+      "tier": 1,
+      "is_shared": true,
+      "sdlc_cluster": "core",
+      "prerequisites": [],
+      "implicit_review_weights": {},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nHệ thống giao dịch OLTP sử dụng cơ sở dữ liệu quan hệ với lưu trữ theo dòng (Row-oriented) và chỉ mục B-Tree để tìm nhanh một bản ghi theo khóa chính. Đây là nguồn dữ liệu gốc (Source of Truth) cho mọi đường ống phân tích dữ liệu.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Row Store vs Column Store:** Lưu theo dòng tối ưu cho `INSERT/UPDATE` đơn lẻ, nhưng khi chạy truy vấn phân tích `SUM(amount)` trên 50 triệu dòng sẽ phải quét cả các cột không cần thiết.\n- **Composite Index & Selectivity:** Thứ tự cột trong chỉ mục quyết định khả năng tận dụng Index Scan thay vì Sequential Scan.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nJob ETL chạy `SELECT * FROM orders WHERE updated_at >= ...` mỗi giờ gây khóa và làm chậm API thanh toán của người dùng. Giải pháp là tách Read Replica và đánh chỉ mục trên `(updated_at, id)` hoặc chuyển sang Change Data Capture (CDC).\n\n## 4. Các Bẫy Phổ biến\n\n- Chạy truy vấn báo cáo nặng trực tiếp trên Primary OLTP gây cạn Connection Pool.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Kiểu lưu trữ | Tối ưu cho | Hạn chế |\n| --- | --- | --- |\n| **Row-oriented (PostgreSQL)** | Giao dịch OLTP, cập nhật điểm | Quét tổng hợp toàn bảng tốn I/O |\n| **Column-oriented (Parquet/ClickHouse)** | Nén cột cao, phân tích OLAP | Chậm khi cập nhật từng dòng lẻ |"
+    },
+    {
+      "node_idx": 2,
+      "slug": "de-data-modeling",
+      "title": "Mô hình hóa Dữ liệu Phân tích (Star Schema, Grain & SCD)",
+      "tier": 2,
+      "is_shared": false,
+      "sdlc_cluster": "data_engineering",
+      "prerequisites": ["db-relational"],
+      "implicit_review_weights": {"db-relational": 0.4},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nKhi chuyển dữ liệu từ hệ thống giao dịch sang phân tích, việc giữ nguyên chuẩn 3NF với hàng chục phép `JOIN` sâu khiến báo cáo chậm và dễ cộng trùng doanh thu (*Fan-out Bug*). **Dimensional Modeling (Star Schema)** tách rõ bảng Sự kiện (**Fact**) và bảng Ngữ cảnh (**Dimension**) với độ mịn (**Grain**) định nghĩa bất biến.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Grain (Độ mịn bảng Fact):** Một dòng trong `fact_order_items` đại diện chính xác cho *1 sản phẩm trong 1 đơn hàng*. Mọi thước đo phải khớp đúng Grain để tránh nhân bản số liệu.\n- **Slowly Changing Dimension (SCD Type 2):** Khi khách hàng đổi hạng thành viên từ `Silver` sang `Gold`, SCD Type 2 tạo dòng mới kèm `valid_from`, `valid_to`, `is_current` để báo cáo lịch sử tháng trước vẫn phản ánh đúng sự thật.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nNhóm sản phẩm cập nhật trực tiếp giá sản phẩm trên bảng `dim_products` (SCD Type 1). Kết quả là toàn bộ báo cáo doanh thu quý trước bị lệch hàng tỷ đồng khi tính lại. Chuyển sang SCD Type 2 kèm khóa đại diện (`surrogate_key`) bảo toàn 100% tính đúng đắn lịch sử.\n\n## 4. Các Bẫy Phổ biến\n\n- Trộn hai mức Grain khác nhau (dòng cấp đơn hàng và dòng cấp sản phẩm) trong cùng bảng Fact.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Chiến lược SCD | Lưu trữ & Truy vấn | Đánh đổi nghiệp vụ |\n| --- | --- | --- |\n| **SCD Type 1 (Ghi đè)** | Đơn giản, tiết kiệm dung lượng | Mất lịch sử thay đổi thuộc tính |\n| **SCD Type 2 (Phiên bản hóa)** | Lưu trọn lịch sử theo thời gian | Bảng Dimension phình to, cần join theo `surrogate_key` |"
+    },
+    {
+      "node_idx": 3,
+      "slug": "de-batch-etl",
+      "title": "Đường ống Batch ETL/ELT, Tính Lũy đẳng (Idempotency) & Backfill",
+      "tier": 2,
+      "is_shared": false,
+      "sdlc_cluster": "data_engineering",
+      "prerequisites": ["os-basics", "db-relational"],
+      "implicit_review_weights": {"os-basics": 0.3, "db-relational": 0.3},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nĐường ống dữ liệu chạy theo lịch (Airflow/Cron) chắc chắn sẽ có lúc lỗi mạng hoặc cần chạy lại (*Backfill*) cho dữ liệu của 7 ngày trước. Nếu pipeline dùng lệnh `INSERT` nối đuôi đơn thuần, mỗi lần chạy lại sẽ **nhân đôi dữ liệu**. Đặc tính sống còn của Batch ETL là **Tính lũy đẳng (Idempotency)**: chạy 1 lần hay 10 lần cho cùng phân vùng ngày đều cho ra kết quả giống hệt nhau.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Partition Overwrite / Upsert nguyên tử:** Thay vì `INSERT` mù quáng, pipeline ghi vào bảng tạm rồi thực hiện `DELETE WHERE dt = :d; INSERT ...` trong cùng một Transaction hoặc `MERGE/UPSERT` theo khóa nghiệp vụ duy nhất.\n- **Watermark & Late-Arriving Data:** Dữ liệu từ thiết bị di động có thể về trễ 1–2 ngày; cần cửa sổ lookback thay vì chỉ lọc đúng ngày hôm nay.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nJob tổng hợp doanh thu ngày 15/10 bị timeout ở phút thứ 10 sau khi đã ghi được 60% bản ghi. Airflow tự động retry và ghi thêm 100% bản ghi nữa → doanh thu ngày 15/10 bị thổi phồng thành 160%. Áp dụng `DELETE-WRITE` nguyên tử theo phân vùng ngày triệt tiêu hoàn toàn lỗi này.\n\n## 4. Các Bẫy Phổ biến\n\n- Dùng `NOW()` bên trong logic ETL thay vì tham số hóa `logical_date` khiến không thể Backfill chính xác.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Mẫu ghi dữ liệu | Tính lũy đẳng | Đánh đổi |\n| --- | --- | --- |\n| **Append-only không khóa** | Không (dễ trùng lặp khi retry) | Nhanh nhưng rủi ro sai lệch dữ liệu cao |\n| **Atomic Partition Overwrite** | Cao (100% lặp lại an toàn) | Tốn chi phí ghi lại toàn bộ phân vùng ngày |"
+    },
+    {
+      "node_idx": 4,
+      "slug": "de-stream-events",
+      "title": "Xử lý Dữ liệu Thời gian thực (Event Streaming, Watermark & Exactly-Once)",
+      "tier": 3,
+      "is_shared": false,
+      "sdlc_cluster": "data_engineering",
+      "prerequisites": ["de-batch-etl"],
+      "implicit_review_weights": {"de-batch-etl": 0.4},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nKhi cần phát hiện gian lận thanh toán hoặc cập nhật khuyến nghị RL tức thì (như `Outbox -> Redis Streams` trong Plumora), xử lý theo lô hàng giờ là quá chậm. **Event Streaming** (Kafka / Redis Streams) xử lý liên tục từng sự kiện nhưng đối mặt với 3 thách thức: **tin nhắn đến lộn xộn thứ tự**, **gửi lặp (At-Least-Once)** và **áp lực ngược (Backpressure)**.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Event Time vs Processing Time:** Luôn gom cửa sổ thời gian theo thời điểm sự kiện sinh ra (`event_time`) kết hợp **Watermark** để chấp nhận dữ liệu trễ có giới hạn.\n- **Consumer Idempotency (`consumed_events`):** Vì mạng phân tán chỉ đảm bảo *At-Least-Once*, *Effectively-Once* đạt được bằng cách kiểm tra `event_id` duy nhất và xử lý trong cùng transaction.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nConsumer xử lý xong giao dịch nhưng rớt mạng trước khi gửi `ACK` cho broker. Broker phát lại tin nhắn cho consumer khác → cộng tiền 2 lần. Bảng `consumed_events(event_id PRIMARY KEY)` chặn đứng việc xử lý trùng lặp.\n\n## 4. Các Bẫy Phổ biến\n\n- Bỏ qua Dead-Letter Queue (DLQ): một bản tin hỏng định dạng (*Poison Pill*) làm treo vĩnh viễn cả phân vùng Consumer Group.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Ngữ nghĩa giao nhận | Độ trễ & Phức tạp | Đánh đổi |\n| --- | --- | --- |\n| **At-Most-Once** | Thấp nhất | Có thể mất sự kiện khi lỗi mạng |\n| **At-Least-Once + Idempotent Sink** | Cân bằng thực tế nhất | Cần khóa duy nhất `event_id` ở đích |"
+    },
+    {
+      "node_idx": 5,
+      "slug": "de-data-warehouse",
+      "title": "Kiến trúc Kho Dữ liệu & Lưu trữ Cột (OLAP, Partitioning & Clustering)",
+      "tier": 3,
+      "is_shared": false,
+      "sdlc_cluster": "data_engineering",
+      "prerequisites": ["de-data-modeling", "de-batch-etl"],
+      "implicit_review_weights": {"de-data-modeling": 0.4, "de-batch-etl": 0.3},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nCác kho dữ liệu hiện đại (BigQuery, Snowflake, ClickHouse, Parquet Lakehouse) lưu trữ theo cột và tách rời tính toán với lưu trữ. Tuy nhiên, nếu không tổ chức **Partitioning** và **Clustering**, một truy vấn `SELECT *` có thể quét hàng Terabyte dữ liệu, đốt ngân sách đám mây và làm nghẽn toàn bộ hệ thống báo cáo.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Columnar Compression & Projection Pushdown:** Lưu các giá trị cùng cột cạnh nhau giúp nén RLE/Dictionary cực mạnh và chỉ đọc đúng cột được nêu trong `SELECT`.\n- **Partition Pruning:** Chia vật lý bảng theo ngày (`event_date`) giúp engine bỏ qua 99% tệp khi truy vấn lọc 7 ngày gần nhất.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nDashboard BI chạy `WHERE DATE(created_at) = '2026-10-01'` trên bảng 2TB phân vùng theo `created_at` nhưng hàm bọc `DATE(...)` phá vỡ Partition Pruning → quét toàn bộ 2TB mỗi 5 phút. Đổi sang điều kiện khoảng `created_at >= '2026-10-01' AND created_at < '2026-10-02'` giảm 99.5% chi phí quét.\n\n## 4. Các Bẫy Phổ biến\n\n- Phân vùng theo cột có độ phân tán quá cao (như `user_id`) tạo hàng triệu tệp siêu nhỏ.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Kỹ thuật tối ưu | Hiệu quả | Đánh đổi |\n| --- | --- | --- |\n| **Partitioning theo ngày** | Cắt tỉa tệp vật lý rõ rệt | Quá nhiều phân vùng nhỏ gây chậm metadata |\n| **Materialized View / Pre-aggregation** | Truy vấn dashboard < 100ms | Tốn chi phí lưu trữ và cập nhật nền |"
+    },
+    {
+      "node_idx": 6,
+      "slug": "de-data-quality",
+      "title": "Chất lượng Dữ liệu, Data Contracts & Lineage",
+      "tier": 4,
+      "is_shared": false,
+      "sdlc_cluster": "data_engineering",
+      "prerequisites": ["de-data-warehouse", "de-stream-events"],
+      "implicit_review_weights": {"de-data-warehouse": 0.35, "de-stream-events": 0.35},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nMột mô hình AI/RL tốt đến đâu cũng sụp đổ nếu dữ liệu đầu vào bị âm thầm sai lệch (*Silent Data Corruption* — ví dụ Backend đổi đơn vị tiền tệ từ VND sang USD hoặc trường `user_id` đột nhiên `NULL` 15%). **Data Contracts** và **Automated Quality Gates** chặn dữ liệu bẩn ngay tại biên trước khi tràn vào kho dữ liệu và mô hình học máy.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **4 Trụ cột Chất lượng Dữ liệu:** *Freshness* (độ mới), *Completeness* (tỷ lệ NULL), *Uniqueness* (trùng khóa), *Distribution/Volume Anomaly* (sụt giảm đột ngột số bản ghi).\n- **Write-Audit-Publish (WAP):** Ghi dữ liệu vào nhánh staging → chạy bộ kiểm định tự động → chỉ hoán đổi sang bảng production khi đạt 100% ngưỡng an toàn.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nDịch vụ thanh toán đổi tên trường `amount_cents` thành `amount` mà không báo trước; job ETL mặc định điền `0` cho trường thiếu suốt 3 ngày, làm lệch mô hình dự báo doanh thu. Áp dụng Schema Contract + WAP chặn ngay từ lần chạy đầu tiên.\n\n## 4. Các Bẫy Phổ biến\n\n- Chỉ kiểm tra kiểu dữ liệu (*schema*) mà không kiểm tra phân phối giá trị (ví dụ `reward` toàn giá trị âm).\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Chiến lược kiểm định | Độ an toàn dữ liệu | Đánh đổi |\n| --- | --- | --- |\n| **Fail-Fast (Chặn xuất bản)** | Bảo vệ tuyệt đối downstream AI/BI | Có thể trễ báo cáo khi nguồn có sự cố |\n| **Quarantine (Cách ly dòng lỗi)** | Pipeline vẫn chạy cho dữ liệu sạch | Cần quy trình đối soát và nạp bù sau |"
+    },
+    {
+      "node_idx": 7,
+      "slug": "de-distributed-processing",
+      "title": "Xử lý Phân tán Quy mô lớn (MapReduce/Spark, Shuffle & Data Skew)",
+      "tier": 4,
+      "is_shared": false,
+      "sdlc_cluster": "data_engineering",
+      "prerequisites": ["de-data-warehouse", "de-stream-events"],
+      "implicit_review_weights": {"de-data-warehouse": 0.35, "de-stream-events": 0.35},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nKhi tập dữ liệu vượt xa RAM của một máy chủ đơn lẻ, ta phân tán phép tính qua cụm máy tính (Spark/Flink). Tuy nhiên, 90% sự cố chạy chậm hoặc treo ở hệ thống phân tán không nằm ở CPU mà đến từ **Network Shuffle** và **Lệch dữ liệu (Data Skew)**.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Narrow vs Wide Transformation:** `map`/`filter` xử lý cục bộ trên từng phân vùng (Narrow); `groupBy`/`join` buộc phải trao đổi dữ liệu qua mạng giữa các node (**Shuffle** — Wide).\n- **Data Skew & Salting:** Nếu 80% đơn hàng thuộc về 1 khóa `guest_user` hoặc `NULL`, 99 task chạy xong trong 10 giây còn 1 task cuối treo 2 tiếng rồi OOM. Kỹ thuật **Broadcast Join** (cho bảng nhỏ) hoặc **Key Salting** (gắn hậu tố ngẫu nhiên `0..K-1` rồi gom 2 giai đoạn) phá vỡ điểm nghẽn này.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nPhép `JOIN` bảng sự kiện 500M dòng với bảng người dùng 10M dòng bị kẹt ở task `199/200` do 40% sự kiện chưa đăng nhập có `user_id = NULL`. Tách riêng dòng `NULL` trước khi `JOIN` và dùng Broadcast Join cho bảng Dimension nhỏ giảm thời gian chạy từ 45 phút xuống 2 phút.\n\n## 4. Các Bẫy Phổ biến\n\n- Quá nhiều `repartition` gây Shuffle thừa không cần thiết.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Chiến lược Join phân tán | Chi phí mạng Shuffle | Điều kiện áp dụng |\n| --- | --- | --- |\n| **Broadcast Hash Join** | Gần bằng `0` cho bảng lớn | Một bảng đủ nhỏ vừa RAM của mỗi executor |\n| **Sort-Merge Join + Salting** | Có Shuffle nhưng cân bằng tải | Cả hai bảng đều lớn và có khóa bị lệch phân phối |"
+    }
+  ]
+}

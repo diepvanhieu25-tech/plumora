@@ -203,15 +203,16 @@ def _resolve_upstream(path: str) -> str | None:
         return AUTH_URL
     if path.startswith("/api/v1/"):
         return None
-    if path.startswith("/api/v2/expert") or (
+    if path.startswith(("/api/v2/expert", "/api/v2/goal-blueprints")) or (
         path.startswith("/api/v2/domains")
         and "/placement" not in path
         and "/playbook/complete" not in path
+        and "/learning-path" not in path
     ):
         return CONTENT_URL
     if path.startswith(("/api/v2/recommendations", "/api/v2/admin")):
         return REC_URL
-    if path.startswith(("/api/v2/assessments", "/api/v2/concepts", "/api/v2/domains")):
+    if path.startswith(("/api/v2/assessments", "/api/v2/attempts", "/api/v2/concepts", "/api/v2/domains")):
         return ASSESS_URL
     return None
 

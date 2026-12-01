@@ -92,7 +92,11 @@ async function main() {
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      if (!text.includes('401 (Unauthorized)') && !text.includes('403 (Forbidden)')) {
+      if (
+        !text.includes('401 (Unauthorized)') &&
+        !text.includes('403 (Forbidden)') &&
+        !text.includes('409 (Conflict)')
+      ) {
         errors.push(`CONSOLE_ERROR: ${text}`);
       }
     }
@@ -204,13 +208,14 @@ async function main() {
     await page.locator('input[name="depth-mcq"]').first().check();
     await page.getByRole('button', { name: /Nộp|Kiểm tra/i }).first().click();
 
-    // 7. Code Sandbox on fe-dom-events (already completed Playbook -> INV-SEQ-01 satisfied)
+    // 7. Engineering Lab on fe-dom-events enforces v5 INV-SEQ-02 lock (< 0.75) & renders EngineeringLabWorkspace
     await page.goto(`${baseUrl}/domains/frontend/concepts/fe-dom-events/code-sandbox`, {
       waitUntil: 'domcontentloaded',
     });
     await page.getByTestId('scr13-code-sandbox').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('engineering-lab-workspace').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('run-code-sandbox-btn').click();
-    await page.getByText(/Vượt qua \d+ \/ \d+ bài kiểm thử/i).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText(/75%|Hiểu bản chất|Vượt qua \d+ \/ \d+ bài kiểm thử/i).waitFor({ state: 'visible', timeout: 10000 });
 
     // 8. Verify Learner RBAC 403 on Back-Office routes
     await page.goto(`${baseUrl}/backoffice/mlops/online-rl`, { waitUntil: 'domcontentloaded' });

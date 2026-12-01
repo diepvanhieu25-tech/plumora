@@ -7,6 +7,7 @@ from app.db.session import DbSession, SessionLocal, engine, get_db
 from app.modules.assessment.models import (
     AssessmentSessionModel,
     AttemptRecordModel,
+    UserLearningPathModel,
     UserNodeCompetencyModel,
 )
 from app.modules.auth.models import UserModel
@@ -16,8 +17,10 @@ from app.modules.content.models import (
     DomainConceptMapModel,
     DomainModel,
     GradingRubricModel,
+    SeGoalBlueprintModel,
 )
 from app.modules.recommendation.models import (
+    LlmUsageLogModel,
     ModelRegistryModel,
     OnlineEvalRunModel,
     RecommendationLogModel,
@@ -36,12 +39,15 @@ __all__ = [
     "DomainConceptMapModel",
     "DomainModel",
     "GradingRubricModel",
+    "LlmUsageLogModel",
     "ModelRegistryModel",
     "OnlineEvalRunModel",
     "OutboxEventModel",
     "RecommendationLogModel",
     "RlExperienceBufferModel",
+    "SeGoalBlueprintModel",
     "SessionLocal",
+    "UserLearningPathModel",
     "UserModel",
     "UserNodeCompetencyModel",
     "engine",

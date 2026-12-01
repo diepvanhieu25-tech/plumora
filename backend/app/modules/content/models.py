@@ -15,7 +15,7 @@ from app.db.base import Base
 
 
 class DomainModel(Base):
-    """Multi-domain knowledge graph catalog (PL3-KG-01)."""
+    """Multi-domain knowledge graph catalog (PL3-KG-01, Lifecycle per D-46)."""
 
     __tablename__ = "domains"
 
@@ -23,7 +23,33 @@ class DomainModel(Base):
     title: Mapped[str] = mapped_column(String(128), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    lifecycle_status: Mapped[str] = mapped_column(String(24), nullable=False, default="published")
     graph_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    content_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class SeGoalBlueprintModel(Base):
+    """Curated Software Engineer goal blueprints mapping to target concept subgraphs (D-44)."""
+
+    __tablename__ = "se_goal_blueprints"
+
+    slug: Mapped[str] = mapped_column(String(64), primary_key=True)
+    title: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    target_role: Mapped[str] = mapped_column(String(64), nullable=False, default="Software Engineer")
+    primary_domain_slug: Mapped[str] = mapped_column(String(64), nullable=False, default="backend")
+    goal_nodes_json: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=list,
+    )
+    default_weekly_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=180)
+    is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -32,7 +58,7 @@ class DomainModel(Base):
 
 
 class DomainConceptMapModel(Base):
-    """Domain-specific concept nodes, tier, shared flag, and DAG prerequisites (PL3-KG-01)."""
+    """Domain-specific concept nodes, tier, shared flag, diagram DSL, and DAG prerequisites (D-43, D-44)."""
 
     __tablename__ = "domain_concept_map"
     __table_args__ = (
@@ -49,16 +75,28 @@ class DomainConceptMapModel(Base):
     title: Mapped[str] = mapped_column(String(128), nullable=False)
     tier: Mapped[int] = mapped_column(Integer, nullable=False)
     is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sdlc_cluster: Mapped[str] = mapped_column(String(32), nullable=False, default="backend")
+    lifecycle_status: Mapped[str] = mapped_column(String(24), nullable=False, default="published")
     prerequisites_json: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=False,
         default=list,
     )
     lesson_markdown: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    diagram_dsl_json: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=True,
+        default=None,
+    )
+    implicit_review_weights_json: Mapped[dict[str, float]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=dict,
+    )
 
 
 class DepthQuestionModel(Base):
-    """5-Depth Probing and Adaptive Placement question bank (PL3-ASSESS-01)."""
+    """5-Depth Probing, Cross-SDLC Diagnostic, and Active Transfer Review question bank (D-44)."""
 
     __tablename__ = "depth_questions"
     __table_args__ = (
@@ -69,6 +107,7 @@ class DepthQuestionModel(Base):
     concept_slug: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     depth_tier: Mapped[int] = mapped_column(Integer, nullable=False)
     task_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    question_role: Mapped[str] = mapped_column(String(24), nullable=False, default="depth_probe")
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     options_json: Mapped[dict[str, str] | None] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
@@ -101,7 +140,7 @@ class GradingRubricModel(Base):
 
 
 class CodeChallengeModel(Base):
-    """Isolated Code Sandbox challenges with unit test cases (PL3-GRADER-01)."""
+    """Isolated Engineering Labs (PR Audit, Architecture Sim, Incident Triage, Mutation) (D-43)."""
 
     __tablename__ = "code_challenges"
 
@@ -109,6 +148,12 @@ class CodeChallengeModel(Base):
     concept_slug: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(128), nullable=False)
     language: Mapped[str] = mapped_column(String(16), nullable=False)
+    lab_type: Mapped[str] = mapped_column(String(32), nullable=False, default="pr_audit")
+    lab_config_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=dict,
+    )
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     buggy_starter_code: Mapped[str] = mapped_column(Text, nullable=False)
     solution_code: Mapped[str] = mapped_column(Text, nullable=False)

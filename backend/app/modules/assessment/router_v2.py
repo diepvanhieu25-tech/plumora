@@ -21,11 +21,13 @@ from app.modules.assessment.schemas_v2 import (
     CodeChallengeOut,
     CodeSandboxSubmitRequest,
     CodeSandboxSubmitResponse,
+    LearningPathUpsertRequest,
     PlacementAnswerRequest,
     PlacementAnswerResponse,
     PlacementStartResponse,
     PlaybookCompleteRequest,
     PlaybookCompleteResponse,
+    ZpdFeedbackRequest,
 )
 from app.modules.assessment.services import (
     abandon_assessment_session,
@@ -36,6 +38,10 @@ from app.modules.assessment.services import (
     submit_code_sandbox,
     submit_depth_or_review_step,
     submit_placement_answer,
+)
+from app.modules.assessment.services.learning_path import (
+    get_user_learning_path_for_domain,
+    upsert_user_learning_path,
 )
 from app.shared.events.outbox import relay_pending_outbox_events
 
@@ -164,6 +170,54 @@ def post_code_sandbox_submit(
     return submit_code_sandbox(db, user, slug, payload, domain_slug=domain_slug)
 
 
+@router.get("/domains/{slug}/learning-path")
+def get_domain_learning_path(slug: str, user: CurrentUser, db: DbSession) -> dict[str, Any]:
+    """Read personal SE learning-path goal configuration & progress for a domain (D-44)."""
+    return get_user_learning_path_for_domain(db, user.id, slug)
+
+
+@router.put("/domains/{slug}/learning-path")
+def put_domain_learning_path(
+    slug: str,
+    payload: LearningPathUpsertRequest,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Create or update personal SE learning-path goal & target concepts for a domain (D-44)."""
+    return upsert_user_learning_path(
+        db,
+        user.id,
+        slug,
+        goal_type=payload.goal_type,
+        goal_blueprint_slug=payload.goal_blueprint_slug,
+        target_concept_slugs=payload.target_concept_slugs,
+        weekly_minutes=payload.weekly_minutes,
+    )
+
+
+@router.post("/attempts/{attempt_id}/zpd-feedback")
+def post_attempt_zpd_feedback(
+    attempt_id: uuid.UUID,
+    payload: ZpdFeedbackRequest,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Record 1-click Pilot ZPD micro-feedback (too_easy | just_right | too_hard) on an attempt (D-45)."""
+    from fastapi import HTTPException
+
+    from app.modules.assessment.models import AttemptRecordModel
+
+    attempt = db.get(AttemptRecordModel, attempt_id)
+    if attempt is None or attempt.user_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "ATTEMPT_NOT_FOUND", "message": "Attempt record not found."},
+        )
+    attempt.zpd_feedback = payload.zpd_feedback
+    db.commit()
+    return {"attempt_id": str(attempt.id), "zpd_feedback": attempt.zpd_feedback}
+
+
 @router.get("/internal/users/{user_id}/competencies", dependencies=[Depends(require_internal_service)])
 def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[str, Any]:
     """Internal endpoint returning user competencies, monotonic state_version & completed placements."""
@@ -180,6 +234,11 @@ def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[st
                 "concept_slug": r.concept_slug,
                 "depth_level_norm": r.depth_level_norm,
                 "peak_depth_level_norm": r.peak_depth_level_norm,
+                "effective_mastery": r.effective_mastery,
+                "uncertainty": r.uncertainty,
+                "fail_streak": r.fail_streak,
+                "hint_usage_rate": r.hint_usage_rate,
+                "avg_latency_ms": r.avg_latency_ms,
                 "depth_label": r.depth_label,
                 "confidence": r.confidence,
                 "stability_s": r.stability_s,

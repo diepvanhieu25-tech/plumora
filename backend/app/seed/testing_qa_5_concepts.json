@@ -1,0 +1,97 @@
+{
+  "domain": {
+    "slug": "testing_qa",
+    "title": "Đảm bảo Chất lượng & Kỹ thuật Kiểm thử (Testing / QA Engineering)",
+    "description": "Cụm SDLC Kiểm thử & Đảm bảo Chất lượng (8 khái niệm 4 tầng DAG: 3 nút lõi SE liên thông + 5 khái niệm chuyên sâu về Kim tự tháp Kiểm thử, Contract Testing, Integration Containers, Load/Chaos Testing và Observability SLO)."
+  },
+  "concepts": [
+    {
+      "node_idx": 0,
+      "slug": "web-http",
+      "title": "Giao thức HTTP/HTTPS (Methods, Status, Headers, CORS)",
+      "tier": 1,
+      "is_shared": true,
+      "sdlc_cluster": "core",
+      "prerequisites": [],
+      "implicit_review_weights": {},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nỞ góc độ Kỹ sư Kiểm thử & Chất lượng (QA/SE), mọi hợp đồng giao tiếp giữa Client và Server đều được biểu diễn qua mã trạng thái HTTP (`2xx/4xx/5xx`), Header bảo mật (`CSP`, `HttpOnly`, `X-Request-ID`) và ngữ nghĩa lũy đẳng của phương thức (`GET/PUT/DELETE` vs `POST`).\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Kiểm chứng mã lỗi chuẩn:** API phải trả `401` khi thiếu phiên, `403` khi sai vai trò RBAC, `409` khi xung đột trạng thái, `422` khi sai dữ liệu và tuyệt đối không trả `500` cho lỗi đầu vào người dùng.\n- **Truy vết bằng `X-Request-ID`:** Cho phép đối chiếu nhanh 1 lỗi E2E trên trình duyệt với đúng dòng log tại Microservice.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nFrontend nhận mã `200 OK` chứa `{error: true}` khiến bộ kiểm thử E2E không phát hiện lỗi âm thầm. Chuẩn hóa HTTP Status Code kết hợp schema lỗi máy đọc được (`error_code`) giúp bắt lỗi ngay ở tầng tích hợp.\n\n## 4. Các Bẫy Phổ biến\n\n- Chỉ kiểm tra đường đi đẹp (*Happy Path `200`*) mà bỏ quên kiểm thử biên (`400/401/403/404/429`).\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Cấp kiểm thử HTTP | Tốc độ | Phạm vi phát hiện lỗi |\n| --- | --- | --- |\n| **API Contract Check** | Rất nhanh (ms) | Bắt ngay sai lệch status/schema |\n| **Full Browser E2E** | Chậm hơn (giây) | Bắt lỗi CORS, Cookie và luồng UI thật |"
+    },
+    {
+      "node_idx": 1,
+      "slug": "api-rest",
+      "title": "Thiết kế RESTful API, Idempotency & Error Handling",
+      "tier": 1,
+      "is_shared": true,
+      "sdlc_cluster": "core",
+      "prerequisites": ["web-http"],
+      "implicit_review_weights": {"web-http": 0.35},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nTrong hệ thống phân tán, một yêu cầu `POST` nộp bài hoặc thanh toán có thể bị gửi lặp 2 lần do mạng chập chờn. Kỹ sư phần mềm cần kiểm thử nghiêm ngặt **Tính lũy đẳng (`Idempotency-Key` / `submission_id`)** và **tính tương thích ngược của hợp đồng API**.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Idempotency Replay:** Hai request cùng `submission_id` phải trả cùng kết quả và chỉ tạo duy nhất 1 bản ghi trong CSDL.\n- **Boundary & Fuzz Input:** Kiểm thử chuỗi rỗng, độ dài vượt giới hạn, ký tự đặc biệt và mã độc path traversal.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nNgười dùng bấm nút Nộp bài 2 lần liên tiếp tạo 2 bản ghi trùng và cộng điểm 2 lần. Ràng buộc `UNIQUE(user_id, submission_id)` kết hợp bài test gửi song song 2 request đồng thời đã triệt tiêu hoàn toàn lỗi này.\n\n## 4. Các Bẫy Phổ biến\n\n- Mock toàn bộ lớp DB khiến test không phát hiện lỗi vi phạm ràng buộc `UNIQUE` thực tế.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Cách bảo vệ API | Hiệu quả | Đánh đổi |\n| --- | --- | --- |\n| **Chỉ khóa nút ở Frontend** | Tránh double-click cơ bản | Không chống được retry mạng hay gọi API trực tiếp |\n| **Idempotency Key + DB Unique** | An toàn tuyệt đối ở tầng dữ liệu | Cần thiết kế lưu phản hồi để trả lại khi replay |"
+    },
+    {
+      "node_idx": 2,
+      "slug": "docker-containers",
+      "title": "Containerization với Docker (Namespaces, Cgroups & Multi-stage Build)",
+      "tier": 2,
+      "is_shared": true,
+      "sdlc_cluster": "core",
+      "prerequisites": ["web-http"],
+      "implicit_review_weights": {"web-http": 0.25},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\n*«Trên máy tôi chạy bình thường!»* là câu nói kinh điển khi môi trường kiểm thử khác môi trường chạy thật. Docker đảm bảo **Tính nhất quán môi trường (Environment Parity)** cho cả dịch vụ ứng dụng lẫn các thành phần phụ thuộc (PostgreSQL, Redis) trong quy trình CI/CD.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Healthcheck & Readiness:** Bộ test tích hợp chỉ được chạy sau khi container báo `healthy` thay vì dùng lệnh `sleep` cảm tính.\n- **Non-root & Resource Limits:** Kiểm thử luôn chạy dưới quyền `non-root` và giới hạn RAM/CPU sát với production.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nUnit test dùng SQLite đều xanh nhưng lên PostgreSQL production bị lỗi cú pháp `JSONB` và quyền truy cập schema. Chạy kiểm thử tích hợp trên container PostgreSQL thật bắt được lỗi ngay trước khi merge.\n\n## 4. Các Bẫy Phổ biến\n\n- Dùng chung một volume dữ liệu bẩn giữa các lần test gây *Flaky Tests* (lúc xanh lúc đỏ).\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Môi trường kiểm thử | Tốc độ | Độ tin cậy sát Production |\n| --- | --- | --- |\n| **In-memory SQLite / Fake** | Rất nhanh | Thấp với tính năng đặc thù PG/Redis |\n| **Ephemeral Docker Containers** | Trung bình | Rất cao, tái lập chính xác hành vi thật |"
+    },
+    {
+      "node_idx": 3,
+      "slug": "qa-test-pyramid",
+      "title": "Chiến lược Kiểm thử (Test Pyramid, Boundary, Property & Mutation Testing)",
+      "tier": 2,
+      "is_shared": false,
+      "sdlc_cluster": "testing_qa",
+      "prerequisites": ["api-rest"],
+      "implicit_review_weights": {"api-rest": 0.4},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nTrong kỷ nguyên **AI Coding Agent**, AI có thể sinh mã nguồn rất nhanh nhưng cũng dễ tạo lỗi biên tinh vi hoặc viết những bài test «tự khen mình» (chỉ kiểm tra happy path). Kỹ sư phần mềm cần làm chủ **Chiến lược Kim tự tháp Kiểm thử (Test Pyramid)** và **Mutation Testing** để đo chất lượng thật của chính bộ test.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Phân tầng tốc độ & độ tin cậy:** Nhiều Unit Test nhanh (logic miền thuần túy) → Lớp Integration Test vừa phải (DB/API/Queue thật) → Ít E2E Browser Test trọng yếu (luồng kinh doanh sống còn).\n- **Mutation Testing (Kiểm thử Đột biến):** Cố tình cấy lỗi nhỏ vào mã nguồn thật (đổi `>=` thành `>`, đổi `and` thành `or`). Nếu bộ test vẫn báo XANH (*Mutant Survived*), nghĩa là bộ test đó yếu và mang tính hình thức!\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nHệ thống đạt `95%` Code Coverage nhưng vẫn lọt lỗi bảo mật cho phép học viên mở bài tập khi `depth == 0.25` do test chỉ gọi hàm mà không assert mã lỗi `409`. Chạy Mutation Testing phát hiện ngay nhánh điều kiện bị bỏ ngỏ.\n\n## 4. Các Bẫy Phổ biến\n\n- Chạy theo chỉ số Code Coverage mà quên kiểm tra khẳng định hành vi (*Assertions*).\n- Lạm dụng Mock quá sâu (*Over-mocking*) dẫn đến test chỉ kiểm tra bản sao giả thay vì hệ thống thật.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Chỉ số đánh giá bộ Test | Đo được gì? | Hạn chế |\n| --- | --- | --- |\n| **Line Coverage (%)** | Dòng code có được chạy qua không | Không chứng minh được assertion có bắt được bug không |\n| **Mutation Score (%)** | Bộ test có thực sự bắt chết lỗi logic không | Tốn thời gian chạy hơn, nên áp dụng cho lõi nghiệp vụ |"
+    },
+    {
+      "node_idx": 4,
+      "slug": "qa-contract-testing",
+      "title": "Kiểm thử Hợp đồng Dịch vụ (API & Event Schema Contract Testing)",
+      "tier": 3,
+      "is_shared": false,
+      "sdlc_cluster": "testing_qa",
+      "prerequisites": ["qa-test-pyramid"],
+      "implicit_review_weights": {"qa-test-pyramid": 0.4},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nTrong kiến trúc Microservices (như 4 dịch vụ của Plumora), mỗi nhóm phát triển và triển khai độc lập. Nếu `content-kg-service` đổi tên trường JSON hoặc cấu trúc sự kiện `Redis Streams` mà `recommendation-ai-service` không biết, toàn bộ luồng sẽ sập ở production dù unit test từng dịch vụ vẫn xanh. **Consumer-Driven Contract Testing** khóa chặt hợp đồng giữa bên gọi (Consumer) và bên cung cấp (Provider).\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Consumer Contract:** Dịch vụ gọi khai báo chính xác các trường tối thiểu và kiểu dữ liệu nó cần.\n- **Provider Verification & Schema Evolution:** Dịch vụ cung cấp tự động kiểm chứng hợp đồng trong CI; mọi thay đổi phải tuân thủ quy tắc *Expand-and-Contract* (chỉ thêm trường tùy chọn mới, không xóa/đổi kiểu trường cũ đột ngột).\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nDịch vụ chấm bài bỏ trường `action_node_idx` khỏi payload sự kiện Outbox, khiến dịch vụ RL ném lỗi khi tiêu thụ Redis Streams và đẩy toàn bộ sự kiện vào DLQ. Khóa Contract DTO chung và test hợp đồng chặn đứng lỗi này ngay trên PR.\n\n## 4. Các Bẫy Phổ biến\n\n- Khẳng định khớp toàn bộ cấu trúc JSON cứng nhắc (*Strict Equality*) làm vỡ test vô cớ mỗi khi Provider thêm trường mới tương thích ngược.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Cách kiểm thử liên dịch vụ | Tốc độ & Chi phí | Đánh đổi |\n| --- | --- | --- |\n| **Full Microservices E2E** | Chậm, khó cô lập nguyên nhân | Cần thiết cho luồng chính nhưng không nên chạy cho mọi tổ hợp |\n| **Contract Testing (DTO/Pact)** | Nhanh, phát hiện vỡ hợp đồng tức thì | Không thay thế được kiểm thử hiệu năng mạng thật |"
+    },
+    {
+      "node_idx": 5,
+      "slug": "qa-integration-containers",
+      "title": "Kiểm thử Tích hợp Thực tế (Real DB/Redis, Flaky Control & E2E Negative Control)",
+      "tier": 3,
+      "is_shared": false,
+      "sdlc_cluster": "testing_qa",
+      "prerequisites": ["qa-test-pyramid", "docker-containers"],
+      "implicit_review_weights": {"qa-test-pyramid": 0.35, "docker-containers": 0.35},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nMột bộ kiểm thử E2E mà **lúc nào cũng báo xanh** kể cả khi tính năng đã hỏng là con dao hai lưỡi nguy hiểm nhất trong kỹ nghệ phần mềm. **Kiểm thử tích hợp thực tế** kết hợp CSDL/Redis thật, kiểm soát trạng thái cô lập chống *Flaky Tests*, và **Negative Control Probe** (cố tình đưa điều kiện sai để chứng minh script kiểm thử thực sự biết báo đỏ).\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Chống Flaky Tests:** Tuyệt đối tránh `sleep(3000)` cứng; dùng chờ theo điều kiện trạng thái DOM/API (*Explicit Wait*), dữ liệu cô lập theo từng test case và thời gian/seed xác định.\n- **Negative Control:** Kiểm tra ngược (ví dụ truy cập route nội bộ phải trả `403`, kịch bản cố tình sai phải thoát mã khác `0`).\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nScript kiểm thử trình duyệt không kiểm tra lỗi console và bỏ qua HTTP `500` trả về trong API nền, báo PASS giả dù trang trắng trơn. Bổ sung bộ lắng nghe `pageerror` + `response.status() >= 500` + Negative Control loại bỏ hoàn toàn báo xanh giả.\n\n## 4. Các Bẫy Phổ biến\n\n- Phụ thuộc thứ tự chạy giữa các bài test (Test B chỉ chạy đúng nếu Test A chạy trước).\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Kỹ thuật cô lập dữ liệu | Tốc độ | Độ sạch trạng thái |\n| --- | --- | --- |\n| **Transaction Rollback mỗi test** | Rất nhanh | Không áp dụng được qua nhiều HTTP/worker tách biệt |\n| **Unique Tenant / User mỗi test** | Nhanh, song song hóa tốt | An toàn tuyệt đối cho cả cụm Microservices sống |"
+    },
+    {
+      "node_idx": 6,
+      "slug": "qa-load-chaos-testing",
+      "title": "Kiểm thử Chịu tải & Hỗn loạn (Load, Stress, p95/p99 & Fault Injection)",
+      "tier": 4,
+      "is_shared": false,
+      "sdlc_cluster": "testing_qa",
+      "prerequisites": ["qa-contract-testing", "qa-integration-containers"],
+      "implicit_review_weights": {"qa-contract-testing": 0.35, "qa-integration-containers": 0.35},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nMột hệ thống chạy mượt với 1 người dùng có thể sập hoàn toàn khi có 50 người truy cập đồng thời hoặc khi Redis đột ngột ngắt kết nối. **Load Testing** đo độ trễ đuôi (`p95`, `p99`) và điểm gãy tải; **Chaos Engineering (Fault Injection)** chủ động bơm lỗi (tắt Redis, tăng độ trễ LLM > 8s) để chứng minh cơ chế **Degradation an toàn (Fallback)** thực sự hoạt động.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **Vì sao phải đo `p95` / `p99` thay vì Trung bình (`Average`)?** Nếu 95 request mất `20ms` còn 5 request bị khóa DB mất `4000ms`, trung bình chỉ là `219ms` (trông có vẻ ổn) nhưng 1/20 người dùng đang phải chờ 4 giây!\n- **Chaos GameDay:** Tắt Redis khi đang có tải → xác minh hệ thống tự chuyển sang `postgres_fallback` với tỷ lệ lỗi `5xx = 0%`.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nKhi 20 người cùng gọi API khuyến nghị lúc Redis khởi động lại, toàn bộ worker bị treo 30s chờ socket timeout mặc định. Đặt `socket_timeout = 0.2s` + fallback tức thì giúp `p95` giữ dưới `250ms` và `0%` lỗi `5xx`.\n\n## 4. Các Bẫy Phổ biến\n\n- Chạy công cụ bắn tải từ chính máy chủ bị yếu tài nguyên gây hiện tượng *Coordinated Omission* làm sai lệch kết quả đo.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Loại kiểm thử phi chức năng | Câu hỏi trả lời | Thời điểm chạy |\n| --- | --- | --- |\n| **Load / Soak Test** | Hệ thống chịu được tải mục tiêu dài hạn không? | Trước mỗi bản phát hành lớn |\n| **Chaos / Fault Injection** | Khi 1 thành phần chết, hệ thống có tự đứng vững không? | Khi xác minh cơ chế Fallback / Circuit Breaker |"
+    },
+    {
+      "node_idx": 7,
+      "slug": "qa-observability-slo",
+      "title": "Khả năng Quan sát & Mục tiêu Độ tin cậy (Logs, Metrics, Traces, SLI/SLO)",
+      "tier": 4,
+      "is_shared": false,
+      "sdlc_cluster": "testing_qa",
+      "prerequisites": ["qa-contract-testing", "qa-integration-containers"],
+      "implicit_review_weights": {"qa-contract-testing": 0.35, "qa-integration-containers": 0.35},
+      "lesson_markdown": "## 1. Mô hình Tư duy & Bài toán Thực tế\n\nKiểm thử trước khi phát hành không bao giờ bắt được 100% sự cố thực tế. **Observability** cho phép kỹ sư hiểu trạng thái bên trong hệ thống chỉ qua dữ liệu đầu ra (**Structured Logs**, **Metrics**, **Distributed Traces**), còn **SLI / SLO / Error Budget** biến độ tin cậy thành con số định lượng gắn liền với quyết định phát hành.\n\n## 2. Cơ chế Hoạt động Tầng sâu\n\n- **SLI (Indicator):** Thước đo thực tế (VD: `% request /api/v2/recommendations trả 200 trong < 250ms`).\n- **SLO (Objective) & Error Budget:** Nếu mục tiêu SLO là `99.9%` trong 30 ngày, ta có ngân sách lỗi `0.1%` (~43 phút). Hết ngân sách lỗi → dừng ra tính năng mới để tập trung gia cố độ tin cậy.\n- **Structured JSON Logging + `X-Request-ID`:** Liên kết xuyên suốt Gateway → Assessment → Outbox → Recommendation.\n\n## 3. Sự cố Thực chiến (Worked Failure Case)\n\nHệ thống gửi 500 cảnh báo CPU > 70% mỗi đêm dù không người dùng nào bị ảnh hưởng (*Alert Fatigue*). Chuyển sang cảnh báo dựa trên tốc độ đốt Error Budget (Burn Rate) của SLI độ trễ và tỷ lệ lỗi `5xx` giảm 90% cảnh báo rác.\n\n## 4. Các Bẫy Phổ biến\n\n- Ghi log chứa dữ liệu nhạy cảm (mật khẩu, JWT token, API Key).\n- Đặt thẻ nhãn (*label cardinality*) là `user_id` trong Prometheus làm tràn bộ nhớ chuỗi thời gian.\n\n## 5. Bảng Đánh đổi Kiến trúc\n\n| Trụ cột Quan sát | Thế mạnh | Chi phí cần kiểm soát |\n| --- | --- | --- |\n| **Metrics (Chỉ số số học)** | Rất rẻ, vẽ biểu đồ và cảnh báo nhanh | Không giữ chi tiết từng request lẻ |\n| **Structured Logs & Traces** | Truy vết chính xác nguyên nhân gốc | Tốn băng thông/lưu trữ nếu không đặt sampling hợp lý |"
+    }
+  ]
+}

@@ -30,9 +30,15 @@ class RecommendationLogModel(Base):
     recommended_concept_slug: Mapped[str | None] = mapped_column(String(64), nullable=True)
     recommended_mode: Mapped[str | None] = mapped_column(String(32), nullable=True)
     state_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    graph_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     policy_source: Mapped[str] = mapped_column(String(32), nullable=False)
     state_source: Mapped[str] = mapped_column(String(32), nullable=False)
     guardrail_applied: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    unmasked_valid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    predicted_value_v: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    behavior_prob: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    outcome_status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     checkpoint_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -42,7 +48,7 @@ class RecommendationLogModel(Base):
 
 
 class RlExperienceBufferModel(Base):
-    """Verified Experience Buffer for Safe Micro-batch Online RL (INV-ONLINE-RL-01)."""
+    """Verified Experience Buffer for Safe Micro-batch Online RL (INV-ONLINE-RL-01, D-46, D-47)."""
 
     __tablename__ = "rl_experience_buffer"
 
@@ -53,6 +59,26 @@ class RlExperienceBufferModel(Base):
     concept_slug: Mapped[str] = mapped_column(String(64), nullable=False)
     action_mode: Mapped[str] = mapped_column(String(32), nullable=False)
     reward: Mapped[float] = mapped_column(Float, nullable=False)
+    graph_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    content_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    behavior_prob: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    goal_mastered: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    cohort_type: Mapped[str] = mapped_column(String(16), nullable=False, default="standard")
+    node_order_json: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=list,
+    )
+    adj_snapshot_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=dict,
+    )
+    has_lab_mask_json: Mapped[list[bool]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=list,
+    )
     obs_before_json: Mapped[dict[str, Any] | list[list[float]]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=False,
@@ -69,7 +95,7 @@ class RlExperienceBufferModel(Base):
 
 
 class ModelRegistryModel(Base):
-    """Safe Model Registry supporting Safety Gate & 1-Click Rollback (INV-ONLINE-RL-01)."""
+    """Safe Model Registry supporting Safety Gate, Learning Curves & 1-Click Rollback (D-46, D-47)."""
 
     __tablename__ = "model_registry"
 
@@ -77,10 +103,27 @@ class ModelRegistryModel(Base):
     version_tag: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     checkpoint_path: Mapped[str] = mapped_column(String(255), nullable=False)
     checkpoint_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    num_layers: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     kl_divergence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     gate_verdict: Mapped[str] = mapped_column(String(16), nullable=False, default="BLOCKED")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    retrain_recommended: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     eval_metrics_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=dict,
+    )
+    training_history_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=dict,
+    )
+    benchmark_4tier_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=dict,
+    )
+    sanity_checks_json: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=False,
         default=dict,
@@ -91,6 +134,24 @@ class ModelRegistryModel(Base):
         default=lambda: datetime.now(UTC),
     )
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LlmUsageLogModel(Base):
+    """Telemetry log for Shared LLM Gateway calls, fallback rate, latency, and token quota (D-45)."""
+
+    __tablename__ = "llm_usage_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    caller_feature: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
+    model_name: Mapped[str] = mapped_column(String(64), nullable=False, default="deterministic")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="fallback")
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tokens_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
 
 
 class OnlineEvalRunModel(Base):
