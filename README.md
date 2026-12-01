@@ -19,17 +19,18 @@
 
 Tên gọi **Plumora** bắt nguồn từ *Plumule* (chồi cây non) — biểu tượng của hành trình học tập thích ứng, vững chắc từ gốc đến ngọn. Hệ thống hiện tại bao gồm:
 
-- **Đồ thị Tri thức Đa lĩnh vực (Multi-Domain Knowledge Graph):** Quản lý **31 vị trí khái niệm** thuộc **3 lĩnh vực** (`backend`: 12, `frontend`: 10, `devops`: 9) theo Đồ thị Có hướng Không chu trình (**DAG** 4 tầng), quy về **22 khái niệm duy nhất** với **7 khái niệm giao thoa** đồng bộ tiến độ liên ngành.
-- **Bộ Học liệu & Đánh giá Chuyên sâu trên Cả 3 Ngành:**
-  - **Bài giảng Lý thuyết 5 Phần (`Playbook`):** Đầy đủ mô hình tư duy, cơ chế tầng sâu, ví dụ mã nguồn/cấu hình thực chiến, lỗi thường gặp và bảng đánh đổi kiến trúc.
-  - **Ngân hàng 110 Câu hỏi Đào sâu 5 Tầng (`5-Depth Probing`):** Tầng 1–2 trắc nghiệm phân bổ cân bằng `A/B/C/D` (phản hồi tức thì, hỗ trợ phím tắt `1–4`); Tầng 3–5 tự luận tình huống (`troubleshooting`, `code_review`, `constraint_shifting`, `teach_back`) chấm theo biểu điểm Rubric tách biệt từng tầng (hỗ trợ đồng nghĩa song ngữ Việt–Anh, chống nhồi từ khóa/phủ định và đưa ra gợi ý *Socratic AI Tutor* không lộ đáp án ở lần thử đầu).
-  - **22/22 Bài tập `Code Sandbox` Cô lập:** Hỗ trợ `Python`, `JavaScript` và `SQL` (hỗ trợ `setup_sql` riêng cho từng test case và `sqlite3.set_authorizer` chỉ đọc), giới hạn RAM `128MB`, timeout `<= 3000ms`, có test công khai và test ẩn chống hardcode.
-- **Động cơ Thích ứng `GNN-PPO` & Đường cong Trí nhớ *Ebbinghaus*:**
-  - Dùng chung lõi Toán/RL không phụ thuộc PyTorch (`rl/src/plumora_rl/domain/` và `inference/`) giữa huấn luyện và phục vụ: `GraphObservationBuilder` (chuẩn hóa bậc hàng $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$), `PolicyGuardrailStrategy`, `EbbinghausMemoryModel` ($R(t) = e^{-\Delta t/S}$, lịch hẹn ôn tập thực tế `next_review_due_at`), `MultiObjectiveRewardCalculator` và `NumpyGnnPredictor`.
-  - Hỗ trợ *Định vị Đầu vào Thích ứng* (*Adaptive Placement* với *Transitive Prerequisite Promotion* mở khóa thực sự Tầng 2) và lời giải thích khuyến nghị bằng ngôn ngữ sư phạm động (`PedagogicalRationaleBuilder`).
-- **Tách biệt Rạch ròi 2 Cổng Ứng dụng (`Web Client` vs `Back-Office Console`):**
-  - **Web Client (`/login`, `/register`, `/domains/*`):** Không gian học tập cá nhân gọn sạch theo phong cách *Chồi Cây Non*, không có nút demo hay biệt ngữ kỹ thuật nội bộ.
-  - **Back-Office Console (`/backoffice/login`, `/backoffice/*`):** Bàn điều khiển chuyên biệt (Left Sidebar `240px`) dành riêng cho Giảng viên (`expert`) và Quản trị viên (`admin`) gồm *Content Studio* (Full CRUD), *Cohort Analytics*, *MLOps Console* và *Infrastructure Health*.
+- **Đồ thị Tri thức Kỹ sư Phần mềm 5 Cụm (`Unified SE Knowledge Graph v5.0`):** Quản lý **33 khái niệm lõi** trải rộng trên **5 cụm chuyên ngành** (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`) theo Đồ thị Có hướng Không chu trình (**DAG** 4 tầng) kèm **5 Goal Blueprints** cá nhân hóa lộ trình (`IS_GOAL_PATH`) và đồ thị giữ ngoài (`heldout_data_eng_graph` 10 nút) phục vụ kiểm chứng *Zero-Shot Transfer*.
+- **Bộ Học liệu & Đánh giá Chuyên sâu (`v5.0`):**
+  - **Bài giảng Lý thuyết 5 Phần (`Playbook`) + `ArchitectureMotionPlayer`:** Đầy đủ mô hình tư duy, sơ đồ kiến trúc động tương tác từng bước (DSL), ví dụ mã nguồn/cấu hình thực chiến, lỗi thường gặp và thẻ phản tư cuối bài.
+  - **Ngân hàng Câu hỏi Đào sâu 5 Tầng (`5-Depth Probing`):** Tầng 1–2 trắc nghiệm phản hồi tức thì; Tầng 3–5 tự luận tình huống (`troubleshooting`, `code_review`, `constraint_shifting`, `teach_back`) chấm qua `SharedLlmGatewayAdapter` với fallback `DeterministicRubricGrader` offline và *Socratic AI Tutor* không lộ đáp án ở lần thử đầu.
+  - **Phòng Lab Thực hành Cô lập (`Engineering Lab / Code Sandbox`):** Hỗ trợ `Python`, `JavaScript` và `SQL` (chỉ đọc), giới hạn RAM `128MB`, timeout `<= 3000ms`, khóa chặt theo `INV-SEQ-02` (`depth >= 0.75`) để chống nhảy cóc lý thuyết.
+- **Động cơ Thích ứng `GNN-PPO v5.0` (12-dim, Zero-Leakage) & Đường cong Trí nhớ *Ebbinghaus*:**
+  - Dùng chung lõi Toán/RL không phụ thuộc PyTorch (`rl/src/plumora_rl/domain/` và `inference/`): `GraphObservationBuilder` (12 đặc trưng/nút + chuẩn hóa bậc hàng $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$), **Soft Priority Guardrail** (ép cứng ôn tập khi `depth >= 0.50 & R(t) < 0.45`, mở vùng ôn chủ động `0.45 <= R(t) < 0.85` cho `GNN-PPO`), `EbbinghausMemoryModel` ($R(t) = e^{-\Delta t/S}$), `MultiObjectiveRewardCalculator` v5.0 và `NumpyGnnPredictor` có *Residual Gating*.
+  - Hỗ trợ *Cold-Start Goal Wizard*, *Cross-SDLC Diagnostic*, *Path Replan Diff*, *Quick ZPD Feedback (1-click)* và giải thích khuyến nghị sư phạm động.
+- **Public Showcase + Tách biệt Rạch ròi 2 Cổng Ứng dụng (`Web Client` vs `Back-Office Console`):**
+  - **Public Showcase (`/`, `/how-it-works`, `/curriculum`, `/about`):** Trang giới thiệu trực quan kiến trúc `GNN-PPO`, chương trình học 5 cụm và 4 Microservices.
+  - **Web Client (`/login`, `/register`, `/domains/*`):** Không gian học tập cá nhân gọn sạch theo phong cách *Chồi Cây Non*, 0 emoji, 0 nút demo.
+  - **Back-Office Console (`/backoffice/login`, `/backoffice/*`):** Bàn điều khiển cho `expert` & `admin` gồm *Content Studio* (Readiness Matrix, Publish Gate, Goal Blueprints, Architecture DSL Editor, AI Authoring Copilot, Shadow Topology Check), *Cohort Analytics*, *MLOps Console* (Learning Curve 3 seeds, Bảng đối sánh 4 cấp, Counterfactual Dual Inspector + 3 Behavioral Sanity Checks, Safe Online RL & 1-Click Rollback), *Users/RBAC (`SCR-21`)*, *Pilot Study Export (`SCR-22`)* và *System Health*.
 
 ---
 
@@ -54,7 +55,7 @@ flowchart TD
     Roadmap -->|"Chặng 3: Code_Practice"| CodeSandbox["Thực hành Code Sandbox (Python / JS / SQL)"]
     CodeSandbox -->|"Deep >= 75% và Code 100% -> Mastery 100%"| Roadmap
 
-    Roadmap -->|"Chặng 4: Đến hạn ôn tập thực tế R < 60%"| Review["Trạm Ôn tập Ebbinghaus 1 Bước"]
+    Roadmap -->|"Chặng 4: Quên sâu R < 45% (hoặc ôn chủ động 45–85%)"| Review["Trạm Ôn tập Ebbinghaus 1 Bước"]
     Review -->|"Khôi phục R = 100% và Tăng độ bền S"| Roadmap
 ```
 
@@ -101,7 +102,7 @@ flowchart TB
 
     subgraph Services_Layer["4 Bounded Contexts — Hexagonal Ports & Adapters"]
         S1["user-auth-service :8001\nArgon2id + JWT jti + RBAC"]
-        S2["content-kg-service :8002\n22 Concepts / 3 Domains + Kahn DAG + Full CRUD"]
+        S2["content-kg-service :8002\n33 Concepts / 5 SE Clusters + Kahn DAG + Full CRUD"]
         S3["assessment-grader-service :8003\nPlacement + 5-Depth SM + TaskGraderRegistry + Sandbox"]
         S4["recommendation-ai-service :8004\nShared plumora_rl Kernel + Guardrail + Online RL"]
     end
@@ -114,7 +115,7 @@ flowchart TB
     subgraph Data_and_Event_Bus["Persistence, Shared Redis Pool & Event Streams"]
         PG[("PostgreSQL 16 — 4 Isolated Schemas\nauth_svc • content_svc + outbox\nassess_svc + outbox/consumed • rec_ai_svc + consumed")]
         RD[("Redis 7\nKG & Feature Cache • Active Model Sync • JTI\nStreams: competency_events & domain_events")]
-        RLCore["Shared RL Kernel & Checkpoints\nrl/src/plumora_rl/domain + gnn_ppo_v2_base.zip"]
+        RLCore["Shared RL Kernel & Checkpoints\nrl/src/plumora_rl/domain + gnn_ppo_v5_base.zip"]
     end
 
     S1 --> PG
@@ -131,7 +132,7 @@ flowchart TB
 
 - **PostgreSQL 16 (4 Schema cô lập):** `auth_svc`, `content_svc` (có `outbox_events` riêng), `assess_svc` (có `outbox_events` & `consumed_events` riêng), `rec_ai_svc` (có `consumed_events` riêng); kiểm tra cô lập thực tế qua `pg_catalog`, quét Outbox bằng `FOR UPDATE SKIP LOCKED` chống phát trùng đa worker.
 - **Redis 7:** Kết nối tập trung qua `RedisConnectionProvider`, hỗ trợ Time-Aware Feature Cache (`plumora:raw_comp_state:*` xóa tức thời khi cập nhật năng lực), đồng bộ epoch cache đa worker (`plumora:kg:epoch`), đồng bộ con trỏ Active Model (`plumora:model_registry:active`), thu hồi JWT (`jti`) và 2 luồng `Redis Streams` (`plumora:competency_events`, `plumora:stream:domain_events` với `consumer_name = {hostname}-{pid}`).
-- **Kiến trúc Modular Monorepo triển khai cô lập 4 Runtime Services (`v4.2`):** Mã nguồn Backend tổ chức theo Clean Architecture (`alembic/`, `app/core/`, `app/shared/`, `app/db/`, `app/middleware/`, `app/dependencies/`, `app/modules/{auth,content,assessment,recommendation}` kiểm soát tự động bằng 17 Architecture Fitness Tests), đóng gói thống nhất cho Local/CI và triển khai cô lập ở tầng Runtime thành **4 dịch vụ độc lập + API Gateway (`:8000`, `X-Request-ID`, Redis Sliding-Window Rate Limit) + `db-migrate-seed` (`alembic upgrade head`) + non-root Nginx Frontend (`:3000`) + PostgreSQL 16 (4 Schema & 4 DB Role cô lập) + Redis 7** kèm persistent volume `plumora_rl_candidates`. (`backend/app/main.py` chỉ giữ làm in-process harness cho `pytest`; thư mục `k8s/` là *Experimental Production Blueprint* đồng bộ `v4.2`).
+- **Kiến trúc Modular Monorepo triển khai cô lập 4 Runtime Services (`v5.0`):** Mã nguồn Backend tổ chức theo Clean Architecture (`alembic/` `0001`–`0002`, `app/core/`, `app/shared/`, `app/db/`, `app/middleware/`, `app/dependencies/`, `app/modules/{auth,content,assessment,recommendation}` kiểm soát tự động bằng 17 Architecture Fitness Tests), đóng gói thống nhất cho Local/CI và triển khai cô lập ở tầng Runtime thành **4 dịch vụ độc lập + API Gateway (`:8000`, `X-Request-ID`, Redis Sliding-Window Rate Limit) + `db-migrate-seed` (`alembic upgrade head`) + non-root Nginx Frontend (`:3000`) + PostgreSQL 16 (4 Schema & 4 DB Role cô lập) + Redis 7** kèm persistent volume `plumora_rl_candidates`. (`backend/app/main.py` chỉ giữ làm in-process harness cho `pytest`; thư mục `k8s/` là *Experimental Production Blueprint* đồng bộ `v5.0`).
 
 ---
 
@@ -172,18 +173,19 @@ Giao diện đăng nhập đã loại bỏ toàn bộ nút điền nhanh demo. �
 
 ---
 
-## 6. Kết quả Đánh giá Mô hình `GNN-PPO` (Trong Mô phỏng `v4.0.0`)
+## 6. Kết quả Đánh giá Mô hình `GNN-PPO v5.0` (Trong Mô phỏng — Zero-Leakage)
 
-Checkpoint cơ sở `rl/artifacts/gnn_ppo_v2_base.zip` (`selected_seed = 101`, `SHA-256 = 824bebf1c988b914e31b293787403de8b65f7f9d3d72c3e6caf68a1f3998d2f6`) được huấn luyện công bằng với cùng ngân sách `timesteps_per_seed = 60,000` trên 3 seeds (`101`, `202`, `303`), chọn trên `val_seed = 999` (`200` episodes) và đánh giá trên **500 episodes** (`eval_seed = 2026`, `dt = 0.25d`, đồng bộ bất biến `INV-SEQ-01..03`):
+Checkpoint cơ sở `rl/artifacts/gnn_ppo_v5_base.zip` (`selected_seed = 202`, `SHA-256 = 54fbd6f087106c5586be08f626ad759122e0a03b0c76e2a934270a56370b8377`, **12 đặc trưng/nút**) được huấn luyện bằng **CleanRL Maskable PPO** (`120,000` steps/seed trên 3 seeds `101, 202, 303`), chọn checkpoint thuần túy trên `TRAIN_DOMAINS` (`val_seed = 999`, tuyệt đối không rò rỉ tập Zero-Shot), và đánh giá trên **500 episodes** (`eval_seed = 2026`, `dt = 0.25d`, `Critic Explained Variance R² = 0.9572`):
 
-| Chỉ số | `GNN-PPO Masked` (3 ngành đã biết) | `GNN-PPO Masked` (*Zero-shot*: `heldout_data_eng_graph`) |
-| :--- | :---: | :---: |
-| **Phần thưởng tích lũy (`mean_reward ± std`)** | `59.30 ± 10.14` (`Unmasked`: `59.29 ± 10.07`) | `60.63 ± 10.93` (`Unmasked`: `60.56 ± 10.92`) |
-| **Tỷ lệ hoàn thành khóa học (`completion_rate`)** | `53.6%` (`Unmasked`: `53.4%`) | `61.0%` (`Unmasked`: `61.2%`) |
-| **Tỷ lệ lỗi `Unmasked` (cả tiên quyết & lặp thừa)** | `0.00%` (`DQN-MLP`: `78.58%`, `PPO-MLP`: `87.04%`) | `0.00%` (`DQN-MLP`: `78.22%`, `PPO-MLP`: `82.09%`) |
-| **Tỷ lệ vi phạm có `Policy Guardrail`** | `0.00%` | `0.00%` |
+| Chính sách (500 episodes) | In-Domain Mean (Median) | In-Domain Invalid | Zero-Shot Mean (Median) | Zero-Shot Invalid |
+| :--- | :---: | :---: | :---: | :---: |
+| `heuristic_b3` (Strong Pedagogical) | `61.11` (`63.53`) | `2.25%` | `62.49` (`63.82`) | `2.91%` |
+| `dqn_mlp_masked` | `37.23` (`33.35`) | `0.00%` | `31.79` (`30.91`) | `0.00%` |
+| `ppo_mlp_masked` | `32.98` (`30.47`) | `0.00%` | `31.15` (`30.65`) | `0.00%` |
+| `gnn_ppo_unmasked` (3-layer GNN) | **`64.96`** (`70.64`) | **`0.39%`** (`0%` prereq) | **`70.04`** (`69.92`) | **`0.57%`** (`0%` prereq) |
+| **`gnn_ppo_masked` (3-layer GNN, v5.0)** | **`65.25`** (**`70.45`**) | **`0.00%`** | **`71.06`** (**`75.68`**) | **`0.00%`** |
 
-> Kết quả trên được đo trong bộ mô phỏng đa ngành (`rl/src/plumora_rl/multidomain_sim.py`), không đồng nhất với hiệu quả học tập trên người thật. Chi tiết xem tại [RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md).
+> Kết quả trên được đo trong bộ mô phỏng đa cụm SE (`rl/src/plumora_rl/multidomain_sim.py`), không đồng nhất với hiệu quả học tập trên người thật. Chi tiết xem tại [RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md).
 
 ---
 
@@ -194,5 +196,5 @@ Checkpoint cơ sở `rl/artifacts/gnn_ppo_v2_base.zip` (`selected_seed = 101`, `
 ./scripts/ci_check.sh
 ```
 
-- **Bộ kiểm thử hiện có:** `17` RL tests (parity PyTorch $\leftrightarrow$ NumPy, zero-Torch import & hiệu chuẩn `v4.0`), `117` Backend tests (gồm `17` Architectural Fitness Functions kiểm tra ranh giới tầng `core/`/`shared/`/`modules/`, giới hạn `<= 550` dòng/file, Alembic upgrade/downgrade & 4-schema isolation), `19` Frontend Vitest unit tests, Ruff SAST (`S`) + `npm audit`, cùng Live Fullstack Integration & Real Chromium E2E trên cụm 4 Runtime Services sống.
-- **Tài liệu dự án:** [Intent](docs/intent.md) | [Spec](docs/spec.md) | [Design](docs/design.md) | [UI Design System](docs/ui-design-system.md) | [Decisions](docs/decisions.md) | [RL Plan](docs/research/RL_PLAN.md) | [RL Experimental Report](docs/defense/RL_EXPERIMENTAL_REPORT.md) | [Manual Testing Script](docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md)
+- **Bộ kiểm thử hiện có:** `17` RL tests (parity PyTorch $\leftrightarrow$ NumPy `<= 1e-5`, zero-Torch import & `unmasked invalid < 5%`), `127` Backend tests (gồm `17` Architectural Fitness Functions, `<= 550` LOC/file, Alembic `0001`–`0002`, 4-schema isolation & Safe Online RL), `30` Frontend Vitest unit tests, Ruff SAST (`S`) + `npm audit`, cùng Live Fullstack Integration & Real Chromium E2E trên cụm 4 Runtime Services sống.
+- **Tài liệu dự án:** [Intent](docs/intent.md) | [Spec](docs/spec.md) | [Design](docs/design.md) | [UI Design System](docs/ui-design-system.md) | [Decisions](docs/decisions.md) | [RL Plan](docs/research/RL_PLAN.md) | [RL Experimental Report](docs/defense/RL_EXPERIMENTAL_REPORT.md) | [Demo Runbook](docs/defense/DEMO_RUNBOOK.md) | [Manual Testing Script](docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | [Archive v1](docs/archive/v1/)

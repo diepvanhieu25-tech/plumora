@@ -1,10 +1,14 @@
 # Đặc tả hành vi Plumora
 
-Phiên bản: `4.0.0` — **APPROVED (Final Clean Baseline `v4.0.0` — Chủ dự án duyệt tại `D-31`..`D-36` ngày 2026-11-26)**. Căn cứ: [intent](intent.md), [brief](brief/project-direction.md), [quyết định](decisions.md) (`D-01`–`D-36`), [System Design](design.md) và [UI Design System](ui-design-system.md).
+Phiên bản: **`5.0.0`** — **APPROVED (`D-43`..`D-49`, `P5-SLICE-1`..`P5-SLICE-4`)**. Căn cứ: [intent](intent.md), [brief](brief/project-direction.md), [decisions](decisions.md) (`D-01`–`D-49`), [System Design](design.md) và [UI Design System](ui-design-system.md). Bản đặc tả lịch sử `v1.0.0` được lưu tại [archive/v1/spec_v1.md](archive/v1/spec_v1.md).
 
-Toàn bộ các câu hỏi thiết kế và nghiệp vụ (`O-01`–`O-10`) đã được chủ dự án chốt và phê duyệt chính thức cho **Gate 1 (G1)** (`PL-AUTH-01`, `PL-CONTENT-01`, `PL-QUIZ-01`, `PL-PROGRESS-01`, `PL-REC-01`, `PL-REC-02`, `PL-RL-01`, `PL-E2E-01`). Nhiệm vụ `ENV-01` (Gate 2 Readiness) đã được mở khóa (`ready`).
+> **Bất biến hành vi hiện hành (`v5.0`):**
+> - **Đồ thị SE 5 cụm (`33` khái niệm + `5` Goal Blueprints):** Học viên chọn mục tiêu SE qua *Cold-Start Goal Wizard* hoặc *Cross-SDLC Diagnostic* để kích hoạt đường đi đích (`IS_GOAL_PATH`).
+> - **Tuần tự sư phạm (`INV-SEQ-01..04`):** `Playbook 5 phần (+ ArchitectureMotionPlayer)` $\rightarrow$ `5-Depth Probing` (Tầng 1–2 MCQ, Tầng 3–5 Rubric LLM/Deterministic + Socratic AI Tutor) $\rightarrow$ `Engineering Lab / Code Sandbox` (`Python/JS/SQL`, khóa chặt khi `depth < 0.75`), đạt `1.00 Mastery` khi hoàn thành đủ lý thuyết + thực hành.
+> - **Soft Priority Guardrail & Ebbinghaus ($R(t) = e^{-\Delta t/S}$):** Ép cứng `SPACED_REVIEW` khi `depth >= 0.50 & R(t) < 0.45`; vùng `0.45 <= R(t) < 0.85` để `GNN-PPO` quyết định chủ động; hỗ trợ *Implicit DAG Review* và *Quick ZPD Feedback (1-click)*.
+> - **Back-Office Governance (`SCR-15..22`):** Draft-first publishing, `Readiness Gate` (`422 DOMAIN_NOT_READY`), soft-deprecate kèm rewiring & Kahn cycle check, *AI Authoring Copilot*, *Shadow Topology Check*, *Counterfactual Dual Inspector (3/3 Behavioral Sanity Checks)*, *Safe Micro-batch Online RL (`KL <= 0.02`, `1-Click Rollback`)*, *Users/RBAC (`SCR-21`)* và *Pilot Study Export (`SCR-22`)*.
 
-## 1. Vai trò người dùng, Khởi tạo trạng thái và Quản lý nội dung (`D-05` / `O-02` — Đã chốt)
+## 1. Vai trò người dùng, Khởi tạo trạng thái và Quản lý nội dung (Di sản MVP — xem thêm `archive/v1/spec_v1.md`)
 
 - **Vai trò duy nhất trên giao diện:** `Learner` (Học viên). Không có màn hình quản trị nội dung (Admin CRUD CMS) trên web.
 - **Nguồn nội dung chuẩn:** Toàn bộ 12 khái niệm (bài lý thuyết Markdown, câu hỏi trắc nghiệm MCQ và cạnh đồ thị tiên quyết DAG) được định nghĩa trong file cấu hình Seed (`JSON`/`YAML`) quản lý trong Git và nạp tự động (idempotent seed) vào PostgreSQL.

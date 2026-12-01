@@ -7,7 +7,7 @@ export interface ShowcaseConceptNode {
 }
 
 export interface ShowcaseDomain {
-  slug: 'backend' | 'frontend' | 'devops'
+  slug: 'backend' | 'frontend' | 'devops' | 'data_engineering' | 'testing_qa'
   title: string
   shortLabel: string
   nodeCount: number
@@ -17,9 +17,9 @@ export interface ShowcaseDomain {
 }
 
 export const SHOWCASE_METRICS = [
-  { value: '3 + 1', label: 'Lĩnh vực + Đồ thị Zero-shot', detail: 'Backend, Frontend, DevOps & Data Eng' },
-  { value: '31 + 10', label: 'Khái niệm Đồ thị DAG', detail: 'Kèm 7 khái niệm liên thông đa ngành' },
-  { value: '220', label: 'Câu hỏi Đào sâu 5 Tầng', detail: 'Xoay vòng tự động + Chấm điểm Rubric' },
+  { value: '5 + 1', label: 'Cụm SE + Đồ thị Zero-shot', detail: 'Backend, Frontend, DevOps, Data Eng, QA & Held-out' },
+  { value: '33 + 10', label: 'Khái niệm Đồ thị DAG', detail: 'Kèm 5 Goal Blueprints & liên thông đa cụm' },
+  { value: '12-dim', label: 'GNN-PPO v5.0 (Zero-Leakage)', detail: 'Critic R² = 0.9572 · 500-ep 4-Tier Benchmark' },
   { value: '4 + 1', label: 'Microservices & Gateway', detail: 'Cô lập 4 Schema PostgreSQL & Redis Streams' },
 ] as const
 
@@ -88,6 +88,44 @@ export const SHOWCASE_DOMAINS: ShowcaseDomain[] = [
       { slug: 'sec-api', title: 'Bảo mật Hạ tầng & API Gateway (Rate Limit, Secret, Network Policy)', tier: 4, prerequisites: ['reverse-proxy-caching', 'k8s-orchestration'], isShared: true },
     ],
   },
+  {
+    slug: 'data_engineering',
+    title: 'Kỹ thuật Dữ liệu & Đường ống Phân tích (Data Engineering)',
+    shortLabel: 'Data Eng (8 node)',
+    nodeCount: 8,
+    summary:
+      'Thiết kế truy vấn phân tích SQL, đường ống ETL/Streaming, mô hình hóa kho dữ liệu, kiểm soát chất lượng và tối ưu truy vấn quy mô lớn.',
+    sandboxLanguages: 'SQL & Python',
+    nodes: [
+      { slug: 'db-relational', title: 'CSDL Quan hệ & SQL cơ bản', tier: 1, prerequisites: [], isShared: true },
+      { slug: 'os-basics', title: 'Hệ điều hành, Process/Thread & I/O cơ bản', tier: 1, prerequisites: [], isShared: true },
+      { slug: 'de-sql-analytics', title: 'SQL Phân tích (Window Functions, CTE & Aggregation)', tier: 2, prerequisites: ['db-relational'] },
+      { slug: 'de-etl-pipelines', title: 'Thiết kế Đường ống ETL & Idempotent Batch Jobs', tier: 2, prerequisites: ['db-relational', 'os-basics'] },
+      { slug: 'de-data-modeling', title: 'Mô hình hóa Kho Dữ liệu (Star Schema & SCD)', tier: 3, prerequisites: ['de-sql-analytics'] },
+      { slug: 'de-streaming-events', title: 'Xử lý Luồng Sự kiện Thời gian thực (Event Streaming)', tier: 3, prerequisites: ['de-etl-pipelines'] },
+      { slug: 'de-data-quality', title: 'Kiểm soát Chất lượng Dữ liệu & Data Contracts', tier: 4, prerequisites: ['de-data-modeling', 'de-streaming-events'] },
+      { slug: 'de-warehouse-opt', title: 'Tối ưu Kho Dữ liệu (Partitioning, Columnar & Indexing)', tier: 4, prerequisites: ['de-data-modeling', 'de-data-quality'] },
+    ],
+  },
+  {
+    slug: 'testing_qa',
+    title: 'Kiểm thử Tự động & Độ tin cậy Hệ thống (Testing & QA)',
+    shortLabel: 'Testing & QA (8 node)',
+    nodeCount: 8,
+    summary:
+      'Làm chủ Unit/TDD, Integration & Contract Testing, E2E Automation, Mutation Testing, kiểm thử tải và kỹ thuật Chaos Engineering.',
+    sandboxLanguages: 'Python & JavaScript',
+    nodes: [
+      { slug: 'web-http', title: 'Giao thức HTTP/HTTPS (Methods, Status, Headers)', tier: 1, prerequisites: [], isShared: true },
+      { slug: 'api-rest', title: 'Thiết kế RESTful API chuẩn', tier: 1, prerequisites: ['web-http'], isShared: true },
+      { slug: 'qa-unit-tdd', title: 'Kiểm thử Đơn vị & Quy trình TDD (Red-Green-Refactor)', tier: 2, prerequisites: [] },
+      { slug: 'qa-integration-contract', title: 'Integration Testing & API Contract Testing', tier: 2, prerequisites: ['api-rest', 'qa-unit-tdd'] },
+      { slug: 'qa-e2e-automation', title: 'Kiểm thử Đầu-cuối Tự động (Browser E2E & Fixtures)', tier: 3, prerequisites: ['qa-integration-contract'] },
+      { slug: 'qa-mutation-testing', title: 'Mutation Testing & Đánh giá Chất lượng Bộ Test', tier: 3, prerequisites: ['qa-unit-tdd'] },
+      { slug: 'qa-load-perf', title: 'Kiểm thử Tải & Hiệu năng (p95 Latency, Bottlenecks)', tier: 4, prerequisites: ['qa-integration-contract', 'qa-e2e-automation'] },
+      { slug: 'qa-chaos-reliability', title: 'Chaos Engineering & Độ tin cậy Sản xuất (SLO/Error Budget)', tier: 4, prerequisites: ['qa-mutation-testing', 'qa-load-perf'] },
+    ],
+  },
 ]
 
 export const TIER_LABELS: Record<1 | 2 | 3 | 4, string> = {
@@ -154,6 +192,6 @@ export const MICROSERVICES_ARCHITECTURE = [
     name: 'Recommendation & AI Service',
     port: '8004',
     schema: 'rec_ai_svc',
-    role: 'Suy luận GNN-PPO (Zero-Torch), Policy Guardrail, suy giảm trí nhớ Ebbinghaus, Safe Online RL & RL Observability Analytics.',
+    role: 'Suy luận GNN-PPO v5.0 12-dim (Zero-Torch), Soft Priority Guardrail, suy giảm trí nhớ Ebbinghaus, Safe Online RL (KL <= 0.02) & 3 Behavioral Sanity Checks.',
   },
 ] as const

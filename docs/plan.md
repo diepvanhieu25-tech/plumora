@@ -1,9 +1,13 @@
 # Kế hoạch Phát triển Dự án Plumora (Lộ trình Công việc & Task DAG)
 
-Phiên bản: `2.0.0` — **APPROVED (Gate 1 Baseline Giai đoạn 3 — Chủ dự án duyệt tại `D-16`..`D-26` ngày 2026-11-18; bảo lưu trọn vẹn lịch sử Gate 1 Baseline MVP `v1.0.0` duyệt tại `D-14` / `O-10` ngày 2026-11-16)**.
+Phiên bản: **`5.0.0`** — **COMPLETED (`P5-SLICE-1`..`P5-SLICE-4` — `D-43`..`D-49`)**.
 - **Trạng thái tổng quan:**
-  - **Giai đoạn 1 (MVP — 12 bài Backend & AI `DQN` cơ bản):** **ĐÃ HOÀN THÀNH 100%** (xem Phụ lục Lịch sử ở Mục 3 cuối file).
-  - **Giai đoạn 3 (Mở rộng Đa ngành, Đánh giá 5 tầng, Chấm Code, Gia sư AI, `GNN-PPO`, `Online RL` & 4 Microservices):** Chia làm **4 Đợt triển khai tuần tự với 15 nhiệm vụ cụ thể** dưới đây. Hiện tại **Đợt 1 (`P3-SLICE-1`) đang ở trạng thái SẴN SÀNG LÀM NGAY (`ready`)**.
+  - **Giai đoạn 1 (`v1.0.0` MVP) & Giai đoạn 3 (`v2.0.0`–`v4.2`):** **ĐÃ HOÀN THÀNH 100%** và hợp nhất vào `main`.
+  - **Plumora `v5.0` (4 Chặng Nhân Quả — `feat/v5.0-se-platform-and-rl`):**
+    - **Chặng 1 (`P5-SLICE-1` + `Stage 1.5` — Learn SE Platform & UI Polish):** **HOÀN THÀNH & COMMITTED (`3a56b32`)**.
+    - **Chặng 2 (`P5-SLICE-2` — Back-Office Expert Studio, Admin Console, CRUD-RL Safety & Infra):** **HOÀN THÀNH, GATE 3 PASS & COMMITTED (`1056278`)**.
+    - **Chặng 3 (`P5-SLICE-3` — 12-dim RL Core, Zero-Leakage CleanRL Maskable PPO 3 seeds × 120k, 500-ep 4-Tier Benchmark & Safe Online RL):** **HOÀN THÀNH, GATE 3 RE-AUDIT PASS & COMMITTED (`b75072b`)**.
+    - **Chặng 4 (`P5-SLICE-4` — Lưu trữ `docs/archive/v1/`, Hợp nhất Tài liệu, Biểu đồ Luận văn, `DEMO_RUNBOOK`, `PublicShowcase`, `7/7 ci_check.sh` & Gate 3 cuối cùng):** **HOÀN THÀNH & FINAL GATE 3 PASS**.
 
 ---
 

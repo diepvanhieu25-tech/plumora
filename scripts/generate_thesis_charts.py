@@ -1,4 +1,4 @@
-"""Generate 4 publication-grade SVG thesis charts from v4.0 evaluation & benchmark JSONs."""
+"""Generate 5 publication-grade SVG thesis charts from v5.0 evaluation, training history & benchmark JSONs."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVAL_REPORT = REPO_ROOT / "rl" / "artifacts" / "evaluation_phase3_report.json"
+TRAIN_HISTORY = REPO_ROOT / "rl" / "artifacts" / "training_history.json"
 BENCH_REPORT = REPO_ROOT / "rl" / "artifacts" / "benchmark_p3_slice4.json"
 OUT_DIR = REPO_ROOT / "docs" / "assets" / "charts"
 
@@ -52,8 +53,8 @@ def _render_fig1(report: dict[str, Any]) -> str:
 
     lines = [
         f'<line x1="{x0}" y1="{zero_y:.1f}" x2="{x0 + chart_w}" y2="{zero_y:.1f}" stroke="#A8A29E" stroke-width="1.2"/>',
-        f'<rect x="540" y="72" width="12" height="12" rx="2" fill="#15803D"/>'
-        f'<text x="558" y="82" font-family="Inter, Arial, sans-serif" font-size="12" fill="#1C1917">Known Domains (30 nodes)</text>',
+        f'<rect x="520" y="72" width="12" height="12" rx="2" fill="#15803D"/>'
+        f'<text x="538" y="82" font-family="Inter, Arial, sans-serif" font-size="12" fill="#1C1917">5 SE Clusters (In-Domain)</text>',
         f'<rect x="720" y="72" width="12" height="12" rx="2" fill="#0D9488"/>'
         f'<text x="738" y="82" font-family="Inter, Arial, sans-serif" font-size="12" fill="#1C1917">Zero-shot (10 nodes)</text>',
     ]
@@ -77,8 +78,8 @@ def _render_fig1(report: dict[str, Any]) -> str:
             f'font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" fill="#44403C">{label}</text>'
         )
     return _svg_wrap(
-        "Fig 1. 4-Way Policy Evaluation: Mean Episodic Reward",
-        f"Plumora v4.0 Simulator (dt=0.25d, 500 eval episodes, seed={report.get('eval_seed', 2026)})",
+        "Fig 1. 4-Tier Policy Evaluation: Mean Episodic Reward (Zero-Leakage)",
+        f"Plumora v5.0 Simulator (12-dim, dt=0.25d, 500 eval episodes, seed={report.get('eval_seed', 2026)})",
         "\n  ".join(lines),
     )
 
@@ -211,20 +212,71 @@ def _render_fig4(bench: dict[str, Any] | None) -> str:
     )
 
 
+def _render_fig5(history: dict[str, Any] | None) -> str:
+    seeds = (history or {}).get("seeds", [])
+    colors = ["#15803D", "#0D9488", "#D97706"]
+    x0, y0, pw, ph = 65, 110, 355, 240
+    dx0 = 475
+    lines: list[str] = [
+        f'<text x="{x0}" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#15803D">A. Validation Reward (TRAIN_DOMAINS, 3 Seeds)</text>',
+        f'<line x1="{x0}" y1="{y0 + ph}" x2="{x0 + pw}" y2="{y0 + ph}" stroke="#A8A29E"/>',
+        f'<text x="{dx0}" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0D9488">B. Critic Explained Variance R^2 (Target &gt;= 0.75)</text>',
+        f'<line x1="{dx0}" y1="{y0 + ph}" x2="{dx0 + pw}" y2="{y0 + ph}" stroke="#A8A29E"/>',
+    ]
+    r2_thresh_y = y0 + ph - 0.75 * (ph - 20)
+    lines.append(
+        f'<line x1="{dx0}" y1="{r2_thresh_y:.1f}" x2="{dx0 + pw}" y2="{r2_thresh_y:.1f}" stroke="#DC2626" stroke-dasharray="5,4" stroke-width="1.4"/>'
+    )
+    all_steps = [int(pt["step"]) for s in seeds for pt in s.get("points", [])] or [120000]
+    all_rews = [float(pt["reward"]) for s in seeds for pt in s.get("points", [])] or [70.0]
+    max_step = max(all_steps)
+    max_rew = max(max(all_rews), 75.0)
+
+    for idx, s in enumerate(seeds[:3]):
+        col = colors[idx % len(colors)]
+        pts = s.get("points", [])
+        if not pts:
+            continue
+        rew_poly: list[str] = []
+        r2_poly: list[str] = []
+        for pt in pts:
+            frac_x = int(pt["step"]) / max(1, max_step)
+            rx = x0 + 16 + frac_x * (pw - 32)
+            ry = y0 + ph - (max(float(pt["reward"]), 0.0) / max_rew) * (ph - 20)
+            rew_poly.append(f"{rx:.1f},{ry:.1f}")
+            cx = dx0 + 16 + frac_x * (pw - 32)
+            cy = y0 + ph - max(0.0, min(1.0, float(pt["critic_r2"]))) * (ph - 20)
+            r2_poly.append(f"{cx:.1f},{cy:.1f}")
+        lines.append(f'<polyline fill="none" stroke="{col}" stroke-width="2.2" points="{" ".join(rew_poly)}"/>')
+        lines.append(f'<polyline fill="none" stroke="{col}" stroke-width="2.2" points="{" ".join(r2_poly)}"/>')
+        lx = 590 + idx * 92
+        lines.append(f'<rect x="{lx}" y="46" width="10" height="10" rx="2" fill="{col}"/>')
+        lines.append(f'<text x="{lx + 14}" y="55" font-family="Inter, Arial, sans-serif" font-size="11" fill="#1C1917">Seed {s.get("seed")}</text>')
+    lines.append(f'<text x="{x0 + pw/2:.1f}" y="{y0 + ph + 24}" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">Environment Steps (0 -> {max_step:,})</text>')
+    lines.append(f'<text x="{dx0 + pw/2:.1f}" y="{y0 + ph + 24}" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">Environment Steps (0 -> {max_step:,})</text>')
+    return _svg_wrap(
+        "Fig 5. CleanRL Maskable GNN-PPO Learning Curve & Critic Convergence (v5.0)",
+        f"Selected seed={(history or {}).get('selected_seed', 202)} | Strict TRAIN_DOMAINS validation (zero held-out leakage)",
+        "\n  ".join(lines),
+    )
+
+
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     report = json.loads(EVAL_REPORT.read_text(encoding="utf-8"))
+    history = json.loads(TRAIN_HISTORY.read_text(encoding="utf-8")) if TRAIN_HISTORY.exists() else None
     bench = json.loads(BENCH_REPORT.read_text(encoding="utf-8")) if BENCH_REPORT.exists() else None
     charts = {
         "fig1_4way_reward_and_completion.svg": _render_fig1(report),
         "fig2_unmasked_violation_rate.svg": _render_fig2(report),
         "fig3_learning_curve_ablation.svg": _render_fig3(report),
         "fig4_microservices_20vu_latency.svg": _render_fig4(bench),
+        "fig5_training_learning_curve_3seeds.svg": _render_fig5(history),
     }
     for name, svg_txt in charts.items():
         ET.fromstring(svg_txt)
         (OUT_DIR / name).write_text(svg_txt, encoding="utf-8")
-    print(f"Generated and XML-validated 4 SVG charts in {OUT_DIR}")
+    print(f"Generated and XML-validated {len(charts)} SVG charts in {OUT_DIR}")
     return 0
 
 
