@@ -18,6 +18,7 @@ import type { DomainListItem } from '../../types'
 interface MultiDomainHubPageProps {
   onSelectDomainRoadmap: (domainSlug: string) => void
   onStartPlacement: (domainSlug: string) => void
+  onStartDiscovery?: () => void
 }
 
 type DomainFilter = 'all' | 'active' | 'shared'
@@ -26,11 +27,12 @@ type DomainSort = 'default' | 'progress' | 'review'
 export function MultiDomainHubPage({
   onSelectDomainRoadmap,
   onStartPlacement,
+  onStartDiscovery,
 }: MultiDomainHubPageProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [filterMode, setFilterMode] = useState<DomainFilter>('all')
   const [sortMode, setSortMode] = useState<DomainSort>('default')
-  const [wizardOpen, setWizardOpen] = useState(true)
+  const [wizardOpen, setWizardOpen] = useState(false)
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     async (signal) => {
@@ -205,24 +207,41 @@ export function MultiDomainHubPage({
       {/* Main Loaded Content */}
       {!loading && !errorMessage && (
         <>
-          {/* Cold-Start SE Goal Blueprint Wizard (Collapsible to avoid clutter) */}
+          {/* Step 1 Discovery & Step 2 Goal Blueprint Selector (Non-duplicated, clear 2-step flow) */}
           {blueprints.length > 0 && (
             <div className="space-y-2">
               {!wizardOpen ? (
-                <div className="bg-white rounded-2xl px-5 py-3.5 border border-outline-variant/60 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                <div className="bg-white rounded-2xl px-5 py-4 border border-primary/30 shadow-2xs flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 text-xs">
                     <Compass className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                    <span className="font-bold text-on-surface">
-                      Khởi tạo / Đổi Mục tiêu Lộ trình Kỹ sư Phần mềm
-                    </span>
+                    <div>
+                      <span className="font-bold text-on-surface block">
+                        Chưa biết bắt đầu từ đâu? Dùng Chẩn đoán 2 Bước (Gợi ý Lộ trình → Định vị RL)
+                      </span>
+                      <span className="text-[11px] text-on-surface-variant">
+                        Bước 1 chẩn đoán 5 cụm SE để gợi ý Top 3 lộ trình; Bước 2 định vị chuyên sâu giải quyết Cold-Start cho AI.
+                      </span>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setWizardOpen(true)}
-                    className="px-3.5 py-1.5 rounded-xl bg-primary-container/60 hover:bg-primary-container text-on-primary-container text-xs font-bold cursor-pointer transition-colors"
-                  >
-                    Mở bộ chọn Mục tiêu ({blueprints.length})
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onStartDiscovery && (
+                      <button
+                        type="button"
+                        onClick={onStartDiscovery}
+                        data-testid="hub-start-discovery-btn"
+                        className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        Bước 1: Chẩn đoán &amp; Gợi ý Lộ trình
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setWizardOpen(true)}
+                      className="px-3.5 py-2 rounded-xl bg-primary-container/60 hover:bg-primary-container text-on-primary-container text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      Tự chọn Mục tiêu ({blueprints.length})
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-1.5">

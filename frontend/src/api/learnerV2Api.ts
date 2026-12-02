@@ -92,6 +92,7 @@ export async function apiCompletePlaybook(
   conceptSlug: string,
   submissionId?: string,
   quickCheckAnswers: Array<Record<string, string>> = [],
+  enforceQuickCheck: boolean = false,
 ): Promise<PlaybookCompleteResponse> {
   return requestJson(
     `/api/v2/domains/${encodeURIComponent(domainSlug)}/concepts/${encodeURIComponent(conceptSlug)}/playbook/complete`,
@@ -100,6 +101,7 @@ export async function apiCompletePlaybook(
       body: JSON.stringify({
         submission_id: submissionId ?? null,
         quick_check_answers: quickCheckAnswers,
+        enforce_quick_check: enforceQuickCheck,
       }),
     },
     'Không thể xác nhận hoàn thành bài học lý thuyết',
@@ -222,5 +224,141 @@ export async function apiGetV2Recommendation(
     '/api/v2/recommendations',
     { method: 'POST', body: JSON.stringify({ domain_slug: domainSlug }), signal },
     'Không thể lấy gợi ý bước học tiếp theo',
+  )
+}
+
+
+export interface DiscoveryQuestionItem {
+  question_id: string
+  cluster_slug: string
+  concept_slug: string
+  concept_title: string
+  depth_tier: number
+  prompt: string
+  options: Record<string, string>
+}
+
+export interface DiscoveryBlueprintRecommendation {
+  slug: string
+  title: string
+  description: string
+  primary_domain_slug: string
+  goal_nodes: string[]
+  subgraph_size: number
+  estimated_weeks: number
+  fit_score: number
+  score_breakdown: {
+    interest: number
+    zpd: number
+    prereq_readiness: number
+    time_fit: number
+  }
+  reasons: string[]
+  guardrail_note?: string | null
+}
+
+export interface DiscoveryStatusResponse {
+  completed: boolean
+  skipped: boolean
+  should_prompt_discovery: boolean
+  profile: {
+    interest_tracks: string[]
+    experience_level: string
+    weekly_minutes: number
+    cluster_scores: Record<string, number>
+    recommended_blueprints: DiscoveryBlueprintRecommendation[]
+    answered_count: number
+  } | null
+}
+
+export interface DiscoverySubmitResponse {
+  cluster_scores: Record<string, number>
+  core_readiness: number
+  answered_count: number
+  recommended_blueprints: DiscoveryBlueprintRecommendation[]
+}
+
+export async function apiGetDiscoveryStatus(
+  signal?: AbortSignal,
+): Promise<DiscoveryStatusResponse> {
+  return requestJson(
+    '/api/v2/onboarding/discover/status',
+    { signal },
+    'Không thể kiểm tra trạng thái chẩn đoán đầu vào',
+  )
+}
+
+export async function apiStartDiscovery(): Promise<{
+  total_questions: number
+  clusters: string[]
+  questions: DiscoveryQuestionItem[]
+}> {
+  return requestJson(
+    '/api/v2/onboarding/discover/start',
+    { method: 'POST' },
+    'Không thể khởi tạo bài chẩn đoán năng lực cá nhân',
+  )
+}
+
+export async function apiSubmitDiscovery(payload: {
+  interest_tracks: string[]
+  experience_level: 'beginner' | 'fresher' | 'junior_plus'
+  weekly_minutes: number
+  answers: Array<{
+    question_id: string
+    cluster_slug: string
+    concept_slug: string
+    selected_option: string
+  }>
+}): Promise<DiscoverySubmitResponse> {
+  return requestJson(
+    '/api/v2/onboarding/discover/submit',
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Không thể phân tích kết quả chẩn đoán năng lực',
+  )
+}
+
+export async function apiSkipDiscovery(): Promise<{ skipped: boolean }> {
+  return requestJson(
+    '/api/v2/onboarding/discover/skip',
+    { method: 'POST' },
+    'Không thể bỏ qua bước chẩn đoán',
+  )
+}
+
+export interface UserNotificationItem {
+  id: string
+  category: string
+  severity: 'info' | 'success' | 'warning' | 'error' | string
+  title: string
+  body: string
+  action_url?: string | null
+  is_read: boolean
+  created_at: string
+}
+
+export async function apiGetNotifications(
+  limit: number = 20,
+): Promise<{ unread_count: number; total: number; notifications: UserNotificationItem[] }> {
+  return requestJson(
+    `/api/v2/notifications?limit=${limit}`,
+    {},
+    'Không thể tải danh sách thông báo',
+  )
+}
+
+export async function apiMarkNotificationRead(notificationId: string): Promise<{ is_read: boolean }> {
+  return requestJson(
+    `/api/v2/notifications/${encodeURIComponent(notificationId)}/read`,
+    { method: 'PATCH' },
+    'Không thể đánh dấu đã đọc',
+  )
+}
+
+export async function apiMarkAllNotificationsRead(): Promise<{ marked_all_read: boolean }> {
+  return requestJson(
+    '/api/v2/notifications/read-all',
+    { method: 'POST' },
+    'Không thể đánh dấu tất cả đã đọc',
   )
 }

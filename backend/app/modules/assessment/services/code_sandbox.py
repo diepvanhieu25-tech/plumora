@@ -92,28 +92,54 @@ def complete_concept_playbook(
         code_before = float(comp.code_practice_score)
         stab_before = float(comp.stability_s)
 
-        # Evaluate optional Quick Concept Check answers against Diagram Micro-Checks & Tier 1-2 MCQs
+        # Evaluate Quick Concept Check answers against Diagram Micro-Checks & Tier 1-2 MCQs (D-53 Anti-Skip Gate)
         from app.modules.assessment.services.telemetry_helpers import evaluate_diagram_micro_checks
 
         already_completed = depth_before >= 0.25 and comp.playbook_completed_at is not None
         target_depth = 0.25
         target_conf = 0.55
-        if payload.quick_check_answers:
-            bundle = catalog.get_concept_bundle(concept_slug)
+        bundle = catalog.get_concept_bundle(concept_slug)
+        dsl_checks = (
+            list(bundle.node.diagram_dsl_json.get("micro_checks", []))
+            if bundle and isinstance(bundle.node.diagram_dsl_json, dict)
+            else []
+        )
+        required_dsl_ids = {
+            str(mc["id"])
+            for mc in dsl_checks
+            if isinstance(mc, dict) and mc.get("id") and mc.get("correct_key")
+        }
+        if required_dsl_ids and not already_completed:
             d_correct, d_eval = evaluate_diagram_micro_checks(
                 bundle.node.diagram_dsl_json if bundle else None,
                 payload.quick_check_answers,
             )
+            total_req = len(required_dsl_ids)
+            if d_eval != total_req or (d_correct / total_req) < 0.80:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail={
+                        "error_code": "QUICK_CHECK_NOT_PASSED",
+                        "message": (
+                            f"Bạn mới trả lời đúng {d_correct}/{total_req} câu Kiểm tra Hiểu nhanh "
+                            "(cần hoàn thành đủ và đạt >= 80%). Hãy xem lại phần giải thích và thử lại."
+                        ),
+                        "correct": d_correct,
+                        "total": total_req,
+                    },
+                )
+        if payload.quick_check_answers:
             q_by_id = {str(q.id): q for q in (bundle.questions if bundle else ())}
-            correct = d_correct
-            evaluated = d_eval
+            deduped_q: dict[str, str] = {}
             for ans in payload.quick_check_answers:
-                q_obj = q_by_id.get(str(ans.get("question_id", "")))
-                if q_obj is not None and q_obj.correct_option_key:
-                    evaluated += 1
-                    if str(ans.get("selected_option", "")).upper() == q_obj.correct_option_key.upper():
-                        correct += 1
-            if evaluated > 0 and (correct / evaluated) >= 0.75:
+                qid = str(ans.get("question_id", ""))
+                if qid in q_by_id and q_by_id[qid].correct_option_key:
+                    deduped_q[qid] = str(ans.get("selected_option", "")).upper()
+            q_eval = len(deduped_q)
+            q_correct = sum(
+                1 for qid, sel in deduped_q.items() if sel == (q_by_id[qid].correct_option_key or "").upper()
+            )
+            if q_eval > 0 and (q_correct / q_eval) >= 0.80:
                 target_depth = 0.50
                 target_conf = 0.70
 
@@ -216,6 +242,14 @@ def get_code_challenge_for_concept(
         for tc in ch.test_cases_json
         if not tc.get("is_hidden", False)
     ]
+    comp = db.get(UserNodeCompetencyModel, (user.id, concept_slug))
+    current_depth = float(comp.depth_level_norm) if comp is not None else 0.0
+    is_locked = current_depth < 0.75
+    lock_reason = (
+        "Bạn cần đạt mức Hiểu bản chất (>= 75%) ở Kiểm tra Đào sâu 5 tầng trước khi mở khóa Engineering Lab."
+        if is_locked
+        else None
+    )
     return CodeChallengeOut(
         challenge_id=ch.id,
         concept_slug=ch.concept_slug,
@@ -228,6 +262,10 @@ def get_code_challenge_for_concept(
         public_test_cases=public_cases,
         timeout_ms=ch.timeout_ms,
         memory_limit_mb=ch.memory_limit_mb,
+        is_locked=is_locked,
+        current_depth_norm=current_depth,
+        required_depth_norm=0.75,
+        lock_reason=lock_reason,
     )
 
 
@@ -281,7 +319,7 @@ def submit_code_sandbox(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "error_code": "SEQUENTIAL_PREREQUISITE_REQUIRED",
-                "message": "Reach Deep Understanding (>= 75%) in 5-Depth Probing before unlocking the Engineering Lab.",
+                "message": "Bạn cần đạt mức Hiểu bản chất (>= 75%) ở Kiểm tra Đào sâu 5 tầng trước khi nộp bài Engineering Lab.",
             },
         )
 
@@ -378,6 +416,10 @@ def submit_code_sandbox(
             )
             if passed_lab:
                 apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
+                from app.modules.assessment.services.notifications import (
+                    emit_milestone_notification_if_needed,
+                )
+                emit_milestone_notification_if_needed(db, user_id=user.id, domain_slug=node.domain_slug, concept_slug=concept_slug, depth_before=depth_before, depth_after=float(comp.depth_level_norm))
             comp.updated_at = now
             _bump_user_state_version_if_accessible(db, user.id)
             db.flush()

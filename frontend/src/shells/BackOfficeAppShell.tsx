@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Sprout,
 } from 'lucide-react'
-import { Toast } from '../components/ui/Toast'
 import { AdminModelRegistryPage } from '../pages/admin/AdminModelRegistryPage'
 import { AdminOnlineRlPage } from '../pages/admin/AdminOnlineRlPage'
 import { AdminPilotStudyPage } from '../pages/admin/AdminPilotStudyPage'
@@ -35,6 +34,7 @@ export interface BackOfficeAppShellProps {
   initialConceptSlug?: string
   onNavigate: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
   onLogout: () => Promise<void>
+  onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 interface NavItemDef {
@@ -139,16 +139,13 @@ function BackOfficeShellInner({
   activeView,
   onNavigate,
   onLogout,
+  onNotify,
 }: Omit<BackOfficeAppShellProps, 'initialDomainSlug' | 'initialConceptSlug'>) {
   const role = user.role ?? 'expert'
   const isAdmin = role === 'admin'
   const currentView = normalizeBackOfficeView(activeView, role)
   const studio = useBackOfficeStudio()
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null)
-
-  const handleNotify = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
-    setToast({ message, type: tone })
-  }, [])
+  const handleNotify = onNotify ?? (() => {})
 
   useEffect(() => {
     if (!studio.pendingNavigationPrompt.open) return
@@ -310,8 +307,6 @@ function BackOfficeShellInner({
         </main>
       </div>
 
-      {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
-
       {/* Unsaved Changes Confirmation Modal */}
       {studio.pendingNavigationPrompt.open && (
         <div
@@ -368,6 +363,7 @@ export function BackOfficeAppShell(props: BackOfficeAppShellProps) {
         activeView={props.activeView}
         onNavigate={props.onNavigate}
         onLogout={props.onLogout}
+        onNotify={props.onNotify}
       />
     </BackOfficeStudioProvider>
   )

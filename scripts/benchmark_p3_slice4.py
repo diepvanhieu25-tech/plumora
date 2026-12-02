@@ -141,10 +141,17 @@ async def _virtual_user_loop(
                 stats["errors_5xx"] += 1
 
         # INV-SEQ-01 prerequisite: complete Playbook on fe-dom-events before starting 5-Depth Probing
+        r_detail = await client.get("/api/v2/domains/frontend/concepts/fe-dom-events")
+        dsl = r_detail.json().get("node", {}).get("diagram_dsl_json") or {} if r_detail.status_code == 200 else {}
+        qc_answers = [
+            {"question_id": str(mc["id"]), "selected_option": str(mc["correct_key"])}
+            for mc in (dsl.get("micro_checks") or [])
+            if isinstance(mc, dict) and mc.get("id") and mc.get("correct_key")
+        ]
         t_pb = time.monotonic()
         r_pb = await client.post(
             "/api/v2/domains/frontend/concepts/fe-dom-events/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
+            json={"submission_id": str(uuid.uuid4()), "quick_check_answers": qc_answers},
         )
         dt_pb = (time.monotonic() - t_pb) * 1000.0
         stats["all_latencies"].append(dt_pb)

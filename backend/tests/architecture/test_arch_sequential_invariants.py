@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.db.models import DepthQuestionModel, SessionLocal
 from app.main import app
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def _register_user(client: TestClient, prefix: str) -> None:
@@ -40,13 +41,9 @@ def test_arch_inv_seq_01_playbook_required_before_depth_probe_and_sandbox() -> N
         assert blocked.json()["detail"]["error_code"] == "PLAYBOOK_NOT_COMPLETED"
 
         # 2. Complete Playbook -> elevates to Surface (0.25)
-        pb = client.post(
-            "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
-        )
-        assert pb.status_code == 200
-        assert pb.json()["playbook_completed"] is True
-        assert pb.json()["updated_competency"]["depth_level_norm"] >= 0.25
+        pb_data = complete_playbook_passing(client, "backend", "net-internet")
+        assert pb_data["playbook_completed"] is True
+        assert pb_data["updated_competency"]["depth_level_norm"] >= 0.25
 
         # 3. Now depth_probe succeeds (201)
         started = client.post(
@@ -70,11 +67,7 @@ def test_arch_inv_seq_02_double_sandbox_submit_never_reaches_mastery_100() -> No
     """INV-SEQ-02 (v5 D-45): Engineering Lab is locked (409) until Deep Understanding (>=0.75)."""
     with TestClient(app) as client:
         _register_user(client, "inv_seq_02")
-        pb = client.post(
-            "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
-        )
-        assert pb.status_code == 200
+        complete_playbook_passing(client, "backend", "net-internet")
 
         ch = client.get("/api/v2/concepts/net-internet/code-challenge").json()
         sol = (

@@ -136,7 +136,9 @@ async function main() {
     await page.getByTestId('input-password').fill('StrongPass!2026');
     await page.getByTestId('login-submit-btn').click();
 
-    // 2. Learner lands on Multi-Domain Hub
+    // 2. New learner is auto-directed to Step 1 Onboarding Discovery -> click Skip -> Multi-Domain Hub (D-51)
+    await page.getByTestId('onboarding-discovery-page').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('skip-discovery-btn').click();
     await page.getByTestId('scr09-multi-domain-hub').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('domain-card-backend').waitFor({ state: 'visible' });
     await page.getByTestId('domain-card-frontend').waitFor({ state: 'visible' });
@@ -151,8 +153,8 @@ async function main() {
       throw new Error('INV-UI-01 violation: Unicode emoji detected on Multi-Domain Hub');
     }
 
-    // 3. Open Adaptive Placement on Frontend & submit step
-    await page.getByTestId('domain-card-frontend').locator('button').last().click();
+    // 3. Open Step 2 Adaptive Placement on Frontend & submit step
+    await page.goto(`${baseUrl}/domains/frontend/placement`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('scr10-adaptive-placement').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('input[name="placement-opt"]').first().waitFor({ state: 'visible' });
     await page.locator('input[name="placement-opt"]').first().check();
@@ -194,6 +196,20 @@ async function main() {
     if ((await selfCheck.count()) > 0) {
       await selfCheck.check();
       await page.getByTestId('complete-playbook-btn').click();
+    } else {
+      // v5.1 Anti-Skip Quick Check Gate (D-53): answer all diagram micro-checks until passing
+      const microCards = page.locator('[data-testid^="diagram-micro-check-"]');
+      const mcCount = await microCards.count();
+      for (let i = 0; i < mcCount; i++) {
+        const opts = microCards.nth(i).locator('[data-testid^="micro-check-opt-"]');
+        const optCount = await opts.count();
+        for (let j = 0; j < optCount; j++) {
+          await opts.nth(j).click();
+          const cardText = await microCards.nth(i).innerText();
+          if (cardText.includes('Chính xác!')) break;
+        }
+      }
+      await page.getByTestId('complete-playbook-btn').click();
     }
     await page.getByTestId('proceed-to-depth-probe-btn').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('proceed-to-depth-probe-btn').click();
@@ -204,18 +220,28 @@ async function main() {
     await page.getByTestId('playbook-quick-drawer').waitFor({ state: 'visible', timeout: 5000 });
     await page.keyboard.press('Escape');
 
-    await page.locator('input[name="depth-mcq"]').first().waitFor({ state: 'visible', timeout: 10000 });
-    await page.locator('input[name="depth-mcq"]').first().check();
+    const probeInput = page.locator('input[name="depth-mcq"], textarea#depth-essay').first();
+    await probeInput.waitFor({ state: 'visible', timeout: 10000 });
+    if ((await page.locator('input[name="depth-mcq"]').count()) > 0) {
+      await page.locator('input[name="depth-mcq"]').first().check();
+    } else {
+      await page.locator('textarea#depth-essay').fill(
+        'Tôi chưa rõ nguyên nhân gây tụt khung hình trong đoạn mã trên.'
+      );
+    }
     await page.getByRole('button', { name: /Nộp|Kiểm tra/i }).first().click();
 
-    // 7. Engineering Lab on fe-dom-events enforces v5 INV-SEQ-02 lock (< 0.75) & renders EngineeringLabWorkspace
+    // 7. Engineering Lab on fe-dom-events enforces v5.1 INV-SEQ-02 lock UX (< 0.75) (BUG-03)
     await page.goto(`${baseUrl}/domains/frontend/concepts/fe-dom-events/code-sandbox`, {
       waitUntil: 'domcontentloaded',
     });
     await page.getByTestId('scr13-code-sandbox').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('engineering-lab-workspace').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('run-code-sandbox-btn').click();
-    await page.getByText(/75%|Hiểu bản chất|Vượt qua \d+ \/ \d+ bài kiểm thử/i).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('sandbox-locked-banner').waitFor({ state: 'visible', timeout: 10000 });
+    const runDisabled = await page.getByTestId('run-code-sandbox-btn').isDisabled();
+    if (!runDisabled) {
+      throw new Error('BUG-03 regression: run-code-sandbox-btn must be disabled when depth < 75%');
+    }
 
     // 8. Verify Learner RBAC 403 on Back-Office routes
     await page.goto(`${baseUrl}/backoffice/mlops/online-rl`, { waitUntil: 'domcontentloaded' });

@@ -432,22 +432,18 @@ def submit_depth_or_review_step(
                             comp.last_practiced_at = now
                     comp.updated_at = now
 
+            from app.modules.assessment.services.notifications import (
+                emit_milestone_notification_if_needed,
+            )
             from app.modules.assessment.services.telemetry_helpers import (
                 apply_implicit_dag_review,
                 update_node_behavioral_telemetry,
             )
-
             ret_now = _compute_real_retention(comp)
-            update_node_behavioral_telemetry(
-                comp,
-                passed=grade_out.step_passed,
-                retention=ret_now,
-                latency_ms=payload.latency_ms,
-                hint_count=payload.hint_count,
-                now=now,
-            )
+            update_node_behavioral_telemetry(comp, passed=grade_out.step_passed, retention=ret_now, latency_ms=payload.latency_ms, hint_count=payload.hint_count, now=now)
             if grade_out.step_passed and session.status in ("completed", "ceiling_reached") and comp.depth_level_norm >= 0.75:
                 apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
+                emit_milestone_notification_if_needed(db, user_id=user.id, domain_slug=session.domain_slug, concept_slug=session.concept_slug or "", depth_before=depth_before, depth_after=float(comp.depth_level_norm), has_lab=bool(bundle and bundle.code_challenge))
 
             session.updated_at = now
             _bump_user_state_version_if_accessible(db, user.id)

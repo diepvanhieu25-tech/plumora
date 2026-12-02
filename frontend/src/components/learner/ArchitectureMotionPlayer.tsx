@@ -245,14 +245,38 @@ export function ArchitectureMotionPlayer({
               )}
             </div>
           ) : currentStep ? (
-            <div className="space-y-0.5">
+            <div className="space-y-1.5">
               <p className="font-bold text-primary">
                 Bước {stepIdx + 1}
                 {currentStep.title ? `: ${currentStep.title}` : ''}
               </p>
-              <p className="text-on-surface-variant">
+              <p className="text-on-surface-variant leading-relaxed">
                 {currentStep.description ?? currentStep.caption ?? ''}
               </p>
+              {(() => {
+                const activeEdges = dsl.edges.filter(
+                  (e) => activeNodes.has(e.from) || activeNodes.has(e.to),
+                )
+                if (activeEdges.length === 0) return null
+                return (
+                  <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-outline">
+                      Luồng dữ liệu đang kích hoạt:
+                    </span>
+                    {activeEdges.slice(0, 3).map((e, eIdx) => (
+                      <span
+                        key={`${e.from}-${e.to}-${eIdx}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-container/50 text-on-primary-container text-[10px] font-mono font-semibold"
+                      >
+                        <span>{labelById.get(e.from) ?? e.from}</span>
+                        <ArrowRight className="w-2.5 h-2.5" aria-hidden="true" />
+                        <span>{labelById.get(e.to) ?? e.to}</span>
+                        {e.label ? <span className="opacity-80">({e.label})</span> : null}
+                      </span>
+                    ))}
+                  </div>
+                )
+              })()}
             </div>
           ) : null}
         </div>
@@ -367,17 +391,23 @@ export function ArchitectureMotionPlayer({
       {/* Interactive Diagram Micro-Checks */}
       {microChecks.length > 0 && (
         <div className="p-4 bg-white border-t border-surface-container space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <h3 className="text-xs font-headline font-bold text-on-surface">
-              Kiểm tra hiểu nhanh từ sơ đồ ({microChecks.length} câu)
+              Kiểm tra Hiểu nhanh Bắt buộc ({microChecks.length} câu)
             </h3>
-            <span className="text-[11px] font-semibold text-primary">
-              Trả lời đúng để cộng điểm áp dụng ngay
+            <span className="text-[11px] font-bold text-primary bg-primary-container/60 px-2.5 py-0.5 rounded-full">
+              Cần đạt &ge; 80% để xác nhận hoàn thành Lý thuyết
             </span>
           </div>
 
           {microChecks.map((mc, idx) => {
             const picked = selectedAnswers[mc.id] ?? ''
+            const expectedOpt =
+              (mc as { correct_key?: string; correct_option?: string }).correct_key ??
+              (mc as { correct_option?: string }).correct_option
+            const explanation = (mc as { explanation?: string }).explanation
+            const isChecked = Boolean(picked && expectedOpt)
+            const isRight = isChecked && picked.toUpperCase() === expectedOpt?.toUpperCase()
             return (
               <div
                 key={mc.id}
@@ -399,7 +429,9 @@ export function ArchitectureMotionPlayer({
                         data-testid={`micro-check-opt-${mc.id}-${key}`}
                         className={`text-left px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer flex items-start gap-2 ${
                           isSelected
-                            ? 'bg-primary-container/50 border-primary text-on-primary-container font-bold'
+                            ? isChecked && !isRight
+                              ? 'bg-ai-sunlit-bg border-tertiary text-ai-sunlit-text font-bold'
+                              : 'bg-primary-container/50 border-primary text-on-primary-container font-bold'
                             : 'bg-white border-outline-variant/50 text-on-surface hover:border-primary/40'
                         }`}
                       >
@@ -412,6 +444,19 @@ export function ArchitectureMotionPlayer({
                     )
                   })}
                 </div>
+                {isChecked && (
+                  <p
+                    className={`text-[11px] font-medium px-3 py-2 rounded-lg ${
+                      isRight
+                        ? 'bg-primary-container/35 text-on-primary-container'
+                        : 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40'
+                    }`}
+                  >
+                    {isRight
+                      ? `Chính xác! ${explanation ?? 'Bạn đã nắm đúng cơ chế từ sơ đồ.'}`
+                      : `Chưa chính xác — hãy đối chiếu lại luồng các bước trên sơ đồ hoặc bài giảng bên dưới rồi chọn lại.`}
+                  </p>
+                )}
               </div>
             )
           })}

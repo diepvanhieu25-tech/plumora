@@ -7,6 +7,7 @@ import uuid
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def _register_fresh_user(client: TestClient) -> str:
@@ -83,11 +84,7 @@ def test_pl3_assess_01_five_depth_state_machine_ceiling_and_idempotency() -> Non
     """5-Depth State Machine stops on 2 consecutive fails at same tier and enforces idempotency."""
     with TestClient(app) as client:
         _register_fresh_user(client)
-        pb = client.post(
-            "/api/v2/domains/frontend/concepts/fe-dom-events/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
-        )
-        assert pb.status_code == 200
+        complete_playbook_passing(client, "frontend", "fe-dom-events")
         start = client.post(
             "/api/v2/assessments/start",
             json={

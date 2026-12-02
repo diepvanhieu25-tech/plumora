@@ -144,16 +144,15 @@ class DeterministicRubricGrader(RubricGraderPort):
                 "weight": c.weight,
                 "score": s_j,
                 "matched_keywords": matched,
+                "missing_keywords": [] if (hide_missing_keywords and s_j < 1.0) else missing,
             }
             if hide_missing_keywords and s_j < 1.0:
                 item["socratic_hint"] = (
                     c.socratic_hint
                     or f"Hãy phân tích sâu hơn về khía cạnh '{c.name}' bằng câu giải thích hoàn chỉnh."
                 )
-            else:
-                item["missing_keywords"] = missing
-                if c.socratic_hint:
-                    item["socratic_hint"] = c.socratic_hint
+            elif c.socratic_hint:
+                item["socratic_hint"] = c.socratic_hint
             criteria_results.append(item)
 
         rubric_score = round(min(1.0, max(0.0, total_score)), 4)
@@ -212,7 +211,9 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             "You are a Software Engineering educational rubric grader. Evaluate the student's "
             "explanation semantically against the weighted criteria (do not reward keyword stuffing). "
             f"{socratic_rule} "
-            "Return JSON with keys: rubric_score (float 0..1), tutor_summary (string), criteria_results (list)."
+            "Return JSON with keys: rubric_score (float 0..1), tutor_summary (string), "
+            "criteria_results (list of objects with keys: name, weight, score, matched_keywords, "
+            "missing_keywords, socratic_hint)."
         )
         user_payload = {
             "prompt": prompt,
@@ -246,17 +247,87 @@ class LlmRubricGraderAdapter(RubricGraderPort):
         tutor_summary = str(graded.get("tutor_summary", "")).strip()
         if not tutor_summary:
             raise ValueError("LLM response missing tutor_summary")
-        crit_results = graded.get("criteria_results")
-        if not isinstance(crit_results, list):
-            crit_results = [
-                {"name": c.name, "weight": c.weight, "score": raw_score}
-                for c in criteria
-            ]
-        if hide_missing_keywords:
-            for item in crit_results:
-                if isinstance(item, dict):
-                    item["missing_keywords"] = []
+        raw_crit_results = graded.get("criteria_results")
+        crit_results = _normalize_criteria_results(
+            raw_crit_results,
+            criteria,
+            raw_score,
+            hide_missing_keywords=hide_missing_keywords,
+        )
         return round(raw_score, 4), tutor_summary, crit_results, "llm_rubric"
+
+
+def _as_str_list(val: Any) -> list[str]:
+    if not isinstance(val, list):
+        return []
+    return [str(x).strip() for x in val if str(x).strip()]
+
+
+def _normalize_criteria_results(
+    raw_results: Any,
+    criteria: list[RubricCriterion],
+    fallback_score: float,
+    *,
+    hide_missing_keywords: bool,
+) -> list[dict[str, Any]]:
+    """Guarantee every criteria_results entry has complete typed fields so UI never crashes."""
+    default_weight = round(1.0 / max(1, len(criteria)), 4)
+    by_name = {c.name.strip().lower(): c for c in criteria}
+
+    if not isinstance(raw_results, list) or len(raw_results) == 0:
+        return [
+            {
+                "name": c.name,
+                "weight": c.weight,
+                "score": round(min(1.0, max(0.0, fallback_score)), 4),
+                "matched_keywords": [],
+                "missing_keywords": [] if hide_missing_keywords else list(c.required_keywords),
+                "socratic_hint": c.socratic_hint,
+            }
+            for c in criteria
+        ]
+
+    normalized: list[dict[str, Any]] = []
+    for idx, raw in enumerate(raw_results):
+        if not isinstance(raw, dict):
+            continue
+        fallback_c = criteria[idx] if idx < len(criteria) else None
+        name = str(raw.get("name") or (fallback_c.name if fallback_c else f"Tiêu chí {idx + 1}")).strip()
+        matched_c = by_name.get(name.lower()) or fallback_c
+
+        try:
+            weight = float(raw["weight"]) if raw.get("weight") is not None else (
+                matched_c.weight if matched_c is not None else default_weight
+            )
+        except (TypeError, ValueError):
+            weight = matched_c.weight if matched_c is not None else default_weight
+
+        try:
+            score = float(raw.get("score", fallback_score))
+        except (TypeError, ValueError):
+            score = fallback_score
+        score = round(min(1.0, max(0.0, score)), 4)
+
+        matched_kw = _as_str_list(raw.get("matched_keywords"))
+        missing_kw = [] if hide_missing_keywords else _as_str_list(raw.get("missing_keywords"))
+
+        raw_hint = raw.get("socratic_hint") or raw.get("feedback")
+        hint_str = str(raw_hint).strip() if raw_hint else (
+            matched_c.socratic_hint if matched_c and score < 1.0 else None
+        )
+
+        item: dict[str, Any] = {
+            "name": name,
+            "weight": weight,
+            "score": score,
+            "matched_keywords": matched_kw,
+            "missing_keywords": missing_kw,
+        }
+        if hint_str:
+            item["socratic_hint"] = hint_str
+        normalized.append(item)
+
+    return normalized
 
 
 class CircuitBreakerRubricService:
@@ -291,12 +362,21 @@ class CircuitBreakerRubricService:
         )
         if not circuit_open:
             try:
-                score, summary, crit_res, source = self.primary.grade(
-                    prompt,
-                    written_explanation,
-                    criteria,
-                    reference_explanation,
-                )
+                if isinstance(self.primary, LlmRubricGraderAdapter):
+                    score, summary, crit_res, source = self.primary.grade(
+                        prompt,
+                        written_explanation,
+                        criteria,
+                        reference_explanation,
+                        hide_missing_keywords=hide_missing_keywords,
+                    )
+                else:
+                    score, summary, crit_res, source = self.primary.grade(
+                        prompt,
+                        written_explanation,
+                        criteria,
+                        reference_explanation,
+                    )
                 self._failures = 0
                 self._opened_at = None
                 return RubricGradeResult(

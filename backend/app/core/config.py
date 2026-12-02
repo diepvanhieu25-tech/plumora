@@ -38,6 +38,17 @@ class Settings(BaseSettings):
     rl_checkpoint_path: str = str(REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v5_base.zip")
     rl_manifest_path: str = str(REPO_ROOT / "rl" / "artifacts" / "manifest_phase3.json")
 
+    # v5.1 Email Delivery (Gmail SMTP STARTTLS + Google App Password) & OAuth 2.0 PKCE
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_name: str = "Plumora Learning"
+    oauth_google_client_id: str = ""
+    oauth_google_client_secret: str = ""
+    oauth_github_client_id: str = ""
+    oauth_github_client_secret: str = ""
+
     @property
     def cookie_secure(self) -> bool:
         """Only require HTTPS Secure flag in production per RFC 6265bis."""

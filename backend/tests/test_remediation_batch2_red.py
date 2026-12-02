@@ -11,6 +11,7 @@ from unittest.mock import patch
 import pytest
 
 from app.modules.assessment.rubric_grader import LlmRubricGraderAdapter, RubricCriterion
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def test_f03_llm_rubric_adapter_sends_payload_and_parses_http_200_success(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -323,11 +324,7 @@ def test_f06_microservices_end_to_end_with_isolated_db_roles() -> None:
             assert doms.status_code == 200, f"Gateway domains failed: {doms.text}"
             place = client.post("/api/v2/domains/frontend/placement/start")
             assert place.status_code == 201, f"Gateway placement start failed: {place.text}"
-            pb = client.post(
-                "/api/v2/domains/frontend/concepts/fe-dom-events/playbook/complete",
-                json={"submission_id": str(uuid.uuid4())},
-            )
-            assert pb.status_code == 200, f"Gateway playbook complete failed: {pb.text}"
+            complete_playbook_passing(client, "frontend", "fe-dom-events")
             assess = client.post(
                 "/api/v2/assessments/start",
                 json={"domain_slug": "frontend", "concept_slug": "fe-dom-events", "session_mode": "depth_probe"},

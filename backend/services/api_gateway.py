@@ -212,7 +212,16 @@ def _resolve_upstream(path: str) -> str | None:
         return CONTENT_URL
     if path.startswith(("/api/v2/recommendations", "/api/v2/admin")):
         return REC_URL
-    if path.startswith(("/api/v2/assessments", "/api/v2/attempts", "/api/v2/concepts", "/api/v2/domains")):
+    if path.startswith(
+        (
+            "/api/v2/assessments",
+            "/api/v2/attempts",
+            "/api/v2/concepts",
+            "/api/v2/domains",
+            "/api/v2/onboarding",
+            "/api/v2/notifications",
+        )
+    ):
         return ASSESS_URL
     return None
 

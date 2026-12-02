@@ -79,7 +79,7 @@ export function AdminOnlineRlPage({ onNavigate }: AdminOnlineRlPageProps) {
 
   const bufferCount = status?.buffer_count ?? 0
   const validBatchSize = Number.isFinite(batchSize) && batchSize >= 16 && batchSize <= 2048
-  const validKlTarget = Number.isFinite(klTargetMax) && klTargetMax > 0 && klTargetMax <= 0.2
+  const validKlTarget = Number.isFinite(klTargetMax) && klTargetMax > 0 && klTargetMax <= 0.05
   const insufficientBuffer = validBatchSize && bufferCount < batchSize
   const bufferProgressPct = validBatchSize
     ? Math.min(100, Math.round((bufferCount / batchSize) * 1000) / 10)

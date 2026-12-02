@@ -402,9 +402,9 @@ export function ExpertRubricEditorPanel({
                       >
                         <span className="font-semibold text-[#14241B]">{cr.name}</span>
                         <span className="font-mono">
-                          Điểm: {Math.round(cr.score * 100)}% | Khớp:{' '}
-                          {cr.matched_keywords.join(', ') || 'Không'} | Thiếu:{' '}
-                          {cr.missing_keywords.join(', ') || 'Không'}
+                          Điểm: {Math.round((cr.score ?? 0) * 100)}% | Khớp:{' '}
+                          {(cr.matched_keywords ?? []).join(', ') || 'Không'} | Thiếu:{' '}
+                          {(cr.missing_keywords ?? []).join(', ') || 'Không'}
                         </span>
                       </div>
                     ))}

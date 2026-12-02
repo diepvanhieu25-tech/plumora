@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     AssessmentSessionModel,
     AttemptRecordModel,
+    LearnerDiscoveryProfileModel,
     UserModel,
 )
 from app.db.uow import SqlAlchemyUnitOfWork
@@ -49,7 +50,7 @@ def start_placement_session(
     domain_slug: str,
     catalog_port: ContentCatalogPort | None = None,
 ) -> PlacementStartResponse:
-    """Start an Adaptive Placement session (<= 6 DAG-stepping questions, cap 0.75)."""
+    """Start an Adaptive Placement session (<= 6 DAG-stepping questions, cap 0.75, deduped from Step 1)."""
     catalog = catalog_port or get_content_catalog_port(db)
     topo = catalog.get_domain_topology(domain_slug)
     if topo is None or not topo.nodes:
@@ -57,6 +58,10 @@ def start_placement_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
         )
+
+    # Exclude questions already answered in Step 1 Onboarding Discovery when alternatives exist (D-51)
+    discovery = db.get(LearnerDiscoveryProfileModel, user.id)
+    step1_qids = set(discovery.answered_question_ids_json or []) if discovery is not None else set()
 
     nav = PlacementDagNavigator(topo.nodes)
     root_slugs = nav.initial_roots()
@@ -73,8 +78,10 @@ def start_placement_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "NO_PLACEMENT_QUESTIONS", "message": "No placement questions seeded."},
         )
+    fresh_candidates = [q for q in q_candidates if str(q.id) not in step1_qids]
+    pool = fresh_candidates or q_candidates
     q = max(
-        q_candidates,
+        pool,
         key=lambda x: (1 if x.question_role == "diagnostic" else 0, x.depth_tier, -x.display_order),
     )
 

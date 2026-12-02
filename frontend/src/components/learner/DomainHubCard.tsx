@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, Clock, GitMerge } from 'lucide-react'
+import { ArrowRight, Clock, GitMerge } from 'lucide-react'
 import type { DomainListItem } from '../../types'
 
 function getDomainVisualTheme(slug: string): {
@@ -32,7 +32,7 @@ function getDomainVisualTheme(slug: string): {
 export interface DomainHubCardProps {
   domain: DomainListItem
   onSelectDomainRoadmap: (domainSlug: string) => void
-  onStartPlacement: (domainSlug: string) => void
+  onStartPlacement?: (domainSlug: string) => void
 }
 
 export function DomainHubCard({
@@ -40,6 +40,7 @@ export function DomainHubCard({
   onSelectDomainRoadmap,
   onStartPlacement,
 }: DomainHubCardProps) {
+  void onStartPlacement
   const s = d.user_summary
   const learnedCount = s.surface_count + s.applied_count + s.deep_count + s.mastery_count
   const deepAndMastery = s.deep_count + s.mastery_count
@@ -134,26 +135,14 @@ export function DomainHubCard({
         </div>
       </div>
 
-      <div className="p-5 pt-0 space-y-2">
+      <div className="p-5 pt-0">
         <button
           type="button"
           onClick={() => onSelectDomainRoadmap(d.slug)}
           className="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
         >
-          <span>{learnedCount > 0 ? 'Tiếp tục Lộ trình' : 'Bắt đầu từ Tầng 1'}</span>
+          <span>{learnedCount > 0 ? 'Tiếp tục Lộ trình' : 'Mở Bản đồ Lộ trình'}</span>
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onStartPlacement(d.slug)}
-          className="w-full py-2 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Activity className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-          <span>
-            {s.placement_completed
-              ? 'Làm lại Bài Định vị Đầu vào'
-              : 'Kiểm tra Định vị Đầu vào (5 phút)'}
-          </span>
         </button>
       </div>
     </article>

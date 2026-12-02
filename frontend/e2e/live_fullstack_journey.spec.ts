@@ -43,7 +43,7 @@ describe('Phase 3 Live Full-Stack Golden Journey (React -> FastAPI -> PostgreSQL
       expect(authPage.textContent).not.toContain('learner_new')
       expect(authPage.textContent).not.toContain('admin_demo')
 
-      // 2. Register a fresh learner in PostgreSQL
+      // 2. Register a fresh learner in PostgreSQL -> auto-directed to Step 1 Discovery -> skip to Hub
       const uname = `p3live_${Date.now().toString().slice(-6)}`
       fireEvent.click(screen.getByTestId('tab-register-btn'))
       fireEvent.change(screen.getByTestId('input-username'), { target: { value: uname } })
@@ -53,20 +53,27 @@ describe('Phase 3 Live Full-Stack Golden Journey (React -> FastAPI -> PostgreSQL
       await waitFor(
         () => {
           expect(screen.getByTestId('active-username')).toHaveTextContent('P3 Live Learner')
+          expect(screen.getByTestId('onboarding-discovery-page')).toBeInTheDocument()
+        },
+        { timeout: 10000 },
+      )
+      fireEvent.click(screen.getByTestId('skip-discovery-btn'))
+      await waitFor(
+        () => {
           expect(screen.getByTestId('scr09-multi-domain-hub')).toBeInTheDocument()
           expect(screen.getByTestId('domain-card-frontend')).toBeInTheDocument()
         },
         { timeout: 10000 },
       )
 
-      // 3. Multi-Domain Hub -> Start Adaptive Placement on Frontend domain
+      // 3. Multi-Domain Hub -> Open Frontend Roadmap (non-duplicated v5.1 flow)
       const frontendCard = screen.getByTestId('domain-card-frontend')
-      const startPlacementBtn = frontendCard.querySelector('button:last-of-type')
-      expect(startPlacementBtn).not.toBeNull()
-      fireEvent.click(startPlacementBtn!)
+      const openRoadmapBtn = frontendCard.querySelector('button')
+      expect(openRoadmapBtn).not.toBeNull()
+      fireEvent.click(openRoadmapBtn!)
       await waitFor(
         () => {
-          expect(screen.getByTestId('scr10-adaptive-placement')).toBeInTheDocument()
+          expect(screen.getByTestId('scr11-multi-domain-roadmap')).toBeInTheDocument()
         },
         { timeout: 10000 },
       )

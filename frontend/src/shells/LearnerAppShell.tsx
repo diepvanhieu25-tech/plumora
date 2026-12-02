@@ -6,7 +6,7 @@ import {
   LogOut,
   Sprout,
 } from 'lucide-react'
-import { apiGetDomains } from '../api'
+import { apiGetDiscoveryStatus, apiGetDomains } from '../api'
 import { NotificationPopover } from '../components/learner/NotificationPopover'
 import { useAsyncQuery } from '../hooks/useAsyncQuery'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
@@ -15,7 +15,8 @@ import { DepthProbePage } from '../pages/learner/DepthProbePage'
 import { LessonPlaybookPage } from '../pages/learner/LessonPlaybookPage'
 import { MultiDomainHubPage } from '../pages/learner/MultiDomainHubPage'
 import { MultiDomainRoadmapPage } from '../pages/learner/MultiDomainRoadmapPage'
-import type { AssessmentSessionMode } from '../core/router'
+import { OnboardingDiscoveryPage } from '../pages/learner/OnboardingDiscoveryPage'
+import { parseRoute, type AssessmentSessionMode } from '../core/router'
 import type { ActiveView, DomainRoadmapNode, LearnerUser, ToastType } from '../types'
 
 interface LearnerAppShellProps {
@@ -24,12 +25,14 @@ interface LearnerAppShellProps {
   domainSlug?: string
   conceptSlug?: string
   sessionMode?: AssessmentSessionMode
+  blueprintSlug?: string
   onNavigate: (
     view: ActiveView,
     params?: {
       domainSlug?: string
       conceptSlug?: string
       sessionMode?: AssessmentSessionMode
+      blueprintSlug?: string
     },
   ) => void
   onLogout: () => Promise<void>
@@ -42,13 +45,32 @@ export function LearnerAppShell({
   domainSlug = 'backend',
   conceptSlug = 'net-internet',
   sessionMode = 'depth_probe',
+  blueprintSlug,
   onNavigate,
   onLogout,
   onNotify,
 }: LearnerAppShellProps) {
+  void blueprintSlug
   const [playbookNode, setPlaybookNode] = useState<DomainRoadmapNode | null>(null)
   const [domainMenuOpen, setDomainMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const discoveryCheckedRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (activeView !== 'domains' || discoveryCheckedRef.current === user.id) return
+    discoveryCheckedRef.current = user.id
+    let active = true
+    void apiGetDiscoveryStatus()
+      .then((st) => {
+        if (active && st.should_prompt_discovery) {
+          onNavigate('onboarding_discover')
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [activeView, user.id, onNavigate])
 
   const { data: domainsData } = useAsyncQuery((signal) => apiGetDomains(signal), [user.id])
   const domains = domainsData?.domains ?? []
@@ -167,6 +189,19 @@ export function LearnerAppShell({
               totalDueReviews={totalDueReviews}
               onNavigateRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
               onNavigatePlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
+              onNavigateUrl={(url) => {
+                if (!url.startsWith('/') || url.startsWith('//')) return
+                const [pathname, search = ''] = url.split('?')
+                const parsed = parseRoute(pathname, search ? `?${search}` : '')
+                if (parsed.portal === 'learner') {
+                  onNavigate(parsed.view, {
+                    domainSlug: parsed.domainSlug,
+                    conceptSlug: parsed.conceptSlug,
+                    sessionMode: parsed.sessionMode,
+                    blueprintSlug: parsed.blueprintSlug,
+                  })
+                }
+              }}
             />
 
             {/* Real-Time Ebbinghaus Due-Review Badge */}
@@ -214,10 +249,21 @@ export function LearnerAppShell({
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {activeView === 'onboarding_discover' && (
+          <OnboardingDiscoveryPage
+            onSkipToHub={() => onNavigate('domains')}
+            onSelectBlueprintForPlacement={(dSlug, bpSlug) =>
+              onNavigate('placement', { domainSlug: dSlug, blueprintSlug: bpSlug })
+            }
+            onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+          />
+        )}
+
         {activeView === 'domains' && (
           <MultiDomainHubPage
             onSelectDomainRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
             onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
+            onStartDiscovery={() => onNavigate('onboarding_discover')}
           />
         )}
 
