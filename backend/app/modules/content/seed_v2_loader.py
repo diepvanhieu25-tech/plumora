@@ -143,6 +143,7 @@ def _upsert_domain_and_nodes(
                 row.diagram_dsl_json = dsl
             if not row.implicit_review_weights_json and weights:
                 row.implicit_review_weights_json = weights
+            row.is_shared = bool(n["is_shared"])
             row.sdlc_cluster = sdlc_cluster
 
 

@@ -28,7 +28,8 @@ def test_pl3_kg_01_list_domains_returns_backend_frontend_devops() -> None:
         assert domains["frontend"]["total_nodes"] == 10
         assert domains["frontend"]["shared_nodes_count"] == 4
         assert domains["devops"]["total_nodes"] == 9
-        assert domains["devops"]["shared_nodes_count"] == 5
+        # 6 shared nodes in devops under v5.0 D-44 (os-basics, net-internet, web-http, docker-containers, cache-redis, sec-api)
+        assert domains["devops"]["shared_nodes_count"] == 6
         assert "user_summary" in domains["backend"]
 
 
