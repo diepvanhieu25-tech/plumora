@@ -396,6 +396,8 @@ class CachedHttpContentCatalogAdapter:
                 is_shared=bool(n.get("is_shared", False)),
                 prerequisites=tuple(str(p) for p in n.get("prerequisites_json", [])),
                 lesson_markdown=str(n.get("lesson_markdown", "")),
+                diagram_dsl_json=n.get("diagram_dsl_json"),
+                implicit_review_weights_json=dict(n.get("implicit_review_weights_json") or {}),
                 has_code_challenge=ch_dto is not None,
                 question_tiers_available=tiers_avail,
             ),

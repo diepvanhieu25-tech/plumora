@@ -32,6 +32,16 @@ def get_goal_blueprints(user: CurrentUser, db: DbSession) -> SeGoalBlueprintsRes
     return list_se_goal_blueprints(db)
 
 
+@router.get(
+    "/internal/goal-blueprints",
+    response_model=SeGoalBlueprintsResponse,
+    dependencies=[Depends(require_internal_service)],
+)
+def get_internal_goal_blueprints(db: DbSession) -> SeGoalBlueprintsResponse:
+    """Internal read-only goal blueprints endpoint for assessment-grader-service Step 1 Discovery (D-51)."""
+    return list_se_goal_blueprints(db)
+
+
 @router.get("/domains", response_model=DomainsListResponse)
 def get_domains(user: CurrentUser, db: DbSession) -> DomainsListResponse:
     """List multi-domain Knowledge Graphs with user summary."""
@@ -161,6 +171,8 @@ def get_concept_bundle_internal(
             "is_shared": node.is_shared,
             "prerequisites_json": list(node.prerequisites_json or []),
             "lesson_markdown": node.lesson_markdown,
+            "diagram_dsl_json": node.diagram_dsl_json,
+            "implicit_review_weights_json": dict(node.implicit_review_weights_json or {}),
             "has_code_challenge": ch is not None,
         },
         "questions": [

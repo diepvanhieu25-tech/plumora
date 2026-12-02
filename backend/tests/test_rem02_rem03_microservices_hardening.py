@@ -25,6 +25,7 @@ from app.db.models import (
     UserNodeCompetencyModel,
 )
 from app.main import app
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def test_rem02_auth_logout_secure_host_cookie_backoffice_msg_and_zero_v1_writes() -> None:
@@ -173,12 +174,7 @@ def test_rem03_competency_state_version_monotonic_and_redis_first_cache_invalida
         headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
         # Complete playbook on fe-dom-events -> creates 1 UserNodeCompetencyModel row (depth=0.25)
-        pb = client.post(
-            "/api/v2/domains/frontend/concepts/fe-dom-events/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
-            headers=headers,
-        )
-        assert pb.status_code == 200
+        complete_playbook_passing(client, "frontend", "fe-dom-events", headers=headers)
 
         with SessionLocal() as db:
             snap1 = get_user_competencies_internal(uid, db)
@@ -622,14 +618,22 @@ def test_rem03_playbook_complete_invalidates_redis_cache_after_commit(
     monkeypatch.setattr(code_sandbox_service, "_invalidate_user_competency_cache", _tracked_inv)
 
     with TestClient(app), SessionLocal() as db:
+        from app.shared.contracts.adapters import get_content_catalog_port
+
         user = db.scalar(select(UserModel).where(UserModel.username == "learner_new"))
         assert user is not None
+        bundle = get_content_catalog_port(db).get_concept_bundle("fe-dom-events")
+        qc_ans = [
+            {"question_id": str(mc["id"]), "selected_option": str(mc["correct_key"])}
+            for mc in ((bundle.node.diagram_dsl_json or {}).get("micro_checks") or [] if bundle else [])
+            if isinstance(mc, dict) and mc.get("id") and mc.get("correct_key")
+        ]
         service_v2.complete_concept_playbook(
             db,
             user,
             "frontend",
             "fe-dom-events",
-            PlaybookCompleteRequest(submission_id=uuid.uuid4()),
+            PlaybookCompleteRequest(submission_id=uuid.uuid4(), quick_check_answers=qc_ans),
         )
     assert events == ["committed", "invalidated"], (
         f"Expected cache invalidation AFTER DB commit, got order: {events}"
@@ -698,12 +702,20 @@ def test_rem03_soft_deleted_questions_block_new_session_but_preserve_inflight_mi
         db.commit()
         db.refresh(user)
 
+        from app.shared.contracts.adapters import get_content_catalog_port
+
+        bundle = get_content_catalog_port(db).get_concept_bundle("os-basics")
+        qc_ans = [
+            {"question_id": str(mc["id"]), "selected_option": str(mc["correct_key"])}
+            for mc in ((bundle.node.diagram_dsl_json or {}).get("micro_checks") or [] if bundle else [])
+            if isinstance(mc, dict) and mc.get("id") and mc.get("correct_key")
+        ]
         service_v2.complete_concept_playbook(
             db,
             user,
             "devops",
             "os-basics",
-            PlaybookCompleteRequest(submission_id=uuid.uuid4()),
+            PlaybookCompleteRequest(submission_id=uuid.uuid4(), quick_check_answers=qc_ans),
         )
 
         # Start an active depth_probe session on os-basics -> gets active Tier 1 question Q1

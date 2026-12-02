@@ -28,6 +28,7 @@ from app.modules.assessment.sandbox_worker import (
     IsolatedSandboxWorkerAdapter,
     SandboxSecurityError,
 )
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def _cleanup_user(username: str) -> None:
@@ -64,11 +65,7 @@ def test_fg3_01_sandbox_blocks_dunder_escape_builtins_and_200mb_ram() -> None:
     try:
         with TestClient(app) as client:
             uname, _ = _register_fresh_user(client)
-            pb = client.post(
-                "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
-                json={"submission_id": str(uuid.uuid4())},
-            )
-            assert pb.status_code == 200
+            complete_playbook_passing(client, "backend", "net-internet")
             with SessionLocal() as db:
                 u_row = db.scalar(select(UserModel).where(UserModel.username == uname))
                 assert u_row is not None
@@ -216,12 +213,7 @@ def test_fg3_03_concurrent_duplicate_submissions_never_return_500() -> None:
             headers = {"Authorization": f"Bearer {token}"}
 
             # A. Concurrent Depth Assessment submit
-            pb = client.post(
-                "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
-                json={"submission_id": str(uuid.uuid4())},
-                headers=headers,
-            )
-            assert pb.status_code == 200
+            complete_playbook_passing(client, "backend", "net-internet", headers=headers)
             start_res = client.post(
                 "/api/v2/assessments/start",
                 json={
@@ -494,12 +486,7 @@ def test_fg3_06_outbox_records_competency_updated_event() -> None:
             uname, token = _register_fresh_user(client)
             headers = {"Authorization": f"Bearer {token}"}
 
-            pb = client.post(
-                "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
-                json={"submission_id": str(uuid.uuid4())},
-                headers=headers,
-            )
-            assert pb.status_code == 200
+            complete_playbook_passing(client, "backend", "net-internet", headers=headers)
 
             with SessionLocal() as db:
                 u = db.scalar(select(UserModel).where(UserModel.username == uname))

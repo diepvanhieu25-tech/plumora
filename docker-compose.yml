@@ -70,6 +70,15 @@ services:
       FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-3000}
       CONTENT_SERVICE_URL: http://content-kg-service:8002
       ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Plumora Learning}
+      OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
+      OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
+      OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
+      OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
     depends_on:
       db-migrate-seed:
         condition: service_completed_successfully
@@ -79,9 +88,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8001/health/ready\")'"]
-      interval: 4s
+      interval: 30s
+      start_period: 10s
       timeout: 4s
-      retries: 5
+      retries: 3
 
   content-kg-service:
     build:
@@ -109,9 +119,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8002/health/ready\")'"]
-      interval: 4s
+      interval: 30s
+      start_period: 10s
       timeout: 4s
-      retries: 5
+      retries: 3
 
   assessment-grader-service:
     build:
@@ -138,9 +149,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8003/health/ready\")'"]
-      interval: 4s
+      interval: 30s
+      start_period: 10s
       timeout: 4s
-      retries: 5
+      retries: 3
 
   recommendation-ai-service:
     build:
@@ -173,9 +185,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8004/health/ready\")'"]
-      interval: 4s
+      interval: 30s
+      start_period: 10s
       timeout: 4s
-      retries: 5
+      retries: 3
 
   api-gateway:
     build:
@@ -208,9 +221,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/api/v1/health\")'"]
-      interval: 4s
+      interval: 30s
+      start_period: 10s
       timeout: 4s
-      retries: 5
+      retries: 3
 
   frontend:
     build:
@@ -226,10 +240,11 @@ services:
       api-gateway:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
-      interval: 4s
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1"]
+      interval: 30s
+      start_period: 10s
       timeout: 4s
-      retries: 5
+      retries: 3
 
 volumes:
   plumora_pgdata:

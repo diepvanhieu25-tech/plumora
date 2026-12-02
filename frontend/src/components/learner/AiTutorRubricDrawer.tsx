@@ -75,17 +75,12 @@ export function AiTutorRubricDrawer({
     retentionPct < 60,
   )
 
-  const allMatchedKeywords = tutorFeedback
-    ? tutorFeedback.criteria_results.flatMap((c) => c.matched_keywords)
-    : []
-  const allHints = tutorFeedback
-    ? tutorFeedback.criteria_results
-        .map((c) => c.socratic_hint)
-        .filter((h): h is string => Boolean(h && h.trim()))
-    : []
-  const allMissingKeywords = tutorFeedback
-    ? tutorFeedback.criteria_results.flatMap((c) => c.missing_keywords)
-    : []
+  const criteriaList = tutorFeedback?.criteria_results ?? []
+  const allMatchedKeywords = criteriaList.flatMap((c) => c.matched_keywords ?? [])
+  const allHints = criteriaList
+    .map((c) => c.socratic_hint ?? c.feedback ?? null)
+    .filter((h): h is string => Boolean(h && h.trim()))
+  const allMissingKeywords = criteriaList.flatMap((c) => c.missing_keywords ?? [])
 
   const isLlm = graderSource === 'llm_rubric'
 
@@ -255,11 +250,19 @@ export function AiTutorRubricDrawer({
                     </h3>
 
                     <div className="space-y-2.5">
-                      {tutorFeedback.criteria_results.map((c, idx) => {
-                        const critPct = Math.round(c.score * 100)
-                        const passedCrit = c.score >= 0.75
-                        const weightPts = Math.round(c.weight * 100)
-                        const earnedPts = Math.round(c.score * weightPts)
+                      {criteriaList.map((c, idx) => {
+                        const safeScore = Number.isFinite(c.score) ? c.score : 0
+                        const safeWeight =
+                          typeof c.weight === 'number' && Number.isFinite(c.weight)
+                            ? c.weight
+                            : 1 / Math.max(1, criteriaList.length)
+                        const critPct = Math.round(safeScore * 100)
+                        const passedCrit = safeScore >= 0.75
+                        const weightPts = Math.round(safeWeight * 100)
+                        const earnedPts = Math.round(safeScore * weightPts)
+                        const matchedKws = c.matched_keywords ?? []
+                        const missingKws = c.missing_keywords ?? []
+                        const hintText = c.socratic_hint ?? c.feedback ?? null
 
                         return (
                           <div
@@ -290,24 +293,24 @@ export function AiTutorRubricDrawer({
                                   </span>
                                 </div>
 
-                                {c.matched_keywords.length > 0 && (
+                                {matchedKws.length > 0 && (
                                   <p className="text-xs text-primary">
                                     Ý đã làm tốt:{' '}
                                     <span className="font-semibold">
-                                      {c.matched_keywords.join(', ')}
+                                      {matchedKws.join(', ')}
                                     </span>
                                   </p>
                                 )}
 
-                                {c.socratic_hint ? (
+                                {hintText ? (
                                   <p className="text-xs text-ai-sunlit-text bg-ai-sunlit-bg border border-ai-sunlit-border/30 rounded-lg px-2.5 py-1.5 mt-1">
-                                    Gợi ý tư duy: {c.socratic_hint}
+                                    Gợi ý tư duy: {hintText}
                                   </p>
-                                ) : c.missing_keywords.length > 0 ? (
+                                ) : missingKws.length > 0 ? (
                                   <p className="text-xs text-tertiary">
                                     Khía cạnh cần bổ sung:{' '}
                                     <span className="font-semibold">
-                                      {c.missing_keywords.join(', ')}
+                                      {missingKws.join(', ')}
                                     </span>
                                   </p>
                                 ) : null}

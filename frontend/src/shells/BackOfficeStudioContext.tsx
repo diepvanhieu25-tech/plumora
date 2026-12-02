@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { apiExpertListDomains } from '../api/expertApi'
 import { apiGetDomains } from '../api/learnerV2Api'
 import type { DomainListItem } from '../types/learnerV2'
 
@@ -44,11 +45,33 @@ export function BackOfficeStudioProvider({
   const refreshDomains = useCallback(async (): Promise<DomainListItem[]> => {
     setLoadingDomains(true)
     try {
-      const res = await apiGetDomains()
-      setDomains(res.domains)
-      return res.domains
+      const expertRes = await apiExpertListDomains()
+      const mapped: DomainListItem[] = expertRes.domains.map((d) => ({
+        slug: d.slug,
+        title: d.lifecycle_status === 'draft' ? `${d.title} [Draft]` : d.title,
+        description: d.description ?? '',
+        graph_version: d.graph_version,
+        total_nodes: d.node_count,
+        shared_nodes_count: 0,
+        user_summary: {
+          mastery_count: 0,
+          deep_count: 0,
+          applied_count: 0,
+          surface_count: 0,
+          needs_review_count: 0,
+          placement_completed: false,
+        },
+      }))
+      setDomains(mapped)
+      return mapped
     } catch {
-      return []
+      try {
+        const res = await apiGetDomains()
+        setDomains(res.domains)
+        return res.domains
+      } catch {
+        return []
+      }
     } finally {
       setLoadingDomains(false)
     }

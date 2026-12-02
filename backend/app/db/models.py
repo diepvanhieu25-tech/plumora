@@ -7,10 +7,16 @@ from app.db.session import DbSession, SessionLocal, engine, get_db
 from app.modules.assessment.models import (
     AssessmentSessionModel,
     AttemptRecordModel,
+    LearnerDiscoveryProfileModel,
     UserLearningPathModel,
     UserNodeCompetencyModel,
+    UserNotificationModel,
 )
-from app.modules.auth.models import UserModel
+from app.modules.auth.models import (
+    EmailVerificationTokenModel,
+    UserModel,
+    UserOAuthIdentityModel,
+)
 from app.modules.content.models import (
     CodeChallengeModel,
     DepthQuestionModel,
@@ -38,7 +44,9 @@ __all__ = [
     "DepthQuestionModel",
     "DomainConceptMapModel",
     "DomainModel",
+    "EmailVerificationTokenModel",
     "GradingRubricModel",
+    "LearnerDiscoveryProfileModel",
     "LlmUsageLogModel",
     "ModelRegistryModel",
     "OnlineEvalRunModel",
@@ -50,6 +58,8 @@ __all__ = [
     "UserLearningPathModel",
     "UserModel",
     "UserNodeCompetencyModel",
+    "UserNotificationModel",
+    "UserOAuthIdentityModel",
     "engine",
     "get_db",
 ]

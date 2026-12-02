@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.db.v5_1_schema_upgrade import apply_v5_1_schema
 from app.db.v5_schema_upgrade import apply_v5_se_platform_schema
 
 logger = logging.getLogger(__name__)
@@ -711,6 +712,7 @@ MIGRATIONS: list[tuple[str, Callable[[Connection], None]]] = [
     ("0010_v3_per_schema_outbox_and_content_columns", _migration_0010),
     ("0011_v4_drop_legacy_v1_tables_and_upgrade_rec_logs", _migration_0011),
     ("0012_v5_se_platform_schema", apply_v5_se_platform_schema),
+    ("0013_v5_1_auth_onboarding_notifications", apply_v5_1_schema),
 ]
 
 

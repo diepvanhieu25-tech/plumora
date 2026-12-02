@@ -8,6 +8,10 @@ export interface ParsedRoute {
   view: ActiveView
   isLoginPath: boolean
   isRegisterPath: boolean
+  isVerifyEmailPath?: boolean
+  verifyToken?: string
+  oauthError?: string
+  blueprintSlug?: string
   publicPage?: PublicPageKind
   domainSlug?: string
   conceptSlug?: string
@@ -32,6 +36,27 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
   const sessionMode: AssessmentSessionMode =
     modeParam === 'spaced_review' ? 'spaced_review' : 'depth_probe'
   const queryDomain = params.get('domain') || undefined
+  const blueprintSlug = params.get('blueprint') || undefined
+  const oauthError = params.get('oauth_error') || undefined
+
+  if (clean === '/verify-email') {
+    return {
+      portal: 'learner',
+      view: 'domains',
+      isLoginPath: false,
+      isRegisterPath: false,
+      isVerifyEmailPath: true,
+      verifyToken: params.get('token') || '',
+    }
+  }
+  if (clean === '/onboarding/discover') {
+    return {
+      portal: 'learner',
+      view: 'onboarding_discover',
+      isLoginPath: false,
+      isRegisterPath: false,
+    }
+  }
 
   // Back-Office Auth & Routes (Canonical /backoffice/* + legacy /admin/* & /expert/* aliases)
   if (clean === '/backoffice/login') {
@@ -161,6 +186,7 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
       isLoginPath: false,
       isRegisterPath: false,
       domainSlug: decodeURIComponent(placementMatch[1]),
+      blueprintSlug,
     }
   }
 
@@ -256,6 +282,7 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
     view: 'domains',
     isLoginPath: clean === '/login',
     isRegisterPath: clean === '/register',
+    oauthError,
   }
 }
 
@@ -265,15 +292,20 @@ export function pathForView(
     domainSlug?: string
     conceptSlug?: string
     sessionMode?: AssessmentSessionMode
+    blueprintSlug?: string
   },
 ): string {
   const domain = encodeURIComponent(params?.domainSlug || 'backend')
   const concept = encodeURIComponent(params?.conceptSlug || 'net-internet')
   switch (view) {
+    case 'onboarding_discover':
+      return '/onboarding/discover'
     case 'domains':
       return '/domains'
     case 'placement':
-      return `/domains/${domain}/placement`
+      return params?.blueprintSlug
+        ? `/domains/${domain}/placement?blueprint=${encodeURIComponent(params.blueprintSlug)}`
+        : `/domains/${domain}/placement`
     case 'domain_roadmap':
       return `/domains/${domain}/roadmap`
     case 'playbook':

@@ -58,7 +58,7 @@ export function AdminPilotStudyPage({ onNotify }: AdminPilotStudyPageProps) {
           <Users className="h-5 w-5 text-teal-700" />
           <div>
             <h1 className="text-lg font-bold text-stone-900">
-              Nghiên cứu Thực nghiệm Người dùng Thật (Pilot Study — SCR-22)
+              Nghiên cứu Thực nghiệm Người dùng Thật (Pilot Study)
             </h1>
             <p className="text-xs text-stone-500">
               Tách biệt 100% tài khoản <strong>cohort_type = pilot</strong> khỏi tài khoản Demo/Seed để đưa vào chương Thực nghiệm đồ án.

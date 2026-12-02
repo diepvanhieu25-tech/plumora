@@ -8,6 +8,7 @@ import uuid
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def _register_and_login(client: TestClient) -> None:
@@ -24,11 +25,7 @@ def _register_and_login(client: TestClient) -> None:
 
 
 def _complete_playbook(client: TestClient, domain_slug: str = "backend", concept_slug: str = "net-internet") -> None:
-    pb = client.post(
-        f"/api/v2/domains/{domain_slug}/concepts/{concept_slug}/playbook/complete",
-        json={"submission_id": str(uuid.uuid4())},
-    )
-    assert pb.status_code == 200
+    complete_playbook_passing(client, domain_slug, concept_slug)
     # v5 INV-SEQ-02 unlocks Engineering Lab once Deep Understanding (0.75) is established
     from sqlalchemy import update
 

@@ -62,6 +62,7 @@ class PlaybookCompleteRequest(BaseModel):
 
     submission_id: uuid.UUID | None = None
     quick_check_answers: list[dict[str, str]] = Field(default_factory=list)
+    enforce_quick_check: bool = True
 
 
 class UpdatedCompetencyOut(BaseModel):
@@ -187,6 +188,10 @@ class CodeChallengeOut(BaseModel):
     public_test_cases: list[dict[str, Any]]
     timeout_ms: int
     memory_limit_mb: int
+    is_locked: bool = False
+    current_depth_norm: float = 0.0
+    required_depth_norm: float = 0.75
+    lock_reason: str | None = None
 
 
 class CodeSandboxSubmitRequest(BaseModel):

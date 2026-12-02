@@ -217,11 +217,12 @@ export interface PlaybookCompleteResponse {
 
 export interface TutorCriterionResult {
   name: string
-  weight: number
+  weight?: number
   score: number
-  matched_keywords: string[]
-  missing_keywords: string[]
+  matched_keywords?: string[]
+  missing_keywords?: string[]
   socratic_hint?: string | null
+  feedback?: string | null
 }
 
 export interface TutorFeedbackOut {
@@ -260,6 +261,10 @@ export interface CodeChallengeOut {
   public_test_cases: Array<{ name: string; call: string; expected: unknown }>
   timeout_ms: number
   memory_limit_mb: number
+  is_locked?: boolean
+  current_depth_norm?: number
+  required_depth_norm?: number
+  lock_reason?: string | null
 }
 
 export interface CodeSandboxSubmitResponse {

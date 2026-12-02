@@ -1,12 +1,13 @@
-"""FastAPI HTTP endpoints for user authentication (PL-AUTH-01, D-11, PL3-ROLE-01)."""
+"""FastAPI HTTP endpoints for user authentication (PL-AUTH-01, D-11, PL3-ROLE-01, D-50)."""
 
 from __future__ import annotations
 
 import uuid
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
@@ -16,7 +17,13 @@ from app.dependencies.db import DbSession
 from app.modules.auth.models import UserModel
 from app.modules.auth.rbac import require_roles
 from app.modules.auth.repository import UserRepository
-from app.modules.auth.schemas import LoginRequest, RegisterRequest, serialize_user
+from app.modules.auth.schemas import (
+    LoginRequest,
+    RegisterRequest,
+    ResendVerificationRequest,
+    VerifyEmailRequest,
+    serialize_user,
+)
 from app.modules.auth.security import (
     create_access_token,
     extract_all_raw_tokens,
@@ -31,10 +38,40 @@ from app.modules.auth.services import (
     list_admin_users,
     patch_admin_user,
 )
+from app.modules.auth.services.email_verification import (
+    check_and_mark_resend_cooldown,
+    consume_verification_token,
+    issue_and_send_verification,
+)
+from app.modules.auth.services.oauth_service import (
+    build_oauth_authorize_url,
+    exchange_oauth_profile,
+    generate_unique_username,
+    get_auth_providers_status,
+    resolve_or_create_oauth_learner,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 admin_users_router = APIRouter(prefix="/api/v2/admin/users", tags=["admin_users"])
 AdminUser = Annotated[UserModel, Depends(require_roles("admin"))]
+
+
+@router.get("/providers")
+def get_providers() -> dict[str, bool]:
+    """Report active OAuth & SMTP providers configured on the server (D-50)."""
+    return get_auth_providers_status()
+
+
+@router.get("/session-status")
+def get_session_status(request: Request, db: DbSession) -> JSONResponse:
+    """Return 200 {authenticated: bool, user?} to avoid noisy browser 401 console errors on public pages."""
+    user = extract_current_user(request, db)
+    if user is None:
+        return JSONResponse(status_code=200, content={"authenticated": False, "user": None})
+    return JSONResponse(
+        status_code=200,
+        content={"authenticated": True, "user": serialize_user(user)},
+    )
 
 
 @router.post("/register")
@@ -42,22 +79,38 @@ def register_user(
     payload: RegisterRequest,
     db: DbSession,
 ) -> JSONResponse:
-    """Register a new learner account strictly inside auth_svc.users (PL-AUTH-01, Decision A1)."""
+    """Register a learner via email (with Gmail SMTP verification) or legacy username (D-11, D-50)."""
     repo = UserRepository(db)
-    if repo.get_by_username(payload.username) is not None:
+    email = payload.email
+    if email is not None and repo.get_by_email(email) is not None:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error_code": "EMAIL_ALREADY_EXISTS",
+                "message": "Địa chỉ email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.",
+                "details": {"email": email},
+            },
+        )
+
+    username = payload.username or generate_unique_username(db, email or payload.display_name)
+    if repo.get_by_username(username) is not None:
         return JSONResponse(
             status_code=409,
             content={
                 "error_code": "USERNAME_TAKEN",
                 "message": "Tên đăng nhập này đã tồn tại trong hệ thống.",
-                "details": {"username": payload.username},
+                "details": {"username": username},
             },
         )
 
+    requires_verification = email is not None
     user = repo.create(
-        username=payload.username,
+        username=username,
         display_name=payload.display_name,
         password_hash=hash_password(payload.password),
+        email=email,
+        email_verified=not requires_verification,
+        auth_provider="local",
     )
     try:
         db.commit()
@@ -66,18 +119,176 @@ def register_user(
         return JSONResponse(
             status_code=409,
             content={
-                "error_code": "USERNAME_TAKEN",
-                "message": "Tên đăng nhập này đã tồn tại trong hệ thống.",
-                "details": {"username": payload.username},
+                "error_code": "EMAIL_ALREADY_EXISTS" if email else "USERNAME_TAKEN",
+                "message": "Email hoặc tên đăng nhập này đã tồn tại trong hệ thống.",
+                "details": {},
             },
         )
 
     db.refresh(user)
+    if requires_verification:
+        delivery = issue_and_send_verification(db, user)
+        emit_audit_event(
+            action="auth.register_email",
+            actor_id=str(user.id),
+            role=user.role,
+            resource="/api/v1/auth/register",
+            outcome="verification_sent" if delivery["delivered"] else "delivery_failed",
+            details={"provider": delivery["provider"]},
+        )
+        return JSONResponse(
+            status_code=201,
+            content={
+                "status": "verification_required",
+                "verification_required": True,
+                "email_masked": delivery["email_masked"],
+                "resend_cooldown_s": delivery["resend_cooldown_s"],
+                "delivered": delivery["delivered"],
+                "delivery_provider": delivery["provider"],
+                "user": serialize_user(user),
+            },
+        )
+
     token = create_access_token(user.id, user.username, role=user.role)
     res = JSONResponse(
         status_code=201,
-        content={"user": serialize_user(user), "access_token": token},
+        content={
+            "status": "authenticated",
+            "verification_required": False,
+            "user": serialize_user(user),
+            "access_token": token,
+        },
     )
+    set_auth_cookie(res, token)
+    return res
+
+
+@router.post("/verify-email")
+def verify_email(payload: VerifyEmailRequest, db: DbSession) -> JSONResponse:
+    """Verify one-time email token, activate learner account, and issue HttpOnly session (D-50)."""
+    user = consume_verification_token(db, payload.token)
+    if user is None:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error_code": "TOKEN_EXPIRED_OR_INVALID",
+                "message": "Liên kết xác thực không hợp lệ hoặc đã hết hạn (quá 30 phút). Vui lòng yêu cầu gửi lại email mới.",
+                "details": {},
+            },
+        )
+    if not user.is_active:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error_code": "ACCOUNT_DISABLED",
+                "message": "Tài khoản này đã bị vô hiệu hóa.",
+                "details": {},
+            },
+        )
+    token = create_access_token(user.id, user.username, role=user.role)
+    emit_audit_event(
+        action="auth.verify_email",
+        actor_id=str(user.id),
+        role=user.role,
+        resource="/api/v1/auth/verify-email",
+        outcome="success",
+    )
+    res = JSONResponse(
+        status_code=200,
+        content={
+            "verified": True,
+            "user": serialize_user(user),
+            "access_token": token,
+            "next_path": "/onboarding/discover",
+        },
+    )
+    set_auth_cookie(res, token)
+    return res
+
+
+@router.post("/resend-verification")
+def resend_verification(payload: ResendVerificationRequest, db: DbSession) -> JSONResponse:
+    """Resend email verification link with 60s cooldown rate limiting (D-50)."""
+    allowed, retry_after = check_and_mark_resend_cooldown(payload.email)
+    if not allowed:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "error_code": "RESEND_COOLDOWN",
+                "message": f"Vui lòng đợi {retry_after} giây trước khi gửi lại email xác thực.",
+                "details": {"retry_after_s": retry_after},
+            },
+        )
+    user = UserRepository(db).get_by_email(payload.email)
+    if user is None or user.email_verified:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "sent": True,
+                "resend_cooldown_s": 60,
+                "message": "Nếu địa chỉ email tồn tại và chưa xác thực, chúng tôi đã gửi lại liên kết mới.",
+            },
+        )
+    delivery = issue_and_send_verification(db, user)
+    return JSONResponse(
+        status_code=200,
+        content={
+            "sent": bool(delivery["delivered"]),
+            "email_masked": delivery["email_masked"],
+            "resend_cooldown_s": delivery["resend_cooldown_s"],
+            "message": "Đã gửi lại email xác thực. Vui lòng kiểm tra hộp thư đến (và mục Spam).",
+        },
+    )
+
+
+@router.get("/oauth/{provider}/start")
+def oauth_start(provider: str) -> Any:
+    """Start Google or GitHub OAuth 2.0 + PKCE authorization redirect (D-50)."""
+    try:
+        url = build_oauth_authorize_url(provider)
+    except (ValueError, RuntimeError) as exc:
+        origin = settings.frontend_origin.rstrip("/")
+        return RedirectResponse(
+            url=f"{origin}/login?oauth_error={quote(str(exc))}",
+            status_code=302,
+        )
+    return RedirectResponse(url=url, status_code=302)
+
+
+@router.get("/oauth/{provider}/callback")
+def oauth_callback(
+    provider: str,
+    db: DbSession,
+    code: str | None = Query(default=None),
+    state: str | None = Query(default=None),
+    error: str | None = Query(default=None),
+) -> RedirectResponse:
+    """Handle Google/GitHub OAuth callback, link/create learner, issue cookie & redirect (D-50)."""
+    origin = settings.frontend_origin.rstrip("/")
+    if error or not code or not state:
+        msg = "Bạn đã hủy đăng nhập hoặc nhà cung cấp OAuth từ chối cấp quyền."
+        return RedirectResponse(url=f"{origin}/login?oauth_error={quote(msg)}", status_code=302)
+
+    try:
+        profile = exchange_oauth_profile(provider, code=code, state=state)
+        user, is_new = resolve_or_create_oauth_learner(db, profile)
+    except (ValueError, PermissionError) as exc:
+        return RedirectResponse(url=f"{origin}/login?oauth_error={quote(str(exc))}", status_code=302)
+    except Exception:
+        msg = "Không thể hoàn tất xác thực với nhà cung cấp OAuth. Vui lòng thử lại."
+        return RedirectResponse(url=f"{origin}/login?oauth_error={quote(msg)}", status_code=302)
+
+    token = create_access_token(user.id, user.username, role=user.role)
+    emit_audit_event(
+        action="auth.oauth_login",
+        actor_id=str(user.id),
+        role=user.role,
+        resource=f"/api/v1/auth/oauth/{provider}/callback",
+        outcome="success",
+        details={"provider": provider, "is_new_user": is_new},
+    )
+    target = f"{origin}/onboarding/discover" if is_new else f"{origin}/domains"
+    res = RedirectResponse(url=target, status_code=302)
     set_auth_cookie(res, token)
     return res
 
@@ -87,35 +298,27 @@ def login_user(
     payload: LoginRequest,
     db: DbSession,
 ) -> JSONResponse:
-    """Authenticate an account using Argon2id and issue HttpOnly session cookie."""
-    user = UserRepository(db).get_by_username(payload.username)
-    if user is None or not verify_password(payload.password, user.password_hash):
+    """Authenticate via email or username using Argon2id and issue HttpOnly session cookie."""
+    user = UserRepository(db).get_by_identifier(payload.username)
+    if user is None or not user.password_hash or not verify_password(payload.password, user.password_hash):
         emit_audit_event(
             action="auth.login",
             actor_id=str(user.id) if user else None,
             role=getattr(user, "role", None) if user else None,
             resource="/api/v1/auth/login",
             outcome="failed",
-            details={"username": payload.username, "portal": payload.portal},
+            details={"identifier": payload.username, "portal": payload.portal},
         )
         return JSONResponse(
             status_code=401,
             content={
                 "error_code": "INVALID_CREDENTIALS",
-                "message": "Tên đăng nhập hoặc mật khẩu không chính xác.",
+                "message": "Email/tên đăng nhập hoặc mật khẩu không chính xác.",
                 "details": {},
             },
         )
 
     if not getattr(user, "is_active", True):
-        emit_audit_event(
-            action="auth.login",
-            actor_id=str(user.id),
-            role=getattr(user, "role", None),
-            resource="/api/v1/auth/login",
-            outcome="denied",
-            details={"reason": "account_disabled"},
-        )
         return JSONResponse(
             status_code=403,
             content={
@@ -125,16 +328,18 @@ def login_user(
             },
         )
 
+    if user.email and not getattr(user, "email_verified", True):
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error_code": "EMAIL_NOT_VERIFIED",
+                "message": "Tài khoản chưa được xác thực email. Vui lòng kiểm tra hộp thư hoặc yêu cầu gửi lại liên kết.",
+                "details": {"email": user.email},
+            },
+        )
+
     user_role = getattr(user, "role", "learner")
     if payload.portal == "admin" and user_role != "admin":
-        emit_audit_event(
-            action="auth.login",
-            actor_id=str(user.id),
-            role=user_role,
-            resource="/api/v1/auth/login",
-            outcome="denied",
-            details={"portal": payload.portal},
-        )
         return JSONResponse(
             status_code=403,
             content={
@@ -144,14 +349,6 @@ def login_user(
             },
         )
     if payload.portal == "expert" and user_role not in ("expert", "admin"):
-        emit_audit_event(
-            action="auth.login",
-            actor_id=str(user.id),
-            role=user_role,
-            resource="/api/v1/auth/login",
-            outcome="denied",
-            details={"portal": payload.portal},
-        )
         return JSONResponse(
             status_code=403,
             content={
@@ -161,14 +358,6 @@ def login_user(
             },
         )
     if payload.portal == "learner" and user_role != "learner":
-        emit_audit_event(
-            action="auth.login",
-            actor_id=str(user.id),
-            role=user_role,
-            resource="/api/v1/auth/login",
-            outcome="denied",
-            details={"portal": payload.portal},
-        )
         return JSONResponse(
             status_code=403,
             content={
@@ -196,10 +385,7 @@ def login_user(
 
 
 @router.post("/logout")
-def logout_user(
-    request: Request,
-    db: DbSession,
-) -> JSONResponse:
+def logout_user(request: Request, db: DbSession) -> JSONResponse:
     """Revoke the JWT token (Redis JTI blocklist + local fallback) and clear session cookies."""
     user = extract_current_user(request, db)
     if user is None:
@@ -233,10 +419,7 @@ def logout_user(
 
 
 @router.get("/me")
-def get_me(
-    request: Request,
-    db: DbSession,
-) -> JSONResponse:
+def get_me(request: Request, db: DbSession) -> JSONResponse:
     """Return the authenticated user profile or 401 AUTH_REQUIRED."""
     user = extract_current_user(request, db)
     if user is None:

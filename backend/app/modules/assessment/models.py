@@ -155,3 +155,61 @@ class AttemptRecordModel(Base):
         nullable=False,
         default=lambda: datetime.now(UTC),
     )
+
+
+class LearnerDiscoveryProfileModel(Base):
+    """Step 1 Onboarding personal competency & goal blueprint discovery profile (D-51)."""
+
+    __tablename__ = "learner_discovery_profiles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    interest_tracks_json: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=list,
+    )
+    experience_level: Mapped[str] = mapped_column(String(32), nullable=False, default="beginner")
+    weekly_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=240)
+    cluster_scores_json: Mapped[dict[str, float]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=dict,
+    )
+    recommended_blueprints_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=list,
+    )
+    answered_question_ids_json: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        nullable=False,
+        default=list,
+    )
+    skipped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class UserNotificationModel(Base):
+    """Event-driven persistent learner notifications with deduplication (D-52)."""
+
+    __tablename__ = "user_notifications"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="info")
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    body: Mapped[str] = mapped_column(String(1024), nullable=False)
+    action_url: Mapped[str | None] = mapped_column(String(256), nullable=True, default=None)
+    dedupe_key: Mapped[str | None] = mapped_column(String(128), nullable=True, default=None)
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )

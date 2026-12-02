@@ -43,6 +43,18 @@ from app.modules.assessment.services.learning_path import (
     get_user_learning_path_for_domain,
     upsert_user_learning_path,
 )
+from app.modules.assessment.services.notifications import (
+    list_user_notifications,
+    mark_all_notifications_read,
+    mark_notification_read,
+)
+from app.modules.assessment.services.onboarding_discovery import (
+    DiscoverySubmitRequest,
+    get_discovery_status,
+    skip_discovery,
+    start_discovery_diagnostic,
+    submit_discovery_diagnostic,
+)
 from app.shared.events.outbox import relay_pending_outbox_events
 
 router = APIRouter(prefix="/api/v2", tags=["assessment_v2"])
@@ -340,3 +352,58 @@ def get_outbox_pending_count_internal(db: DbSession) -> dict[str, Any]:
 def post_outbox_relay_internal(db: DbSession) -> dict[str, int]:
     """Internal endpoint triggering immediate outbox relay on assess_svc."""
     return {"relayed": relay_pending_outbox_events(db)}
+
+
+@router.get("/onboarding/discover/status")
+def get_onboarding_discovery_status(user: CurrentUser, db: DbSession) -> dict[str, Any]:
+    """Check whether learner should be prompted for Step 1 Onboarding Discovery (D-51)."""
+    return get_discovery_status(db, user)
+
+
+@router.post("/onboarding/discover/start")
+def post_onboarding_discovery_start(user: CurrentUser, db: DbSession) -> dict[str, Any]:
+    """Start Step 1 multi-cluster 10-question SE competency discovery diagnostic (D-51)."""
+    del user
+    return start_discovery_diagnostic(db)
+
+
+@router.post("/onboarding/discover/submit")
+def post_onboarding_discovery_submit(
+    payload: DiscoverySubmitRequest,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Submit Step 1 Discovery survey + answers and receive Top 3 transparent Goal Blueprints (D-51)."""
+    return submit_discovery_diagnostic(db, user, payload)
+
+
+@router.post("/onboarding/discover/skip")
+def post_onboarding_discovery_skip(user: CurrentUser, db: DbSession) -> dict[str, bool]:
+    """Skip Step 1 Onboarding Discovery and go straight to domain hub (D-51)."""
+    return skip_discovery(db, user)
+
+
+@router.get("/notifications")
+def get_notifications(
+    user: CurrentUser,
+    db: DbSession,
+    limit: int = Query(default=25, ge=1, le=50),
+) -> dict[str, Any]:
+    """List persistent event-driven notifications for the current learner (D-52)."""
+    return list_user_notifications(db, user, limit=limit)
+
+
+@router.patch("/notifications/{notification_id}/read")
+def patch_notification_read(
+    notification_id: uuid.UUID,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Mark a single learner notification as read (D-52)."""
+    return mark_notification_read(db, user, notification_id)
+
+
+@router.post("/notifications/read-all")
+def post_notifications_read_all(user: CurrentUser, db: DbSession) -> dict[str, Any]:
+    """Mark all learner notifications as read (D-52)."""
+    return mark_all_notifications_read(db, user)

@@ -95,7 +95,7 @@ def evaluate_diagram_micro_checks(
     diagram_dsl: dict[str, Any] | None,
     quick_check_answers: list[dict[str, str]],
 ) -> tuple[int, int]:
-    """Grade answers against interactive architecture diagram micro_checks -> (correct, evaluated)."""
+    """Grade unique answers against interactive architecture diagram micro_checks -> (correct, evaluated)."""
     if not diagram_dsl or not quick_check_answers:
         return 0, 0
     checks = diagram_dsl.get("micro_checks") or []
@@ -106,16 +106,13 @@ def evaluate_diagram_micro_checks(
     }
     if not by_id:
         return 0, 0
-    correct = 0
-    evaluated = 0
+    deduped: dict[str, str] = {}
     for ans in quick_check_answers:
         qid = str(ans.get("question_id", ""))
-        expected = by_id.get(qid)
-        if expected:
-            evaluated += 1
-            if str(ans.get("selected_option", "")).upper() == expected:
-                correct += 1
-    return correct, evaluated
+        if qid in by_id:
+            deduped[qid] = str(ans.get("selected_option", "")).upper()
+    correct = sum(1 for qid, sel in deduped.items() if sel == by_id[qid])
+    return correct, len(deduped)
 
 
 def compute_se_competency_radar(

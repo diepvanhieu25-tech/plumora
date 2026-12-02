@@ -59,6 +59,10 @@ export function LessonPlaybookPage({
   const node = data?.node ?? (initialNode && initialNode.slug === conceptSlug ? initialNode : null)
   const domainTitle = data?.domain_title ?? domainSlug
   const isPlaybookCompleted = Boolean(completedOverride || node?.playbook_completed)
+  const microChecks = node?.diagram_dsl_json?.micro_checks ?? []
+  const hasMicroChecks = microChecks.length > 0
+  const answeredMicroCount = microChecks.filter((mc) => Boolean(microCheckAnswers[mc.id])).length
+  const allMicroAnswered = !hasMicroChecks || answeredMicroCount === microChecks.length
 
   async function handleCompletePlaybook() {
     if (!node || completing) return
@@ -68,7 +72,13 @@ export function LessonPlaybookPage({
       const quickCheckPayload = Object.entries(microCheckAnswers).map(
         ([question_id, selected_option]) => ({ question_id, selected_option }),
       )
-      await apiCompletePlaybook(domainSlug, node.slug, generateSubmissionId(), quickCheckPayload)
+      await apiCompletePlaybook(
+        domainSlug,
+        node.slug,
+        generateSubmissionId(),
+        quickCheckPayload,
+        hasMicroChecks,
+      )
       setCompletedOverride(true)
     } catch (err) {
       setCompleteError(
@@ -300,38 +310,65 @@ export function LessonPlaybookPage({
                 <div className="p-5 rounded-2xl bg-surface-container-low border border-outline-variant/60 space-y-4">
                   <div className="space-y-1">
                     <h2 className="text-sm font-bold text-on-surface">
-                      Xác nhận nắm vững Lý thuyết trước khi kiểm tra
+                      {hasMicroChecks
+                        ? 'Xác thực Hiểu bài trước khi mở Kiểm tra 5 tầng (Chống nhảy cóc)'
+                        : 'Xác nhận nắm vững Lý thuyết trước khi kiểm tra'}
                     </h2>
                     <p className="text-xs text-on-surface-variant leading-relaxed">
-                      Hãy đảm bảo bạn đã đọc kỹ cơ chế hoạt động, các ví dụ và cạm bẫy phổ biến ở trên trước khi bước vào đánh giá 5 tầng.
+                      {hasMicroChecks
+                        ? `Hoàn thành đủ ${microChecks.length} câu Kiểm tra Hiểu nhanh từ sơ đồ phía trên (đạt >= 80%, hệ thống chấm xác thực trên máy chủ) để hoàn tất Bài giảng Lý thuyết.`
+                        : 'Hãy đảm bảo bạn đã đọc kỹ cơ chế hoạt động, các ví dụ và cạm bẫy phổ biến ở trên trước khi bước vào đánh giá 5 tầng.'}
                     </p>
                   </div>
 
-                  <label className="flex items-start gap-2.5 text-xs text-on-surface cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={selfCheckConfirmed}
-                      onChange={(e) => setSelfCheckConfirmed(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 accent-primary rounded cursor-pointer"
-                      data-testid="playbook-selfcheck-checkbox"
-                    />
-                    <span className="leading-relaxed font-medium">
-                      Tôi đã nắm được khái niệm cốt lõi, cơ chế vận hành và các lưu ý thực tế của chủ đề{' '}
-                      <strong>{node.title}</strong>.
-                    </span>
-                  </label>
+                  {hasMicroChecks ? (
+                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-outline-variant/60 text-xs">
+                      <span className="font-semibold text-on-surface">
+                        Tiến độ Kiểm tra Hiểu nhanh:
+                      </span>
+                      <span
+                        className={`font-mono font-bold ${
+                          allMicroAnswered ? 'text-primary' : 'text-tertiary'
+                        }`}
+                      >
+                        {answeredMicroCount} / {microChecks.length} câu đã chọn
+                      </span>
+                    </div>
+                  ) : (
+                    <label className="flex items-start gap-2.5 text-xs text-on-surface cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={selfCheckConfirmed}
+                        onChange={(e) => setSelfCheckConfirmed(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-primary rounded cursor-pointer"
+                        data-testid="playbook-selfcheck-checkbox"
+                      />
+                      <span className="leading-relaxed font-medium">
+                        Tôi đã nắm được khái niệm cốt lõi, cơ chế vận hành và các lưu ý thực tế của chủ đề{' '}
+                        <strong>{node.title}</strong>.
+                      </span>
+                    </label>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      disabled={!node.is_eligible || !selfCheckConfirmed || completing}
+                      disabled={
+                        !node.is_eligible ||
+                        completing ||
+                        (hasMicroChecks ? !allMicroAnswered : !selfCheckConfirmed)
+                      }
                       onClick={() => void handleCompletePlaybook()}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm disabled:opacity-45 cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
                       data-testid="complete-playbook-btn"
                     >
                       <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                       <span>
-                        {completing ? 'Đang ghi nhận...' : 'Hoàn thành Bài học Lý thuyết'}
+                        {completing
+                          ? 'Đang chấm & ghi nhận...'
+                          : hasMicroChecks
+                            ? 'Chấm Kiểm tra Nhanh & Hoàn thành Lý thuyết'
+                            : 'Hoàn thành Bài học Lý thuyết'}
                       </span>
                     </button>
                   </div>
@@ -423,12 +460,25 @@ export function LessonPlaybookPage({
                 {node.has_code_challenge && (
                   <button
                     type="button"
-                    disabled={!node.is_eligible || !isPlaybookCompleted}
+                    disabled={!node.is_eligible || node.depth_level_norm < 0.75}
                     onClick={() => onStartCodeSandbox(node.slug)}
+                    title={
+                      node.depth_level_norm < 0.75
+                        ? 'Đạt mức Hiểu bản chất (>= 75%) ở Kiểm tra Đào sâu 5 tầng để mở khóa Engineering Lab'
+                        : 'Thực hành Engineering Lab'
+                    }
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
                   >
-                    <Code2 className="w-4 h-4 text-primary" aria-hidden="true" />
-                    <span>Thực hành Lập trình</span>
+                    {node.depth_level_norm < 0.75 ? (
+                      <Lock className="w-4 h-4 text-outline" aria-hidden="true" />
+                    ) : (
+                      <Code2 className="w-4 h-4 text-primary" aria-hidden="true" />
+                    )}
+                    <span>
+                      {node.depth_level_norm < 0.75
+                        ? 'Engineering Lab (Mở ở 75%)'
+                        : 'Thực hành Lập trình'}
+                    </span>
                   </button>
                 )}
                 <button

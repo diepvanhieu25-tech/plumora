@@ -202,13 +202,36 @@ export function CodeSandboxPage({
           <ConceptJourneyStepper
             currentStep="engineering_lab"
             playbookCompleted
-            depthNorm={result?.updated_competency.depth_level_norm ?? 0.75}
+            depthNorm={result?.updated_competency.depth_level_norm ?? challenge.current_depth_norm ?? 0}
             hasCodeChallenge
             onSelectStep={(step) => {
               if (step === 'playbook') setIsPlaybookOpen(true)
               if (step === 'depth_probe' && onStartDepthProbe) onStartDepthProbe(conceptSlug)
             }}
           />
+          {challenge.is_locked && (
+            <StatusAlertBanner
+              variant="warning"
+              title="Engineering Lab đang tạm khóa (chưa đạt mốc 75% Đào sâu 5 tầng)"
+              message={
+                challenge.lock_reason ??
+                `Mức hiểu hiện tại của bạn là ${Math.round((challenge.current_depth_norm ?? 0) * 100)}%. Hãy hoàn thành Kiểm tra Đào sâu 5 tầng đạt >= 75% để mở khóa nộp bài Engineering Lab.`
+              }
+              data-testid="sandbox-locked-banner"
+              actionSlot={
+                onStartDepthProbe ? (
+                  <button
+                    type="button"
+                    onClick={() => onStartDepthProbe(conceptSlug)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer"
+                  >
+                    <span>Sang Kiểm tra Đào sâu 5 tầng ngay</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT COLUMN (5 cols): Engineering Lab Spec & Public Test Cases */}
           <aside className="lg:col-span-5 flex flex-col gap-4">
@@ -282,13 +305,19 @@ export function CodeSandboxPage({
                   </button>
                   <button
                     type="button"
-                    disabled={!code.trim() || running}
+                    disabled={Boolean(challenge.is_locked) || !code.trim() || running}
                     onClick={() => void handleRunSandbox()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dim disabled:opacity-45 text-on-primary text-xs font-bold shadow-sm cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dim disabled:opacity-45 disabled:cursor-not-allowed text-on-primary text-xs font-bold shadow-sm cursor-pointer transition-colors"
                     data-testid="run-code-sandbox-btn"
                   >
                     <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{running ? 'Đang chạy...' : 'Chạy Kiểm thử & Nộp bài'}</span>
+                    <span>
+                      {challenge.is_locked
+                        ? 'Cần đạt >= 75% để mở khóa'
+                        : running
+                          ? 'Đang chạy...'
+                          : 'Chạy Kiểm thử & Nộp bài'}
+                    </span>
                   </button>
                 </div>
               </div>

@@ -1,5 +1,17 @@
-import type { LearnerUser, PortalKind } from '../types'
+import type { AuthProvidersStatus, LearnerUser, PortalKind, RegisterAuthResponse } from '../types'
 import { buildHeaders, requestJson, setAuthToken } from './httpClient'
+
+export async function apiGetAuthProviders(): Promise<AuthProvidersStatus> {
+  try {
+    return await requestJson<AuthProvidersStatus>(
+      '/api/v1/auth/providers',
+      {},
+      'Không thể tải cấu hình đăng nhập',
+    )
+  } catch {
+    return { google_enabled: false, github_enabled: false, smtp_enabled: false }
+  }
+}
 
 export async function apiLogin(
   username: string,
@@ -12,7 +24,7 @@ export async function apiLogin(
       method: 'POST',
       body: JSON.stringify({ username, password, portal }),
     },
-    'Đăng nhập thất bại. Vui lòng kiểm tra lại tên đăng nhập và mật khẩu.',
+    'Đăng nhập thất bại. Vui lòng kiểm tra lại email/tên đăng nhập và mật khẩu.',
   )
   if (data.access_token) {
     setAuthToken(data.access_token)
@@ -21,22 +33,62 @@ export async function apiLogin(
 }
 
 export async function apiRegister(
-  username: string,
+  identifier: string,
   displayName: string,
   password: string,
-): Promise<{ user: LearnerUser; access_token: string }> {
-  const data = await requestJson<{ user: LearnerUser; access_token: string }>(
+): Promise<RegisterAuthResponse> {
+  const trimmed = identifier.trim()
+  const isEmail = trimmed.includes('@')
+  const body = isEmail
+    ? { email: trimmed, display_name: displayName, password }
+    : { username: trimmed, display_name: displayName, password }
+  const data = await requestJson<RegisterAuthResponse>(
     '/api/v1/auth/register',
     {
       method: 'POST',
-      body: JSON.stringify({ username, display_name: displayName, password }),
+      body: JSON.stringify(body),
     },
-    'Đăng ký thất bại. Vui lòng thử tên đăng nhập khác.',
+    'Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.',
   )
   if (data.access_token) {
     setAuthToken(data.access_token)
   }
   return data
+}
+
+export async function apiVerifyEmail(
+  token: string,
+): Promise<{ verified: boolean; user: LearnerUser; access_token: string; next_path: string }> {
+  const data = await requestJson<{
+    verified: boolean
+    user: LearnerUser
+    access_token: string
+    next_path: string
+  }>(
+    '/api/v1/auth/verify-email',
+    {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    },
+    'Liên kết xác thực không hợp lệ hoặc đã hết hạn.',
+  )
+  if (data.access_token) {
+    setAuthToken(data.access_token)
+  }
+  return data
+}
+
+export async function apiResendVerification(
+  email: string,
+): Promise<{ sent: boolean; email_masked?: string; resend_cooldown_s: number; message: string }> {
+  return requestJson(
+    '/api/v1/auth/resend-verification',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    },
+    'Không thể gửi lại email xác thực.',
+  )
 }
 
 export async function apiLogout(): Promise<void> {
@@ -55,12 +107,13 @@ export async function apiLogout(): Promise<void> {
 
 export async function apiGetMe(): Promise<LearnerUser | null> {
   try {
-    const res = await fetch('/api/v1/auth/me', {
+    const res = await fetch('/api/v1/auth/session-status', {
       headers: buildHeaders(),
       credentials: 'include',
     })
     if (!res.ok) return null
-    return (await res.json()) as LearnerUser
+    const data = (await res.json()) as { authenticated: boolean; user: LearnerUser | null }
+    return data.authenticated ? data.user : null
   } catch {
     return null
   }

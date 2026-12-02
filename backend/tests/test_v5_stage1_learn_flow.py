@@ -21,6 +21,7 @@ from app.modules.assessment.rubric_grader import DeterministicRubricGrader, Rubr
 from app.modules.recommendation.service_v2 import build_domain_graph_observation
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.llm_gateway import SharedLlmGatewayAdapter
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def _register_learner(client: TestClient, prefix: str) -> tuple[str, dict[str, str]]:
@@ -136,7 +137,7 @@ def test_v5_playbook_micro_check_and_reread_no_reward() -> None:
             headers=headers,
         )
         assert c1.status_code == 200
-        assert c1.json()["updated_competency"]["depth_level_norm"] == 0.5
+        assert c1.json()["updated_competency"]["depth_level_norm"] == 0.25
 
         with SessionLocal() as db:
             evs1 = [
@@ -173,12 +174,7 @@ def test_v5_depth_probe_positive_reward_telemetry_zpd_and_implicit_review() -> N
         uid = uuid.UUID(uid_str)
 
         # Complete playbook on net-internet (0.25), then run full 5-tier Deep Probe
-        pb = client.post(
-            "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
-            headers=headers,
-        )
-        assert pb.status_code == 200
+        complete_playbook_passing(client, "backend", "net-internet", headers=headers)
 
         st = client.post(
             "/api/v2/assessments/start",

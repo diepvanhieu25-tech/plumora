@@ -1,16 +1,20 @@
 import { Loader2, Sprout } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGetMe, apiLogin, apiLogout, apiRegister } from './api'
 import { Toast } from './components/ui/Toast'
+import { defaultPathForRole, loginPathForPortal } from './core/router'
 import { useRouter } from './hooks/useRouter'
 import { BackOfficeLoginPage } from './pages/auth/BackOfficeLoginPage'
 import { Forbidden403Page } from './pages/auth/Forbidden403Page'
-import { LearnerAuthPage } from './pages/auth/LearnerAuthPage'
+import {
+  LearnerAuthPage,
+  type VerificationPendingInfo,
+} from './pages/auth/LearnerAuthPage'
+import { VerifyEmailPage } from './pages/auth/VerifyEmailPage'
 import { PublicAboutPage } from './pages/public/PublicAboutPage'
 import { PublicCurriculumPage } from './pages/public/PublicCurriculumPage'
 import { PublicHomePage } from './pages/public/PublicHomePage'
 import { PublicHowItWorksPage } from './pages/public/PublicHowItWorksPage'
-import { defaultPathForRole, loginPathForPortal } from './core/router'
 import { BackOfficeAppShell } from './shells/BackOfficeAppShell'
 import { LearnerAppShell } from './shells/LearnerAppShell'
 import { PublicShowcaseShell } from './shells/PublicShowcaseShell'
@@ -32,7 +36,12 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const { route, navigate, pushPath } = useRouter()
   const [user, setUser] = useState<LearnerUser | null>(initialUser)
   const [isBootstrappingAuth, setIsBootstrappingAuth] = useState<boolean>(
-    () => !initialUser && !route.isLoginPath && !route.isRegisterPath && !route.publicPage,
+    () =>
+      !initialUser &&
+      !route.isLoginPath &&
+      !route.isRegisterPath &&
+      !route.isVerifyEmailPath &&
+      !route.publicPage,
   )
   const [authMode, setAuthMode] = useState<'login' | 'register'>(
     route.isRegisterPath ? 'register' : 'login',
@@ -40,13 +49,37 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const [usernameInput, setUsernameInput] = useState('')
   const [displayNameInput, setDisplayNameInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
-  const [authError, setAuthError] = useState<string | null>(null)
+  const [authError, setAuthError] = useState<string | null>(route.oauthError ?? null)
+  const [verificationPending, setVerificationPending] =
+    useState<VerificationPendingInfo | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [toast, setToast] = useState<ToastNotification | null>(null)
+  const [toasts, setToasts] = useState<ToastNotification[]>([])
+  const lastToastAtRef = useRef<Record<string, number>>({})
 
-  function showToast(message: string, type: ToastType = 'info'): void {
-    setToast({ message, type })
-  }
+  const showToast = useCallback((message: string, type: ToastType = 'info'): void => {
+    const key = `${type}:${message}`
+    const now = Date.now()
+    if (now - (lastToastAtRef.current[key] ?? 0) < 3000) {
+      return
+    }
+    lastToastAtRef.current[key] = now
+    const id = `${now}-${Math.random().toString(36).slice(2, 7)}`
+    setToasts((prev) => [...prev.slice(-2), { id, message, type }])
+  }, [])
+
+  const dismissToast = useCallback((id?: string): void => {
+    if (!id) {
+      setToasts([])
+      return
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }, [])
+
+  useEffect(() => {
+    if (route.oauthError) {
+      setAuthError(route.oauthError)
+    }
+  }, [route.oauthError])
 
   useEffect(() => {
     if (initialUser) {
@@ -75,13 +108,32 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUser])
 
+  useEffect(() => {
+    if (route.isRegisterPath) {
+      setAuthMode('register')
+    } else if (route.isLoginPath) {
+      setAuthMode('login')
+    }
+  }, [route.isRegisterPath, route.isLoginPath])
+
+  function handleChangeAuthMode(mode: 'login' | 'register'): void {
+    setAuthMode(mode)
+    setAuthError(null)
+    setVerificationPending(null)
+    pushPath(mode === 'register' ? '/register' : '/login')
+  }
+
   const isBackOfficeRoute = route.portal === 'admin' || route.portal === 'expert'
 
   function handlePublicNavigate(path: string): void {
     if (path === '/register') {
       setAuthMode('register')
+      setAuthError(null)
+      setVerificationPending(null)
     } else if (path === '/login') {
       setAuthMode('login')
+      setAuthError(null)
+      setVerificationPending(null)
     }
     pushPath(path)
   }
@@ -90,7 +142,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     const activePublic = route.publicPage ?? 'home'
     return (
       <>
-        <Toast toast={toast} onClose={() => setToast(null)} />
+        <Toast toasts={toasts} onClose={dismissToast} />
         <PublicShowcaseShell
           activePage={activePublic}
           user={currentUser}
@@ -118,22 +170,36 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     setAuthError(null)
     setIsLoading(true)
     try {
-      const authRes =
-        authMode === 'login' || isBackOfficeRoute
-          ? await apiLogin(
-              usernameInput.trim(),
-              passwordInput,
-              isBackOfficeRoute ? route.portal : 'learner',
-            )
-          : await apiRegister(
-              usernameInput.trim(),
-              displayNameInput.trim() || usernameInput.trim(),
-              passwordInput,
-            )
-      const role = authRes.user.role ?? 'learner'
-      setUser(authRes.user)
-      pushPath(defaultPathForRole(role))
-      showToast(`Chào mừng ${authRes.user.display_name}!`, 'success')
+      if (authMode === 'login' || isBackOfficeRoute) {
+        const authRes = await apiLogin(
+          usernameInput.trim(),
+          passwordInput,
+          isBackOfficeRoute ? route.portal : 'learner',
+        )
+        const role = authRes.user.role ?? 'learner'
+        setUser(authRes.user)
+        pushPath(defaultPathForRole(role))
+        showToast(`Chào mừng ${authRes.user.display_name}!`, 'success')
+      } else {
+        const regRes = await apiRegister(
+          usernameInput.trim(),
+          displayNameInput.trim() || usernameInput.trim(),
+          passwordInput,
+        )
+        if (regRes.verification_required) {
+          setVerificationPending({
+            email: usernameInput.trim(),
+            emailMasked: regRes.email_masked ?? usernameInput.trim(),
+            cooldownS: regRes.resend_cooldown_s ?? 60,
+          })
+          showToast('Đã gửi email xác thực tới hộp thư của bạn.', 'info')
+        } else {
+          const role = regRes.user.role ?? 'learner'
+          setUser(regRes.user)
+          pushPath(defaultPathForRole(role))
+          showToast(`Chào mừng ${regRes.user.display_name}!`, 'success')
+        }
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Xác thực thất bại')
     } finally {
@@ -149,12 +215,31 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     setDisplayNameInput('')
     setPasswordInput('')
     setAuthError(null)
+    setVerificationPending(null)
     setAuthMode('login')
     pushPath(wasBackOffice ? loginPathForPortal('admin') : loginPathForPortal('learner'))
     showToast('Đã đăng xuất an toàn.', 'info')
   }
 
-  // 0. SESSION BOOTSTRAP (Anti-FOUC on F5 reload for protected routes)
+  // 0. EMAIL VERIFICATION ROUTE (/verify-email?token=...)
+  if (route.isVerifyEmailPath) {
+    return (
+      <>
+        <Toast toasts={toasts} onClose={dismissToast} />
+        <VerifyEmailPage
+          token={route.verifyToken ?? ''}
+          onVerified={(verifiedUser, nextPath) => {
+            setUser(verifiedUser)
+            pushPath(nextPath || '/onboarding/discover')
+            showToast(`Chào mừng ${verifiedUser.display_name}! Email đã được xác thực.`, 'success')
+          }}
+          onBackToLogin={() => handlePublicNavigate('/login')}
+        />
+      </>
+    )
+  }
+
+  // 0b. SESSION BOOTSTRAP (Anti-FOUC on F5 reload for protected routes)
   if (isBootstrappingAuth && !user) {
     return (
       <div
@@ -184,7 +269,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     if (isBackOfficeRoute) {
       return (
         <>
-          <Toast toast={toast} onClose={() => setToast(null)} />
+          <Toast toasts={toasts} onClose={dismissToast} />
           <BackOfficeLoginPage
             usernameInput={usernameInput}
             setUsernameInput={setUsernameInput}
@@ -202,11 +287,11 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
 
     return (
       <div className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col justify-between overflow-x-hidden w-full">
-        <Toast toast={toast} onClose={() => setToast(null)} />
+        <Toast toasts={toasts} onClose={dismissToast} />
         <div className="flex-1 flex items-center justify-center px-4 py-6">
           <LearnerAuthPage
             authMode={authMode}
-            setAuthMode={setAuthMode}
+            setAuthMode={handleChangeAuthMode}
             usernameInput={usernameInput}
             setUsernameInput={setUsernameInput}
             displayNameInput={displayNameInput}
@@ -215,6 +300,8 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
             setPasswordInput={setPasswordInput}
             authError={authError}
             isLoading={isLoading}
+            verificationPending={verificationPending}
+            onClearVerificationPending={() => setVerificationPending(null)}
             onSubmit={handleAuthSubmit}
             onBackHome={() => handlePublicNavigate('/')}
           />
@@ -260,7 +347,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
 
     return (
       <>
-        <Toast toast={toast} onClose={() => setToast(null)} />
+        <Toast toasts={toasts} onClose={dismissToast} />
         <BackOfficeAppShell
           user={user}
           activeView={effectiveView}
@@ -270,6 +357,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
             navigate(mapBackOfficeViewToActiveView(boView), params)
           }
           onLogout={handleLogout}
+          onNotify={showToast}
         />
       </>
     )
@@ -290,13 +378,14 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
 
   return (
     <>
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      <Toast toasts={toasts} onClose={dismissToast} />
       <LearnerAppShell
         user={user}
         activeView={effectiveView}
         domainSlug={route.domainSlug}
         conceptSlug={route.conceptSlug}
         sessionMode={route.sessionMode}
+        blueprintSlug={route.blueprintSlug}
         onNavigate={navigate}
         onLogout={handleLogout}
         onNotify={showToast}

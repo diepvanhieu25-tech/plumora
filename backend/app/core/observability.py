@@ -38,6 +38,19 @@ class JsonLogFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False, default=str)
 
 
+_HEALTH_LOG_PATHS = ('"GET /health', '"GET /api/v1/health')
+
+
+class _HealthAccessLogFilter(logging.Filter):
+    """Suppress noisy 200 OK healthcheck probe lines from uvicorn.access logs (BUG-04)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        if any(p in msg for p in _HEALTH_LOG_PATHS) and " 200" in msg:
+            return False
+        return True
+
+
 def configure_json_logging(service_name: str) -> None:
     """Attach JsonLogFormatter to root logger idempotently for a microservice."""
     if service_name in _CONFIGURED_SERVICES:
@@ -48,6 +61,9 @@ def configure_json_logging(service_name: str) -> None:
     root.handlers = [handler]
     if root.level == logging.NOTSET:
         root.setLevel(logging.INFO)
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, _HealthAccessLogFilter) for f in access_logger.filters):
+        access_logger.addFilter(_HealthAccessLogFilter())
     _CONFIGURED_SERVICES.add(service_name)
 
 

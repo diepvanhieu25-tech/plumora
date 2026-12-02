@@ -18,6 +18,7 @@ from app.db.models import (
     SessionLocal,
 )
 from app.main import app
+from tests.playbook_test_helpers import complete_playbook_passing
 
 
 def _register_user_and_token(client: TestClient) -> tuple[str, str]:
@@ -44,12 +45,7 @@ def test_r3_03_competency_update_records_distinct_before_and_after_observations(
 
         # Complete Tier-1 Playbook in frontend domain (real learning action; placement does not emit RL transitions in v5)
         concept_slug = "fe-dom-events"
-        pb = client.post(
-            f"/api/v2/domains/frontend/concepts/{concept_slug}/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
-            headers=headers,
-        )
-        assert pb.status_code == 200
+        complete_playbook_passing(client, "frontend", concept_slug, headers=headers)
 
     # Relay outbox and consume stream into rl_experience_buffer
     with SessionLocal() as db:

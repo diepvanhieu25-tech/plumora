@@ -20,6 +20,7 @@ from app.modules.assessment.depth_state_machine import map_depth_to_competency
 from app.modules.assessment.service_v2 import _RUBRIC_SERVICE
 from app.modules.content import kg_service
 from services.api_gateway import app as gateway_app
+from tests.playbook_test_helpers import complete_playbook_passing
 
 SEED_DIR = Path(__file__).resolve().parents[1] / "app" / "seed"
 
@@ -119,10 +120,7 @@ def test_v4_d35_all_22_playbooks_5_sections_shared_identical_and_220_questions_r
             "/api/v1/auth/register",
             json={"username": uname, "display_name": "V4 QRot", "password": "StrongPassword!123"},
         )
-        client.post(
-            "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
-            json={"submission_id": str(uuid.uuid4())},
-        )
+        complete_playbook_passing(client, "backend", "net-internet")
         s_res = client.post(
             "/api/v2/assessments/start",
             json={"domain_slug": "backend", "concept_slug": "net-internet", "session_mode": "depth_probe"},
