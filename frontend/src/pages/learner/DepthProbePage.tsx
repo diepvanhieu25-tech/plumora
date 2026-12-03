@@ -15,6 +15,7 @@ import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepC
 import { AiTutorRubricDrawer } from '../../components/learner/AiTutorRubricDrawer'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { QuickZpdFeedbackBar } from '../../components/learner/QuickZpdFeedbackBar'
+import { TopicCompletionCard } from '../../components/learner/TopicCompletionCard'
 import { DepthProbeQuestionCard } from '../../components/assessment/DepthProbeQuestionCard'
 import { DepthProbeSidebar } from '../../components/assessment/DepthProbeSidebar'
 import { DepthProbeStepperBar } from '../../components/assessment/DepthProbeStepperBar'
@@ -25,6 +26,7 @@ import { useDraftStorage } from '../../hooks/useDraftStorage'
 import type {
   DepthStepItem,
   TutorFeedbackOut,
+  UnlockedConceptRef,
   UpdatedCompetencyOut,
 } from '../../types'
 import { generateSubmissionId } from '../../utils/submission'
@@ -34,7 +36,11 @@ interface DepthProbePageProps {
   conceptSlug: string
   sessionMode: 'depth_probe' | 'spaced_review'
   onBackToRoadmap: () => void
+  onOpenHub?: () => void
+  onOpenConceptPlaybook?: (conceptSlug: string) => void
   onStartCodeSandbox?: (conceptSlug: string) => void
+  onNavigateNextStep?: (slug: string, mode: string) => void
+  onProgressMutated?: () => void
 }
 
 export function DepthProbePage({
@@ -42,7 +48,11 @@ export function DepthProbePage({
   conceptSlug,
   sessionMode,
   onBackToRoadmap,
+  onOpenHub,
+  onOpenConceptPlaybook,
   onStartCodeSandbox,
+  onNavigateNextStep,
+  onProgressMutated,
 }: DepthProbePageProps) {
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [stepItem, setStepItem] = useState<DepthStepItem | null>(null)
@@ -57,6 +67,8 @@ export function DepthProbePage({
   )
   const [sessionStatus, setSessionStatus] = useState<string>('active')
   const [updatedComp, setUpdatedComp] = useState<UpdatedCompetencyOut | null>(null)
+  const [unlockedConcepts, setUnlockedConcepts] = useState<UnlockedConceptRef[]>([])
+  const [conceptCompletedNow, setConceptCompletedNow] = useState(false)
   const [tutorFeedback, setTutorFeedback] = useState<TutorFeedbackOut | null>(null)
   const [graderSource, setGraderSource] = useState<string>('deterministic_mcq')
   const [lastScore, setLastScore] = useState<number>(0)
@@ -145,6 +157,15 @@ export function DepthProbePage({
 
       setSessionStatus(res.session_status)
       setUpdatedComp(res.updated_competency)
+      if (res.unlocked_concepts && res.unlocked_concepts.length > 0) {
+        setUnlockedConcepts(res.unlocked_concepts)
+      }
+      if (res.concept_completed_now) {
+        setConceptCompletedNow(true)
+      }
+      if (!res.next_step_item || res.concept_completed_now) {
+        onProgressMutated?.()
+      }
       setGraderSource(res.grader_source)
       setLastScore(res.step_score)
       setLastAttemptId(res.attempt_id)
@@ -200,6 +221,7 @@ export function DepthProbePage({
       if (!mountedRef.current) return
       setSessionStatus(res.session_status)
       setUpdatedComp(res.updated_competency)
+      onProgressMutated?.()
       setStepItem(null)
       setMcqFeedback(null)
       setShowAbandonModal(false)
@@ -375,10 +397,25 @@ export function DepthProbePage({
 
                 {lastAttemptId && <QuickZpdFeedbackBar attemptId={lastAttemptId} />}
 
+                {updatedComp.depth_level_norm >= 0.75 && (conceptCompletedNow || unlockedConcepts.length > 0 || updatedComp.depth_level_norm >= 1.0) && (
+                  <TopicCompletionCard
+                    conceptTitle={conceptSlug}
+                    masteryNorm={updatedComp.depth_level_norm}
+                    stabilityDays={updatedComp.stability_s}
+                    nextReviewDueAt={updatedComp.next_review_due_at}
+                    unlockedConcepts={unlockedConcepts}
+                    onOpenConcept={onOpenConceptPlaybook}
+                    onBackToRoadmap={onBackToRoadmap}
+                    onOpenHub={onOpenHub}
+                  />
+                )}
+
                 <AdaptiveNextStepCard
                   domainSlug={domainSlug}
                   onAction={(slug, mode) => {
-                    if (mode === 'Code_Practice' && onStartCodeSandbox) {
+                    if (onNavigateNextStep) {
+                      onNavigateNextStep(slug, mode)
+                    } else if (mode === 'Code_Practice' && onStartCodeSandbox) {
                       onStartCodeSandbox(slug)
                     } else {
                       onBackToRoadmap()

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.db.models import UserLearningPathModel, UserModel
@@ -165,6 +165,23 @@ def upsert_user_learning_path(
         row.updated_at = now
     db.commit()
     return get_user_learning_path_for_domain(db, user_id, domain_slug)
+
+
+def get_active_learning_path_for_user(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
+    """Return the learner's single committed active SE goal path across all domains."""
+    row = db.scalars(
+        select(UserLearningPathModel)
+        .where(UserLearningPathModel.user_id == user_id)
+        .order_by(desc(UserLearningPathModel.updated_at))
+        .limit(1)
+    ).first()
+    if row is None:
+        return {"has_active_goal": False, "active_path": None}
+    try:
+        enriched = get_user_learning_path_for_domain(db, user_id, row.domain_slug)
+    except HTTPException:
+        return {"has_active_goal": False, "active_path": None}
+    return {"has_active_goal": True, "active_path": enriched}
 
 
 def recommend_v2_next_step(

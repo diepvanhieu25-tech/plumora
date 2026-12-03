@@ -5,21 +5,23 @@ import {
   BarChart3,
   History,
   Layers,
-  RefreshCw,
+  Search,
   ShieldAlert,
   Users,
 } from 'lucide-react'
 import { apiExpertGetCohortAnalytics, apiGetDomains } from '../../api'
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useOptionalBackOfficeStudio } from '../../shells/BackOfficeStudioContext'
 import type { BackOfficeView, CohortAnalyticsResponse } from '../../types/expert'
 import type { DomainListItem } from '../../types/learnerV2'
 
 export interface CohortAnalyticsPageProps {
   onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
+  onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
-export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
+export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPageProps) {
   const studio = useOptionalBackOfficeStudio()
   const [localDomains, setLocalDomains] = useState<DomainListItem[]>([])
   const [localDomainSlug, setLocalDomainSlug] = useState('backend')
@@ -29,6 +31,7 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
   const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalDomainSlug
 
   const [analytics, setAnalytics] = useState<CohortAnalyticsResponse | null>(null)
+  const [conceptQuery, setConceptQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,24 +48,46 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
     })()
   }, [studio])
 
-  const loadAnalytics = useCallback(async (domainSlug: string) => {
-    setLoading(true)
-    setError(null)
+  const loadAnalytics = useCallback(async (domainSlug: string, silent = false) => {
+    if (!silent) {
+      setLoading(true)
+      setError(null)
+    }
     try {
       const data = await apiExpertGetCohortAnalytics(domainSlug)
       setAnalytics(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích đoàn hệ')
-      setAnalytics(null)
+      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích đoàn hệ'
+      if (!silent) {
+        setError(msg)
+        onNotify?.(msg, 'error')
+        setAnalytics(null)
+      }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
-  }, [])
+  }, [onNotify])
+
+  const filteredConcepts = useMemo(() => {
+    const list = analytics?.concepts ?? []
+    const q = conceptQuery.trim().toLowerCase()
+    if (!q) return list
+    return list.filter(
+      (c) => c.title.toLowerCase().includes(q) || c.concept_slug.toLowerCase().includes(q),
+    )
+  }, [analytics, conceptQuery])
 
   useEffect(() => {
     if (!selectedDomain) return
-    void loadAnalytics(selectedDomain)
+    void loadAnalytics(selectedDomain, false)
   }, [selectedDomain, loadAnalytics])
+
+  useAutoRefresh(
+    () => {
+      if (selectedDomain) void loadAnalytics(selectedDomain, true)
+    },
+    { intervalMs: 30_000, enabled: Boolean(selectedDomain) },
+  )
 
   const bottlenecks = useMemo(() => {
     if (!analytics) return []
@@ -100,12 +125,12 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto min-w-0">
           <select
             aria-label="Chọn lĩnh vực phân tích đoàn hệ"
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
-            className="rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
           >
             {domains.map((d) => (
               <option key={d.slug} value={d.slug}>
@@ -113,15 +138,6 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            onClick={() => void loadAnalytics(selectedDomain)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-bright border border-outline-variant hover:bg-surface-container-low text-xs font-semibold text-on-surface cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>Làm mới</span>
-          </button>
         </div>
       </div>
 
@@ -272,8 +288,20 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
                 <div className="flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-primary" aria-hidden="true" />
                   <h2 className="text-sm font-bold text-on-surface">
-                    Bản đồ Nhiệt Năng lực 4 Bậc &amp; Độ nhớ Ebbinghaus ({analytics.concepts.length} khái niệm)
+                    Bản đồ Nhiệt Năng lực 4 Bậc &amp; Độ nhớ Ebbinghaus ({filteredConcepts.length}/{analytics.concepts.length} khái niệm)
                   </h2>
+                </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={conceptQuery}
+                    onChange={(e) => setConceptQuery(e.target.value)}
+                    data-testid="cohort-concept-search"
+                    placeholder="Tìm chủ đề..."
+                    aria-label="Tìm chủ đề trong bảng"
+                    className="rounded-lg border border-outline-variant bg-background pl-8 pr-3 py-1.5 text-xs w-48 focus:bg-surface-bright focus:border-primary focus:outline-none"
+                  />
                 </div>
               </div>
 
@@ -293,7 +321,14 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/60">
-                    {analytics.concepts.map((c) => (
+                    {filteredConcepts.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-6 px-3 text-center text-xs text-outline">
+                          Không tìm thấy chủ đề nào khớp từ khóa tìm kiếm.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredConcepts.map((c) => (
                       <tr key={c.concept_slug} className="hover:bg-background/70">
                         <td className="py-2.5 px-3">
                           <div className="font-bold text-on-surface">{c.title}</div>
@@ -351,7 +386,8 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

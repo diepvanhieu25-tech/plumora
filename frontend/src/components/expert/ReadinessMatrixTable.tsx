@@ -8,6 +8,7 @@ interface ReadinessMatrixTableProps {
   onRefresh: () => void
   onPublish: () => void
   onSelectConcept?: (conceptSlug: string) => void
+  onPublishConcept?: (conceptSlug: string) => void
 }
 
 function StatusCell({ ok, label }: { ok: boolean; label?: string }) {
@@ -31,6 +32,7 @@ export function ReadinessMatrixTable({
   onRefresh,
   onPublish,
   onSelectConcept,
+  onPublishConcept,
 }: ReadinessMatrixTableProps) {
   if (loading && !readiness) {
     return (
@@ -153,13 +155,26 @@ export function ReadinessMatrixTable({
                   <StatusCell ok={row.has_rubrics} />
                 </td>
                 <td className="px-2 py-2.5">
-                  <StatusCell ok={row.has_engineering_lab} label={row.has_engineering_lab ? 'Có Lab' : 'Tùy chọn'} />
+                  <StatusCell ok={row.has_engineering_lab} label={row.has_engineering_lab ? 'Có Lab' : 'Thiếu'} />
                 </td>
                 <td className="pl-2 py-2.5 text-right">
-                  {row.is_ready ? (
-                    <span className="font-semibold text-primary">Sẵn sàng</span>
+                  {row.lifecycle_status === 'published' ? (
+                    <span className="font-semibold text-secondary">Đang mở (Learn)</span>
+                  ) : row.is_ready ? (
+                    <div className="inline-flex items-center gap-2 justify-end">
+                      <span className="font-semibold text-primary">Đạt chuẩn (Nháp)</span>
+                      {onPublishConcept && (
+                        <button
+                          type="button"
+                          onClick={() => onPublishConcept(row.concept_slug)}
+                          className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary hover:bg-primary-dim cursor-pointer"
+                        >
+                          Đưa lên Learn
+                        </button>
+                      )}
+                    </div>
                   ) : (
-                    <span className="font-semibold text-tertiary">Cần bổ sung</span>
+                    <span className="font-semibold text-tertiary">Thiếu nội dung (Nháp)</span>
                   )}
                 </td>
               </tr>

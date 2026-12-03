@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Compass, Lock, ShieldCheck, Target, XCircle } from 'lucide-react'
-import { apiStartPlacement, apiSubmitPlacementAnswer } from '../../api'
-import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
-import { SeCompetencyRadarChart } from '../../components/learner/SeCompetencyRadarChart'
+import { ArrowRight, CheckCircle2, Clock, Compass, Lock, ShieldCheck, Target, XCircle } from 'lucide-react'
+import { ApiDomainError, apiStartPlacement, apiSubmitPlacementAnswer } from '../../api'
+import {
+  PlacementLockedCard,
+  PlacementResultSummary,
+} from '../../components/learner/PlacementResultSummary'
 import { PageContextBar } from '../../components/ui/PageContextBar'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
@@ -45,6 +47,8 @@ export function AdaptivePlacementPage({
   const [initializedNodes, setInitializedNodes] = useState<PlacementInitializedNode[]>([])
   const [seRadar, setSeRadar] = useState<Record<string, number>>({})
   const [completed, setCompleted] = useState(false)
+  const [alreadyLocked, setAlreadyLocked] = useState(false)
+  const [lockMessage, setLockMessage] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -55,6 +59,8 @@ export function AdaptivePlacementPage({
   const initPlacement = useCallback(async () => {
     setLoading(true)
     setError(null)
+    setAlreadyLocked(false)
+    setLockMessage('')
     setLastStepFeedback(null)
     try {
       const res = await apiStartPlacement(domainSlug)
@@ -68,7 +74,18 @@ export function AdaptivePlacementPage({
       setCompleted(false)
     } catch (err) {
       if (!mountedRef.current) return
-      setError(err instanceof Error ? err.message : 'Lỗi khởi tạo bài định vị đầu vào')
+      if (
+        err instanceof ApiDomainError &&
+        (err.status === 409 || err.errorCode === 'PLACEMENT_ALREADY_COMPLETED')
+      ) {
+        setAlreadyLocked(true)
+        setLockMessage(
+          err.message ||
+            'Bạn đã hoàn thành chẩn đoán đầu vào hoặc đã có tiến độ thực hành trên chuyên ngành này.',
+        )
+      } else {
+        setError(err instanceof Error ? err.message : 'Lỗi khởi tạo bài định vị đầu vào')
+      }
     } finally {
       if (mountedRef.current) setLoading(false)
     }
@@ -232,7 +249,16 @@ export function AdaptivePlacementPage({
               />
             )}
 
-            {!loading && !error && !completed && !question && (
+            {!loading && alreadyLocked && (
+              <PlacementLockedCard
+                domainSlug={domainSlug}
+                lockMessage={lockMessage}
+                onFinished={onFinished}
+                onBack={onBack}
+              />
+            )}
+
+            {!loading && !alreadyLocked && !error && !completed && !question && (
               <div className="p-6 rounded-xl bg-surface-container-low text-center space-y-3">
                 <p className="text-sm font-bold text-on-surface">
                   Chưa có câu hỏi định vị khả dụng cho chuyên ngành này.
@@ -383,71 +409,12 @@ export function AdaptivePlacementPage({
             )}
 
             {!loading && completed && (
-              <div key="placement-completed" className="pl-step-enter space-y-5" role="status" aria-live="polite">
-                {initializedNodes.some((n) => n.depth_level_norm >= 0.5) ? (
-                  <div className="p-4 rounded-xl bg-primary-container/35 border border-primary/30 flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="space-y-1">
-                      <h2 className="text-base font-headline font-semibold text-on-primary-container">
-                        Đã hoàn tất định vị năng lực đầu vào
-                      </h2>
-                      <p className="text-xs text-on-surface-variant leading-relaxed">
-                        Các chủ đề bạn đã nắm vững được khởi tạo tối đa ở mức Hiểu bản chất (75%) để mở khóa ngay các chủ đề tiếp theo trên lộ trình.
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/40 flex items-start gap-3">
-                    <AlertTriangle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="space-y-1">
-                      <h2 className="text-base font-headline font-bold text-ai-sunlit-text">
-                        Sẵn sàng bắt đầu từ nền tảng Tầng 1
-                      </h2>
-                      <p className="text-xs text-on-surface-variant leading-relaxed">
-                        Bạn sẽ bắt đầu lộ trình từ các chủ đề nền tảng Tầng 1 để xây dựng kiến thức vững chắc ngay từ đầu.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {initializedNodes.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-semibold text-on-surface-variant">
-                      Các chủ đề đã được đánh giá ({initializedNodes.length})
-                    </h3>
-                    {initializedNodes.map((n) => (
-                      <div
-                        key={n.concept_slug}
-                        className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low text-xs"
-                      >
-                        <span className="font-semibold text-on-surface flex items-center gap-2">
-                          <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" />
-                          <span>{n.concept_slug}</span>
-                        </span>
-                        <span className="font-mono font-bold text-primary">
-                          Mức khởi tạo: {Math.round(n.depth_level_norm * 100)}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {Object.keys(seRadar).length > 0 && <SeCompetencyRadarChart radar={seRadar} />}
-
-                <AdaptiveNextStepCard
-                  domainSlug={domainSlug}
-                  onAction={() => onFinished(domainSlug)}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => onFinished(domainSlug)}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-primary-dim text-on-primary font-bold text-sm cursor-pointer shadow-sm transition-colors"
-                >
-                  <Compass className="w-4 h-4" aria-hidden="true" />
-                  <span>Mở Bản đồ Lộ trình của Bạn</span>
-                </button>
-              </div>
+              <PlacementResultSummary
+                domainSlug={domainSlug}
+                initializedNodes={initializedNodes}
+                seRadar={seRadar}
+                onFinished={onFinished}
+              />
             )}
           </div>
         </div>

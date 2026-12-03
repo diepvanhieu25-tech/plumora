@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,12 +10,15 @@ import {
   Target,
 } from 'lucide-react'
 import {
+  ApiDomainError,
+  apiGetDiscoveryStatus,
   apiPutLearningPath,
   apiSkipDiscovery,
   apiStartDiscovery,
   apiSubmitDiscovery,
   type DiscoveryBlueprintRecommendation,
   type DiscoveryQuestionItem,
+  type DiscoveryStatusResponse,
   type DiscoverySubmitResponse,
 } from '../../api'
 import { SeCompetencyRadarChart } from '../../components/learner/SeCompetencyRadarChart'
@@ -26,6 +29,7 @@ interface OnboardingDiscoveryPageProps {
   onSkipToHub: () => void
   onSelectBlueprintForPlacement: (domainSlug: string, blueprintSlug: string) => void
   onOpenRoadmap: (domainSlug: string) => void
+  onDiscoveryCompleted?: () => void
 }
 
 const INTEREST_OPTIONS = [
@@ -53,8 +57,11 @@ export function OnboardingDiscoveryPage({
   onSkipToHub,
   onSelectBlueprintForPlacement,
   onOpenRoadmap,
+  onDiscoveryCompleted,
 }: OnboardingDiscoveryPageProps) {
-  const [stage, setStage] = useState<'survey' | 'quiz' | 'results'>('survey')
+  const [stage, setStage] = useState<'survey' | 'quiz' | 'results' | 'readonly'>('survey')
+  const [savedProfile, setSavedProfile] = useState<DiscoveryStatusResponse['profile']>(null)
+  const [completedAt, setCompletedAt] = useState<string | null>(null)
   const [interests, setInterests] = useState<string[]>(['backend'])
   const [experience, setExperience] = useState<'beginner' | 'fresher' | 'junior_plus'>('beginner')
   const [weeklyMinutes, setWeeklyMinutes] = useState<number>(240)
@@ -67,6 +74,23 @@ export function OnboardingDiscoveryPage({
   const [busy, setBusy] = useState(false)
   const [applyingSlug, setApplyingSlug] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const loadCompletedProfile = useCallback(async () => {
+    try {
+      const st = await apiGetDiscoveryStatus()
+      if (st.completed && st.profile) {
+        setSavedProfile(st.profile)
+        setCompletedAt(st.completed_at ?? null)
+        setStage('readonly')
+      }
+    } catch {
+      // keep survey fallback when status cannot be fetched
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadCompletedProfile()
+  }, [loadCompletedProfile])
 
   function toggleInterest(id: string) {
     setInterests((prev) => {
@@ -126,8 +150,16 @@ export function OnboardingDiscoveryPage({
       })
       setResult(res)
       setStage('results')
+      onDiscoveryCompleted?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể phân tích kết quả chẩn đoán')
+      if (
+        err instanceof ApiDomainError &&
+        (err.status === 409 || err.errorCode === 'DISCOVERY_ALREADY_COMPLETED')
+      ) {
+        await loadCompletedProfile()
+      } else {
+        setError(err instanceof Error ? err.message : 'Không thể phân tích kết quả chẩn đoán')
+      }
     } finally {
       setBusy(false)
     }
@@ -174,19 +206,72 @@ export function OnboardingDiscoveryPage({
             Khám phá điểm mạnh &amp; chọn lộ trình Kỹ sư Phần mềm phù hợp
           </h1>
         </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleSkip()}
-          data-testid="skip-discovery-btn"
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer shrink-0 transition-colors duration-150"
-        >
-          <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Bỏ qua, tự chọn chuyên ngành</span>
-        </button>
+        {stage !== 'readonly' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleSkip()}
+            data-testid="skip-discovery-btn"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer shrink-0 transition-colors duration-150"
+          >
+            <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Bỏ qua, tự chọn chuyên ngành</span>
+          </button>
+        )}
       </div>
 
       {error && <StatusAlertBanner variant="error" message={error} />}
+
+      {stage === 'readonly' && savedProfile && (
+        <div key="disc-readonly" className="space-y-5" data-testid="discovery-readonly-profile">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="font-bold text-sm">
+                Hồ sơ Năng lực Đầu vào (Chỉ đọc — Đã hoàn thành Chẩn đoán)
+              </p>
+              <p>
+                Bài chẩn đoán đầu vào chỉ thực hiện 1 lần để giữ mốc xuất phát nhất quán
+                {completedAt ? ` (hoàn tất ${new Date(completedAt).toLocaleDateString('vi-VN')})` : ''}.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onSkipToHub}
+              className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer"
+            >
+              Về Trung tâm Học tập
+            </button>
+          </div>
+
+          <div className="bg-white rounded-xl border border-outline-variant p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <div className="md:col-span-5">
+              <SeCompetencyRadarChart radar={savedProfile.cluster_scores} />
+            </div>
+            <div className="md:col-span-7 space-y-2.5 text-xs text-slate-700">
+              <h2 className="text-base font-bold text-slate-900">Tổng quan Năng lực 5 Cụm SE</h2>
+              <p>
+                Quỹ thời gian cam kết: <strong>{savedProfile.weekly_minutes} phút/tuần</strong> · Đã
+                trả lời <strong>{savedProfile.answered_count}</strong> câu chẩn đoán gốc.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {savedProfile.recommended_blueprints.map((bp) => (
+                  <button
+                    key={bp.slug}
+                    type="button"
+                    onClick={() => onOpenRoadmap(bp.primary_domain_slug)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-teal-600 cursor-pointer"
+                  >
+                    <span>
+                      {bp.title} ({bp.fit_score}%)
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-teal-700" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* STAGE 1: SURVEY */}
       {stage === 'survey' && (

@@ -40,6 +40,7 @@ from app.modules.assessment.services import (
     submit_placement_answer,
 )
 from app.modules.assessment.services.learning_path import (
+    get_active_learning_path_for_user,
     get_user_learning_path_for_domain,
     upsert_user_learning_path,
 )
@@ -180,6 +181,12 @@ def post_code_sandbox_submit(
 ) -> CodeSandboxSubmitResponse:
     """Execute user code in Isolated Code Sandbox Worker."""
     return submit_code_sandbox(db, user, slug, payload, domain_slug=domain_slug)
+
+
+@router.get("/learning-paths/active")
+def get_active_learning_path(user: CurrentUser, db: DbSession) -> dict[str, Any]:
+    """Return the learner's single most recently committed SE goal path across domains."""
+    return get_active_learning_path_for_user(db, user.id)
 
 
 @router.get("/domains/{slug}/learning-path")

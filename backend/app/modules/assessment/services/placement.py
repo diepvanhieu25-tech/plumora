@@ -59,6 +59,44 @@ def start_placement_session(
             detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
         )
 
+    # Lock repeat placement when already completed or learner already started >= 1 node in this domain
+    done_session = db.scalars(
+        select(AssessmentSessionModel.id)
+        .where(
+            AssessmentSessionModel.user_id == user.id,
+            AssessmentSessionModel.domain_slug == domain_slug,
+            AssessmentSessionModel.session_mode == "placement",
+            AssessmentSessionModel.status == "completed",
+        )
+        .limit(1)
+    ).first()
+    domain_slugs = [n.concept_slug for n in topo.nodes]
+    has_progress = False
+    if domain_slugs:
+        from app.db.models import UserNodeCompetencyModel
+
+        prog_row = db.scalars(
+            select(UserNodeCompetencyModel.concept_slug)
+            .where(
+                UserNodeCompetencyModel.user_id == user.id,
+                UserNodeCompetencyModel.concept_slug.in_(domain_slugs),
+                UserNodeCompetencyModel.depth_level_norm >= 0.25,
+            )
+            .limit(1)
+        ).first()
+        has_progress = prog_row is not None
+    if done_session is not None or has_progress:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "PLACEMENT_ALREADY_COMPLETED",
+                "message": (
+                    "Bạn đã hoàn thành định vị đầu vào hoặc đã bắt đầu học chuyên ngành này. "
+                    "Hãy tiếp tục trực tiếp trên Lộ trình thích ứng."
+                ),
+            },
+        )
+
     # Exclude questions already answered in Step 1 Onboarding Discovery when alternatives exist (D-51)
     discovery = db.get(LearnerDiscoveryProfileModel, user.id)
     step1_qids = set(discovery.answered_question_ids_json or []) if discovery is not None else set()

@@ -92,7 +92,7 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
     clean === '/backoffice/infra/system-health' ||
     clean === '/admin/system-health'
   ) {
-    return { portal: 'admin', view: 'admin_health', isLoginPath: false, isRegisterPath: false }
+    return { portal: 'admin', view: 'admin_online_rl', isLoginPath: false, isRegisterPath: false }
   }
   if (clean === '/backoffice/admin/users' || clean === '/admin/users') {
     return { portal: 'admin', view: 'admin_users', isLoginPath: false, isRegisterPath: false }
@@ -333,8 +333,6 @@ export function pathForView(
       return '/backoffice/mlops/online-rl'
     case 'admin_registry':
       return '/backoffice/mlops/model-registry'
-    case 'admin_health':
-      return '/backoffice/infra/system-health'
     case 'admin_users':
       return '/backoffice/admin/users'
     case 'admin_pilot':

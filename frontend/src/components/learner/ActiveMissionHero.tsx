@@ -1,16 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Check, Compass, Lock, Star, Target } from 'lucide-react'
 import { apiGetDomainRoadmap, apiGetV2Recommendation } from '../../api'
-import type { DomainListItem, DomainRoadmapNode, V2RecommendationResponse } from '../../types'
+import type {
+  DomainListItem,
+  DomainRoadmapNode,
+  SeGoalBlueprint,
+  UserLearningPathResponse,
+  V2RecommendationResponse,
+} from '../../types'
 
 interface ActiveMissionHeroProps {
   domains: DomainListItem[]
   totalLearned: number
   totalNodes: number
   needsReview: number
+  activePath?: UserLearningPathResponse | null
+  activeBlueprint?: SeGoalBlueprint | null
+  discoveryCompleted?: boolean
   onSelectDomainRoadmap: (domainSlug: string) => void
   onStartDiscovery?: () => void
   onToggleGoals?: () => void
+  onOpenGoalChange?: () => void
   goalsOpen?: boolean
   goalCount?: number
 }
@@ -20,14 +30,22 @@ export function ActiveMissionHero({
   totalLearned,
   totalNodes,
   needsReview,
+  activePath = null,
+  activeBlueprint = null,
+  discoveryCompleted = false,
   onSelectDomainRoadmap,
   onStartDiscovery,
   onToggleGoals,
+  onOpenGoalChange,
   goalsOpen = false,
   goalCount = 0,
 }: ActiveMissionHeroProps) {
   const primaryDomain = useMemo(() => {
     if (domains.length === 0) return null
+    if (activePath?.domain_slug) {
+      const committed = domains.find((d) => d.slug === activePath.domain_slug)
+      if (committed) return committed
+    }
     return (
       domains.find((d) => d.user_summary.needs_review_count > 0) ??
       domains.find(
@@ -40,7 +58,7 @@ export function ActiveMissionHero({
       ) ??
       domains[0]
     )
-  }, [domains])
+  }, [domains, activePath?.domain_slug])
 
   const [rec, setRec] = useState<V2RecommendationResponse | null>(null)
   const [nodes, setNodes] = useState<DomainRoadmapNode[]>([])
@@ -98,6 +116,17 @@ export function ActiveMissionHero({
           {recAction && (
             <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-mono font-bold">
               Tầng {recAction.tier} · {recAction.learning_mode}
+            </span>
+          )}
+          {activePath && (
+            <span
+              data-testid="active-goal-badge"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold"
+            >
+              <Target className="w-3 h-3" aria-hidden="true" />
+              <span>
+                Mục tiêu: {activeBlueprint?.title ?? primaryDomain?.title ?? activePath.domain_slug} ({activePath.progress_pct}%)
+              </span>
             </span>
           )}
         </div>
@@ -168,7 +197,7 @@ export function ActiveMissionHero({
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
-          {onStartDiscovery && (
+          {onStartDiscovery && !discoveryCompleted && (
             <button
               type="button"
               onClick={onStartDiscovery}
@@ -179,19 +208,32 @@ export function ActiveMissionHero({
               <span>Chẩn đoán Lộ trình</span>
             </button>
           )}
-          {onToggleGoals && goalCount > 0 && (
+          {activePath && onOpenGoalChange ? (
             <button
               type="button"
-              onClick={onToggleGoals}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
-                goalsOpen
-                  ? 'bg-primary-container border-primary text-on-primary-container'
-                  : 'bg-surface-container-low border-outline-variant text-on-surface hover:border-primary/60'
-              }`}
+              onClick={onOpenGoalChange}
+              data-testid="change-active-goal-btn"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border-2 bg-surface-container-low border-outline-variant text-on-surface hover:border-primary/60 text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
             >
               <Target className="w-4 h-4 text-primary" aria-hidden="true" />
-              <span>{goalsOpen ? 'Đóng chọn Mục tiêu' : `Mục tiêu (${goalCount})`}</span>
+              <span>Đổi mục tiêu</span>
             </button>
+          ) : (
+            onToggleGoals &&
+            goalCount > 0 && (
+              <button
+                type="button"
+                onClick={onToggleGoals}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                  goalsOpen
+                    ? 'bg-primary-container border-primary text-on-primary-container'
+                    : 'bg-surface-container-low border-outline-variant text-on-surface hover:border-primary/60'
+                }`}
+              >
+                <Target className="w-4 h-4 text-primary" aria-hidden="true" />
+                <span>{goalsOpen ? 'Đóng chọn Mục tiêu' : `Mục tiêu (${goalCount})`}</span>
+              </button>
+            )
           )}
         </div>
       </div>

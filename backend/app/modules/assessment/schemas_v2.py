@@ -87,6 +87,8 @@ class PlaybookCompleteResponse(BaseModel):
     playbook_completed: bool
     idempotent_replay: bool = False
     updated_competency: UpdatedCompetencyOut
+    quick_check_explanations: dict[str, str] = Field(default_factory=dict)
+    unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
 
 
 class AssessmentStartRequest(BaseModel):
@@ -164,6 +166,8 @@ class AssessmentSubmitResponse(BaseModel):
     next_step_item: DepthStepItem | None
     updated_competency: UpdatedCompetencyOut
     tutor_feedback: TutorFeedbackOut | None = None
+    unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
+    concept_completed_now: bool = False
 
 
 class AssessmentAbandonResponse(BaseModel):
@@ -192,6 +196,9 @@ class CodeChallengeOut(BaseModel):
     current_depth_norm: float = 0.0
     required_depth_norm: float = 0.75
     lock_reason: str | None = None
+    already_passed: bool = False
+    last_passed_code: str | None = None
+    passed_at: str | None = None
 
 
 class CodeSandboxSubmitRequest(BaseModel):
@@ -217,6 +224,8 @@ class CodeSandboxSubmitResponse(BaseModel):
     memory_kb: int
     test_results: list[dict[str, Any]]
     updated_competency: UpdatedCompetencyOut
+    unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
+    concept_completed_now: bool = False
 
 
 class V2RecommendationRequest(BaseModel):

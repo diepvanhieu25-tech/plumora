@@ -4,6 +4,7 @@ import { ArchitectureMotionPlayer } from '../components/learner/ArchitectureMoti
 import { ColdStartGoalWizard } from '../components/learner/ColdStartGoalWizard'
 import { ConceptJourneyStepper } from '../components/learner/ConceptJourneyStepper'
 import { NotificationPopover } from '../components/learner/NotificationPopover'
+import { PlaybookQuickCheckPanel } from '../components/learner/PlaybookQuickCheckPanel'
 import { QuickZpdFeedbackBar } from '../components/learner/QuickZpdFeedbackBar'
 import { RoadmapDagCanvas } from '../components/learner/RoadmapDagCanvas'
 import { SeCompetencyRadarChart } from '../components/learner/SeCompetencyRadarChart'
@@ -53,14 +54,22 @@ const SAMPLE_BLUEPRINTS: SeGoalBlueprint[] = [
 ]
 
 describe('Plumora v5 Stage 1 Learn UI Components', () => {
-  it('renders ArchitectureMotionPlayer with failure injection and micro-check selection', () => {
+  it('renders ArchitectureMotionPlayer with failure injection and PlaybookQuickCheckPanel without leaking answers', () => {
     const onSelect = vi.fn()
     render(
-      <ArchitectureMotionPlayer
-        dsl={SAMPLE_DSL}
-        selectedAnswers={{}}
-        onSelectAnswer={onSelect}
-      />,
+      <>
+        <ArchitectureMotionPlayer dsl={SAMPLE_DSL} />
+        <PlaybookQuickCheckPanel
+          microChecks={SAMPLE_DSL.micro_checks ?? []}
+          selectedAnswers={{}}
+          onSelectAnswer={onSelect}
+          isPlaybookCompleted={false}
+          submitting={false}
+          cooldownSeconds={0}
+          errorFeedback={null}
+          onSubmit={vi.fn()}
+        />
+      </>,
     )
     expect(screen.getByTestId('architecture-motion-player')).toBeInTheDocument()
     expect(screen.getAllByText(/DNS Lookup/).length).toBeGreaterThanOrEqual(1)
@@ -70,6 +79,7 @@ describe('Plumora v5 Stage 1 Learn UI Components', () => {
 
     fireEvent.click(screen.getByTestId('micro-check-opt-mc1-A'))
     expect(onSelect).toHaveBeenCalledWith('mc1', 'A')
+    expect(screen.queryByText(/Chính xác!/i)).not.toBeInTheDocument()
   })
 
   it('renders SeCompetencyRadarChart for 5 SDLC clusters', () => {

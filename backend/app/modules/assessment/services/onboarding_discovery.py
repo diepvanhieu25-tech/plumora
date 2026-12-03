@@ -125,6 +125,7 @@ def get_discovery_status(db: Session, user: UserModel) -> dict[str, Any]:
     if prof is not None:
         return {
             "completed": prof.completed_at is not None,
+            "completed_at": prof.completed_at.isoformat() if prof.completed_at else None,
             "skipped": bool(prof.skipped),
             "should_prompt_discovery": False,
             "profile": {
@@ -213,6 +214,17 @@ def submit_discovery_diagnostic(
     catalog_port: ContentCatalogPort | None = None,
 ) -> dict[str, Any]:
     """Grade 10-question discovery, compute FitScore(b) on real DAG blueprints, and persist profile."""
+    existing_prof = db.get(LearnerDiscoveryProfileModel, user.id)
+    if existing_prof is not None and existing_prof.completed_at is not None:
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "DISCOVERY_ALREADY_COMPLETED",
+                "message": "Bạn đã hoàn thành chẩn đoán năng lực đầu vào. Xem lại hồ sơ năng lực của bạn.",
+            },
+        )
     catalog = catalog_port or get_content_catalog_port(db)
 
     # Load topologies once for grading + DAG ancestor traversal

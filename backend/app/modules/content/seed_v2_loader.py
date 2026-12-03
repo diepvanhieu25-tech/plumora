@@ -28,9 +28,42 @@ from app.modules.content.dag_validator import validate_dag_acyclic
 SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
 
 
-def _default_diagram_dsl(slug: str, title: str, prerequisites: list[str]) -> dict[str, Any]:
+def _default_diagram_dsl(
+    slug: str,
+    title: str,
+    prerequisites: list[str],
+    custom_micro_checks: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Build a clean structured interactive architecture diagram DSL when no custom override exists."""
     prereq_label = prerequisites[0] if prerequisites else "Yêu cầu đầu vào (Client)"
+    checks = custom_micro_checks or [
+        {
+            "id": f"mc-{slug}-1",
+            "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+            "prompt": f"Trong sơ đồ kiến trúc của «{title}», điều gì xảy ra nếu tắt lớp Kiểm soát & Giám sát khi xảy ra sự cố quá tải?",
+            "options": {
+                "A": "Lỗi lan truyền dây chuyền làm ảnh hưởng độ tin cậy của toàn bộ nhánh phụ thuộc phía sau",
+                "B": "Hệ thống tự động tăng tốc độ xử lý gấp đôi mà không cần tài nguyên",
+                "C": "Mọi dữ liệu tự động được nén về 0 byte",
+                "D": "Không có bất kỳ ảnh hưởng nào đến SLA của người dùng",
+            },
+            "correct_key": "A",
+            "explanation": "Lớp kiểm soát biên (timeout, fallback, validation) ngăn lỗi cục bộ lan truyền thành sự cố toàn hệ thống.",
+        },
+        {
+            "id": f"mc-{slug}-2",
+            "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+            "prompt": f"Khi triển khai «{title}» vào hệ thống sản xuất thật, yếu tố nào quyết định khả năng vận hành ổn định lâu dài?",
+            "options": {
+                "A": "Bỏ qua đo lường độ trễ p95 vì chỉ cần trung bình thấp",
+                "B": "Giữ đầy đủ điều kiện tiên quyết, giám sát sai lệch đầu vào và tách biệt điểm nghẽn trước khi lan rộng",
+                "C": "Tắt hoàn toàn cơ chế ghi log để tiết kiệm đĩa",
+                "D": "Xóa toàn bộ lớp kiểm thử hợp đồng API",
+            },
+            "correct_key": "B",
+            "explanation": "Kiểm soát biên kết hợp quan sát p95 và giới hạn lỗi giúp cô lập sự cố tại đúng thành phần phát sinh.",
+        },
+    ]
     return {
         "title": f"Luồng Kiến trúc & Cơ chế: {title}",
         "nodes": [
@@ -55,20 +88,7 @@ def _default_diagram_dsl(slug: str, title: str, prerequisites: list[str]) -> dic
             "impact": f"Nếu bỏ qua kiểm soát biên tại {title}, lỗi sẽ lan truyền dây chuyền sang các thành phần phụ thuộc phía sau.",
             "mitigation": "Áp dụng kiểm tra điều kiện tiên quyết, timeout/fallback an toàn và giám sát độ trễ p95.",
         },
-        "micro_checks": [
-            {
-                "id": f"mc-{slug}-1",
-                "prompt": f"Trong sơ đồ kiến trúc của «{title}», điều gì xảy ra nếu tắt lớp Kiểm soát & Giám sát khi xảy ra sự cố quá tải?",
-                "options": {
-                    "A": "Lỗi lan truyền dây chuyền làm ảnh hưởng độ tin cậy của toàn bộ nhánh phụ thuộc phía sau",
-                    "B": "Hệ thống tự động tăng tốc độ xử lý gấp đôi mà không cần tài nguyên",
-                    "C": "Mọi dữ liệu tự động được nén về 0 byte",
-                    "D": "Không có bất kỳ ảnh hưởng nào đến SLA của người dùng",
-                },
-                "correct_key": "A",
-                "explanation": "Lớp kiểm soát biên (timeout, fallback, validation) ngăn lỗi cục bộ lan truyền thành sự cố toàn hệ thống.",
-            }
-        ],
+        "micro_checks": checks,
     }
 
 
@@ -79,6 +99,7 @@ def _upsert_domain_and_nodes(
     description: str,
     nodes_data: list[dict[str, Any]],
     diagrams_by_slug: dict[str, dict[str, Any]],
+    micro_checks_by_slug: dict[str, list[dict[str, Any]]] | None = None,
 ) -> None:
     """Seed domain and concept nodes once without overwriting Expert Studio edits on restart."""
     node_slugs = [str(n["slug"]) for n in nodes_data]
@@ -110,9 +131,28 @@ def _upsert_domain_and_nodes(
             if row is not None:
                 if row.diagram_dsl_json is None:
                     prereqs = list(row.prerequisites_json or [])
-                    row.diagram_dsl_json = diagrams_by_slug.get(c_slug) or _default_diagram_dsl(
-                        c_slug, row.title, prereqs
+                    dsl_obj = dict(
+                        diagrams_by_slug.get(c_slug)
+                        or _default_diagram_dsl(
+                            c_slug,
+                            row.title,
+                            prereqs,
+                            (micro_checks_by_slug or {}).get(c_slug),
+                        )
                     )
+                    if micro_checks_by_slug and c_slug in micro_checks_by_slug:
+                        dsl_obj["micro_checks"] = micro_checks_by_slug[c_slug]
+                    row.diagram_dsl_json = dsl_obj
+                elif micro_checks_by_slug and c_slug in micro_checks_by_slug:
+                    existing_checks = (row.diagram_dsl_json or {}).get("micro_checks") or []
+                    first_seed_id = str(micro_checks_by_slug[c_slug][0].get("id", ""))
+                    if len(existing_checks) < 2 and (
+                        not existing_checks
+                        or str(existing_checks[0].get("id", "")) in (f"mc-{c_slug}-1", first_seed_id)
+                    ):
+                        updated_dsl = dict(row.diagram_dsl_json)
+                        updated_dsl["micro_checks"] = micro_checks_by_slug[c_slug]
+                        row.diagram_dsl_json = updated_dsl
                 if bool(n.get("is_shared")) and not row.is_shared:
                     row.is_shared = True
         return
@@ -122,7 +162,13 @@ def _upsert_domain_and_nodes(
         prereqs = [str(p) for p in n.get("prerequisites", [])]
         default_weights = {p: 0.35 for p in prereqs}
         weights = dict(n.get("implicit_review_weights", default_weights))
-        dsl = diagrams_by_slug.get(c_slug) or _default_diagram_dsl(c_slug, str(n["title"]), prereqs)
+        custom_checks = (micro_checks_by_slug or {}).get(c_slug)
+        dsl = dict(
+            diagrams_by_slug.get(c_slug)
+            or _default_diagram_dsl(c_slug, str(n["title"]), prereqs, custom_checks)
+        )
+        if custom_checks:
+            dsl["micro_checks"] = custom_checks
         sdlc_cluster = str(n.get("sdlc_cluster", "core" if bool(n.get("is_shared")) else slug))
         row = db.get(DomainConceptMapModel, (slug, c_slug))
         if row is None:
@@ -144,6 +190,16 @@ def _upsert_domain_and_nodes(
         else:
             if row.diagram_dsl_json is None:
                 row.diagram_dsl_json = dsl
+            else:
+                existing_checks = (row.diagram_dsl_json or {}).get("micro_checks") or []
+                target_checks = (dsl or {}).get("micro_checks") or []
+                if len(existing_checks) < len(target_checks):
+                    updated_dsl = dict(row.diagram_dsl_json)
+                    updated_dsl["micro_checks"] = target_checks
+                    row.diagram_dsl_json = updated_dsl
+            seed_md = str(n.get("lesson_markdown", ""))
+            if seed_md and len(row.lesson_markdown or "") < len(seed_md):
+                row.lesson_markdown = seed_md
             if not row.implicit_review_weights_json and weights:
                 row.implicit_review_weights_json = weights
             row.is_shared = bool(n["is_shared"])
@@ -221,6 +277,12 @@ def seed_phase3_v2_data(db: Session) -> None:
     qa_raw = json.loads((SEED_DIR / "testing_qa_5_concepts.json").read_text(encoding="utf-8"))
     diagrams_raw = json.loads((SEED_DIR / "architecture_diagrams_dsl.json").read_text(encoding="utf-8"))
     diagrams_by_slug: dict[str, dict[str, Any]] = dict(diagrams_raw.get("diagrams", {}))
+    mc_path = SEED_DIR / "playbook_micro_checks.json"
+    micro_checks_by_slug: dict[str, list[dict[str, Any]]] = (
+        dict(json.loads(mc_path.read_text(encoding="utf-8")).get("micro_checks_by_slug", {}))
+        if mc_path.exists()
+        else {}
+    )
 
     # Map backend 12 concepts using shared flags per D-18 + D-44 (db-relational & docker-containers shared)
     shared_slugs = {
@@ -258,6 +320,7 @@ def seed_phase3_v2_data(db: Session) -> None:
         description="Lộ trình 12 khái niệm Backend 4 tầng DAG (nền tảng hệ thống dịch vụ & chịu tải).",
         nodes_data=be_nodes,
         diagrams_by_slug=diagrams_by_slug,
+        micro_checks_by_slug=micro_checks_by_slug,
     )
     for raw_dom in (fe_raw, do_raw, de_raw, qa_raw):
         for c in raw_dom["concepts"]:
@@ -270,6 +333,7 @@ def seed_phase3_v2_data(db: Session) -> None:
             description=str(raw_dom["domain"]["description"]),
             nodes_data=raw_dom["concepts"],
             diagrams_by_slug=diagrams_by_slug,
+            micro_checks_by_slug=micro_checks_by_slug,
         )
 
     # Seed SE Goal Blueprints (D-44)

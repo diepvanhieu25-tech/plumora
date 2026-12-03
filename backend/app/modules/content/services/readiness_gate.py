@@ -136,23 +136,32 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
 
     for n in active_nodes:
         has_playbook = len((n.lesson_markdown or "").strip()) >= 40
-        has_diagram = isinstance(n.diagram_dsl_json, dict) and bool(n.diagram_dsl_json.get("nodes"))
-        tiers = tiers_by_slug.get(n.concept_slug, set())
-        has_questions = len(tiers) >= 2
-        open_ids = open_qs_by_slug.get(n.concept_slug, [])
-        has_rubrics = (len(open_ids) == 0 and has_questions) or all(
-            qid in rubric_q_ids for qid in open_ids
+        dsl_nodes = n.diagram_dsl_json.get("nodes") if isinstance(n.diagram_dsl_json, dict) else None
+        dsl_steps = n.diagram_dsl_json.get("steps") if isinstance(n.diagram_dsl_json, dict) else None
+        has_diagram = (
+            isinstance(dsl_nodes, list)
+            and len(dsl_nodes) >= 2
+            and isinstance(dsl_steps, list)
+            and len(dsl_steps) >= 1
         )
+        tiers = tiers_by_slug.get(n.concept_slug, set())
+        has_questions = len(tiers) == 5
+        open_ids = open_qs_by_slug.get(n.concept_slug, [])
+        has_rubrics = len(open_ids) > 0 and all(qid in rubric_q_ids for qid in open_ids)
         has_lab = n.concept_slug in ch_slugs
 
-        # Core publish readiness requires Playbook + Questions (>=2 tiers) + valid Rubrics
+        # Strict 5-pillar Readiness Gate: all 5 pillars are mandatory before Learn release
         node_missing: list[str] = []
         if not has_playbook:
             node_missing.append("Playbook (< 40 ký tự)")
+        if not has_diagram:
+            node_missing.append("Sơ đồ Kiến trúc Động (DSL)")
         if not has_questions:
-            node_missing.append("Câu hỏi 5 tầng (< 2 tầng)")
+            node_missing.append(f"Câu hỏi 5 tầng ({len(tiers)}/5 tầng)")
         if not has_rubrics:
-            node_missing.append("Rubric chấm tự luận")
+            node_missing.append("Rubric chấm tự luận (Tầng 3–5)")
+        if not has_lab:
+            node_missing.append("Bài tập Engineering Lab")
         is_ready = len(node_missing) == 0
         if is_ready:
             ready_count += 1
@@ -232,6 +241,15 @@ def publish_expert_domain(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
         )
+
+    active_rows = db.scalars(
+        select(DomainConceptMapModel).where(
+            DomainConceptMapModel.domain_slug == domain_slug,
+            DomainConceptMapModel.lifecycle_status != "archived",
+        )
+    ).all()
+    for row in active_rows:
+        row.lifecycle_status = "published"
 
     dom.is_published = True
     dom.lifecycle_status = "published"
@@ -403,9 +421,125 @@ def deprecate_expert_concept(
         "published_event_id": str(ev_id),
     }
 
+
+def _apply_concept_lifecycle_status(
+    db: Session,
+    dom: DomainModel,
+    node: DomainConceptMapModel,
+    *,
+    target_status: str,
+    action: str,
+    expert_id: uuid.UUID,
+) -> dict[str, Any]:
+    node.lifecycle_status = target_status
+    dom.graph_version += 1
+    ev_id = uuid.uuid4()
+    record_outbox_event_in_tx(
+        db,
+        event_id=ev_id,
+        event_type="GraphTopologyUpdatedEvent",
+        stream_name="plumora:stream:domain_events",
+        payload={"event_id": str(ev_id), "occurred_at": datetime.now(UTC).isoformat(), "domain_slug": dom.slug, "graph_version": dom.graph_version, "action": action, "concept_slug": node.concept_slug},
+    )
+    db.commit()
+    _flush_content_caches_after_commit(db, [dom.slug])
+    emit_audit_event(action=f"expert.{action}", actor_id=str(expert_id), role="expert", resource=f"domain:{dom.slug}/concept:{node.concept_slug}", outcome="success", details={"graph_version": dom.graph_version})
+    return {"domain_slug": dom.slug, "concept_slug": node.concept_slug, "lifecycle_status": target_status, "graph_version": dom.graph_version}
+
+
+def publish_expert_concept(
+    db: Session,
+    domain_slug: str,
+    concept_slug: str,
+    expert_id: uuid.UUID,
+) -> dict[str, Any]:
+    """Promote a Draft concept to Published ONLY if all 5 pillars and published prereqs pass."""
+    readiness = get_domain_readiness(db, domain_slug)
+    row = next((r for r in readiness["matrix"] if r["concept_slug"] == concept_slug), None)
+    node = db.get(DomainConceptMapModel, (domain_slug, concept_slug))
+    dom = db.get(DomainModel, domain_slug)
+    if row is None or node is None or dom is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "CONCEPT_NOT_FOUND", "message": f"Concept '{concept_slug}' not found in '{domain_slug}'."},
+        )
+
+    prereqs = [str(p) for p in (node.prerequisites_json or [])]
+    prereq_rows = (
+        db.scalars(
+            select(DomainConceptMapModel).where(
+                DomainConceptMapModel.domain_slug == domain_slug,
+                DomainConceptMapModel.concept_slug.in_(prereqs),
+            )
+        ).all()
+        if prereqs
+        else []
+    )
+    unpublished_prereqs = [r.concept_slug for r in prereq_rows if r.lifecycle_status != "published"]
+
+    if not readiness["dag_valid"] or not row["is_ready"] or unpublished_prereqs:
+        missing = list(row["missing"])
+        if unpublished_prereqs:
+            missing.append(f"Tiên quyết chưa xuất bản: {', '.join(unpublished_prereqs)}")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "CONCEPT_NOT_READY",
+                "message": f"Khái niệm '{concept_slug}' chưa đủ 5 trụ cột để xuất bản lên Learn: {'; '.join(missing)}.",
+                "missing": missing,
+                "unpublished_prereqs": unpublished_prereqs,
+            },
+        )
+
+    return _apply_concept_lifecycle_status(
+        db, dom, node, target_status="published", action="publish_concept", expert_id=expert_id
+    )
+
+
+def unpublish_expert_concept(
+    db: Session,
+    domain_slug: str,
+    concept_slug: str,
+    expert_id: uuid.UUID,
+) -> dict[str, Any]:
+    """Revert a Published concept back to Draft (hidden from Learn) if no Published child depends on it."""
+    dom = db.get(DomainModel, domain_slug)
+    node = db.get(DomainConceptMapModel, (domain_slug, concept_slug))
+    if dom is None or node is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "CONCEPT_NOT_FOUND", "message": f"Concept '{concept_slug}' not found in '{domain_slug}'."},
+        )
+    published_nodes = db.scalars(
+        select(DomainConceptMapModel).where(
+            DomainConceptMapModel.domain_slug == domain_slug,
+            DomainConceptMapModel.lifecycle_status == "published",
+        )
+    ).all()
+    dependents = [
+        n.concept_slug
+        for n in published_nodes
+        if n.concept_slug != concept_slug and concept_slug in (n.prerequisites_json or [])
+    ]
+    if dependents:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "HAS_PUBLISHED_DEPENDENTS",
+                "message": f"Không thể ẩn '{concept_slug}' vì có chủ đề đang xuất bản phụ thuộc vào nó: {', '.join(dependents)}.",
+                "dependent_children": dependents,
+            },
+        )
+    return _apply_concept_lifecycle_status(
+        db, dom, node, target_status="draft", action="unpublish_concept", expert_id=expert_id
+    )
+
+
 __all__ = [
     "deprecate_expert_concept",
     "get_domain_readiness",
+    "publish_expert_concept",
     "publish_expert_domain",
     "run_shadow_topology_check",
+    "unpublish_expert_concept",
 ]

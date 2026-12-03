@@ -16,6 +16,7 @@ import { ProgressBar } from '../ui/ProgressBar'
 interface MultiDomainKgNodeCardProps {
   node: DomainRoadmapNode
   isRecommended?: boolean
+  isInGoal?: boolean
   onOpenPlaybook?: (node: DomainRoadmapNode) => void
   onStartDepthProbe: (slug: string) => void
   onStartCodeSandbox: (slug: string) => void
@@ -37,6 +38,7 @@ function getPrimaryStep(node: DomainRoadmapNode): PrimaryStep {
 export function MultiDomainKgNodeCard({
   node,
   isRecommended = false,
+  isInGoal = false,
   onOpenPlaybook,
   onStartDepthProbe,
   onStartCodeSandbox,
@@ -95,6 +97,12 @@ export function MultiDomainKgNodeCard({
           {!isRecommended && node.needs_review && (
             <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40">
               Cần ôn tập
+            </span>
+          )}
+
+          {isInGoal && (
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+              Thuộc mục tiêu
             </span>
           )}
 
@@ -266,14 +274,25 @@ export function MultiDomainKgNodeCard({
             <span>Mở Lab</span>
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={() => (onOpenPlaybook ? onOpenPlaybook(node) : onStartDepthProbe(node.slug))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
-          >
-            <span>Xem lại</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => (onOpenPlaybook ? onOpenPlaybook(node) : onStartDepthProbe(node.slug))}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
+            >
+              <span>Xem lại</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartReview(node.slug)}
+              data-testid={`quick-review-${node.slug}`}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Ôn nhanh</span>
+            </button>
+          </div>
         )}
       </div>
     </article>

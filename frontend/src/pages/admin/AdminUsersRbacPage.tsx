@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, RefreshCw, Search, Shield, UserCheck, UserX } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Search, Shield, UserCheck, UserX } from 'lucide-react'
 import { apiAdminListUsers, apiAdminPatchUser } from '../../api/adminApi'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import type { AdminUserItem } from '../../types/admin'
 
 interface AdminUsersRbacPageProps {
@@ -12,12 +13,15 @@ const PAGE_SIZE = 15
 
 export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
   const [users, setUsers] = useState<AdminUserItem[]>([])
+  const [totalCount, setTotalCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [roleFilter, setRoleFilter] = useState('')
   const [cohortFilter, setCohortFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [page, setPage] = useState(1)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [modalError, setModalError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<{
     user: AdminUserItem
     patch: { role?: string; cohort_type?: string; is_active?: boolean }
@@ -26,53 +30,67 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
     variant: 'warning' | 'danger'
   } | null>(null)
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await apiAdminListUsers({
-        role: roleFilter || undefined,
-        cohort_type: cohortFilter || undefined,
-      })
-      setUsers(res.users)
-      setPage(1)
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không thể tải danh sách tài khoản', 'error')
-    } finally {
-      setLoading(false)
-    }
-  }, [roleFilter, cohortFilter, onNotify])
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim())
+    }, 220)
+    return () => window.clearTimeout(timer)
+  }, [searchQuery])
+
+  const loadUsers = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true)
+      try {
+        const res = await apiAdminListUsers({
+          role: roleFilter || undefined,
+          cohort_type: cohortFilter || undefined,
+          q: debouncedQuery || undefined,
+        })
+        setUsers(res.users)
+        setTotalCount(res.total)
+        if (!silent) setPage(1)
+      } catch (err) {
+        if (!silent) {
+          onNotify(err instanceof Error ? err.message : 'Không thể tải danh sách tài khoản', 'error')
+        }
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [roleFilter, cohortFilter, debouncedQuery, onNotify],
+  )
 
   useEffect(() => {
-    void loadUsers()
+    void loadUsers(false)
   }, [loadUsers])
 
-  const filteredUsers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    if (!q) return users
-    return users.filter(
-      (u) =>
-        u.username.toLowerCase().includes(q) ||
-        u.display_name.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q),
-    )
-  }, [users, searchQuery])
+  useAutoRefresh(() => {
+    void loadUsers(true)
+  }, { intervalMs: 30_000, enabled: !pendingAction })
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(users.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
-  const pagedUsers = filteredUsers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const pagedUsers = users.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   const executePatch = async (
     u: AdminUserItem,
     patch: { role?: string; cohort_type?: string; is_active?: boolean },
+    reason = 'Updated via Admin Users/RBAC console',
   ) => {
     setBusyId(u.id)
+    setModalError(null)
     try {
-      await apiAdminPatchUser(u.id, { ...patch, reason: 'Updated via Admin Users/RBAC console' })
+      await apiAdminPatchUser(u.id, { ...patch, reason })
       onNotify(`Đã cập nhật tài khoản ${u.username}.`, 'success')
       setPendingAction(null)
-      await loadUsers()
+      await loadUsers(false)
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Lỗi cập nhật tài khoản', 'error')
+      const msg = err instanceof Error ? err.message : 'Lỗi cập nhật tài khoản'
+      if (pendingAction) {
+        setModalError(msg)
+      } else {
+        onNotify(msg, 'error')
+      }
     } finally {
       setBusyId(null)
     }
@@ -85,31 +103,33 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
           <Shield className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
           <div>
             <h1 className="text-xl font-bold text-on-surface tracking-tight">
-              Quản trị Tài khoản &amp; RBAC
+              Tài khoản &amp; Phân quyền ({totalCount})
             </h1>
             <p className="text-xs text-on-surface-variant mt-0.5">
-              Phân quyền Learner / Expert / Admin, gắn nhãn đoàn hệ Pilot / Standard / Demo và khóa tài khoản có Audit Log.
+              Phân quyền Learner / Expert / Admin, gắn nhãn đoàn hệ Pilot / Standard / Demo và khóa tài khoản có nhật ký kiểm toán.
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <Search
+              className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value)
-                setPage(1)
-              }}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm tên / username..."
               aria-label="Tìm kiếm tài khoản"
-              className="rounded-lg border border-outline-variant bg-surface-bright pl-8 pr-2.5 py-1.5 text-xs w-44 focus:border-primary focus:outline-none"
+              data-testid="admin-users-search-input"
+              className="rounded-lg border border-outline-variant bg-surface-bright pl-8 pr-2.5 py-1.5 text-xs w-48 focus:border-primary focus:outline-none"
             />
           </div>
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
+            aria-label="Lọc theo vai trò"
             className="rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs"
           >
             <option value="">Tất cả vai trò</option>
@@ -120,6 +140,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
           <select
             value={cohortFilter}
             onChange={(e) => setCohortFilter(e.target.value)}
+            aria-label="Lọc theo đoàn hệ"
             className="rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs"
           >
             <option value="">Tất cả đoàn hệ</option>
@@ -127,14 +148,6 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
             <option value="standard">Standard</option>
             <option value="demo">Demo / Seed</option>
           </select>
-          <button
-            type="button"
-            onClick={() => void loadUsers()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Làm mới
-          </button>
         </div>
       </div>
 
@@ -175,6 +188,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                       disabled={busyId === u.id}
                       onChange={(e) => {
                         const nextRole = e.target.value
+                        setModalError(null)
                         setPendingAction({
                           user: u,
                           patch: { role: nextRole },
@@ -219,7 +233,8 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                     <button
                       type="button"
                       disabled={busyId === u.id}
-                      onClick={() =>
+                      onClick={() => {
+                        setModalError(null)
                         setPendingAction({
                           user: u,
                           patch: { is_active: !u.is_active },
@@ -231,7 +246,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                             : 'Tài khoản sẽ được khôi phục quyền đăng nhập vào hệ thống.',
                           variant: u.is_active ? 'danger' : 'warning',
                         })
-                      }
+                      }}
                       className={`rounded-lg px-3 py-1 text-xs font-medium cursor-pointer ${
                         u.is_active
                           ? 'border border-error/30 bg-error-container text-error hover:opacity-90'
@@ -247,11 +262,11 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
           </tbody>
         </table>
 
-        {filteredUsers.length > PAGE_SIZE && (
+        {users.length > PAGE_SIZE && (
           <div className="px-4 py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between text-xs text-on-surface-variant">
             <span>
               Hiển thị {(currentPage - 1) * PAGE_SIZE + 1}–
-              {Math.min(currentPage * PAGE_SIZE, filteredUsers.length)} / {filteredUsers.length} tài khoản
+              {Math.min(currentPage * PAGE_SIZE, users.length)} / {users.length} tài khoản
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -287,13 +302,17 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
         confirmLabel="Xác nhận thay đổi"
         cancelLabel="Hủy"
         variant={pendingAction?.variant ?? 'warning'}
+        errorMessage={modalError}
         isSubmitting={Boolean(pendingAction && busyId === pendingAction.user.id)}
         onConfirm={() => {
           if (pendingAction) {
             void executePatch(pendingAction.user, pendingAction.patch)
           }
         }}
-        onCancel={() => setPendingAction(null)}
+        onCancel={() => {
+          setModalError(null)
+          setPendingAction(null)
+        }}
       />
     </div>
   )

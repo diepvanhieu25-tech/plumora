@@ -203,6 +203,28 @@ export async function apiExpertPublishDomain(
   )
 }
 
+export async function apiExpertPublishConcept(
+  domainSlug: string,
+  conceptSlug: string,
+): Promise<{ domain_slug: string; concept_slug: string; lifecycle_status: string; graph_version: number }> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/concepts/${encodeURIComponent(conceptSlug)}/publish`,
+    { method: 'PATCH' },
+    'Khái niệm chưa đủ 5 trụ cột để xuất bản lên Learn',
+  )
+}
+
+export async function apiExpertUnpublishConcept(
+  domainSlug: string,
+  conceptSlug: string,
+): Promise<{ domain_slug: string; concept_slug: string; lifecycle_status: string; graph_version: number }> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/concepts/${encodeURIComponent(conceptSlug)}/unpublish`,
+    { method: 'PATCH' },
+    'Không thể chuyển khái niệm về Nháp',
+  )
+}
+
 export async function apiExpertShadowTopologyCheck(
   domainSlug: string,
   episodes: number = 30,

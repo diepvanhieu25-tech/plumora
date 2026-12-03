@@ -1,4 +1,5 @@
 import type {
+  ActiveLearningPathResponse,
   AssessmentAbandonResponse,
   AssessmentStartResponse,
   AssessmentSubmitResponse,
@@ -34,6 +35,16 @@ export async function apiGetLearningPath(
     `/api/v2/domains/${encodeURIComponent(domainSlug)}/learning-path`,
     { signal },
     'Không thể tải cấu hình mục tiêu lộ trình',
+  )
+}
+
+export async function apiGetActiveLearningPath(
+  signal?: AbortSignal,
+): Promise<ActiveLearningPathResponse> {
+  return requestJson(
+    '/api/v2/learning-paths/active',
+    { signal },
+    'Không thể tải mục tiêu lộ trình đang hoạt động',
   )
 }
 
@@ -261,6 +272,7 @@ export interface DiscoveryStatusResponse {
   completed: boolean
   skipped: boolean
   should_prompt_discovery: boolean
+  completed_at?: string | null
   profile: {
     interest_tracks: string[]
     experience_level: string

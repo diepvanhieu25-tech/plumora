@@ -17,6 +17,7 @@ import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepC
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
 import { QuickZpdFeedbackBar } from '../../components/learner/QuickZpdFeedbackBar'
+import { TopicCompletionCard } from '../../components/learner/TopicCompletionCard'
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
@@ -30,14 +31,22 @@ interface CodeSandboxPageProps {
   domainSlug: string
   conceptSlug: string
   onBackToRoadmap: () => void
+  onOpenHub?: () => void
+  onOpenConceptPlaybook?: (conceptSlug: string) => void
   onStartDepthProbe?: (conceptSlug: string) => void
+  onNavigateNextStep?: (slug: string, mode: string) => void
+  onProgressMutated?: () => void
 }
 
 export function CodeSandboxPage({
   domainSlug,
   conceptSlug,
   onBackToRoadmap,
+  onOpenHub,
+  onOpenConceptPlaybook,
   onStartDepthProbe,
+  onNavigateNextStep,
+  onProgressMutated,
 }: CodeSandboxPageProps) {
   const { data: challenge, loading, errorMessage: loadError, refetch } = useAsyncQuery(
     (signal) => apiGetCodeChallenge(conceptSlug, domainSlug, signal),
@@ -57,10 +66,21 @@ export function CodeSandboxPage({
   const [leftTab, setLeftTab] = useState<'spec' | 'tests'>('spec')
 
   const openedAtRef = useRef<number>(Date.now())
+  const preloadedPassedRef = useRef<string | null>(null)
   const testRowsRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (challenge && !code) {
+    if (!challenge) return
+    if (
+      challenge.already_passed &&
+      challenge.last_passed_code &&
+      preloadedPassedRef.current !== challenge.challenge_id
+    ) {
+      preloadedPassedRef.current = challenge.challenge_id
+      setCode(challenge.last_passed_code)
+      return
+    }
+    if (!code) {
       setCode(challenge.buggy_starter_code)
     }
   }, [challenge, code, setCode])
@@ -90,6 +110,9 @@ export function CodeSandboxPage({
         domainSlug,
       )
       setResult(res)
+      if (res.code_score >= 1.0) {
+        onProgressMutated?.()
+      }
     } catch (err) {
       setRunError(err instanceof Error ? err.message : 'Lỗi thực thi mã nguồn')
     } finally {
@@ -171,6 +194,36 @@ export function CodeSandboxPage({
 
       {!loading && challenge && (
         <>
+          {challenge.already_passed && (
+            <div
+              data-testid="sandbox-already-passed-banner"
+              className="rounded-xl border border-emerald-200 bg-emerald-50/75 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950"
+            >
+              <div className="space-y-0.5">
+                <p className="font-bold">
+                  Đã vượt qua Engineering Lab (Mastery 100% — bài nộp gần nhất đã được nạp sẵn)
+                </p>
+                <p className="text-emerald-800">
+                  Mọi lần chạy lại hoặc nộp lại trong chế độ Tự luyện đều giữ nguyên Mastery đã đạt
+                  {challenge.passed_at
+                    ? ` · Đạt ngày ${new Date(challenge.passed_at).toLocaleDateString('vi-VN')}`
+                    : ''}.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="sandbox-retry-from-scratch-btn"
+                onClick={() => {
+                  clearCodeDraft()
+                  setResult(null)
+                  setCode(challenge.buggy_starter_code)
+                }}
+                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+              >
+                Làm lại từ đầu (Tự luyện)
+              </button>
+            </div>
+          )}
           {challenge.is_locked && (
             <StatusAlertBanner
               variant="warning"
@@ -435,10 +488,26 @@ export function CodeSandboxPage({
                               </button>
                             </div>
                           </div>
+                          <TopicCompletionCard
+                            conceptTitle={challenge.title}
+                            masteryNorm={result.updated_competency.depth_level_norm}
+                            stabilityDays={result.updated_competency.stability_s}
+                            nextReviewDueAt={result.updated_competency.next_review_due_at}
+                            unlockedConcepts={result.unlocked_concepts ?? []}
+                            onOpenConcept={onOpenConceptPlaybook}
+                            onBackToRoadmap={onBackToRoadmap}
+                            onOpenHub={onOpenHub}
+                          />
                           <QuickZpdFeedbackBar attemptId={result.attempt_id} />
                           <AdaptiveNextStepCard
                             domainSlug={domainSlug}
-                            onAction={() => onBackToRoadmap()}
+                            onAction={(slug, mode) => {
+                              if (onNavigateNextStep) {
+                                onNavigateNextStep(slug, mode)
+                              } else {
+                                onBackToRoadmap()
+                              }
+                            }}
                           />
                         </div>
                       )}

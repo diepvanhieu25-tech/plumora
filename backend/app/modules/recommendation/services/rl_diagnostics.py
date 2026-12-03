@@ -16,7 +16,7 @@ from plumora_rl.domain import (
     PolicyGuardrailStrategy,
     normalize_adjacency_rows,
 )
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -122,7 +122,8 @@ def _compute_training_data_quality_gate(db: Session, active_model: ModelRegistry
         if r.obs_before_json != r.obs_after_json:
             non_trivial_state_change += 1
 
-    total = len(rows)
+    total = int(db.scalar(select(func.count()).select_from(RlExperienceBufferModel)) or 0)
+    sample_len = len(rows)
     max_single_gv_count = max(by_graph_version.values()) if by_graph_version else 0
     retrain_recommended = bool(active_model.retrain_recommended) if active_model is not None else False
     ready_for_online_rl = max_single_gv_count >= 16 and not retrain_recommended
@@ -133,8 +134,8 @@ def _compute_training_data_quality_gate(db: Session, active_model: ModelRegistry
         "by_graph_version": by_graph_version,
         "max_homogeneous_batch": max_single_gv_count,
         "min_pilot_batch_size": 16,
-        "behavior_prob_valid_rate": round(valid_behavior_prob / max(1, total), 4) if total else 1.0,
-        "non_trivial_transition_rate": round(non_trivial_state_change / max(1, total), 4) if total else 1.0,
+        "behavior_prob_valid_rate": round(valid_behavior_prob / max(1, sample_len), 4) if sample_len else 1.0,
+        "non_trivial_transition_rate": round(non_trivial_state_change / max(1, sample_len), 4) if sample_len else 1.0,
         "retrain_recommended": retrain_recommended,
         "status": (
             "RETRAIN_RECOMMENDED"

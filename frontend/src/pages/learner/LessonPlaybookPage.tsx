@@ -9,9 +9,13 @@ import {
   Lock,
   ShieldCheck,
 } from 'lucide-react'
-import { apiCompletePlaybook, apiGetConceptPlaybook } from '../../api'
+import { ApiDomainError, apiCompletePlaybook, apiGetConceptPlaybook } from '../../api'
 import { ArchitectureMotionPlayer } from '../../components/learner/ArchitectureMotionPlayer'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
+import {
+  PlaybookQuickCheckPanel,
+  type QuickCheckErrorFeedback,
+} from '../../components/learner/PlaybookQuickCheckPanel'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { cleanMathText, MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { RetentionMeter } from '../../components/ui/RetentionMeter'
@@ -27,6 +31,7 @@ interface LessonPlaybookPageProps {
   onBackToRoadmap: () => void
   onStartDepthProbe: (slug: string) => void
   onStartCodeSandbox: (slug: string) => void
+  onProgressMutated?: () => void
 }
 
 export function LessonPlaybookPage({
@@ -36,14 +41,26 @@ export function LessonPlaybookPage({
   onBackToRoadmap,
   onStartDepthProbe,
   onStartCodeSandbox,
+  onProgressMutated,
 }: LessonPlaybookPageProps) {
   const [completing, setCompleting] = useState(false)
   const [completeError, setCompleteError] = useState<string | null>(null)
+  const [quickCheckError, setQuickCheckError] = useState<QuickCheckErrorFeedback | null>(null)
+  const [quickCheckExplanations, setQuickCheckExplanations] = useState<Record<string, string>>({})
+  const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const [completedOverride, setCompletedOverride] = useState(false)
   const [selfCheckConfirmed, setSelfCheckConfirmed] = useState(false)
   const [checkedReflections, setCheckedReflections] = useState<Record<string, boolean>>({})
   const [microCheckAnswers, setMicroCheckAnswers] = useState<Record<string, string>>({})
   const [readProgress, setReadProgress] = useState(0.08)
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldownSeconds])
 
   useEffect(() => {
     const onScroll = () => {
@@ -72,29 +89,48 @@ export function LessonPlaybookPage({
   const isPlaybookCompleted = Boolean(completedOverride || node?.playbook_completed)
   const microChecks = node?.diagram_dsl_json?.micro_checks ?? []
   const hasMicroChecks = microChecks.length > 0
-  const answeredMicroCount = microChecks.filter((mc) => Boolean(microCheckAnswers[mc.id])).length
-  const allMicroAnswered = !hasMicroChecks || answeredMicroCount === microChecks.length
 
   async function handleCompletePlaybook() {
-    if (!node || completing) return
+    if (!node || completing || cooldownSeconds > 0) return
     setCompleting(true)
     setCompleteError(null)
+    setQuickCheckError(null)
     try {
       const quickCheckPayload = Object.entries(microCheckAnswers).map(
         ([question_id, selected_option]) => ({ question_id, selected_option }),
       )
-      await apiCompletePlaybook(
+      const res = await apiCompletePlaybook(
         domainSlug,
         node.slug,
         generateSubmissionId(),
         quickCheckPayload,
         hasMicroChecks,
       )
+      if (res.quick_check_explanations) {
+        setQuickCheckExplanations(res.quick_check_explanations)
+      }
       setCompletedOverride(true)
+      onProgressMutated?.()
     } catch (err) {
-      setCompleteError(
-        err instanceof Error ? err.message : 'Không thể ghi nhận hoàn thành bài giảng',
-      )
+      if (err instanceof ApiDomainError && err.errorCode === 'QUICK_CHECK_NOT_PASSED') {
+        const rawSections = err.detail.review_sections
+        const reviewSections = Array.isArray(rawSections)
+          ? rawSections.map((item) => String(item))
+          : []
+        setQuickCheckError({
+          message: err.message,
+          correct: typeof err.detail.correct === 'number' ? err.detail.correct : undefined,
+          total: typeof err.detail.total === 'number' ? err.detail.total : undefined,
+          reviewSections,
+        })
+        const retryWait =
+          typeof err.detail.retry_after_seconds === 'number' ? err.detail.retry_after_seconds : 20
+        setCooldownSeconds(Math.max(5, Math.min(60, retryWait)))
+      } else {
+        setCompleteError(
+          err instanceof Error ? err.message : 'Không thể ghi nhận hoàn thành bài giảng',
+        )
+      }
     } finally {
       setCompleting(false)
     }
@@ -217,14 +253,19 @@ export function LessonPlaybookPage({
               </p>
             </header>
 
+            {node.depth_level_norm >= 0.75 && (
+              <div
+                data-testid="playbook-reread-banner"
+                className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs leading-relaxed text-teal-950"
+              >
+                <strong>Chế độ Xem lại Playbook (Mastery {Math.round(node.depth_level_norm * 100)}%):</strong>{' '}
+                Đọc lại lý thuyết không làm thay đổi hay trừ điểm Mastery đã đạt. Khi muốn làm mới
+                chu kỳ ghi nhớ Ebbinghaus, hãy chọn Kiểm tra Đào sâu / Ôn tập.
+              </div>
+            )}
+
             {node.diagram_dsl_json && node.diagram_dsl_json.nodes?.length > 0 && (
-              <ArchitectureMotionPlayer
-                dsl={node.diagram_dsl_json}
-                selectedAnswers={microCheckAnswers}
-                onSelectAnswer={(qid, opt) =>
-                  setMicroCheckAnswers((prev) => ({ ...prev, [qid]: opt }))
-                }
-              />
+              <ArchitectureMotionPlayer dsl={node.diagram_dsl_json} />
             )}
 
             <MarkdownRenderer markdown={markdown} />
@@ -286,6 +327,23 @@ export function LessonPlaybookPage({
                 <StatusAlertBanner variant="error" message={completeError} />
               )}
 
+              {hasMicroChecks && (
+                <PlaybookQuickCheckPanel
+                  microChecks={microChecks}
+                  selectedAnswers={microCheckAnswers}
+                  onSelectAnswer={(qid, opt) => {
+                    setMicroCheckAnswers((prev) => ({ ...prev, [qid]: opt }))
+                    setQuickCheckError(null)
+                  }}
+                  isPlaybookCompleted={isPlaybookCompleted}
+                  explanations={quickCheckExplanations}
+                  submitting={completing}
+                  cooldownSeconds={cooldownSeconds}
+                  errorFeedback={quickCheckError}
+                  onSubmit={() => void handleCompletePlaybook()}
+                />
+              )}
+
               {isPlaybookCompleted ? (
                 <div
                   role="status"
@@ -314,74 +372,47 @@ export function LessonPlaybookPage({
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
-              ) : (
+              ) : !hasMicroChecks ? (
                 <div className="p-5 rounded-xl bg-surface-container-low border border-outline-variant space-y-4">
                   <div className="space-y-1">
                     <h2 className="text-sm font-bold text-on-surface">
-                      {hasMicroChecks
-                        ? 'Xác thực Hiểu bài trước khi mở Kiểm tra 5 tầng (Chống nhảy cóc)'
-                        : 'Xác nhận nắm vững Lý thuyết trước khi kiểm tra'}
+                      Xác nhận nắm vững Lý thuyết trước khi kiểm tra
                     </h2>
                     <p className="text-xs text-on-surface-variant leading-relaxed">
-                      {hasMicroChecks
-                        ? `Hoàn thành đủ ${microChecks.length} câu Kiểm tra Hiểu nhanh từ sơ đồ phía trên (đạt >= 80%, hệ thống chấm xác thực trên máy chủ) để hoàn tất Bài giảng Lý thuyết.`
-                        : 'Hãy đảm bảo bạn đã đọc kỹ cơ chế hoạt động, các ví dụ và cạm bẫy phổ biến ở trên trước khi bước vào đánh giá 5 tầng.'}
+                      Hãy đảm bảo bạn đã đọc kỹ cơ chế hoạt động, các ví dụ và cạm bẫy phổ biến ở trên trước khi bước vào đánh giá 5 tầng.
                     </p>
                   </div>
 
-                  {hasMicroChecks ? (
-                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-outline-variant/60 text-xs">
-                      <span className="font-semibold text-on-surface">
-                        Tiến độ Kiểm tra Hiểu nhanh:
-                      </span>
-                      <span
-                        className={`font-mono font-bold ${
-                          allMicroAnswered ? 'text-primary' : 'text-tertiary'
-                        }`}
-                      >
-                        {answeredMicroCount} / {microChecks.length} câu đã chọn
-                      </span>
-                    </div>
-                  ) : (
-                    <label className="flex items-start gap-2.5 text-xs text-on-surface cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={selfCheckConfirmed}
-                        onChange={(e) => setSelfCheckConfirmed(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-primary rounded cursor-pointer"
-                        data-testid="playbook-selfcheck-checkbox"
-                      />
-                      <span className="leading-relaxed font-medium">
-                        Tôi đã nắm được khái niệm cốt lõi, cơ chế vận hành và các lưu ý thực tế của chủ đề{' '}
-                        <strong>{node.title}</strong>.
-                      </span>
-                    </label>
-                  )}
+                  <label className="flex items-start gap-2.5 text-xs text-on-surface cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={selfCheckConfirmed}
+                      onChange={(e) => setSelfCheckConfirmed(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-primary rounded cursor-pointer"
+                      data-testid="playbook-selfcheck-checkbox"
+                    />
+                    <span className="leading-relaxed font-medium">
+                      Tôi đã nắm được khái niệm cốt lõi, cơ chế vận hành và các lưu ý thực tế của chủ đề{' '}
+                      <strong>{node.title}</strong>.
+                    </span>
+                  </label>
 
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      disabled={
-                        !node.is_eligible ||
-                        completing ||
-                        (hasMicroChecks ? !allMicroAnswered : !selfCheckConfirmed)
-                      }
+                      disabled={!node.is_eligible || completing || !selfCheckConfirmed}
                       onClick={() => void handleCompletePlaybook()}
                       className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl pl-btn-tactile text-xs sm:text-sm font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                       data-testid="complete-playbook-btn"
                     >
                       <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                       <span>
-                        {completing
-                          ? 'Đang chấm & ghi nhận...'
-                          : hasMicroChecks
-                            ? 'Chấm Kiểm tra Nhanh & Hoàn thành Lý thuyết'
-                            : 'Hoàn thành Bài học Lý thuyết'}
+                        {completing ? 'Đang chấm & ghi nhận...' : 'Hoàn thành Bài học Lý thuyết'}
                       </span>
                     </button>
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           </article>
 

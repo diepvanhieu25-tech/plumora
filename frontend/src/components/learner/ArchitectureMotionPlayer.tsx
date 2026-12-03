@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -21,8 +20,6 @@ import type { DiagramDsl, DiagramNodeSpec } from '../../types'
 
 interface ArchitectureMotionPlayerProps {
   dsl: DiagramDsl
-  selectedAnswers: Record<string, string>
-  onSelectAnswer: (questionId: string, optionKey: string) => void
 }
 
 function resolveNodeIcon(node: DiagramNodeSpec) {
@@ -34,11 +31,7 @@ function resolveNodeIcon(node: DiagramNodeSpec) {
   return Server
 }
 
-export function ArchitectureMotionPlayer({
-  dsl,
-  selectedAnswers,
-  onSelectAnswer,
-}: ArchitectureMotionPlayerProps) {
+export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps) {
   const [stepIdx, setStepIdx] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [failureMode, setFailureMode] = useState(false)
@@ -47,7 +40,6 @@ export function ArchitectureMotionPlayer({
   const steps = dsl.steps ?? []
   const currentStep = steps[stepIdx] ?? null
   const failure = dsl.failure_scenario ?? null
-  const microChecks = dsl.micro_checks ?? []
 
   useEffect(() => {
     if (!playing || steps.length <= 1) return
@@ -387,81 +379,6 @@ export function ArchitectureMotionPlayer({
       </div>
 
       {renderStage(false)}
-
-      {/* Interactive Diagram Micro-Checks */}
-      {microChecks.length > 0 && (
-        <div className="p-4 bg-white border-t border-surface-container space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h3 className="text-xs font-headline font-bold text-on-surface">
-              Kiểm tra Hiểu nhanh Bắt buộc ({microChecks.length} câu)
-            </h3>
-            <span className="text-[11px] font-bold text-primary bg-primary-container/60 px-2.5 py-0.5 rounded-full">
-              Cần đạt &ge; 80% để xác nhận hoàn thành Lý thuyết
-            </span>
-          </div>
-
-          {microChecks.map((mc, idx) => {
-            const picked = selectedAnswers[mc.id] ?? ''
-            const expectedOpt =
-              (mc as { correct_key?: string; correct_option?: string }).correct_key ??
-              (mc as { correct_option?: string }).correct_option
-            const explanation = (mc as { explanation?: string }).explanation
-            const isChecked = Boolean(picked && expectedOpt)
-            const isRight = isChecked && picked.toUpperCase() === expectedOpt?.toUpperCase()
-            return (
-              <div
-                key={mc.id}
-                data-testid={`diagram-micro-check-${mc.id}`}
-                className="p-3.5 rounded-xl bg-surface-container-low/70 border border-outline-variant/40 space-y-2.5"
-              >
-                <p className="text-xs font-bold text-on-surface">
-                  <span className="font-mono text-primary mr-1.5">MC{idx + 1}.</span>
-                  {mc.question ?? mc.prompt ?? ''}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {Object.entries(mc.options).map(([key, text]) => {
-                    const isSelected = picked === key
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => onSelectAnswer(mc.id, key)}
-                        data-testid={`micro-check-opt-${mc.id}-${key}`}
-                        className={`text-left px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer flex items-start gap-2 ${
-                          isSelected
-                            ? isChecked && !isRight
-                              ? 'bg-ai-sunlit-bg border-tertiary text-ai-sunlit-text font-bold'
-                              : 'bg-primary-container/50 border-primary text-on-primary-container font-bold'
-                            : 'bg-white border-outline-variant/50 text-on-surface hover:border-primary/40'
-                        }`}
-                      >
-                        <span className="font-mono font-bold shrink-0">{key}.</span>
-                        <span className="flex-1">{text}</span>
-                        {isSelected && (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-                {isChecked && (
-                  <p
-                    className={`text-[11px] font-medium px-3 py-2 rounded-lg ${
-                      isRight
-                        ? 'bg-primary-container/35 text-on-primary-container'
-                        : 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40'
-                    }`}
-                  >
-                    {isRight
-                      ? `Chính xác! ${explanation ?? 'Bạn đã nắm đúng cơ chế từ sơ đồ.'}`
-                      : `Chưa chính xác — hãy đối chiếu lại luồng các bước trên sơ đồ hoặc bài giảng bên dưới rồi chọn lại.`}
-                  </p>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
 
       {/* Expanded Fullscreen Modal Popup */}
       {expanded && (

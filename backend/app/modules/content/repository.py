@@ -42,7 +42,7 @@ class ContentRepository:
                 select(DomainConceptMapModel)
                 .where(
                     DomainConceptMapModel.domain_slug == domain_slug,
-                    DomainConceptMapModel.lifecycle_status != "archived",
+                    DomainConceptMapModel.lifecycle_status == "published",
                 )
                 .order_by(DomainConceptMapModel.node_idx)
             ).all()

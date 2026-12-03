@@ -44,32 +44,50 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
     diagram_dsl = {
         "title": f"Luồng Kiến trúc: {title}",
         "nodes": [
-            {"id": "client", "label": "Client / Caller", "role": "entry", "detail": "Khởi tạo yêu cầu có trace_id"},
-            {"id": "core", "label": title, "role": "processor", "detail": "Thực thi logic lõi & kiểm tra bất biến"},
-            {"id": "store", "label": "State / Storage", "role": "storage", "detail": "Lưu trữ bền vững trạng thái đã xác thực"},
-            {"id": "obs", "label": "Metrics & Logs", "role": "observer", "detail": "Ghi nhận latency, error_rate & cảnh báo"},
+            {"id": "client", "label": "Client / Caller", "role": "client"},
+            {"id": "core", "label": title, "role": "service"},
+            {"id": "store", "label": "State / Storage", "role": "database"},
+            {"id": "obs", "label": "Metrics & Logs", "role": "infra"},
+        ],
+        "edges": [
+            {"from": "client", "to": "core", "label": "1. Request + Idempotency Key"},
+            {"from": "core", "to": "store", "label": "2. Atomic Check & Persist"},
+            {"from": "core", "to": "obs", "label": "3. Emit Telemetry & Response"},
         ],
         "steps": [
-            {"from": "client", "to": "core", "label": "1. Gửi yêu cầu + Idempotency Key"},
-            {"from": "core", "to": "store", "label": "2. Kiểm tra điều kiện & cập nhật nguyên tử"},
-            {"from": "core", "to": "obs", "label": "3. Phát telemetry & trả phản hồi chuẩn"},
+            {
+                "step": 1,
+                "active_nodes": ["client", "core"],
+                "caption": f"Client khởi tạo yêu cầu có trace_id gửi tới {title}.",
+            },
+            {
+                "step": 2,
+                "active_nodes": ["core", "store"],
+                "caption": f"{title} kiểm tra điều kiện tiên quyết và cập nhật nguyên tử vào kho lưu trữ.",
+            },
+            {
+                "step": 3,
+                "active_nodes": ["core", "obs"],
+                "caption": "Phát metrics/logs phục vụ quan sát độ trễ p95 và trả phản hồi chuẩn.",
+            },
         ],
-        "failure_mode": {
-            "node_id": "store",
-            "title": f"Mô phỏng sự cố tắc nghẽn tại tầng lưu trữ của {title}",
+        "failure_scenario": {
+            "trigger_label": f"Giả lập sự cố: Tắc nghẽn lưu trữ của {title}",
+            "failed_node": "store",
             "impact": "Timeout lan truyền nếu thiếu circuit breaker hoặc bounded retry.",
             "mitigation": "Áp dụng timeout cứng, backoff có jitter và cơ chế fallback an toàn.",
         },
         "micro_checks": [
             {
-                "question": f"Khi tầng phụ thuộc của {title} bị treo, biện pháp nào ngăn sập toàn hệ thống?",
+                "id": f"mc-{slug}-1",
+                "prompt": f"Khi tầng phụ thuộc của {title} bị treo, biện pháp nào ngăn sập toàn hệ thống?",
                 "options": {
                     "A": "Retry vô hạn không có độ trễ",
                     "B": "Timeout cứng kết hợp Circuit Breaker và Fallback",
                     "C": "Tắt toàn bộ log để giảm tải CPU",
                     "D": "Tăng kích thước payload lên gấp đôi",
                 },
-                "correct_option_key": "B",
+                "correct_key": "B",
                 "explanation": "Timeout cứng + Circuit Breaker giúp cắt lỗi nhanh và bảo vệ luồng xử lý chính.",
             }
         ],
@@ -85,6 +103,19 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
                 "B": "Bỏ qua kiểm thử để đẩy nhanh tốc độ triển khai",
                 "C": "Gộp mọi thành phần vào một hàm duy nhất",
                 "D": "Chỉ tối ưu cho dữ liệu mẫu nhỏ trên máy cá nhân",
+            },
+            "correct_option_key": "A",
+            "rubric": None,
+        },
+        {
+            "depth_tier": 2,
+            "task_type": "mcq",
+            "prompt": f"Trong kiến trúc vận hành thực tế, thành phần nào quyết định trực tiếp tính ổn định của {title}?",
+            "options": {
+                "A": "Timeout cứng, kiểm tra điều kiện biên và ghi nhận telemetry",
+                "B": "Tăng số vòng retry vô hạn không có backoff",
+                "C": "Tắt hoàn toàn log lỗi để giảm I/O",
+                "D": "Lưu trạng thái quan trọng thuần trên biến cục bộ không kiểm soát",
             },
             "correct_option_key": "A",
             "rubric": None,
@@ -116,6 +147,64 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
                 "reference_explanation": (
                     "Kiểm tra metrics/logs để tách lỗi ứng dụng với tắc nghẽn phụ thuộc, sau đó áp dụng "
                     "timeout, fallback hoặc rollback phiên bản gây hồi quy."
+                ),
+            },
+        },
+        {
+            "depth_tier": 4,
+            "task_type": "constraint_shifting",
+            "prompt": (
+                f"Khi lưu lượng tăng gấp 20 lần và không thể mở rộng thêm tài nguyên DB trong 24 giờ, "
+                f"bạn sẽ đánh đổi thiết kế nào cho {title}?"
+            ),
+            "options": None,
+            "correct_option_key": None,
+            "rubric": {
+                "criteria": [
+                    {
+                        "name": "Giảm tải & Backpressure",
+                        "weight": 0.5,
+                        "required_keywords": ["cache", "rate", "queue"],
+                        "socratic_hint": "Làm sao cắt tải thừa trước khi nó đánh sập tầng lưu trữ?",
+                    },
+                    {
+                        "name": "Đánh đổi Consistency & Latency",
+                        "weight": 0.5,
+                        "required_keywords": ["trade-off", "consistency", "latency"],
+                        "socratic_hint": "Bạn chấp nhận đánh đổi chỉ số nào để giữ hệ thống sống?",
+                    },
+                ],
+                "reference_explanation": (
+                    "Áp dụng caching, rate limit hoặc xử lý bất đồng bộ qua queue để hấp thụ spike, chấp nhận eventual consistency tạm thời."
+                ),
+            },
+        },
+        {
+            "depth_tier": 5,
+            "task_type": "teach_back",
+            "prompt": (
+                f"Hãy giải thích bằng ngôn ngữ đơn giản cho kỹ sư mới: vì sao {title} quan trọng "
+                "và sai lầm kiến trúc nào cần tránh ngay từ ngày đầu?"
+            ),
+            "options": None,
+            "correct_option_key": None,
+            "rubric": {
+                "criteria": [
+                    {
+                        "name": "Mô hình tư duy cốt lõi",
+                        "weight": 0.5,
+                        "required_keywords": ["nguyên lý", "biên", "lỗi"],
+                        "socratic_hint": "Định nghĩa một câu cốt lõi nhất của chủ đề này là gì?",
+                    },
+                    {
+                        "name": "Bài học chống lỗi lan truyền",
+                        "weight": 0.5,
+                        "required_keywords": ["kiểm thử", "timeout", "bảo vệ"],
+                        "socratic_hint": "Sai lầm kinh điển nhất khiến hệ thống sụp đổ là gì?",
+                    },
+                ],
+                "reference_explanation": (
+                    "Trình bày rõ nguyên lý bảo vệ biên dữ liệu, timeout rõ ràng và kiểm thử tự động các kịch bản lỗi."
                 ),
             },
         },
@@ -179,7 +268,8 @@ def draft_concept_with_copilot(
     system_prompt = (
         "You are a Senior Software Engineering Curriculum Architect. "
         "Return ONLY valid JSON with keys: lesson_markdown (string, 5 sections in Vietnamese), "
-        "diagram_dsl_json (object with title, nodes, steps, failure_mode, micro_checks), "
+        "diagram_dsl_json (object with title, nodes, edges, steps [{step, active_nodes, caption}], "
+        "failure_scenario {trigger_label, failed_node, impact, mitigation}, micro_checks [{id, prompt, options, correct_key, explanation}]), "
         "questions (array of 2 items: tier 1 mcq + tier 3 troubleshooting with rubric weights summing to 1.0). "
         "Never include markdown fences."
     )

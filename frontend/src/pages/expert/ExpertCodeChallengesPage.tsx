@@ -1,29 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Database, Plus, RefreshCw } from 'lucide-react'
+import { Database, Plus, Search } from 'lucide-react'
 import {
   apiExpertDryRunCodeChallenge,
-  apiExpertGetDomainGraph,
   apiExpertListCodeChallenges,
   apiExpertPublishCodeChallenge,
-  apiGetDomains,
 } from '../../api'
 import { ExpertChallengeCodeEditor } from '../../components/expert/ExpertChallengeCodeEditor'
 import {
   ExpertChallengeTestCasesPanel,
   type TestCaseRow,
 } from '../../components/expert/ExpertChallengeTestCasesPanel'
-import { useOptionalBackOfficeStudio } from '../../shells/BackOfficeStudioContext'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
+import { useExpertDomainConcepts } from '../../hooks/useExpertDomainConcepts'
 import type {
   BackOfficeView,
   CodeLanguage,
   ExpertCodeChallengeItem,
-  ExpertGraphNodeItem,
   SandboxTestResultItem,
 } from '../../types/expert'
-import type { DomainListItem } from '../../types/learnerV2'
 
 export interface ExpertCodeChallengesPageProps {
+  embedded?: boolean
+  onDataMutated?: () => void
   onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
+  onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 function defaultStarterForLanguage(lang: CodeLanguage): string {
@@ -48,23 +48,25 @@ function extractTestResultsFromError(err: unknown): SandboxTestResultItem[] {
   return []
 }
 
-export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPageProps = {}) {
+export function ExpertCodeChallengesPage({
+  embedded = false,
+  onDataMutated,
+  onNavigate,
+  onNotify,
+}: ExpertCodeChallengesPageProps = {}) {
   void onNavigate
-  const studio = useOptionalBackOfficeStudio()
-  const [localDomains, setLocalDomains] = useState<DomainListItem[]>([])
-  const [localDomain, setLocalDomain] = useState('backend')
-  const [localConcept, setLocalConcept] = useState('net-internet')
-
-  const domains = studio ? studio.domains : localDomains
-  const selectedDomain = studio ? studio.selectedDomainSlug : localDomain
-  const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalDomain
-  const conceptSlug = studio ? studio.selectedConceptSlug : localConcept
-  const setConceptSlug = studio ? studio.setSelectedConceptSlug : setLocalConcept
-
-  const [concepts, setConcepts] = useState<ExpertGraphNodeItem[]>([])
+  const {
+    domains,
+    selectedDomain,
+    setSelectedDomain,
+    conceptSlug,
+    setConceptSlug,
+    conceptQuery,
+    setConceptQuery,
+    matchingConcepts,
+  } = useExpertDomainConcepts('net-internet')
   const [existingChallenges, setExistingChallenges] = useState<ExpertCodeChallengeItem[]>([])
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null)
-  const [loadingChallenges, setLoadingChallenges] = useState(false)
 
   // Form state
   const [title, setTitle] = useState('')
@@ -89,34 +91,6 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
     memoryKb: number
     starterFailed: boolean
   } | null>(null)
-
-  useEffect(() => {
-    if (studio) return
-    void (async () => {
-      try {
-        const res = await apiGetDomains()
-        setLocalDomains(res.domains)
-        if (res.domains.length > 0) setLocalDomain(res.domains[0].slug)
-      } catch {
-        // handled cleanly
-      }
-    })()
-  }, [studio])
-
-  useEffect(() => {
-    if (!selectedDomain) return
-    void (async () => {
-      try {
-        const graph = await apiExpertGetDomainGraph(selectedDomain)
-        setConcepts(graph.nodes)
-        if (graph.nodes.length > 0 && !graph.nodes.some((n) => n.slug === conceptSlug)) {
-          setConceptSlug(graph.nodes[0].slug)
-        }
-      } catch {
-        setConcepts([])
-      }
-    })()
-  }, [selectedDomain, conceptSlug, setConceptSlug])
 
   const hydrateFromChallenge = useCallback((ch: ExpertCodeChallengeItem) => {
     setSelectedChallengeId(ch.id)
@@ -170,31 +144,44 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
   }, [])
 
   const loadChallenges = useCallback(
-    async (slug: string) => {
+    async (slug: string, silent = false) => {
       if (!slug) return
-      setLoadingChallenges(true)
-      setErrorMsg(null)
+      if (!silent) {
+        setErrorMsg(null)
+      }
       try {
         const res = await apiExpertListCodeChallenges(slug)
         setExistingChallenges(res.challenges)
-        if (res.challenges.length > 0) {
-          hydrateFromChallenge(res.challenges[0])
-        } else {
-          resetToNewChallenge('python')
+        if (!silent) {
+          if (res.challenges.length > 0) {
+            hydrateFromChallenge(res.challenges[0])
+          } else {
+            resetToNewChallenge('python')
+          }
         }
       } catch (err) {
-        setExistingChallenges([])
-        setErrorMsg(err instanceof Error ? err.message : 'Không thể tải bài tập Code Sandbox')
-      } finally {
-        setLoadingChallenges(false)
+        if (!silent) {
+          setExistingChallenges([])
+          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải bài tập Code Sandbox')
+        }
       }
     },
     [hydrateFromChallenge, resetToNewChallenge],
   )
 
   useEffect(() => {
-    void loadChallenges(conceptSlug)
+    void loadChallenges(conceptSlug, false)
   }, [conceptSlug, loadChallenges])
+
+  useAutoRefresh(
+    () => {
+      if (conceptSlug) void loadChallenges(conceptSlug, true)
+    },
+    {
+      intervalMs: 45_000,
+      enabled: Boolean(conceptSlug) && !submitting && !dryRunning && !prompt.trim(),
+    },
+  )
 
   function parseExpected(raw: string): unknown {
     try {
@@ -243,11 +230,13 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
         memoryKb: res.memory_kb,
         starterFailed: res.starter_failed,
       })
-      setStatusMsg(
-        `Dry-Run thành công (chưa lưu DB): Solution pass ${res.passed_tests}/${res.total_tests} (${res.runtime_ms}ms), Starter code fail đúng yêu cầu.`,
-      )
+      const msg = `Dry-Run thành công (chưa lưu DB): Solution pass ${res.passed_tests}/${res.total_tests} (${res.runtime_ms}ms), Starter code fail đúng yêu cầu.`
+      setStatusMsg(msg)
+      onNotify?.(msg, 'success')
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi chạy thử Sandbox (Dry-Run)')
+      const msg = err instanceof Error ? err.message : 'Lỗi chạy thử Sandbox (Dry-Run)'
+      setErrorMsg(msg)
+      onNotify?.(msg, 'error')
       setVerificationResults(extractTestResultsFromError(err))
     } finally {
       setDryRunning(false)
@@ -268,14 +257,17 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
         memoryKb: res.validation_run.memory_kb,
         starterFailed: res.validation_run.starter_failed_at_least_one,
       })
-      setStatusMsg(
-        `Kiểm chứng kép thành công (v${res.version}): Solution pass 100%, Starter code fail đúng yêu cầu (${res.validation_run.runtime_ms}ms).`,
-      )
+      const msg = `Kiểm chứng kép thành công (v${res.version}): Solution pass 100%, Starter code fail đúng yêu cầu (${res.validation_run.runtime_ms}ms).`
+      setStatusMsg(msg)
+      onNotify?.(msg, 'success')
       const refreshed = await apiExpertListCodeChallenges(conceptSlug)
       setExistingChallenges(refreshed.challenges)
       setSelectedChallengeId(res.item_id)
+      onDataMutated?.()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi kiểm chứng bài tập Code Sandbox')
+      const msg = err instanceof Error ? err.message : 'Lỗi kiểm chứng bài tập Code Sandbox'
+      setErrorMsg(msg)
+      onNotify?.(msg, 'error')
       setVerificationResults(extractTestResultsFromError(err))
     } finally {
       setSubmitting(false)
@@ -290,14 +282,20 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
       {/* Flat Top Bar */}
       <div className="pb-4 border-b border-outline-variant space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-on-surface tracking-tight">
-              Thiết kế Bài tập Code Sandbox &amp; Kiểm chứng Kép
-            </h1>
-            <p className="text-xs text-on-surface-variant mt-0.5">
-              Nạp bài tập hiện có từ CSDL, hỗ trợ Python / SQL / JavaScript và kiểm chứng đồng thời cả mã chuẩn lẫn mã khởi đầu lỗi.
+          {embedded ? (
+            <p className="text-xs text-on-surface-variant">
+              Thiết kế &amp; kiểm chứng kép bài tập thực hành Python / SQL / JavaScript cho chủ đề trong CMS ({selectedDomain}).
             </p>
-          </div>
+          ) : (
+            <div>
+              <h1 className="text-xl font-bold text-on-surface tracking-tight">
+                Thiết kế Bài tập Code Sandbox &amp; Kiểm chứng Kép
+              </h1>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Nạp bài tập hiện có từ CSDL, hỗ trợ Python / SQL / JavaScript và kiểm chứng đồng thời cả mã chuẩn lẫn mã khởi đầu lỗi.
+              </p>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -307,57 +305,62 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Tạo bản mới</span>
             </button>
-            <button
-              type="button"
-              onClick={() => void loadChallenges(conceptSlug)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-background border border-outline-variant text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${loadingChallenges ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>Làm mới</span>
-            </button>
           </div>
         </div>
 
         {/* Selectors: Domain, Concept, Language, Timeout, RAM */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="lg:col-span-1">
-            <label
-              htmlFor="scr17-domain-select"
-              className="block text-[11px] font-bold text-outline mb-1"
-            >
-              Lĩnh vực
-            </label>
-            <select
-              id="scr17-domain-select"
-              value={selectedDomain}
-              onChange={(e) => setSelectedDomain(e.target.value)}
-              className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-bold"
-            >
-              {domains.map((d) => (
-                <option key={d.slug} value={d.slug}>
-                  {d.title}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${embedded ? 'lg:grid-cols-5' : 'lg:grid-cols-6'} gap-3`}>
+          {!embedded && (
+            <div className="lg:col-span-1">
+              <label
+                htmlFor="scr17-domain-select"
+                className="block text-[11px] font-bold text-outline mb-1"
+              >
+                Lĩnh vực
+              </label>
+              <select
+                id="scr17-domain-select"
+                value={selectedDomain}
+                onChange={(e) => setSelectedDomain(e.target.value)}
+                className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-bold"
+              >
+                {domains.map((d) => (
+                  <option key={d.slug} value={d.slug}>
+                    {d.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="lg:col-span-2">
-            <label
-              htmlFor="scr17-concept-select"
-              className="block text-[11px] font-bold text-outline mb-1"
-            >
-              Khái niệm (Node)
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label
+                htmlFor="scr17-concept-select"
+                className="text-[11px] font-bold text-outline"
+              >
+                Khái niệm (Node)
+              </label>
+              <div className="relative w-36">
+                <Search className="w-3 h-3 text-outline absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={conceptQuery}
+                  onChange={(e) => setConceptQuery(e.target.value)}
+                  data-testid="expert-code-concept-search"
+                  placeholder="Tìm chủ đề..."
+                  aria-label="Tìm nhanh chủ đề"
+                  className="w-full pl-6 pr-1.5 py-0.5 rounded border border-outline-variant bg-surface-bright text-[11px] focus:border-primary focus:outline-none"
+                />
+              </div>
+            </div>
             <select
               id="scr17-concept-select"
               value={conceptSlug}
               onChange={(e) => setConceptSlug(e.target.value)}
               className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono font-bold"
             >
-              {concepts.map((c) => (
+              {matchingConcepts.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   [T{c.tier}] {c.title} ({c.slug})
                 </option>

@@ -19,13 +19,14 @@ export function PathReplanDiffCard({
   const [selectedTarget, setSelectedTarget] = useState<string>(
     learningPath?.target_concept_slugs[0] ?? '',
   )
+  const [confirmPendingTarget, setConfirmPendingTarget] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   const tierHighNodes = nodes.filter((n) => n.tier >= 3)
   const targetOptions = tierHighNodes.length > 0 ? tierHighNodes : nodes
 
-  async function handleSaveTarget(targetSlug: string) {
+  async function executeSaveTarget(targetSlug: string) {
     setSaving(true)
     setErr(null)
     try {
@@ -34,12 +35,21 @@ export function PathReplanDiffCard({
         target_concept_slugs: targetSlug ? [targetSlug] : [],
         weekly_minutes: learningPath?.weekly_minutes ?? 180,
       })
+      setConfirmPendingTarget(null)
       onPathUpdated(updated)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Không thể cập nhật mục tiêu lộ trình')
     } finally {
       setSaving(false)
     }
+  }
+
+  function handleRequestSaveTarget(targetSlug: string) {
+    if (learningPath?.goal_blueprint_slug) {
+      setConfirmPendingTarget(targetSlug)
+      return
+    }
+    void executeSaveTarget(targetSlug)
   }
 
   const isTargeted = learningPath?.goal_type === 'target_concept'
@@ -90,7 +100,7 @@ export function PathReplanDiffCard({
           <button
             type="button"
             disabled={saving}
-            onClick={() => void handleSaveTarget(selectedTarget)}
+            onClick={() => handleRequestSaveTarget(selectedTarget)}
             data-testid="save-goal-target-btn"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
           >
@@ -104,7 +114,7 @@ export function PathReplanDiffCard({
               disabled={saving}
               onClick={() => {
                 setSelectedTarget('')
-                void handleSaveTarget('')
+                handleRequestSaveTarget('')
               }}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface-variant cursor-pointer"
               title="Quay lại toàn bộ chuyên ngành"
@@ -115,6 +125,36 @@ export function PathReplanDiffCard({
           )}
         </div>
       </div>
+
+      {confirmPendingTarget !== null && (
+        <div
+          data-testid="confirm-override-blueprint-box"
+          className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+        >
+          <span>
+            Bạn đang theo Blueprint <strong>{learningPath?.goal_blueprint_slug}</strong>. Thay đổi
+            này sẽ chuyển sang nhánh tùy chỉnh (Mastery đã đạt vẫn giữ nguyên).
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmPendingTarget(null)}
+              className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 cursor-pointer"
+            >
+              Giữ Blueprint
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void executeSaveTarget(confirmPendingTarget)}
+              data-testid="confirm-override-blueprint-btn"
+              className="rounded-lg bg-amber-700 px-3 py-1 font-bold text-white cursor-pointer disabled:opacity-50"
+            >
+              Xác nhận đổi nhánh
+            </button>
+          </div>
+        </div>
+      )}
 
       {learningPath && (
         <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-surface-container text-xs text-on-surface-variant">

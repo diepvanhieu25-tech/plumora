@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -11,6 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import UserModel, UserNodeCompetencyModel, UserNotificationModel
 from app.modules.assessment.services.competency_helpers import _compute_real_retention
+from app.shared.contracts.adapters import get_content_catalog_port
+
+logger = logging.getLogger(__name__)
 
 
 def emit_user_notification(
@@ -63,30 +67,78 @@ def emit_user_notification(
     return item
 
 
+def _resolve_concept_meta(db: Session, concept_slug: str) -> tuple[str, str]:
+    """Resolve Vietnamese title and primary domain_slug for a concept via ContentCatalogPort."""
+    try:
+        bundle = get_content_catalog_port(db).get_concept_bundle(concept_slug)
+        if bundle is not None:
+            return bundle.node.title, bundle.node.domain_slug
+    except Exception as exc:
+        logger.debug("Concept metadata lookup fallback for '%s': %s", concept_slug, exc)
+    return concept_slug, "backend"
+
+
 def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None:
-    """Coalesce all concepts with R(t) < 60% into at most 1 daily review notification (anti-spam)."""
+    """Sync dynamic Ebbinghaus review reminder: clear when 0 due, or deep-link directly to most urgent node."""
     rows = db.scalars(
         select(UserNodeCompetencyModel).where(
             UserNodeCompetencyModel.user_id == user_id,
             UserNodeCompetencyModel.depth_level_norm >= 0.5,
         )
     ).all()
-    due_slugs = [r.concept_slug for r in rows if _compute_real_retention(r) < 0.60]
-    if not due_slugs:
+    due_rows = [(r, _compute_real_retention(r)) for r in rows]
+    due_rows = [(r, ret) for r, ret in due_rows if ret < 0.60]
+    if not due_rows:
+        db.execute(
+            update(UserNotificationModel)
+            .where(
+                UserNotificationModel.user_id == user_id,
+                UserNotificationModel.category == "spaced_review",
+                UserNotificationModel.is_read.is_(False),
+            )
+            .values(is_read=True)
+        )
         return
+
+    due_rows.sort(key=lambda item: item[1])
+    first_slug = due_rows[0][0].concept_slug
+    first_title, first_domain = _resolve_concept_meta(db, first_slug)
+    preview_titles = [_resolve_concept_meta(db, r.concept_slug)[0] for r, _ in due_rows[:2]]
+    title = f"{len(due_rows)} chủ đề đến hạn củng cố trí nhớ"
+    body = (
+        f"Độ bền ghi nhớ Ebbinghaus đã giảm dưới 60% ở {len(due_rows)} chủ đề "
+        f"(ưu tiên: {', '.join(preview_titles)}). Ôn tập nhanh 3 phút để kéo dài chu kỳ nhớ."
+    )
+    action_url = f"/domains/{first_domain}/concepts/{first_slug}/depth-probe?mode=spaced_review"
     day_key = datetime.now(UTC).strftime("%Y-%m-%d")
+    dedupe_key = f"ebbinghaus_daily:{day_key}"
+
+    existing = db.scalar(
+        select(UserNotificationModel)
+        .where(
+            UserNotificationModel.user_id == user_id,
+            UserNotificationModel.dedupe_key == dedupe_key,
+        )
+        .order_by(desc(UserNotificationModel.created_at))
+        .limit(1)
+    )
+    if existing is not None:
+        if existing.title != title or existing.action_url != action_url or existing.body != body:
+            existing.title = title[:160]
+            existing.body = body[:1024]
+            existing.action_url = action_url[:256]
+        return
+
+    _ = first_title
     emit_user_notification(
         db,
         user_id=user_id,
         category="spaced_review",
         severity="warning",
-        title=f"{len(due_slugs)} chủ đề đến hạn củng cố trí nhớ",
-        body=(
-            f"Độ bền ghi nhớ Ebbinghaus đã giảm dưới 60% ở {len(due_slugs)} chủ đề "
-            f"(gồm {', '.join(due_slugs[:3])}). Ôn tập nhanh 3 phút để kéo dài chu kỳ nhớ."
-        ),
-        action_url="/domains",
-        dedupe_key=f"ebbinghaus_daily:{day_key}",
+        title=title,
+        body=body,
+        action_url=action_url,
+        dedupe_key=dedupe_key,
         cooldown_hours=24,
     )
 
@@ -168,15 +220,18 @@ def emit_milestone_notification_if_needed(
     depth_before: float,
     depth_after: float,
     has_lab: bool = False,
+    concept_title: str | None = None,
+    domain_completed: bool = False,
 ) -> None:
-    """Emit deduplicated milestone notifications when crossing 75% (Lab unlock) or 100% Mastery."""
+    """Emit deduplicated Vietnamese milestone notifications (Lab unlock, 100% Mastery, 100% Path)."""
+    display_name = concept_title or concept_slug
     if depth_before < 1.0 and depth_after >= 1.0:
         emit_user_notification(
             db,
             user_id=user_id,
             category="mastery_milestone",
             severity="success",
-            title=f"Đạt Làm chủ (100% Mastery): {concept_slug}",
+            title=f"Đạt Làm chủ (100% Mastery): {display_name}",
             body="Xuất sắc! Bạn đã hoàn thiện cả Kiểm tra Đào sâu 5 tầng và Engineering Lab cho chủ đề này.",
             action_url=f"/domains/{domain_slug}/roadmap",
             dedupe_key=f"mastery_100:{concept_slug}",
@@ -188,9 +243,22 @@ def emit_milestone_notification_if_needed(
             user_id=user_id,
             category="lab_unlocked",
             severity="info",
-            title=f"Đã mở khóa Engineering Lab: {concept_slug}",
+            title=f"Đã mở khóa Engineering Lab: {display_name}",
             body="Bạn vừa đạt mức Hiểu bản chất (>= 75%). Phòng thực hành lập trình đã sẵn sàng để bạn chinh phục mốc 100% Mastery.",
             action_url=f"/domains/{domain_slug}/concepts/{concept_slug}/code-sandbox",
             dedupe_key=f"lab_unlock:{concept_slug}",
+            cooldown_hours=720,
+        )
+
+    if domain_completed:
+        emit_user_notification(
+            db,
+            user_id=user_id,
+            category="mastery_milestone",
+            severity="success",
+            title=f"Hoàn thành 100% lộ trình ({domain_slug})",
+            body="Bạn đã làm chủ toàn bộ chủ đề trong mục tiêu này. Hãy duy trì ôn tập định kỳ Ebbinghaus hoặc chọn mục tiêu SE tiếp theo.",
+            action_url=f"/domains/{domain_slug}/roadmap",
+            dedupe_key=f"domain_complete:{domain_slug}",
             cooldown_hours=720,
         )

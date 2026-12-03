@@ -7,9 +7,16 @@ interface ModeShareItem {
 
 const MODE_COLORS: Record<string, string> = {
   Learn_New: '#2563EB',
-  Spaced_Review: '#F59E0B',
-  Code_Practice: '#10B981',
+  Spaced_Review: '#D97706',
+  Code_Practice: '#146C43',
   Deep_Probe: '#4F46E5',
+}
+
+const MODE_LABELS: Record<string, string> = {
+  Learn_New: 'Học bài mới (Learn)',
+  Deep_Probe: 'Đào sâu 5 tầng',
+  Code_Practice: 'Thực hành Code Lab',
+  Spaced_Review: 'Ôn tập định kỳ',
 }
 
 export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
@@ -74,12 +81,12 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
       <div className="flex-1 w-full space-y-2 text-xs">
         {arcs.map((seg) => (
           <div key={seg.mode} className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 font-mono font-semibold text-on-surface">
+            <span className="inline-flex items-center gap-2 font-semibold text-on-surface">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: seg.color }}
               />
-              <span>{seg.mode}</span>
+              <span>{MODE_LABELS[seg.mode] ?? seg.mode}</span>
             </span>
             <span className="font-mono text-on-surface-variant tabular-nums">
               {seg.count} ({seg.share_pct}%)

@@ -3,20 +3,69 @@
     "net-internet": {
       "title": "Vòng đời Kết nối Mạng End-to-End (DNS -> TCP -> TLS -> HTTP)",
       "nodes": [
-        {"id": "client", "label": "Browser / Client", "role": "client"},
-        {"id": "dns", "label": "DNS Resolver", "role": "infra"},
-        {"id": "edge", "label": "API Gateway (TLS)", "role": "gateway"},
-        {"id": "app", "label": "Backend Service", "role": "service"}
+        {
+          "id": "client",
+          "label": "Browser / Client",
+          "role": "client"
+        },
+        {
+          "id": "dns",
+          "label": "DNS Resolver",
+          "role": "infra"
+        },
+        {
+          "id": "edge",
+          "label": "API Gateway (TLS)",
+          "role": "gateway"
+        },
+        {
+          "id": "app",
+          "label": "Backend Service",
+          "role": "service"
+        }
       ],
       "edges": [
-        {"from": "client", "to": "dns", "label": "1. DNS Query"},
-        {"from": "client", "to": "edge", "label": "2. TCP SYN/ACK + TLS"},
-        {"from": "edge", "to": "app", "label": "3. HTTP Request"}
+        {
+          "from": "client",
+          "to": "dns",
+          "label": "1. DNS Query"
+        },
+        {
+          "from": "client",
+          "to": "edge",
+          "label": "2. TCP SYN/ACK + TLS"
+        },
+        {
+          "from": "edge",
+          "to": "app",
+          "label": "3. HTTP Request"
+        }
       ],
       "steps": [
-        {"step": 1, "active_nodes": ["client", "dns"], "caption": "Trình duyệt phân giải tên miền sang địa chỉ IP qua DNS Cache/Resolver (1 RTT nếu miss)."},
-        {"step": 2, "active_nodes": ["client", "edge"], "caption": "Thiết lập bắt tay TCP 3 bước (SYN -> SYN-ACK -> ACK) và đàm phán mã hóa TLS."},
-        {"step": 3, "active_nodes": ["edge", "app"], "caption": "Yêu cầu HTTP đi qua Gateway tới Backend Service và trả phản hồi đầu tiên (TTFB)."}
+        {
+          "step": 1,
+          "active_nodes": [
+            "client",
+            "dns"
+          ],
+          "caption": "Trình duyệt phân giải tên miền sang địa chỉ IP qua DNS Cache/Resolver (1 RTT nếu miss)."
+        },
+        {
+          "step": 2,
+          "active_nodes": [
+            "client",
+            "edge"
+          ],
+          "caption": "Thiết lập bắt tay TCP 3 bước (SYN -> SYN-ACK -> ACK) và đàm phán mã hóa TLS."
+        },
+        {
+          "step": 3,
+          "active_nodes": [
+            "edge",
+            "app"
+          ],
+          "caption": "Yêu cầu HTTP đi qua Gateway tới Backend Service và trả phản hồi đầu tiên (TTFB)."
+        }
       ],
       "failure_scenario": {
         "trigger_label": "Giả lập sự cố: Rớt gói tin / Timeout DNS",
@@ -27,35 +76,113 @@
       "micro_checks": [
         {
           "id": "mc-net-1",
+          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
           "prompt": "Nếu bước phân giải DNS bị trễ 400ms ở lần truy cập đầu tiên, chỉ số nào bị kéo tăng trực tiếp trước khi nhận được byte HTML đầu tiên?",
           "options": {
-            "A": "TTFB (Time To First Byte)",
-            "B": "Dung lượng bộ nhớ CSSOM",
+            "A": "Dung lượng bộ nhớ CSSOM",
+            "B": "TTFB (Time To First Byte)",
             "C": "Số lượng bảng trong PostgreSQL",
             "D": "Tốc độ ghi đĩa của Container"
           },
-          "correct_key": "A",
+          "correct_key": "B",
           "explanation": "DNS Lookup nằm ngay đầu chuỗi kết nối mạng trước TCP/TLS/HTTP nên cộng thẳng vào TTFB."
+        },
+        {
+          "id": "mc-net-2",
+          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "prompt": "Khi dịch vụ Backend mở rồi đóng kết nối TCP liên tục tới API đối tác mỗi request thay vì bật Keep-Alive / Connection Pool, lỗi nào thường bùng phát ở tầng OS?",
+          "options": {
+            "A": "Cạn kiệt cổng tạm (Ephemeral Port Exhaustion) do hàng loạt socket kẹt ở trạng thái TIME_WAIT",
+            "B": "Cơ sở dữ liệu tự động chuyển sang chế độ Read-Only",
+            "C": "Trình duyệt xóa toàn bộ HttpOnly Cookie",
+            "D": "Bản ghi DNS bị đổi sang giao thức UDP"
+          },
+          "correct_key": "A",
+          "explanation": "Mỗi kết nối TCP mới tiêu tốn một Ephemeral Port và phải chờ 2MSL trong trạng thái TIME_WAIT sau khi đóng, gây cạn kiệt cổng dưới tải cao."
+        },
+        {
+          "id": "mc-net-3",
+          "review_section": "5. Bảng Đánh đổi Kiến trúc",
+          "prompt": "Trước khi chuyển DNS trỏ sang cụm máy chủ mới (Blue-Green Failover), kỹ sư thường hạ DNS TTL xuống thấp (ví dụ 60s) trước 24 giờ để làm gì?",
+          "options": {
+            "A": "Mã hóa bản ghi DNS bằng chứng chỉ TLS 1.3",
+            "B": "Giảm kích thước gói tin TCP SYN xuống một nửa",
+            "C": "Tắt hoàn toàn bước bắt tay 3 bước của TCP",
+            "D": "Hạn chế resolver/client cache IP cũ quá lâu giúp lưu lượng chuyển nhanh sang IP mới"
+          },
+          "correct_key": "D",
+          "explanation": "TTL lớn khiến ISP và client giữ IP cũ suốt nhiều giờ; hạ TTL trước khi switch đảm bảo failover nhanh."
         }
       ]
     },
     "db-transactions": {
       "title": "Cô lập Giao dịch (MVCC, Lost Update & Row Locking)",
       "nodes": [
-        {"id": "txA", "label": "Tx A (Đặt đơn #1)", "role": "client"},
-        {"id": "txB", "label": "Tx B (Đặt đơn #2)", "role": "client"},
-        {"id": "lock", "label": "Row Lock / MVCC", "role": "gateway"},
-        {"id": "pg", "label": "PostgreSQL (stock=1)", "role": "database"}
+        {
+          "id": "txA",
+          "label": "Tx A (Đặt đơn #1)",
+          "role": "client"
+        },
+        {
+          "id": "txB",
+          "label": "Tx B (Đặt đơn #2)",
+          "role": "client"
+        },
+        {
+          "id": "lock",
+          "label": "Row Lock / MVCC",
+          "role": "gateway"
+        },
+        {
+          "id": "pg",
+          "label": "PostgreSQL (stock=1)",
+          "role": "database"
+        }
       ],
       "edges": [
-        {"from": "txA", "to": "lock", "label": "SELECT FOR UPDATE"},
-        {"from": "txB", "to": "lock", "label": "Chờ khóa hàng"},
-        {"from": "lock", "to": "pg", "label": "UPDATE stock = 0"}
+        {
+          "from": "txA",
+          "to": "lock",
+          "label": "SELECT FOR UPDATE"
+        },
+        {
+          "from": "txB",
+          "to": "lock",
+          "label": "Chờ khóa hàng"
+        },
+        {
+          "from": "lock",
+          "to": "pg",
+          "label": "UPDATE stock = 0"
+        }
       ],
       "steps": [
-        {"step": 1, "active_nodes": ["txA", "lock", "pg"], "caption": "Tx A giữ khóa hàng (SELECT ... FOR UPDATE) trên dòng sản phẩm có tồn kho = 1."},
-        {"step": 2, "active_nodes": ["txB", "lock"], "caption": "Tx B đến đồng thời phải chờ ở hàng đợi khóa thay vì đọc tồn kho cũ = 1."},
-        {"step": 3, "active_nodes": ["txA", "pg", "txB"], "caption": "Tx A giảm tồn kho về 0 và COMMIT; Tx B đọc lại thấy stock = 0 và từ chối bán vượt tồn kho."}
+        {
+          "step": 1,
+          "active_nodes": [
+            "txA",
+            "lock",
+            "pg"
+          ],
+          "caption": "Tx A giữ khóa hàng (SELECT ... FOR UPDATE) trên dòng sản phẩm có tồn kho = 1."
+        },
+        {
+          "step": 2,
+          "active_nodes": [
+            "txB",
+            "lock"
+          ],
+          "caption": "Tx B đến đồng thời phải chờ ở hàng đợi khóa thay vì đọc tồn kho cũ = 1."
+        },
+        {
+          "step": 3,
+          "active_nodes": [
+            "txA",
+            "pg",
+            "txB"
+          ],
+          "caption": "Tx A giảm tồn kho về 0 và COMMIT; Tx B đọc lại thấy stock = 0 và từ chối bán vượt tồn kho."
+        }
       ],
       "failure_scenario": {
         "trigger_label": "Giả lập sự cố: Tắt Row Lock (Lost Update)",
@@ -66,35 +193,99 @@
       "micro_checks": [
         {
           "id": "mc-tx-1",
+          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
           "prompt": "Khi tắt cơ chế khóa hàng ở bước 2, điều gì xảy ra nếu 2 giao dịch cùng đọc `stock = 1` ở mức `READ COMMITTED`?",
           "options": {
             "A": "PostgreSQL tự động hủy cả 2 giao dịch",
-            "B": "Cả 2 giao dịch đều cập nhật thành công gây bán vượt tồn kho (Lost Update)",
-            "C": "Tốc độ ghi tăng gấp đôi mà vẫn đảm bảo tồn kho chính xác",
+            "B": "Tốc độ ghi tăng gấp đôi mà vẫn đảm bảo tồn kho chính xác",
+            "C": "Cả 2 giao dịch đều cập nhật thành công gây bán vượt tồn kho (Lost Update)",
             "D": "Cơ sở dữ liệu tự chuyển sang NoSQL"
           },
+          "correct_key": "C",
+          "explanation": "Không có khóa hàng (`SELECT ... FOR UPDATE`) hoặc cập nhật điều kiện nguyên tử (`WHERE stock >= 1`), cả hai đọc cùng snapshot và ghi đè lên nhau."
+        },
+        {
+          "id": "mc-tx-2",
+          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "prompt": "Trong cơ chế MVCC của PostgreSQL, nếu tiến trình `AUTOVACUUM` bị tắt hoặc quá tải kéo dài trên bảng ghi nhiều, hệ quả nghiêm trọng nào sẽ xảy ra?",
+          "options": {
+            "A": "Mọi câu lệnh `SELECT` tự động khóa ghi toàn bộ bảng",
+            "B": "Dead Tuples không được dọn gây phình bảng (Table Bloat), giảm tốc độ quét và nguy cơ Transaction ID Wraparound",
+            "C": "Chỉ mục B-Tree tự động biến thành Hash Index",
+            "D": "Tất cả foreign key bị xóa khỏi schema"
+          },
           "correct_key": "B",
-          "explanation": "Không có khóa hàng hoặc điều kiện nguyên tử, cả hai đọc cùng snapshot cũ và ghi đè lên nhau."
+          "explanation": "MVCC giữ các phiên bản dòng cũ (Dead Tuples) khi UPDATE/DELETE; `AUTOVACUUM` thu hồi không gian và đóng băng XID tránh Wraparound."
         }
       ]
     },
     "cache-redis": {
       "title": "Chiến lược Cache-Aside & Chống Cache Stampede với Redis",
       "nodes": [
-        {"id": "api", "label": "API Workers (x4)", "role": "service"},
-        {"id": "redis", "label": "Redis Cache (TTL)", "role": "cache"},
-        {"id": "lock", "label": "Singleflight / Mutex", "role": "gateway"},
-        {"id": "db", "label": "PostgreSQL Primary", "role": "database"}
+        {
+          "id": "api",
+          "label": "API Workers (x4)",
+          "role": "service"
+        },
+        {
+          "id": "redis",
+          "label": "Redis Cache (TTL)",
+          "role": "cache"
+        },
+        {
+          "id": "lock",
+          "label": "Singleflight / Mutex",
+          "role": "gateway"
+        },
+        {
+          "id": "db",
+          "label": "PostgreSQL Primary",
+          "role": "database"
+        }
       ],
       "edges": [
-        {"from": "api", "to": "redis", "label": "1. GET key"},
-        {"from": "api", "to": "lock", "label": "2. Miss -> Acquire Lock"},
-        {"from": "lock", "to": "db", "label": "3. 1 Query nạp lại Cache"}
+        {
+          "from": "api",
+          "to": "redis",
+          "label": "1. GET key"
+        },
+        {
+          "from": "api",
+          "to": "lock",
+          "label": "2. Miss -> Acquire Lock"
+        },
+        {
+          "from": "lock",
+          "to": "db",
+          "label": "3. 1 Query nạp lại Cache"
+        }
       ],
       "steps": [
-        {"step": 1, "active_nodes": ["api", "redis"], "caption": "Mọi request đọc Redis trước; khi Cache Hit trả về < 2ms không chạm PostgreSQL."},
-        {"step": 2, "active_nodes": ["api", "lock"], "caption": "Khi hot-key hết hạn TTL cùng lúc, chỉ 1 worker giữ khóa nạp lại dữ liệu (Singleflight/Mutex)."},
-        {"step": 3, "active_nodes": ["lock", "db", "redis"], "caption": "Worker nạp từ DB, ghi vào Redis kèm TTL + Jitter ngẫu nhiên để tránh hết hạn đồng loạt."}
+        {
+          "step": 1,
+          "active_nodes": [
+            "api",
+            "redis"
+          ],
+          "caption": "Mọi request đọc Redis trước; khi Cache Hit trả về < 2ms không chạm PostgreSQL."
+        },
+        {
+          "step": 2,
+          "active_nodes": [
+            "api",
+            "lock"
+          ],
+          "caption": "Khi hot-key hết hạn TTL cùng lúc, chỉ 1 worker giữ khóa nạp lại dữ liệu (Singleflight/Mutex)."
+        },
+        {
+          "step": 3,
+          "active_nodes": [
+            "lock",
+            "db",
+            "redis"
+          ],
+          "caption": "Worker nạp từ DB, ghi vào Redis kèm TTL + Jitter ngẫu nhiên để tránh hết hạn đồng loạt."
+        }
       ],
       "failure_scenario": {
         "trigger_label": "Giả lập sự cố: Ngắt Redis (Cache Miss Storm)",
@@ -105,35 +296,98 @@
       "micro_checks": [
         {
           "id": "mc-redis-1",
+          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
           "prompt": "Tại sao cần thêm độ lệch ngẫu nhiên (TTL Jitter) khi ghi nhiều khóa vào Redis cùng lúc?",
           "options": {
             "A": "Để nén dung lượng RAM Redis xuống 50%",
-            "B": "Tránh hàng nghìn khóa hết hạn cùng một giây gây bão truy vấn vào DB (Cache Stampede)",
-            "C": "Để bỏ qua bước xác thực mật khẩu Redis",
+            "B": "Để bỏ qua bước xác thực mật khẩu Redis",
+            "C": "Tránh hàng nghìn khóa hết hạn cùng một giây gây bão truy vấn vào DB (Cache Stampede)",
             "D": "Để Redis tự động sao lưu sang S3"
           },
+          "correct_key": "C",
+          "explanation": "TTL Jitter phân tán thời điểm hết hạn, ngăn hiện tượng Thundering Herd đổ dồn vào DB."
+        },
+        {
+          "id": "mc-redis-2",
+          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+          "prompt": "Trong chiến lược Cache-Aside khi cập nhật dữ liệu DB, trình tự nào hạn chế tối đa lỗi dữ liệu cũ (Stale Cache) do Race Condition?",
+          "options": {
+            "A": "Xóa khóa cache TRƯỚC khi bắt đầu Transaction DB",
+            "B": "Ghi DB và COMMIT xong (Post-Commit), sau đó mới gọi `DEL` xóa khóa cache (kết hợp Singleflight nếu tải đọc lớn)",
+            "C": "Không bao giờ xóa cache khi cập nhật DB, chờ 7 ngày tự hết hạn",
+            "D": "Xóa toàn bộ Redis bằng `FLUSHALL` ở mỗi request ghi"
+          },
           "correct_key": "B",
-          "explanation": "TTL Jitter phân tán thời điểm hết hạn, ngăn hiện tượng thundering herd đổ dồn vào DB."
+          "explanation": "Xóa cache SAU khi DB commit (Post-Commit Invalidation) tránh luồng đọc đồng thời nạp lại dữ liệu cũ chưa commit vào Redis."
         }
       ]
     },
     "de-stream-events": {
       "title": "Transactional Outbox -> Event Stream -> Idempotent Consumer",
       "nodes": [
-        {"id": "svc", "label": "Producer Service", "role": "service"},
-        {"id": "outbox", "label": "Outbox Table (ACID)", "role": "database"},
-        {"id": "stream", "label": "Redis Streams / Kafka", "role": "cache"},
-        {"id": "consumer", "label": "Idempotent Consumer", "role": "gateway"}
+        {
+          "id": "svc",
+          "label": "Producer Service",
+          "role": "service"
+        },
+        {
+          "id": "outbox",
+          "label": "Outbox Table (ACID)",
+          "role": "database"
+        },
+        {
+          "id": "stream",
+          "label": "Redis Streams / Kafka",
+          "role": "cache"
+        },
+        {
+          "id": "consumer",
+          "label": "Idempotent Consumer",
+          "role": "gateway"
+        }
       ],
       "edges": [
-        {"from": "svc", "to": "outbox", "label": "1. Commit cùng Tx"},
-        {"from": "outbox", "to": "stream", "label": "2. Relay Worker"},
-        {"from": "stream", "to": "consumer", "label": "3. Check event_id + ACK"}
+        {
+          "from": "svc",
+          "to": "outbox",
+          "label": "1. Commit cùng Tx"
+        },
+        {
+          "from": "outbox",
+          "to": "stream",
+          "label": "2. Relay Worker"
+        },
+        {
+          "from": "stream",
+          "to": "consumer",
+          "label": "3. Check event_id + ACK"
+        }
       ],
       "steps": [
-        {"step": 1, "active_nodes": ["svc", "outbox"], "caption": "Ghi dữ liệu nghiệp vụ và bản ghi Outbox trong cùng 1 Transaction ACID (không bị lệch Dual-Write)."},
-        {"step": 2, "active_nodes": ["outbox", "stream"], "caption": "Relay Worker đẩy sự kiện sang Redis Streams/Kafka với ngữ nghĩa At-Least-Once."},
-        {"step": 3, "active_nodes": ["stream", "consumer"], "caption": "Consumer kiểm tra `consumed_events(event_id)` chống xử lý lặp rồi mới gửi ACK."}
+        {
+          "step": 1,
+          "active_nodes": [
+            "svc",
+            "outbox"
+          ],
+          "caption": "Ghi dữ liệu nghiệp vụ và bản ghi Outbox trong cùng 1 Transaction ACID (không bị lệch Dual-Write)."
+        },
+        {
+          "step": 2,
+          "active_nodes": [
+            "outbox",
+            "stream"
+          ],
+          "caption": "Relay Worker đẩy sự kiện sang Redis Streams/Kafka với ngữ nghĩa At-Least-Once."
+        },
+        {
+          "step": 3,
+          "active_nodes": [
+            "stream",
+            "consumer"
+          ],
+          "caption": "Consumer kiểm tra `consumed_events(event_id)` chống xử lý lặp rồi mới gửi ACK."
+        }
       ],
       "failure_scenario": {
         "trigger_label": "Giả lập sự cố: Mất ACK (Redelivery Duplicate)",
@@ -144,35 +398,99 @@
       "micro_checks": [
         {
           "id": "mc-stream-1",
+          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
           "prompt": "Khi broker phát lại cùng một sự kiện do mất gói ACK (At-Least-Once), thành phần nào ngăn Consumer xử lý trùng lặp?",
           "options": {
-            "A": "Bảng `consumed_events` kiểm tra khóa duy nhất `event_id` (Idempotent Consumer)",
+            "A": "Xóa toàn bộ hàng đợi Redis",
             "B": "Tăng số lượng CPU của Producer",
-            "C": "Xóa toàn bộ hàng đợi Redis",
+            "C": "Bảng `consumed_events` kiểm tra khóa duy nhất `event_id` (Idempotent Consumer)",
             "D": "Tắt Transaction trên CSDL"
           },
-          "correct_key": "A",
+          "correct_key": "C",
           "explanation": "Kiểm tra `event_id` duy nhất đảm bảo ngữ nghĩa Effectively-Once dù tin nhắn bị gửi lại."
+        },
+        {
+          "id": "mc-stream-2",
+          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "prompt": "Trong xử lý cửa sổ thời gian (Windowing) theo Event Time, nếu dữ liệu từ thiết bị di động đến trễ 10 phút sau khi đóng cửa sổ theo Watermark, giải pháp nào đúng?",
+          "options": {
+            "A": "Chuyển toàn bộ hệ thống sang Processing Time và vĩnh viễn mất thứ tự sự kiện gốc",
+            "B": "Đặt Allowed Lateness phù hợp hoặc định tuyến sự kiện quá hạn vào Dead Letter Queue / Side Output để đối soát bù",
+            "C": "Reset toàn bộ Kafka Consumer Group offset về 0",
+            "D": "Bỏ qua hoàn toàn Watermark và giữ cửa sổ mở mãi vô tận trong RAM"
+          },
+          "correct_key": "B",
+          "explanation": "Cân bằng giữa độ trễ công bố kết quả (Watermark) và độ đầy đủ qua Allowed Lateness + Side Output / Dead Letter."
         }
       ]
     },
     "qa-contract-testing": {
       "title": "Consumer-Driven Contract Testing giữa Microservices",
       "nodes": [
-        {"id": "consumer", "label": "Consumer (Rec-AI)", "role": "client"},
-        {"id": "contract", "label": "Shared DTO Contract", "role": "gateway"},
-        {"id": "provider", "label": "Provider (Content-KG)", "role": "service"},
-        {"id": "ci", "label": "CI Verification Gate", "role": "infra"}
+        {
+          "id": "consumer",
+          "label": "Consumer (Rec-AI)",
+          "role": "client"
+        },
+        {
+          "id": "contract",
+          "label": "Shared DTO Contract",
+          "role": "gateway"
+        },
+        {
+          "id": "provider",
+          "label": "Provider (Content-KG)",
+          "role": "service"
+        },
+        {
+          "id": "ci",
+          "label": "CI Verification Gate",
+          "role": "infra"
+        }
       ],
       "edges": [
-        {"from": "consumer", "to": "contract", "label": "1. Khai báo trường cần"},
-        {"from": "contract", "to": "ci", "label": "2. Xác minh tự động"},
-        {"from": "provider", "to": "ci", "label": "3. Kiểm chứng phản hồi"}
+        {
+          "from": "consumer",
+          "to": "contract",
+          "label": "1. Khai báo trường cần"
+        },
+        {
+          "from": "contract",
+          "to": "ci",
+          "label": "2. Xác minh tự động"
+        },
+        {
+          "from": "provider",
+          "to": "ci",
+          "label": "3. Kiểm chứng phản hồi"
+        }
       ],
       "steps": [
-        {"step": 1, "active_nodes": ["consumer", "contract"], "caption": "Consumer định nghĩa hợp đồng tối thiểu (tên trường, kiểu dữ liệu, status code)."},
-        {"step": 2, "active_nodes": ["provider", "ci"], "caption": "CI chạy Provider Verification kiểm tra API/Event thật của Provider có thỏa mãn Contract không."},
-        {"step": 3, "active_nodes": ["contract", "ci", "consumer"], "caption": "Chỉ cho phép thay đổi tương thích ngược (Expand-and-Contract) trước khi merge."}
+        {
+          "step": 1,
+          "active_nodes": [
+            "consumer",
+            "contract"
+          ],
+          "caption": "Consumer định nghĩa hợp đồng tối thiểu (tên trường, kiểu dữ liệu, status code)."
+        },
+        {
+          "step": 2,
+          "active_nodes": [
+            "provider",
+            "ci"
+          ],
+          "caption": "CI chạy Provider Verification kiểm tra API/Event thật của Provider có thỏa mãn Contract không."
+        },
+        {
+          "step": 3,
+          "active_nodes": [
+            "contract",
+            "ci",
+            "consumer"
+          ],
+          "caption": "Chỉ cho phép thay đổi tương thích ngược (Expand-and-Contract) trước khi merge."
+        }
       ],
       "failure_scenario": {
         "trigger_label": "Giả lập sự cố: Provider đổi tên trường Breaking Change",
@@ -183,15 +501,29 @@
       "micro_checks": [
         {
           "id": "mc-contract-1",
+          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
           "prompt": "Để đổi tên một trường JSON trong Microservice đang chạy mà không làm sập Consumer, chiến lược an toàn nào cần áp dụng?",
           "options": {
-            "A": "Xóa ngay trường cũ và yêu cầu tất cả dịch vụ deploy cùng 1 giây",
-            "B": "Expand-and-Contract: thêm trường mới song song trường cũ, nâng cấp hết Consumer rồi mới gỡ trường cũ",
+            "A": "Expand-and-Contract: thêm trường mới song song trường cũ, nâng cấp hết Consumer rồi mới gỡ trường cũ",
+            "B": "Xóa ngay trường cũ và yêu cầu tất cả dịch vụ deploy cùng 1 giây",
             "C": "Tắt Contract Testing trong CI",
             "D": "Chuyển hết dữ liệu sang chuỗi văn bản không cấu trúc"
           },
-          "correct_key": "B",
+          "correct_key": "A",
           "explanation": "Expand-and-Contract đảm bảo tương thích ngược xuyên suốt quá trình phát hành độc lập."
+        },
+        {
+          "id": "mc-contract-2",
+          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+          "prompt": "Consumer-Driven Contract Testing (CDC) khác gì so với chạy toàn bộ môi trường E2E nhiều microservices đồng thời?",
+          "options": {
+            "A": "CDC chỉ chạy được trên Production sau khi sự cố đã xảy ra",
+            "B": "CDC bỏ qua việc kiểm tra kiểu dữ liệu JSON trả về",
+            "C": "CDC yêu cầu mọi team phải hợp nhất code vào một file duy nhất",
+            "D": "Consumer phát hành hợp đồng kỳ vọng (Pact/OpenAPI Schema), Provider xác minh độc lập hợp đồng đó trong CI vài giây mà không cần dựng đồng thời mọi service"
+          },
+          "correct_key": "D",
+          "explanation": "CDC giữ được tốc độ triển khai độc lập của Microservices nhưng vẫn bắt sớm mọi Breaking Change."
         }
       ]
     }

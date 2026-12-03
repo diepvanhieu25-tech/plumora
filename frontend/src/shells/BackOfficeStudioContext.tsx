@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { apiExpertListDomains } from '../api/expertApi'
 import { apiGetDomains } from '../api/learnerV2Api'
 import type { DomainListItem } from '../types/learnerV2'
@@ -111,28 +111,45 @@ export function BackOfficeStudioProvider({
     setPendingAction(null)
   }, [])
 
+  const contextValue = useMemo<BackOfficeStudioContextValue>(
+    () => ({
+      domains,
+      loadingDomains,
+      refreshDomains,
+      selectedDomainSlug,
+      setSelectedDomainSlug,
+      selectedConceptSlug,
+      setSelectedConceptSlug,
+      selectedDepthTier,
+      setSelectedDepthTier,
+      isDirty,
+      setIsDirty,
+      requestGuardedAction,
+      pendingNavigationPrompt: {
+        open: pendingAction !== null,
+        confirmDiscard,
+        cancel,
+      },
+    }),
+    [
+      domains,
+      loadingDomains,
+      refreshDomains,
+      selectedDomainSlug,
+      setSelectedDomainSlug,
+      selectedConceptSlug,
+      setSelectedConceptSlug,
+      selectedDepthTier,
+      isDirty,
+      requestGuardedAction,
+      pendingAction,
+      confirmDiscard,
+      cancel,
+    ],
+  )
+
   return (
-    <BackOfficeStudioContext.Provider
-      value={{
-        domains,
-        loadingDomains,
-        refreshDomains,
-        selectedDomainSlug,
-        setSelectedDomainSlug,
-        selectedConceptSlug,
-        setSelectedConceptSlug,
-        selectedDepthTier,
-        setSelectedDepthTier,
-        isDirty,
-        setIsDirty,
-        requestGuardedAction,
-        pendingNavigationPrompt: {
-          open: pendingAction !== null,
-          confirmDiscard,
-          cancel,
-        },
-      }}
-    >
+    <BackOfficeStudioContext.Provider value={contextValue}>
       {children}
     </BackOfficeStudioContext.Provider>
   )

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, RefreshCw } from 'lucide-react'
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, RefreshCw, X } from 'lucide-react'
 
 export type AlertVariant = 'error' | 'warning' | 'info' | 'success'
 
@@ -9,6 +9,7 @@ interface StatusAlertBannerProps {
   message: string
   onRetry?: () => void
   retryLabel?: string
+  onDismiss?: () => void
   actionSlot?: ReactNode
   className?: string
   'data-testid'?: string
@@ -46,6 +47,7 @@ export function StatusAlertBanner({
   message,
   onRetry,
   retryLabel = 'Thử lại',
+  onDismiss,
   actionSlot,
   className = '',
   'data-testid': testId,
@@ -79,6 +81,16 @@ export function StatusAlertBanner({
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{retryLabel}</span>
+          </button>
+        )}
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Đóng thông báo"
+            className="p-1.5 rounded-lg bg-white/80 border border-current/20 hover:bg-white cursor-pointer transition-colors"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
       </div>

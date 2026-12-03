@@ -153,7 +153,7 @@ describe('Plumora v5.0 Stage 2 Back-Office UI', () => {
     fireEvent.click(screen.getByTestId('admin-run-sanity-checks-btn'))
     await waitFor(() => {
       expect(screen.getByTestId('admin-sanity-results')).toBeInTheDocument()
-      expect(screen.getByText(/3\/3 PASS/i)).toBeInTheDocument()
+      expect(screen.getByText(/3\/3 Đạt/i)).toBeInTheDocument()
     })
   })
 

@@ -1,43 +1,59 @@
 import { useMemo, useRef, useState } from 'react'
-import { apiGetDomains, apiGetGoalBlueprints } from '../../api'
+import { apiGetActiveLearningPath, apiGetDomains, apiGetGoalBlueprints } from '../../api'
 import { ActiveMissionHero } from '../../components/learner/ActiveMissionHero'
 import { ColdStartGoalWizard } from '../../components/learner/ColdStartGoalWizard'
 import { DomainHubCard } from '../../components/learner/DomainHubCard'
+import { GoalChangeModal } from '../../components/learner/GoalChangeModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useStaggerGrid } from '../../hooks/useMotion'
 import type { DomainListItem } from '../../types'
 
 interface MultiDomainHubPageProps {
+  discoveryCompleted?: boolean
   onSelectDomainRoadmap: (domainSlug: string) => void
   onStartPlacement: (domainSlug: string) => void
   onStartDiscovery?: () => void
+  onProgressMutated?: () => void
 }
 
 type DomainFilter = 'all' | 'active' | 'shared'
 
 export function MultiDomainHubPage({
+  discoveryCompleted = false,
   onSelectDomainRoadmap,
   onStartPlacement,
   onStartDiscovery,
+  onProgressMutated,
 }: MultiDomainHubPageProps) {
   const [filterMode, setFilterMode] = useState<DomainFilter>('all')
   const [wizardOpen, setWizardOpen] = useState(false)
+  const [goalModalOpen, setGoalModalOpen] = useState(false)
   const cardsGridRef = useRef<HTMLDivElement | null>(null)
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     async (signal) => {
-      const [domainsRes, bpRes] = await Promise.all([
+      const [domainsRes, bpRes, activePathRes] = await Promise.all([
         apiGetDomains(signal),
         apiGetGoalBlueprints(signal).catch(() => ({ blueprints: [] })),
+        apiGetActiveLearningPath(signal).catch(() => ({ has_active_goal: false, active_path: null })),
       ])
-      return { domainsRes, blueprints: bpRes.blueprints }
+      return { domainsRes, blueprints: bpRes.blueprints, activePathRes }
     },
     [],
   )
   const domainsData = data?.domainsRes ?? null
   const domains: DomainListItem[] = useMemo(() => domainsData?.domains ?? [], [domainsData])
   const blueprints = useMemo(() => data?.blueprints ?? [], [data])
+  const activePath = data?.activePathRes?.active_path ?? null
+  const hasActiveGoal = Boolean(data?.activePathRes?.has_active_goal && activePath)
+  const activeBlueprint = useMemo(
+    () =>
+      activePath?.goal_blueprint_slug
+        ? blueprints.find((b) => b.slug === activePath.goal_blueprint_slug) ?? null
+        : null,
+    [blueprints, activePath?.goal_blueprint_slug],
+  )
 
   const stats = useMemo(() => {
     let totalNodes = 0
@@ -104,18 +120,37 @@ export function MultiDomainHubPage({
             totalLearned={stats.totalLearned}
             totalNodes={stats.totalNodes}
             needsReview={stats.needsReview}
+            activePath={activePath}
+            activeBlueprint={activeBlueprint}
+            discoveryCompleted={discoveryCompleted}
             onSelectDomainRoadmap={onSelectDomainRoadmap}
             onStartDiscovery={onStartDiscovery}
             onToggleGoals={() => setWizardOpen((v) => !v)}
+            onOpenGoalChange={() => setGoalModalOpen(true)}
             goalsOpen={wizardOpen}
             goalCount={blueprints.length}
           />
 
-          {wizardOpen && blueprints.length > 0 && (
+          {!hasActiveGoal && wizardOpen && blueprints.length > 0 && (
             <ColdStartGoalWizard
               blueprints={blueprints}
               onStartDiagnostic={onStartPlacement}
               onOpenRoadmap={onSelectDomainRoadmap}
+            />
+          )}
+
+          {blueprints.length > 0 && (
+            <GoalChangeModal
+              open={goalModalOpen}
+              blueprints={blueprints}
+              currentDomainSlug={activePath?.domain_slug}
+              currentBlueprintSlug={activePath?.goal_blueprint_slug}
+              currentWeeklyMinutes={activePath?.weekly_minutes}
+              onClose={() => setGoalModalOpen(false)}
+              onSaved={() => {
+                void refetch()
+                onProgressMutated?.()
+              }}
             />
           )}
 

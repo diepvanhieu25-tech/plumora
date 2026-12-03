@@ -50,6 +50,16 @@ export interface UserLearningPathResponse {
   progress_pct: number
 }
 
+export interface ActiveLearningPathResponse {
+  has_active_goal: boolean
+  active_path: UserLearningPathResponse | null
+}
+
+export interface UnlockedConceptRef {
+  slug: string
+  title: string
+}
+
 export interface DiagramNodeSpec {
   id: string
   label: string
@@ -93,6 +103,7 @@ export interface DiagramMicroCheck {
   options: Record<string, string>
   correct_key?: string
   explanation?: string
+  review_section?: string
 }
 
 export interface DiagramDsl {
@@ -213,6 +224,8 @@ export interface PlaybookCompleteResponse {
   playbook_completed: boolean
   idempotent_replay: boolean
   updated_competency: UpdatedCompetencyOut
+  quick_check_explanations?: Record<string, string>
+  unlocked_concepts?: UnlockedConceptRef[]
 }
 
 export interface TutorCriterionResult {
@@ -241,6 +254,8 @@ export interface AssessmentSubmitResponse {
   next_step_item: DepthStepItem | null
   updated_competency: UpdatedCompetencyOut
   tutor_feedback: TutorFeedbackOut | null
+  unlocked_concepts?: UnlockedConceptRef[]
+  concept_completed_now?: boolean
 }
 
 export interface AssessmentAbandonResponse {
@@ -265,6 +280,9 @@ export interface CodeChallengeOut {
   current_depth_norm?: number
   required_depth_norm?: number
   lock_reason?: string | null
+  already_passed?: boolean
+  last_passed_code?: string | null
+  passed_at?: string | null
 }
 
 export interface CodeSandboxSubmitResponse {
@@ -284,6 +302,8 @@ export interface CodeSandboxSubmitResponse {
     error?: string
   }>
   updated_competency: UpdatedCompetencyOut
+  unlocked_concepts?: UnlockedConceptRef[]
+  concept_completed_now?: boolean
 }
 
 export interface V2PlannedStep {
