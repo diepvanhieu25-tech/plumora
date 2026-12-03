@@ -48,7 +48,7 @@ export function ExpertNodeInspectorPanel({
 
   return (
     <div className="lg:col-span-5 space-y-5">
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4">
+      <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4">
         {!selectedNode ? (
           <div className="p-6 text-center text-xs text-[#57534E]">
             Chọn một khái niệm trên đồ thị bên trái để chỉnh sửa thuộc tính, cạnh tiên quyết và nội dung bài giảng.
@@ -66,7 +66,7 @@ export function ExpertNodeInspectorPanel({
                     Tầng {selectedNode.tier}/4
                   </span>
                 </div>
-                <h2 className="font-extrabold text-base text-[#14241B] mt-1">
+                <h2 className="font-semibold text-base text-on-surface mt-1">
                   {selectedNode.title}
                 </h2>
               </div>

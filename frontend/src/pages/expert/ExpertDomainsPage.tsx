@@ -257,17 +257,17 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
 
   return (
     <section
-      className="w-full space-y-5 text-[#14241B]"
+      className="w-full space-y-5 text-on-surface"
       data-testid="scr15-expert-domains"
     >
-      {/* Top Control Bar */}
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4">
+      {/* Flat Top Control Bar */}
+      <div className="pb-4 border-b border-outline-variant space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#F6F8F5] border border-[#D8E2D8]">
-              <Network className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-background border border-outline-variant">
+              <Network className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
               <div className="flex flex-col">
-                <span className="text-[10px] uppercase font-mono tracking-wider text-[#57534E] font-bold">
+                <span className="text-[11px] font-medium text-outline">
                   Lĩnh vực đang biên tập
                 </span>
                 <div className="flex items-center gap-2">
@@ -275,7 +275,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
                     aria-label="Chọn lĩnh vực DAG"
                     value={selectedDomain}
                     onChange={(e) => handleSelectDomain(e.target.value)}
-                    className="font-bold text-sm text-[#14241B] bg-transparent focus:outline-none cursor-pointer"
+                    className="font-bold text-sm text-on-surface bg-transparent focus:outline-none cursor-pointer"
                   >
                     {domains.map((d) => (
                       <option key={d.slug} value={d.slug}>
@@ -283,7 +283,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
                       </option>
                     ))}
                   </select>
-                  <span className="text-[11px] font-mono text-[#57534E] bg-white border border-[#D8E2D8] px-2 py-0.5 rounded">
+                  <span className="text-[11px] font-mono text-outline bg-surface-bright border border-outline-variant px-2 py-0.5 rounded">
                     v{graphVersion} • {nodes.length} nodes • {allEdges.length} edges
                   </span>
                 </div>
@@ -291,7 +291,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
               <button
                 type="button"
                 onClick={() => void loadDomainGraph(selectedDomain)}
-                className="p-1.5 rounded-lg text-[#57534E] hover:text-[#15803D] hover:bg-white cursor-pointer"
+                className="p-1.5 rounded-lg text-outline hover:text-primary hover:bg-surface-bright cursor-pointer"
                 title="Tải lại đồ thị từ máy chủ"
               >
                 <RefreshCw
@@ -304,9 +304,9 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
             <button
               type="button"
               onClick={() => setShowNewDomainForm((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] hover:bg-[#DCFCE7] text-[#14532D] text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary-container/50 border border-primary/30 hover:bg-primary-container text-on-primary-container text-xs font-bold cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+              <Plus className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>Tạo Lĩnh vực Mới</span>
             </button>
           </div>
@@ -316,7 +316,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
               <button
                 type="button"
                 onClick={discardChanges}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F6F8F5] border border-[#D8E2D8] hover:bg-white text-xs font-semibold text-[#3F5247] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-background border border-outline-variant hover:bg-surface-bright text-xs font-semibold text-on-surface-variant cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Hoàn tác thay đổi</span>
@@ -326,7 +326,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
               type="button"
               disabled={submitting || nodes.length === 0 || cycleAnalysis.hasCycle}
               onClick={() => void handlePublish()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl pl-btn-tactile disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
               data-testid="expert-publish-dag-btn"
             >
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -345,40 +345,40 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
         {showNewDomainForm && (
           <form
             onSubmit={handleCreateDomain}
-            className="p-4 rounded-xl bg-[#F6F8F5] border border-[#D8E2D8] grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
+            className="p-4 rounded-xl bg-background border border-outline-variant grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
           >
             <input
               value={newSlug}
               onChange={(e) => setNewSlug(e.target.value)}
               placeholder="Mã slug (vd: data-engineering)"
-              className="sm:col-span-3 rounded-lg border border-[#D8E2D8] bg-white px-3 py-2 text-xs font-mono focus:border-[#15803D] focus:outline-none"
+              className="sm:col-span-3 rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs font-mono focus:border-primary focus:outline-none"
               required
             />
             <input
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Tên lĩnh vực (vd: Kỹ thuật Dữ liệu)"
-              className="sm:col-span-4 rounded-lg border border-[#D8E2D8] bg-white px-3 py-2 text-xs focus:border-[#15803D] focus:outline-none"
+              className="sm:col-span-4 rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs focus:border-primary focus:outline-none"
               required
             />
             <input
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
               placeholder="Mô tả lộ trình..."
-              className="sm:col-span-3 rounded-lg border border-[#D8E2D8] bg-white px-3 py-2 text-xs focus:border-[#15803D] focus:outline-none"
+              className="sm:col-span-3 rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs focus:border-primary focus:outline-none"
             />
             <div className="sm:col-span-2 flex items-center gap-1.5">
               <button
                 type="submit"
                 disabled={creatingDomain}
-                className="flex-1 py-2 px-3 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] cursor-pointer"
+                className="flex-1 py-2 px-3 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-dim cursor-pointer"
               >
                 {creatingDomain ? 'Đang tạo...' : 'Tạo'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowNewDomainForm(false)}
-                className="p-2 rounded-lg bg-white border border-[#D8E2D8] text-[#57534E] cursor-pointer"
+                className="p-2 rounded-lg bg-surface-bright border border-outline-variant text-outline cursor-pointer"
                 title="Đóng"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -388,12 +388,12 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
         )}
 
         {/* Real-time Client-side Kahn/DFS Validation Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E7EFE7] text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-outline-variant/60 text-xs">
           {cycleAnalysis.hasCycle ? (
             <div
               role="alert"
               data-testid="live-dag-cycle-alert"
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFF1F2] border border-[#FDA4AF] text-[#9F1239] font-bold"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-error-container border border-error/35 text-error font-bold"
             >
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
@@ -401,8 +401,8 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
               </span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#14532D] font-semibold">
-              <CheckCircle2 className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary-container/50 border border-primary/30 text-on-primary-container font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>
                 Đồ thị hợp lệ (Không chu trình) • {sharedNodesCount} khái niệm liên thông đa lĩnh vực
               </span>
@@ -410,7 +410,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
           )}
 
           {isDirty && (
-            <span className="text-[11px] font-semibold text-[#B45309]">
+            <span className="text-[11px] font-semibold text-ai-sunlit-text">
               Có thay đổi chưa xuất bản lên hệ thống học viên
             </span>
           )}
@@ -420,7 +420,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
       {errorMsg && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] text-xs font-bold text-[#9F1239] flex items-center gap-2"
+          className="p-3.5 rounded-xl bg-error-container border border-error/35 text-xs font-bold text-error flex items-center gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{errorMsg}</span>
@@ -428,8 +428,8 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
       )}
 
       {statusMsg && (
-        <div className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#86EFAC] text-xs font-bold text-[#14532D] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+        <div className="p-3.5 rounded-xl bg-primary-container/50 border border-primary/40 text-xs font-bold text-on-primary-container flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
           <span>{statusMsg}</span>
         </div>
       )}
@@ -494,17 +494,17 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4"
+            className="bg-surface-bright max-w-md w-full rounded-xl border border-outline-variant p-6 shadow-xl space-y-4"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] flex items-center justify-center text-[#9F1239]">
+              <div className="w-10 h-10 rounded-xl bg-error-container border border-error/35 flex items-center justify-center text-error">
                 <Trash2 className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-[#14241B]">
+                <h3 className="text-sm font-semibold text-on-surface">
                   Xác nhận xóa khái niệm khỏi đồ thị
                 </h3>
-                <p className="text-xs text-[#57534E]">
+                <p className="text-xs text-outline">
                   Khái niệm <code className="font-mono font-bold">{confirmRemoveSlug}</code> và các
                   cạnh tiên quyết liên kết sẽ bị gỡ khỏi bản nháp đồ thị.
                 </p>
@@ -514,7 +514,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
               <button
                 type="button"
                 onClick={() => setConfirmRemoveSlug(null)}
-                className="px-4 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] text-xs font-semibold text-[#14241B] cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-background border border-outline-variant text-xs font-semibold text-on-surface cursor-pointer"
               >
                 Hủy bỏ
               </button>
@@ -524,7 +524,7 @@ export function ExpertDomainsPage({ onNavigate }: ExpertDomainsPageProps) {
                   removeNode(confirmRemoveSlug)
                   setConfirmRemoveSlug(null)
                 }}
-                className="px-4 py-2 rounded-lg bg-[#9F1239] hover:bg-[#881337] text-xs font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-error hover:bg-error-dim text-xs font-bold text-white cursor-pointer"
               >
                 Xác nhận xóa
               </button>

@@ -7,6 +7,7 @@ Plumora is a graduation project: adaptive personalized learning-path recommendat
 - Check `git status --short` and read `.direwolf_memory/ACTIVE_SESSION.md` before work. Preserve user changes.
 - Read `docs/README.md`, then only the authoritative sources needed for the task. The original brief is `docs/brief/project-direction.md`; scope and open decisions are mapped in `docs/decisions.md`.
 - Installed Direwolf skills have a single local source in `.agents/skills/`: `sdlc-plan`, `sdlc-code`, `sdlc-review`, `sdlc-release`. Read the applicable `SKILL.md`, then only triggered references. Provenance: `.agents/direwolf-source.json`.
+- Project-local UI/UX skills in `.agents/skills/`: `unslop` (`heydamir/unslop`, CC BY 4.0) for AI-slop UI audits and 9-pass refinement, and `ui-ux-pro-max` for style, palette, typography, and UX guidance. Read `.agents/skills/unslop/SKILL.md` and `.agents/skills/ui-ux-pro-max/SKILL.md` before UI/UX audits or redesigns.
 - Start CLI sessions at the repository root. Do not assume instructions in descendant folders are discovered by Antigravity.
 - Questions do not authorize implementation. Documentation/configuration setup is authorized; application behavior awaits approved criteria and design. The brief supplies direction, not complete contracts or gate approval.
 

@@ -63,13 +63,13 @@ export function ExpertDagCanvas({
 
   return (
     <div className="lg:col-span-7 space-y-5">
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] shadow-xs overflow-hidden">
+      <div className="bg-surface-bright rounded-xl border border-outline-variant overflow-hidden">
         {/* Canvas Header */}
-        <div className="px-5 py-3.5 bg-[#F6F8F5] border-b border-[#D8E2D8] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 bg-background border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <GitBranch className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
-            <h1 className="font-extrabold text-xs uppercase tracking-wider text-[#14241B]">
-              Biên tập Đồ thị Tri thức ({selectedDomain})
+            <GitBranch className="w-4 h-4 text-primary" aria-hidden="true" />
+            <h1 className="font-semibold text-xs text-on-surface">
+              Biên tập đồ thị tri thức ({selectedDomain})
             </h1>
           </div>
 
@@ -168,7 +168,7 @@ export function ExpertDagCanvas({
                 <div key={tierNum} className="space-y-2.5">
                   <div className="flex items-center gap-2">
                     <span className={`w-2.5 h-2.5 rounded-full ${meta.dotColor}`} />
-                    <span className="font-extrabold text-xs uppercase tracking-wider text-[#14241B]">
+                    <span className="font-semibold text-xs text-on-surface">
                       {meta.title}
                     </span>
                   </div>
@@ -193,12 +193,12 @@ export function ExpertDagCanvas({
                               onSelectNode(node.slug)
                             }
                           }}
-                          className={`relative p-3.5 rounded-xl bg-white transition-all cursor-pointer text-left ${
+                          className={`relative p-3.5 rounded-xl bg-surface-bright transition-colors duration-150 cursor-pointer text-left ${
                             inCycle
-                              ? 'ring-2 ring-[#9F1239] bg-[#FFF1F2]/60'
+                              ? 'ring-2 ring-error bg-error-container/40'
                               : isSelected
-                                ? 'ring-2 ring-[#15803D] shadow-sm'
-                                : 'border border-[#D8E2D8] hover:border-[#15803D]/60'
+                                ? 'border-2 border-primary'
+                                : 'border border-outline-variant hover:border-primary/60'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -250,26 +250,26 @@ export function ExpertDagCanvas({
       </div>
 
       {/* Prerequisite Edges Table */}
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-3">
+      <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <GitMerge className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
-            <h2 className="font-bold text-sm text-[#14241B]">
-              Danh sách Cạnh Tiên quyết ({allEdges.length})
+            <GitMerge className="w-4 h-4 text-secondary" aria-hidden="true" />
+            <h2 className="font-semibold text-sm text-on-surface">
+              Danh sách cạnh tiên quyết ({allEdges.length})
             </h2>
           </div>
-          <span className="text-[11px] font-mono text-[#57534E]">
+          <span className="text-[11px] font-mono text-outline">
             {cycleAnalysis.hasCycle ? 'Có cạnh gây chu trình (tô đỏ)' : 'Thứ tự Topo hợp lệ'}
           </span>
         </div>
 
         {allEdges.length === 0 ? (
-          <p className="text-xs text-[#57534E]">Chưa có cạnh tiên quyết nào trong đồ thị này.</p>
+          <p className="text-xs text-outline">Chưa có cạnh tiên quyết nào trong đồ thị này.</p>
         ) : (
           <div className="overflow-x-auto max-h-56 overflow-y-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[#F6F8F5] text-[#57534E] font-mono text-[11px] uppercase">
+                <tr className="border-b border-outline-variant text-outline font-mono text-xs">
                   <th className="py-2 px-3">Tiên quyết (Source)</th>
                   <th className="py-2 px-3">Khái niệm mở khóa (Target)</th>
                   <th className="py-2 px-3 text-right">Thao tác</th>

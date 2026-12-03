@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Compass, Lock, ShieldCheck, Sparkles, Target, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Compass, Lock, ShieldCheck, Target, XCircle } from 'lucide-react'
 import { apiStartPlacement, apiSubmitPlacementAnswer } from '../../api'
 import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
 import { SeCompetencyRadarChart } from '../../components/learner/SeCompetencyRadarChart'
 import { PageContextBar } from '../../components/ui/PageContextBar'
+import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import type { PlacementInitializedNode, PlacementQuestionItem } from '../../types'
@@ -180,26 +181,21 @@ export function AdaptivePlacementPage({
       />
 
       {/* Progress Banner */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-outline-variant/50 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-5">
+      <div className="bg-surface-bright p-5 rounded-xl border border-outline-variant flex flex-col md:flex-row items-stretch md:items-center justify-between gap-5">
         <div className="flex-1 flex flex-col gap-2 min-w-0">
           <div className="flex items-center justify-between gap-4">
-            <span className="text-sm font-bold text-on-surface truncate">
+            <span className="text-sm font-semibold text-on-surface truncate">
               {completed
                 ? 'Hoàn tất đánh giá định vị đầu vào'
                 : question
                   ? `Câu hỏi ${stepCount} / ${maxQuestions} — Tầng ${question.tier}`
                   : 'Đang chuẩn bị câu hỏi...'}
             </span>
-            <span className="text-xs font-mono font-bold text-primary shrink-0">
+            <span className="text-xs font-mono font-semibold text-primary tabular-nums shrink-0">
               {progressPct}%
             </span>
           </div>
-          <div className="w-full bg-surface-container h-2.5 rounded-full overflow-hidden">
-            <div
-              className="bg-primary h-full rounded-full transition-all duration-500 ease-out"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
+          <ProgressBar ratio={progressPct / 100} heightClass="h-2" />
         </div>
 
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-surface-container-low shrink-0">
@@ -216,7 +212,7 @@ export function AdaptivePlacementPage({
       {/* Two-Column Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8">
-          <div className="bg-white rounded-2xl shadow-sm border border-outline-variant/50 p-6 sm:p-8 flex flex-col gap-6">
+          <div className="bg-surface-bright rounded-xl border border-outline-variant p-6 sm:p-8 flex flex-col gap-6">
             {loading && (
               <div className="space-y-4">
                 <div className="h-6 w-1/3 rounded-lg bg-surface-container animate-pulse" />
@@ -252,7 +248,7 @@ export function AdaptivePlacementPage({
             )}
 
             {!loading && !completed && question && (
-              <div className="flex flex-col gap-6">
+              <div key={question.question_id} className="pl-step-enter flex flex-col gap-6">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary-container text-xs font-bold">
                     <Target className="w-3.5 h-3.5" aria-hidden="true" />
@@ -276,7 +272,7 @@ export function AdaptivePlacementPage({
                     return (
                       <label
                         key={key}
-                        className={`relative flex items-start gap-3.5 p-4 rounded-xl transition-all ${
+                        className={`relative flex items-start gap-3.5 p-4 rounded-xl transition-colors duration-150 ${
                           lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                         } ${
                           isSelected
@@ -303,7 +299,7 @@ export function AdaptivePlacementPage({
                     )
                   })}
                   <label
-                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl transition-all ${
+                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl transition-colors duration-150 ${
                       lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                     } ${
                       selectedOpt === 'UNSURE'
@@ -344,9 +340,9 @@ export function AdaptivePlacementPage({
                         <XCircle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
                       )}
                       <div className="text-xs sm:text-sm space-y-0.5">
-                        <p className="font-bold">
+                        <p className="font-semibold">
                           {lastStepFeedback.passed
-                            ? 'Chính xác! Bạn đã nắm vững nội dung này.'
+                            ? 'Chính xác. Bạn đã nắm vững nội dung này.'
                             : 'Chưa chính xác — Hệ thống sẽ giữ chủ đề này trong lộ trình học của bạn.'}
                         </p>
                         <p className="text-xs opacity-90">
@@ -387,13 +383,13 @@ export function AdaptivePlacementPage({
             )}
 
             {!loading && completed && (
-              <div className="space-y-5" role="status" aria-live="polite">
+              <div key="placement-completed" className="pl-step-enter space-y-5" role="status" aria-live="polite">
                 {initializedNodes.some((n) => n.depth_level_norm >= 0.5) ? (
                   <div className="p-4 rounded-xl bg-primary-container/35 border border-primary/30 flex items-start gap-3">
                     <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-1">
-                      <h2 className="text-base font-headline font-bold text-on-primary-container">
-                        Hoàn tất Định vị Năng lực Đầu vào!
+                      <h2 className="text-base font-headline font-semibold text-on-primary-container">
+                        Đã hoàn tất định vị năng lực đầu vào
                       </h2>
                       <p className="text-xs text-on-surface-variant leading-relaxed">
                         Các chủ đề bạn đã nắm vững được khởi tạo tối đa ở mức Hiểu bản chất (75%) để mở khóa ngay các chủ đề tiếp theo trên lộ trình.
@@ -416,7 +412,7 @@ export function AdaptivePlacementPage({
 
                 {initializedNodes.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                    <h3 className="text-xs font-semibold text-on-surface-variant">
                       Các chủ đề đã được đánh giá ({initializedNodes.length})
                     </h3>
                     {initializedNodes.map((n) => (
@@ -448,7 +444,7 @@ export function AdaptivePlacementPage({
                   onClick={() => onFinished(domainSlug)}
                   className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-primary-dim text-on-primary font-bold text-sm cursor-pointer shadow-sm transition-colors"
                 >
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  <Compass className="w-4 h-4" aria-hidden="true" />
                   <span>Mở Bản đồ Lộ trình của Bạn</span>
                 </button>
               </div>
@@ -458,7 +454,7 @@ export function AdaptivePlacementPage({
 
         {/* Right Column: Live 4-Tier Unlocking Preview */}
         <aside className="lg:col-span-4">
-          <div className="bg-white rounded-2xl shadow-sm border border-outline-variant/50 p-6 flex flex-col gap-5">
+          <div className="bg-surface-bright rounded-xl border border-outline-variant p-6 flex flex-col gap-5">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
                 <Compass className="w-4 h-4" aria-hidden="true" />

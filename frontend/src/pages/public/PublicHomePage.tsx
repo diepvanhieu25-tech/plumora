@@ -1,20 +1,15 @@
 import {
   ArrowRight,
-  BookOpen,
-  Brain,
   CheckCircle2,
-  CircleDot,
   Compass,
   Cpu,
   GitBranch,
-  Layers,
-  Lock,
   ShieldCheck,
-  Sprout,
-  Terminal,
 } from 'lucide-react'
-import { useState } from 'react'
-import { SHOWCASE_METRICS } from '../../data/publicShowcaseData'
+import { useRef, useState } from 'react'
+import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
+import { InteractiveEbbinghausCurve } from '../../components/ui/InteractiveEbbinghausCurve'
+import { useLandingChoreography } from '../../hooks/useMotion'
 
 interface PublicHomePageProps {
   onNavigatePath: (path: string) => void
@@ -81,77 +76,112 @@ const PREVIEW_SCENARIOS: PreviewScenario[] = [
   },
 ]
 
+const METRIC_COUNTERS = [
+  { value: 5, suffix: ' + 1', label: 'Cụm SE & Đồ thị Zero-shot', detail: 'Backend, Frontend, DevOps, Data Eng, QA' },
+  { value: 33, suffix: ' khái niệm', label: 'Đồ thị Tri thức DAG', detail: 'Liên thông tự động với 5 Goal Blueprints' },
+  { value: 0.9572, decimals: 4, label: 'Critic R² (GNN-PPO v5.0)', detail: 'Vector 12 chiều · Zero-Leakage 3 seeds' },
+  { value: 4, suffix: ' + 1', label: 'Microservices & Gateway', detail: '4 Schema PostgreSQL cô lập + Redis Streams' },
+]
+
+const CORE_PILLARS = [
+  {
+    tag: '01 · CHÍNH SÁCH RL',
+    title: 'Định tuyến GNN-PPO & Policy Guardrail',
+    description:
+      'Mạng nơ-ron đồ thị 3 lớp mã hóa trạng thái 12 chiều trên từng nút để chính sách PPO chọn cặp (Khái niệm, Chế độ học) tối ưu. PolicyGuardrail chặn 100% hành động vi phạm tiên quyết và công bố trước 3 chặng tiếp theo.',
+  },
+  {
+    tag: '02 · ĐỘ BỀN TRÍ NHỚ',
+    title: 'Mô hình Suy giảm Ebbinghaus R(t)',
+    description:
+      'Theo dõi độ bền ghi nhớ theo thời gian thực qua công thức R(t) = e^(-dt / S). Khi R(t) giảm xuống vùng cần củng cố, hệ thống tự động ưu tiên phiên ôn tập ngắt quãng trước khi kiến thức rơi rụng.',
+  },
+  {
+    tag: '03 · ĐÁNH GIÁ SÂU',
+    title: 'Kiểm tra Đào sâu 5 Tầng & Gia sư Socratic',
+    description:
+      'Vượt qua trắc nghiệm bề mặt với 5 tầng tư duy từ nhận diện đến xử lý sự cố sản xuất, chấm điểm tự luận theo Rubric (kèm fallback ngoại tuyến) và Gia sư Socratic gợi mở tư duy.',
+  },
+  {
+    tag: '04 · THỰC HÀNH THẬT',
+    title: 'Engineering Lab Cô lập & Chuẩn 1.00 Mastery',
+    description:
+      'Viết và chạy mã Python, JavaScript hoặc SQL trong container cô lập <= 3000ms. Mức thông thạo tối đa 1.00 chỉ mở khi học viên chinh phục cả lập luận 5 tầng lẫn 100% bộ kiểm thử biên.',
+  },
+] as const
+
 const LEARNING_STEPS = [
   {
     step: '01',
-    icon: Compass,
-    title: 'Định vị Đầu vào Thích ứng',
+    title: 'Khám phá & Định vị Đầu vào',
     description:
-      'Đánh giá nhanh năng lực hiện tại trên đồ thị tri thức để bỏ qua phần đã vững và tập trung đúng khoảng trống kiến thức.',
+      'Đánh giá nhanh 2 bước trên đồ thị đa ngành để tìm đúng chuyên ngành phù hợp và bỏ qua phần đã vững.',
   },
   {
     step: '02',
-    icon: BookOpen,
-    title: 'Đọc Playbook 5 Phần',
+    title: 'Đọc Playbook & Sơ đồ Động',
     description:
-      'Tài liệu chuyên sâu chuẩn kỹ sư kèm mục lục cố định, khối lưu ý kỹ thuật và thẻ câu hỏi phản tư tương tác.',
+      'Nắm mô hình tư duy trong tài liệu 5 phần kèm sơ đồ cơ chế tương tác và kiểm tra nhanh chống nhảy cóc.',
   },
   {
     step: '03',
-    icon: Layers,
-    title: 'Kiểm tra Đào sâu 5 Tầng',
+    title: 'Đào sâu 5 Tầng Tư duy',
     description:
-      'Hệ thống 220 câu hỏi luân phiên từ nhận diện đến xử lý sự cố sản xuất, chấm điểm bằng Rubric và LLM Adapter.',
+      'Trả lời chuỗi câu hỏi tăng dần từ bản chất tới đánh đổi kiến trúc với phản hồi Rubric minh bạch.',
   },
   {
     step: '04',
-    icon: Terminal,
-    title: 'Thực hành Code Sandbox',
+    title: 'Thực hành SQL / Code Sandbox',
     description:
-      'Viết và chạy mã Python, JavaScript hoặc SQL trong môi trường cô lập <= 3000ms để chốt điều kiện kép 1.00 Mastery.',
+      'Chỉnh sửa mã nguồn và câu truy vấn trực tiếp trên trình soạn thảo có syntax highlight để chốt 1.00 Mastery.',
   },
 ] as const
 
 export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
+  const pageRef = useRef<HTMLDivElement | null>(null)
   const [scenarioId, setScenarioId] = useState<PreviewScenarioId>('sql_ready')
   const activeScenario =
     PREVIEW_SCENARIOS.find((s) => s.id === scenarioId) ?? PREVIEW_SCENARIOS[1]
 
+  useLandingChoreography(pageRef)
+
   return (
-    <div data-testid="pub01-home-page" className="w-full">
-      {/* HERO SECTION — Botanical Editorial & Interactive Blueprint */}
-      <section className="relative border-b border-[#D8E2D8] bg-gradient-to-b from-white via-[#F6F8F5] to-[#F6F8F5]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.35]"
-          style={{
-            backgroundImage: 'radial-gradient(#B6C8B8 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-          }}
-        />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left Copy */}
-          <div className="lg:col-span-7 space-y-6 min-w-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary-container/80 border border-primary/20 text-on-primary-container text-xs font-semibold">
-              <Sprout className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
-              <span>Học tăng cường Đồ thị (GNN-PPO) · Kiến trúc Microservices v4.1</span>
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-on-surface leading-[1.15]">
-              Lộ trình học tập cá nhân hóa{' '}
-              <span className="text-primary">tự thích ứng</span> theo năng lực thật
-            </h1>
-
-            <p className="text-base sm:text-lg text-on-surface-variant leading-relaxed max-w-2xl">
-              Plumora kết hợp <strong className="text-on-surface font-semibold">Đồ thị tri thức đa lĩnh vực (DAG)</strong>, mô hình <strong className="text-on-surface font-semibold">GNN-PPO</strong> cùng lớp bảo vệ tiên quyết, vòng kiểm tra đào sâu 5 tầng và <strong className="text-on-surface font-semibold">Code Sandbox cô lập</strong> để gợi ý chính xác bước học tối ưu tiếp theo.
+    <div ref={pageRef} data-testid="pub01-home-page" className="w-full">
+      {/* HERO SECTION — Warm Paper Editorial + Architectural Still-Life + Live GNN-PPO Blueprint */}
+      <section className="border-b border-outline-variant bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Editorial Copy */}
+          <div className="lg:col-span-6 space-y-6 min-w-0">
+            <p
+              data-anim="hero-stagger"
+              className="inline-flex items-center px-3 py-1 rounded-full bg-primary-container text-on-primary-container text-xs font-bold"
+            >
+              Hệ thống học tập thích ứng · GNN-PPO v6.3
             </p>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+            <h1
+              data-anim="hero-stagger"
+              className="font-headline text-4xl sm:text-5xl lg:text-[48px] font-bold tracking-tight text-on-surface leading-[1.1]"
+            >
+              Học bản chất Kỹ sư Phần mềm qua lộ trình trực quan, không học vẹt.
+            </h1>
+
+            <p
+              data-anim="hero-stagger"
+              className="text-base sm:text-[17px] text-on-surface-variant leading-relaxed max-w-xl"
+            >
+              Plumora kết hợp Đồ thị tri thức 33 nút, chính sách Học tăng cường GNN-PPO có lớp bảo vệ tiên quyết, chấm đào sâu 5 tầng và phòng thực hành SQL/Code cô lập.
+            </p>
+
+            <div
+              data-anim="hero-stagger"
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1"
+            >
               <button
                 type="button"
                 data-testid="pub-hero-cta-register"
                 onClick={() => onNavigatePath('/register')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-sm sm:text-base font-semibold transition-colors shadow-sm"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl pl-btn-tactile text-sm sm:text-base font-bold cursor-pointer"
               >
                 <span>Bắt đầu học miễn phí</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -160,41 +190,43 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                 type="button"
                 data-testid="pub-hero-cta-how-it-works"
                 onClick={() => onNavigatePath('/how-it-works')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl bg-white hover:bg-surface-container-low border border-[#D8E2D8] text-on-surface text-sm sm:text-base font-semibold transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl pl-btn-tactile-ghost text-sm sm:text-base font-semibold cursor-pointer"
               >
                 <Cpu className="w-4 h-4 text-primary" aria-hidden="true" />
                 <span>Xem cách AI hoạt động</span>
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-on-surface-variant">
+            <div
+              data-anim="hero-stagger"
+              className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-on-surface-variant border-t border-outline-variant/80"
+            >
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                <span>Tôn trọng 100% điều kiện tiên quyết DAG</span>
+                <span>Bảo toàn 100% điều kiện tiên quyết DAG</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
-                <span>Giải thích minh bạch 3 bước tiếp theo</span>
+                <span>Giải thích minh bạch 3 chặng kế tiếp</span>
               </span>
             </div>
           </div>
 
-          {/* Right Interactive Blueprint Card */}
-          <div className="lg:col-span-5 min-w-0">
-            <div className="rounded-2xl bg-white border border-[#D8E2D8] shadow-md p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#D8E2D8]/80">
+          {/* Right Brilliant Interactive Path Blueprint Card */}
+          <div className="lg:col-span-6 min-w-0 space-y-4">
+            <div className="rounded-2xl bg-surface-bright border-2 border-outline-variant shadow-[0_18px_40px_-22px_rgba(37,99,235,0.22)] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
                 <div className="flex items-center gap-2 min-w-0">
                   <GitBranch className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-on-surface truncate">
-                    Mô phỏng Định tuyến GNN-PPO
+                  <span className="text-sm font-bold text-on-surface truncate">
+                    Lộ trình thích ứng GNN-PPO
                   </span>
                 </div>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-surface-container-low text-on-surface-variant border border-[#D8E2D8] shrink-0">
-                  Policy Guardrail
+                <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-mono font-bold shrink-0">
+                  R² = 0.9572
                 </span>
               </div>
 
-              {/* Interactive Scenario Switcher */}
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn trạng thái mẫu">
                 {PREVIEW_SCENARIOS.map((sc) => {
                   const selected = sc.id === activeScenario.id
@@ -203,7 +235,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                       key={sc.id}
                       type="button"
                       onClick={() => setScenarioId(sc.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                         selected
                           ? 'bg-primary text-on-primary'
                           : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface'
@@ -215,231 +247,258 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                 })}
               </div>
 
-              {/* Sunlit AI Recommendation Preview */}
-              <div className="rounded-xl bg-ai-sunlit-bg border-2 border-ai-sunlit-border/80 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-ai-sunlit-text">
-                  <Compass className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
-                  <span>GỢI Ý TỐI ƯU TIẾP THEO</span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                  <p className="text-sm font-bold text-on-surface">
-                    {activeScenario.recommendedTitle}
-                  </p>
-                  <span className="text-[11px] font-mono text-ai-sunlit-text bg-white/80 px-2 py-0.5 rounded border border-ai-sunlit-border/40">
+              {/* Interactive SVG 4-Node Flow Diagram */}
+              <svg viewBox="0 0 440 205" className="w-full h-auto block" aria-hidden="true">
+                <defs>
+                  <linearGradient id="plHeroActiveGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#2563EB" />
+                    <stop offset="100%" stopColor="#10B981" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M 145 44 C 175 44, 175 102, 200 102"
+                  stroke={activeScenario.nodes[0]?.status === 'mastered' ? '#10B981' : '#3B82F6'}
+                  strokeWidth="2.5"
+                  fill="none"
+                />
+                <path
+                  d="M 145 156 C 175 156, 175 102, 200 102"
+                  stroke="#3B82F6"
+                  strokeWidth="2.5"
+                  strokeDasharray={activeScenario.nodes[1]?.status === 'mastered' ? undefined : '6 4'}
+                  fill="none"
+                />
+                <path d="M 332 102 L 358 102" stroke="#CBD5E1" strokeWidth="2.5" fill="none" />
+
+                {(() => {
+                  const n0 = activeScenario.nodes[0]
+                  const n1 = activeScenario.nodes[1]
+                  const n2 = activeScenario.nodes[2]
+                  const n3 = activeScenario.nodes[3]
+                  const styleOf = (st?: string) =>
+                    st === 'mastered'
+                      ? { fill: '#ECFDF5', stroke: '#10B981', text: '#065F46' }
+                      : st === 'recommended'
+                        ? { fill: '#EFF6FF', stroke: '#2563EB', text: '#1E40AF' }
+                        : { fill: '#F8FAFC', stroke: '#CBD5E1', text: '#475569' }
+                  const c0 = styleOf(n0?.status)
+                  const c1 = styleOf(n1?.status)
+                  const c2 = styleOf(n2?.status)
+                  const c3 = styleOf(n3?.status)
+                  return (
+                    <>
+                      <rect x="8" y="20" width="136" height="48" rx="12" fill={c0.fill} stroke={c0.stroke} strokeWidth="2" />
+                      <text x="76" y="48" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={c0.text}>
+                        {n0?.label ?? ''}
+                      </text>
+                      <rect x="8" y="132" width="136" height="48" rx="12" fill={c1.fill} stroke={c1.stroke} strokeWidth="2" />
+                      <text x="76" y="160" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={c1.text}>
+                        {n1?.label ?? ''}
+                      </text>
+                      <rect
+                        x="200"
+                        y="70"
+                        width="134"
+                        height="64"
+                        rx="14"
+                        fill={n2?.status === 'recommended' ? 'url(#plHeroActiveGrad)' : c2.fill}
+                        stroke={n2?.status === 'recommended' ? '#1D4ED8' : c2.stroke}
+                        strokeWidth="2"
+                      />
+                      <text
+                        x="267"
+                        y="98"
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="700"
+                        fill={n2?.status === 'recommended' ? '#FFFFFF' : c2.text}
+                      >
+                        {n2?.label ?? ''}
+                      </text>
+                      <text
+                        x="267"
+                        y="116"
+                        textAnchor="middle"
+                        fontSize="10"
+                        fill={n2?.status === 'recommended' ? '#DBEAFE' : '#64748B'}
+                      >
+                        {n2?.status === 'recommended' ? 'RL đề xuất tiếp theo' : n2?.slug}
+                      </text>
+                      <rect x="358" y="76" width="76" height="52" rx="12" fill={c3.fill} stroke={c3.stroke} strokeWidth="2" />
+                      <text x="396" y="106" textAnchor="middle" fontSize="10.5" fontWeight="600" fill={c3.text}>
+                        {n3?.label ?? ''}
+                      </text>
+                    </>
+                  )
+                })()}
+              </svg>
+
+              {/* Recommendation Caption */}
+              <div className="rounded-xl bg-primary-container/60 border border-primary/20 p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                    <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{activeScenario.recommendedTitle}</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-primary">
                     {activeScenario.recommendedSlug}
                   </span>
                 </div>
                 <p className="text-xs text-on-surface-variant leading-relaxed">
                   {activeScenario.reason}
                 </p>
-                <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-ai-sunlit-text">
-                  <span className="font-semibold">3 chặng dự kiến:</span>
+                <div className="pt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-on-surface-variant">
                   {activeScenario.plannedNext.map((slug, i) => (
                     <span key={slug} className="inline-flex items-center gap-1">
-                      <span className="px-1.5 py-0.5 rounded bg-white border border-ai-sunlit-border/40">
+                      <span className="px-2 py-0.5 rounded-md bg-surface-bright border border-outline-variant text-on-surface font-semibold">
                         {slug}
                       </span>
                       {i < activeScenario.plannedNext.length - 1 && (
-                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                        <ArrowRight className="w-3 h-3 text-primary" aria-hidden="true" />
                       )}
                     </span>
                   ))}
                 </div>
               </div>
-
-              {/* Mini DAG Nodes */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {activeScenario.nodes.map((node) => {
-                  const styleMap = {
-                    mastered:
-                      'bg-[#F0FDF4] border-[#16A34A]/60 text-[#14532D]',
-                    recommended:
-                      'bg-[#FFFBEB] border-[#D97706] text-[#78350F] ring-2 ring-amber-100',
-                    unlocked:
-                      'bg-[#F0FDFA] border-[#0D9488]/60 text-[#134E4A]',
-                    locked:
-                      'bg-stone-100 border-stone-300 text-stone-600',
-                  }[node.status]
-                  const IconComp = {
-                    mastered: CheckCircle2,
-                    recommended: Compass,
-                    unlocked: CircleDot,
-                    locked: Lock,
-                  }[node.status]
-                  return (
-                    <div
-                      key={node.slug}
-                      className={`rounded-xl border p-2.5 flex items-start gap-2 min-w-0 ${styleMap}`}
-                    >
-                      <IconComp className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">{node.label}</div>
-                        <div className="text-[10px] font-mono opacity-80 truncate">
-                          {node.slug}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* METRICS STRIP */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 -mt-6 relative z-10">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {SHOWCASE_METRICS.map((m) => (
-            <div
-              key={m.label}
-              className="rounded-2xl bg-white border border-[#D8E2D8] p-5 shadow-xs space-y-1"
-            >
-              <div className="text-2xl font-extrabold font-mono text-primary">
-                {m.value}
+      {/* EDITORIAL METRICS BAR (Hairline Divided, Animated Counters) */}
+      <section className="border-b border-outline-variant bg-surface-bright">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-outline-variant">
+            {METRIC_COUNTERS.map((m) => (
+              <div key={m.label} className="py-6 sm:px-6 first:sm:pl-0 last:sm:pr-0 space-y-1">
+                <div className="text-2xl sm:text-3xl font-bold font-mono text-primary">
+                  <AnimatedCounter
+                    value={m.value}
+                    decimals={m.decimals ?? 0}
+                    suffix={m.suffix ?? ''}
+                  />
+                </div>
+                <div className="text-sm font-semibold text-on-surface">{m.label}</div>
+                <div className="text-xs text-on-surface-variant">{m.detail}</div>
               </div>
-              <div className="text-sm font-bold text-on-surface">{m.label}</div>
-              <div className="text-xs text-on-surface-variant">{m.detail}</div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* BENTO GRID — 4 CORE PILLARS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 space-y-8">
-        <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary">
-            Trụ cột Công nghệ
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-on-surface">
-            Thiết kế cho sự hiểu sâu, không học vẹt
-          </h2>
-          <p className="text-sm sm:text-base text-on-surface-variant">
-            Mỗi quyết định gợi ý và chấm điểm đều dựa trên trạng thái kiến thức thực tế, ràng buộc đồ thị tiên quyết và tiêu chuẩn kỹ thuật minh bạch.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-          {/* Card 1 */}
-          <div className="md:col-span-7 rounded-2xl bg-white border border-[#D8E2D8] p-6 sm:p-7 space-y-3 shadow-xs">
-            <div className="w-10 h-10 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-tertiary flex items-center justify-center">
-              <Compass className="w-5 h-5" aria-hidden="true" />
+      {/* FOREST OBSIDIAN STORY BAND — ScrollTrigger + Parallax Artwork + Hairline Pillars */}
+      <section className="bg-obsidian text-obsidian-ink border-b border-obsidian-border py-16 lg:py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div data-anim="reveal" className="lg:col-span-5 space-y-4">
+              <p className="text-xs font-mono font-medium text-obsidian-accent">
+                Kiến trúc sư phạm &amp; học tăng cường
+              </p>
+              <h2 className="font-headline text-3xl sm:text-4xl font-bold tracking-tight text-obsidian-ink leading-tight">
+                Thiết kế cho sự hiểu sâu, không học vẹt
+              </h2>
+              <p className="text-sm sm:text-base text-obsidian-muted leading-relaxed">
+                Mỗi quyết định gợi ý và chấm điểm đều dựa trên trạng thái tri thức 12 chiều, độ bền trí nhớ Ebbinghaus và chuẩn thực hành trên sandbox cô lập.
+              </p>
+              <div className="overflow-hidden rounded-xl border border-obsidian-border bg-obsidian-surface aspect-[16/9] mt-2">
+                <img
+                  data-anim="parallax"
+                  src="/images/hero-canopy-graph.webp"
+                  alt="Mô hình đồ thị tri thức bằng gốm trắng"
+                  className="w-full h-[112%] -mt-[4%] object-cover"
+                />
+              </div>
             </div>
-            <h3 className="text-lg font-bold text-on-surface">
-              Định tuyến GNN-PPO & Lớp Bảo vệ Chính sách (Policy Guardrail)
-            </h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Mạng nơ-ron đồ thị (GNN) mã hóa trạng thái 8 chiều trên từng khái niệm để chính sách PPO chọn hành động học tập tối ưu. Lớp <span className="font-mono text-xs text-on-surface">PolicyGuardrail</span> đảm bảo AI không bao giờ đề xuất khái niệm chưa mở khóa tiên quyết và giải thích rõ 3 bước kế tiếp.
-            </p>
+
+            <div className="lg:col-span-7" data-anim="reveal">
+              <InteractiveEbbinghausCurve theme="dark" />
+            </div>
           </div>
 
-          {/* Card 2 */}
-          <div className="md:col-span-5 rounded-2xl bg-white border border-[#D8E2D8] p-6 sm:p-7 space-y-3 shadow-xs">
-            <div className="w-10 h-10 rounded-xl bg-secondary-container/70 border border-secondary/30 text-secondary flex items-center justify-center">
-              <Brain className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h3 className="text-lg font-bold text-on-surface">
-              Suy giảm Trí nhớ Ebbinghaus
-            </h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Theo dõi độ bền trí nhớ theo thời gian thực qua mô hình{' '}
-              <span className="font-mono text-xs text-on-surface">R(t) = e^(-dt / S)</span>. Khi khả năng ghi nhớ giảm xuống dưới ngưỡng an toàn, hệ thống chủ động đề xuất phiên ôn tập ngắt quãng (*Spaced Review*).
-            </p>
-          </div>
-
-          {/* Card 3 */}
-          <div className="md:col-span-5 rounded-2xl bg-white border border-[#D8E2D8] p-6 sm:p-7 space-y-3 shadow-xs">
-            <div className="w-10 h-10 rounded-xl bg-primary-container/80 border border-primary/20 text-primary flex items-center justify-center">
-              <BookOpen className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h3 className="text-lg font-bold text-on-surface">
-              Kiểm tra Đào sâu 5 Tầng & Gia sư Socratic
-            </h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Vượt qua trắc nghiệm bề mặt với 5 tầng tư duy tăng dần, chấm điểm tự luận theo Rubric (kèm cơ chế fallback ngoại tuyến) và Gia sư AI đặt câu hỏi gợi mở thay vì đưa sẵn đáp án.
-            </p>
-          </div>
-
-          {/* Card 4 */}
-          <div className="md:col-span-7 rounded-2xl bg-white border border-[#D8E2D8] p-6 sm:p-7 space-y-3 shadow-xs">
-            <div className="w-10 h-10 rounded-xl bg-surface-container-low border border-[#D8E2D8] text-on-surface flex items-center justify-center">
-              <Terminal className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h3 className="text-lg font-bold text-on-surface">
-              Code Sandbox Cô lập & Điều kiện Kép 1.00 Mastery
-            </h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Thực thi trực tiếp mã Python, JavaScript và SQL trong sandbox giới hạn thời gian <span className="font-mono text-xs text-on-surface">&lt;= 3000ms</span>. Để đạt mức thông thạo tối đa <span className="font-mono text-xs text-on-surface">1.00</span>, học viên cần chinh phục cả lý thuyết 5 tầng lẫn bài tập thực hành.
-            </p>
+          <div
+            data-anim="reveal"
+            className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-obsidian-border"
+          >
+            {CORE_PILLARS.map((pillar) => (
+              <div
+                key={pillar.tag}
+                className="p-6 sm:p-8 border-r border-b border-obsidian-border space-y-2.5"
+              >
+                <div className="text-xs font-mono text-obsidian-accent">{pillar.tag}</div>
+                <h3 className="text-lg font-semibold text-obsidian-ink">{pillar.title}</h3>
+                <p className="text-sm text-obsidian-muted leading-relaxed">{pillar.description}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* 4-STEP SEQUENTIAL LEARNING FLOW */}
-      <section className="border-y border-[#D8E2D8] bg-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <section className="bg-background py-16 lg:py-20 border-b border-outline-variant">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+          <div
+            data-anim="reveal"
+            className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+          >
             <div className="space-y-2 max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                Vòng lặp Học Tuần tự
+              <p className="text-xs font-mono font-medium text-primary">
+                Vòng lặp tuần tự INV-SEQ-01..04
               </p>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-on-surface">
+              <h2 className="font-headline text-2xl sm:text-3xl font-bold tracking-tight text-on-surface">
                 4 bước chinh phục trọn vẹn mỗi khái niệm
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigatePath('/curriculum')}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary-dim transition-colors self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary-dim transition-colors self-start sm:self-auto cursor-pointer"
             >
-              <span>Xem toàn bộ 3 lĩnh vực</span>
+              <span>Xem toàn bộ 5 cụm chuyên ngành</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {LEARNING_STEPS.map((item) => {
-              const Icon = item.icon
-              return (
-                <div
-                  key={item.step}
-                  className="rounded-2xl bg-[#F6F8F5] border border-[#D8E2D8] p-5 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="w-9 h-9 rounded-xl bg-white border border-[#D8E2D8] text-primary flex items-center justify-center">
-                      <Icon className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                    <span className="text-xs font-mono font-bold text-outline">
-                      BƯỚC {item.step}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-on-surface">{item.title}</h3>
-                  <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                    {item.description}
-                  </p>
+          <div
+            data-anim="reveal"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-outline-variant bg-surface-bright"
+          >
+            {LEARNING_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="p-6 border-r border-b border-outline-variant space-y-3"
+              >
+                <div className="text-xs font-mono font-semibold text-primary">
+                  BƯỚC {item.step}
                 </div>
-              )
-            })}
+                <h3 className="text-base font-semibold text-on-surface">{item.title}</h3>
+                <p className="text-sm text-on-surface-variant leading-relaxed">
+                  {item.description}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* BOTTOM CTA BANNER */}
+      {/* CLOSING EDITORIAL CTA */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16">
-        <div className="rounded-2xl bg-[#F0FDF4] border border-primary/25 p-6 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div
+          data-anim="reveal"
+          className="rounded-2xl bg-surface-bright border-2 border-outline-variant p-8 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6"
+        >
           <div className="space-y-2 max-w-2xl">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-on-surface">
+            <h2 className="font-headline text-2xl sm:text-3xl font-bold tracking-tight text-on-surface">
               Sẵn sàng bắt đầu lộ trình cá nhân hóa của bạn?
             </h2>
-            <p className="text-sm sm:text-base text-on-surface-variant">
-              Tạo tài khoản học viên để làm bài đánh giá đầu vào thích ứng và nhận lộ trình đề xuất trực tiếp từ mô hình GNN-PPO.
+            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+              Tạo tài khoản học viên để làm bài khám phá đầu vào 2 bước và nhận lộ trình đề xuất trực tiếp từ mô hình GNN-PPO.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0">
             <button
               type="button"
               onClick={() => onNavigatePath('/register')}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-sm font-semibold transition-colors shadow-xs"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] rounded-xl pl-btn-tactile text-sm font-bold cursor-pointer"
             >
               <span>Tạo tài khoản ngay</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -447,7 +506,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
             <button
               type="button"
               onClick={() => onNavigatePath('/about')}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-white hover:bg-surface-container-low border border-[#D8E2D8] text-on-surface text-sm font-semibold transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl pl-btn-tactile-ghost text-sm font-semibold cursor-pointer"
             >
               <span>Xem Kiến trúc Hệ thống</span>
             </button>

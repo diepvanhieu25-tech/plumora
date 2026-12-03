@@ -173,7 +173,7 @@ export function RoadmapDagCanvas({
       className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
     >
       {/* Interactive SVG DAG Flowchart */}
-      <div className="lg:col-span-8 bg-white rounded-2xl border border-outline-variant/60 shadow-xs overflow-x-auto p-3">
+      <div className="lg:col-span-8 bg-surface-bright rounded-2xl border-2 border-outline-variant overflow-x-auto p-3 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px]">
         <div
           className="relative mx-auto"
           style={{ width: layout.canvasW, height: layout.canvasH }}
@@ -186,10 +186,10 @@ export function RoadmapDagCanvas({
           >
             <defs>
               <marker id="dag-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#C6D1C6" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#CBD5E1" />
               </marker>
               <marker id="dag-arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803D" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
               </marker>
             </defs>
             {layout.edges.map((e) => {
@@ -200,8 +200,8 @@ export function RoadmapDagCanvas({
                   key={`${e.from}-${e.to}`}
                   d={d}
                   fill="none"
-                  stroke={e.active ? '#15803D' : '#C6D1C6'}
-                  strokeWidth={e.active ? 2 : 1.5}
+                  stroke={e.active ? '#2563EB' : '#CBD5E1'}
+                  strokeWidth={e.active ? 2.5 : 1.5}
                   strokeDasharray={e.active ? undefined : '4 4'}
                   markerEnd={e.active ? 'url(#dag-arrow-active)' : 'url(#dag-arrow)'}
                 />
@@ -220,14 +220,16 @@ export function RoadmapDagCanvas({
                 type="button"
                 onClick={() => setSelectedSlug(node.slug)}
                 style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
-                className={`absolute rounded-xl px-3 py-2 text-left transition-all cursor-pointer flex flex-col justify-between ${
+                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-[0_2px_0_#e2e8f0] ${
                   isSelected
-                    ? 'bg-primary-container/45 border-2 border-primary shadow-sm ring-2 ring-primary/15'
+                    ? 'bg-primary-container border-2 border-primary'
                     : isRec
-                      ? 'bg-ai-sunlit-bg border-2 border-ai-sunlit-border shadow-xs'
-                      : node.is_eligible
-                        ? 'bg-white border border-outline-variant hover:border-primary/60'
-                        : 'bg-surface-container-low border border-outline-variant/50 opacity-70'
+                      ? 'bg-ai-sunlit-bg border-2 border-ai-sunlit-border'
+                      : node.depth_level_norm >= 0.75
+                        ? 'bg-secondary-container/70 border-2 border-secondary-fixed-dim'
+                        : node.is_eligible
+                          ? 'bg-white border-2 border-outline-variant hover:border-primary/60'
+                          : 'bg-surface-container-low border border-outline-variant/60 opacity-70'
                 } ${!inGoal ? 'opacity-45' : ''}`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -252,7 +254,7 @@ export function RoadmapDagCanvas({
       </div>
 
       {/* Right Node Inspector Panel */}
-      <aside className="lg:col-span-4 bg-white rounded-2xl border border-outline-variant/60 shadow-xs p-5 space-y-4 lg:sticky lg:top-20">
+      <aside className="lg:col-span-4 bg-white rounded-xl border border-outline-variant p-5 space-y-4 lg:sticky lg:top-20">
         {selectedNode ? (
           <>
             <div className="flex items-start justify-between gap-2">

@@ -53,10 +53,10 @@ export function ExpertChallengeTestCasesPanel({
 }: ExpertChallengeTestCasesPanelProps) {
   return (
     <div className="lg:col-span-6 space-y-4">
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-3">
+      <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-extrabold text-[#14241B]">
-            Bộ Kiểm thử Tự động ({testCases.length} Test Cases)
+          <h2 className="text-sm font-semibold text-on-surface">
+            Bộ kiểm thử tự động ({testCases.length} Test Cases)
           </h2>
           <button
             type="button"
@@ -176,7 +176,7 @@ export function ExpertChallengeTestCasesPanel({
       {/* Per-Test-Case Dual Sandbox Verification Table */}
       {verificationResults.length > 0 && (
         <div
-          className="bg-white rounded-2xl border border-[#D8E2D8] p-4 shadow-xs space-y-2.5"
+          className="bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-2.5"
           data-testid="dual-sandbox-verification-table"
         >
           <div className="flex items-center justify-between text-xs font-bold">
@@ -226,8 +226,8 @@ export function ExpertChallengeTestCasesPanel({
       )}
 
       {/* Publish Action Bar */}
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs text-[#57534E]">
+      <div className="bg-surface-bright rounded-2xl border-2 border-outline-variant p-4 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs text-outline">
           Kiểm chứng kép: Solution Pass 100% &amp; Starter Code Fail &ge; 1 test.
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -236,12 +236,12 @@ export function ExpertChallengeTestCasesPanel({
             disabled={dryRunning || submitting || !conceptSlug}
             onClick={onDryRun}
             data-testid="dry-run-sandbox-btn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F0FDF4] border border-[#86EFAC] hover:bg-[#DCFCE7] disabled:opacity-45 text-[#14532D] text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl pl-btn-tactile-ghost disabled:opacity-45 text-xs font-bold cursor-pointer"
           >
             {dryRunning ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
-              <ShieldCheck className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+              <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" />
             )}
             <span>{dryRunning ? 'Đang chạy Dry-Run...' : 'Chạy thử Sandbox (Dry-Run)'}</span>
           </button>
@@ -249,7 +249,7 @@ export function ExpertChallengeTestCasesPanel({
             type="button"
             disabled={submitting || dryRunning || !conceptSlug}
             onClick={onPublish}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl pl-btn-tactile disabled:opacity-45 text-xs font-bold cursor-pointer"
           >
             {submitting ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

@@ -34,17 +34,17 @@ export function PolicyInspectorPanel({ models }: PolicyInspectorPanelProps) {
 
   return (
     <div
-      className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4"
+      className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4"
       data-testid="admin-policy-inspector"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E7EFE7]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant/60">
         <div className="flex items-center gap-2">
-          <Activity className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+          <Activity className="w-4 h-4 text-primary" aria-hidden="true" />
           <div>
-            <h2 className="text-sm font-extrabold text-[#14241B]">
-              Thanh tra Chính sách GNN-PPO &amp; Đồng hồ Mô phỏng Thời gian (What-If Clock)
+            <h2 className="text-sm font-semibold text-on-surface">
+              Thanh tra chính sách GNN-PPO &amp; Đồng hồ mô phỏng thời gian (What-If Clock)
             </h2>
-            <p className="text-xs text-[#57534E]">
+            <p className="text-xs text-outline">
               Kiểm tra ma trận đặc trưng N x 8, xác suất hành động thô (Raw) vs sau Guardrail khi giả lập trôi thời gian Ebbinghaus (chỉ dành cho Admin).
             </p>
           </div>

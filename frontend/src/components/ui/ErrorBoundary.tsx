@@ -34,13 +34,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         data-testid="app-error-boundary"
         className="min-h-screen bg-background text-on-surface flex items-center justify-center p-6"
       >
-        <div className="max-w-md w-full bg-white rounded-2xl border border-outline-variant/70 shadow-sm p-6 space-y-4">
+        <div className="max-w-md w-full bg-white rounded-xl border border-outline-variant p-6 space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-error/10 text-error flex items-center justify-center shrink-0">
               <AlertTriangle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-base font-headline font-extrabold text-on-surface">
+              <h1 className="text-base font-headline font-semibold text-on-surface">
                 Đã xảy ra sự cố hiển thị
               </h1>
               <p className="text-xs text-on-surface-variant">

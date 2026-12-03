@@ -19,12 +19,15 @@ import {
 } from '../../api'
 import { apiAdminGetLlmMonitor } from '../../api/adminApi'
 import { LlmGatewayMonitorCard } from '../../components/admin/LlmGatewayMonitorCard'
+import { SubTabBar } from '../../components/ui/SubTabBar'
 import type {
   AdminLlmMonitorResponse,
   ManualOutboxRelayResponse,
   StreamsDlqResponse,
   SystemHealthResponse,
 } from '../../types/admin'
+
+type HealthTab = 'services' | 'outbox'
 
 const SERVICE_META: Array<{
   key: string
@@ -87,6 +90,7 @@ export function AdminSystemHealthPage() {
   const [loadingDlq, setLoadingDlq] = useState(false)
   const [dlqData, setDlqData] = useState<StreamsDlqResponse | null>(null)
   const [llmMonitor, setLlmMonitor] = useState<AdminLlmMonitorResponse | null>(null)
+  const [activeTab, setActiveTab] = useState<HealthTab>('services')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -115,6 +119,7 @@ export function AdminSystemHealthPage() {
   async function handleRelayOutbox() {
     setRelaying(true)
     setError(null)
+    setActiveTab('outbox')
     try {
       const res = await apiAdminTriggerOutboxRelay()
       setRelayStats(res)
@@ -129,6 +134,7 @@ export function AdminSystemHealthPage() {
   async function handleInspectDlq() {
     setLoadingDlq(true)
     setError(null)
+    setActiveTab('outbox')
     try {
       const res = await apiAdminGetStreamsDlq(50)
       setDlqData(res)
@@ -150,20 +156,20 @@ export function AdminSystemHealthPage() {
 
   return (
     <section
-      className="w-full space-y-6 text-[#14241B]"
+      className="w-full space-y-5 text-on-surface"
       data-testid="scr20-admin-health"
     >
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Flat Page Header */}
+      <div className="pb-4 border-b border-outline-variant flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-extrabold text-[#14241B] tracking-tight">
-            Giám sát Hạ tầng, 4 Microservices &amp; Transactional Outbox / DLQ
+          <h1 className="text-xl font-bold text-on-surface tracking-tight">
+            Hạ tầng, 4 Microservices &amp; Transactional Outbox / DLQ
           </h1>
-          <p className="text-xs text-[#3F5247] mt-1">
-            Dữ liệu thăm dò trực tiếp từ CSDL, Redis Streams và các dịch vụ thành phần — kèm công cụ đẩy bù Outbox và thanh tra DLQ.
+          <p className="text-xs text-on-surface-variant mt-1">
+            Thăm dò CSDL, Redis Streams, LLM Gateway cùng công cụ đẩy bù Outbox và kiểm tra DLQ.
           </p>
           {lastUpdated && (
-            <p className="text-[11px] font-mono text-[#57534E] mt-1">
+            <p className="text-[11px] font-mono text-outline mt-1">
               Cập nhật lúc {lastUpdated} • Độ trễ API: {latencyMs ?? 0}ms
             </p>
           )}
@@ -175,7 +181,7 @@ export function AdminSystemHealthPage() {
             disabled={relaying}
             onClick={() => void handleRelayOutbox()}
             data-testid="trigger-outbox-relay-btn"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-dim disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
           >
             {relaying ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -190,16 +196,16 @@ export function AdminSystemHealthPage() {
             disabled={loadingDlq}
             onClick={() => void handleInspectDlq()}
             data-testid="inspect-dlq-btn"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FFFBEB] border border-[#F59E0B] text-[#78350F] hover:bg-[#FEF3C7] text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-ai-sunlit-bg border border-ai-sunlit-border text-ai-sunlit-text hover:bg-[#FEF3C7] text-xs font-bold cursor-pointer"
           >
-            <ShieldAlert className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+            <ShieldAlert className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
             <span>Kiểm tra DLQ ({health?.dlq_count ?? 0})</span>
           </button>
 
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] hover:bg-[#F0FDF4] text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-background border border-outline-variant hover:bg-primary-container/50 text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Làm mới</span>
@@ -210,7 +216,7 @@ export function AdminSystemHealthPage() {
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] text-xs font-bold text-[#9F1239] flex items-center gap-2"
+          className="p-3.5 rounded-xl bg-error-container border border-error/35 text-xs font-bold text-error flex items-center gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
@@ -220,9 +226,9 @@ export function AdminSystemHealthPage() {
       {relayStats && (
         <div
           role="status"
-          className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#86EFAC] text-xs font-mono text-[#14532D] flex items-center gap-2"
+          className="p-3.5 rounded-xl bg-primary-container/50 border border-primary/40 text-xs font-mono text-on-primary-container flex items-center gap-2"
         >
-          <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
           <span>
             Outbox Relay hoàn tất: relayed={relayStats.relayed}, consumed={relayStats.consumed},
             acked={relayStats.acked}, reclaimed={relayStats.reclaimed}, dlq={relayStats.dlq}.
@@ -234,33 +240,33 @@ export function AdminSystemHealthPage() {
         <>
           {/* 4 Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-xl bg-white border border-[#D8E2D8] shadow-xs space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#57534E]">
-                <span className="font-bold uppercase">
+            <div className="p-5 rounded-xl bg-surface-bright border border-outline-variant shadow-xs space-y-2">
+              <div className="flex items-center justify-between text-xs text-outline">
+                <span className="font-medium">
                   {health.mode === 'monolith' ? 'Chế độ Monolith' : 'Cụm Microservices'}
                 </span>
-                <Layers className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
               </div>
-              <div className="text-3xl font-extrabold font-mono">
+              <div className="text-3xl font-semibold font-mono tabular-nums">
                 {healthyCount} / {totalServices}
               </div>
-              <div className="text-[11px] font-mono text-[#57534E]">
+              <div className="text-[11px] font-mono text-outline">
                 CSDL: <strong>{health.db_dialect ?? 'unknown'}</strong> • Cô lập 4 schema:{' '}
-                <strong className={health.schemas_isolated ? 'text-[#15803D]' : 'text-[#D97706]'}>
+                <strong className={health.schemas_isolated ? 'text-primary' : 'text-tertiary'}>
                   {health.schemas_isolated ? 'Verified (PostgreSQL)' : 'Chưa bật cô lập'}
                 </strong>
               </div>
             </div>
 
-            <div className="p-5 rounded-xl bg-white border border-[#D8E2D8] shadow-xs space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#57534E]">
-                <span className="font-bold uppercase">Redis Streams &amp; Độ trễ</span>
-                <Zap className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
+            <div className="p-5 rounded-xl bg-surface-bright border border-outline-variant shadow-xs space-y-2">
+              <div className="flex items-center justify-between text-xs text-outline">
+                <span className="font-medium">Redis Streams &amp; Độ trễ</span>
+                <Zap className="w-4 h-4 text-secondary" aria-hidden="true" />
               </div>
-              <div className="text-3xl font-extrabold font-mono text-[#0D9488]">
+              <div className="text-3xl font-semibold font-mono tabular-nums text-secondary">
                 {health.redis_stream_lag_ms >= 0 ? `${health.redis_stream_lag_ms}ms` : 'N/A'}
               </div>
-              <div className="text-[11px] font-mono text-[#57534E]">
+              <div className="text-[11px] font-mono text-outline">
                 {health.redis_connected ? 'Redis Connected' : 'Redis Disconnected'} • p95 C2C:{' '}
                 {health.outbox_commit_to_consume_p95_ms != null
                   ? `${health.outbox_commit_to_consume_p95_ms}ms`
@@ -268,164 +274,189 @@ export function AdminSystemHealthPage() {
               </div>
             </div>
 
-            <div className="p-5 rounded-xl bg-white border border-[#D8E2D8] shadow-xs space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#57534E]">
-                <span className="font-bold uppercase">Outbox Tồn đọng &amp; DLQ</span>
-                <FileText className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <div className="p-5 rounded-xl bg-surface-bright border border-outline-variant shadow-xs space-y-2">
+              <div className="flex items-center justify-between text-xs text-outline">
+                <span className="font-medium">Outbox tồn đọng &amp; DLQ</span>
+                <FileText className="w-4 h-4 text-primary" aria-hidden="true" />
               </div>
-              <div className="text-3xl font-extrabold font-mono">
+              <div className="text-3xl font-semibold font-mono tabular-nums">
                 {health.outbox_pending_count >= 0 ? health.outbox_pending_count : 'Unknown'}
               </div>
-              <div className="text-[11px] font-mono text-[#57534E]">
+              <div className="text-[11px] font-mono text-outline">
                 Bản tin lỗi DLQ:{' '}
-                <strong className={(health.dlq_count ?? 0) > 0 ? 'text-[#9F1239]' : 'text-[#15803D]'}>
+                <strong className={(health.dlq_count ?? 0) > 0 ? 'text-error' : 'text-primary'}>
                   {health.dlq_count ?? 0}
                 </strong>
               </div>
             </div>
 
-            <div className="p-5 rounded-xl bg-white border border-[#D8E2D8] shadow-xs space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#57534E]">
-                <span className="font-bold uppercase">Graph-State Cache Hit</span>
-                <BarChart3 className="w-4 h-4 text-[#D97706]" aria-hidden="true" />
+            <div className="p-5 rounded-xl bg-surface-bright border border-outline-variant shadow-xs space-y-2">
+              <div className="flex items-center justify-between text-xs text-outline">
+                <span className="font-medium">Graph-State cache hit</span>
+                <BarChart3 className="w-4 h-4 text-tertiary" aria-hidden="true" />
               </div>
-              <div className="text-3xl font-extrabold font-mono">
+              <div className="text-3xl font-semibold font-mono tabular-nums">
                 {(health.graph_cache_hit_rate * 100).toFixed(1)}%
               </div>
-              <div className="text-[11px] font-mono text-[#57534E]">
+              <div className="text-[11px] font-mono text-outline">
                 RL Checkpoint:{' '}
-                <strong className={health.rl_checkpoint_verified ? 'text-[#15803D]' : 'text-[#9F1239]'}>
+                <strong className={health.rl_checkpoint_verified ? 'text-primary' : 'text-error'}>
                   {health.rl_checkpoint_verified ? 'SHA-256 OK' : 'Missing / Fallback'}
                 </strong>
               </div>
             </div>
           </div>
 
-          {/* 4 Services Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {SERVICE_META.map((svc) => {
-              const rawStatus = health.services[svc.key] ?? 'unknown'
-              const ok = isServiceHealthy(rawStatus)
-              return (
-                <div
-                  key={svc.key}
-                  className="p-4 rounded-xl bg-white border border-[#D8E2D8] shadow-xs space-y-2.5"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                    <span className="px-2 py-0.5 rounded bg-[#F6F8F5] text-[#57534E]">
-                      Port {svc.port}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                        ok ? 'bg-[#DCFCE7] text-[#14532D]' : 'bg-[#FFF1F2] text-[#9F1239]'
-                      }`}
-                    >
-                      {rawStatus.toUpperCase()}
-                    </span>
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-extrabold text-[#14241B]">
-                      {svc.order}. {svc.label}
-                    </h2>
-                    <p className="text-xs text-[#57534E] mt-0.5">{svc.role}</p>
-                  </div>
-                  <div className="pt-2 border-t border-[#E7EFE7] flex items-center justify-between text-[11px] font-mono">
-                    <span className="text-[#57534E]">Schema:</span>
-                    <span className="font-bold text-[#15803D] inline-flex items-center gap-1">
-                      <Database className="w-3 h-3" aria-hidden="true" />
-                      {svc.schema}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <SubTabBar<HealthTab>
+            ariaLabel="Khu vực Hạ tầng"
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              {
+                id: 'services',
+                label: 'Microservices & LLM Gateway',
+                badge: `${healthyCount}/${totalServices}`,
+                testId: 'bo-health-tab-services',
+              },
+              {
+                id: 'outbox',
+                label: 'Outbox & Dead-Letter Queue',
+                badge: health.outbox_pending_count >= 0 ? health.outbox_pending_count : 0,
+                testId: 'bo-health-tab-outbox',
+              },
+            ]}
+          />
 
-          {/* Real Per-Event-Type Outbox & Redis Streams Table (ZERO hardcoded events) */}
-          <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-3">
-            <h2 className="text-sm font-extrabold text-[#14241B]">
-              Thống kê Thực tế Transactional Outbox &amp; Redis Streams theo Loại Sự kiện
-            </h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono border-collapse">
-                <thead>
-                  <tr className="bg-[#F6F8F5] text-[#57534E] uppercase text-[11px]">
-                    <th className="py-2.5 px-3">Loại Sự kiện (event_type)</th>
-                    <th className="py-2.5 px-3 text-center">Outbox Pending (DB)</th>
-                    <th className="py-2.5 px-3 text-center">Độ dài Redis Stream</th>
-                    <th className="py-2.5 px-3 text-right">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E7EFE7]">
-                  {eventTypes.map((evType) => {
-                    const pending = outboxByType[evType] ?? 0
-                    const streamLen = streamLengths[evType] ?? 0
-                    return (
-                      <tr key={evType} className="hover:bg-[#F6F8F5]">
-                        <td className="py-2.5 px-3 font-bold text-[#14241B]">{evType}</td>
-                        <td className="py-2.5 px-3 text-center">
-                          <span
-                            className={`px-2 py-0.5 rounded font-bold ${
-                              pending > 0
-                                ? 'bg-[#FFFBEB] text-[#B45309]'
-                                : 'bg-[#F0FDF4] text-[#14532D]'
-                            }`}
-                          >
-                            {pending}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-center">{streamLen}</td>
-                        <td className="py-2.5 px-3 text-right">
-                          {pending === 0 ? (
-                            <span className="text-[#15803D] font-bold">Đã đồng bộ</span>
-                          ) : (
-                            <span className="text-[#D97706] font-bold">Đang chờ Relay</span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <LlmGatewayMonitorCard monitor={llmMonitor} onRefresh={() => void load()} />
-
-          {/* DLQ Inspector Panel */}
-          {dlqData && (
-            <div
-              className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-3"
-              data-testid="dlq-inspector-panel"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-[#14241B]">
-                  Thanh tra Hàng đợi Lỗi Dead-Letter Queue ({dlqData.dlq_count} bản tin)
-                </h2>
-                <span className="text-[11px] font-mono text-[#57534E]">
-                  Redis: {dlqData.redis_connected ? 'Connected' : 'Offline'}
-                </span>
-              </div>
-              {dlqData.entries.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#14532D]">
-                  Không có bản tin lỗi nào trong Dead-Letter Queue.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {dlqData.entries.map((entry) => (
+          {activeTab === 'services' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {SERVICE_META.map((svc) => {
+                  const rawStatus = health.services[svc.key] ?? 'unknown'
+                  const ok = isServiceHealthy(rawStatus)
+                  return (
                     <div
-                      key={`${entry.stream}-${entry.msg_id}`}
-                      className="p-3 rounded-xl bg-[#FFF1F2]/60 border border-[#FDA4AF] text-[11px] font-mono space-y-1"
+                      key={svc.key}
+                      className="p-4 rounded-xl bg-surface-bright border border-outline-variant space-y-2.5"
                     >
-                      <div className="flex justify-between font-bold text-[#9F1239]">
-                        <span>{entry.stream}</span>
-                        <span>{entry.msg_id}</span>
+                      <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                        <span className="px-2 py-0.5 rounded bg-background text-outline">
+                          Port {svc.port}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                            ok ? 'bg-primary-container text-on-primary-container' : 'bg-error-container text-error'
+                          }`}
+                        >
+                          {rawStatus.toUpperCase()}
+                        </span>
                       </div>
-                      <pre className="text-[10px] text-[#3F5247] whitespace-pre-wrap break-all">
-                        {JSON.stringify(entry.fields, null, 2)}
-                      </pre>
+                      <div>
+                        <h2 className="text-sm font-bold text-on-surface">
+                          {svc.order}. {svc.label}
+                        </h2>
+                        <p className="text-xs text-outline mt-0.5">{svc.role}</p>
+                      </div>
+                      <div className="pt-2 border-t border-outline-variant/60 flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-outline">Schema:</span>
+                        <span className="font-bold text-primary inline-flex items-center gap-1">
+                          <Database className="w-3 h-3" aria-hidden="true" />
+                          {svc.schema}
+                        </span>
+                      </div>
                     </div>
-                  ))}
+                  )
+                })}
+              </div>
+
+              <LlmGatewayMonitorCard monitor={llmMonitor} onRefresh={() => void load()} />
+            </div>
+          )}
+
+          {activeTab === 'outbox' && (
+            <div className="space-y-5">
+              <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-3">
+                <h2 className="text-sm font-bold text-on-surface">
+                  Thống kê Thực tế Transactional Outbox &amp; Redis Streams theo Loại Sự kiện
+                </h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono border-collapse">
+                    <thead>
+                      <tr className="border-b border-outline-variant text-outline text-xs">
+                        <th className="py-2.5 px-3">Loại Sự kiện (event_type)</th>
+                        <th className="py-2.5 px-3 text-center">Outbox Pending (DB)</th>
+                        <th className="py-2.5 px-3 text-center">Độ dài Redis Stream</th>
+                        <th className="py-2.5 px-3 text-right">Trạng thái</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant/60">
+                      {eventTypes.map((evType) => {
+                        const pending = outboxByType[evType] ?? 0
+                        const streamLen = streamLengths[evType] ?? 0
+                        return (
+                          <tr key={evType} className="hover:bg-background">
+                            <td className="py-2.5 px-3 font-bold text-on-surface">{evType}</td>
+                            <td className="py-2.5 px-3 text-center">
+                              <span
+                                className={`px-2 py-0.5 rounded font-bold ${
+                                  pending > 0
+                                    ? 'bg-ai-sunlit-bg text-ai-sunlit-text'
+                                    : 'bg-primary-container/50 text-on-primary-container'
+                                }`}
+                              >
+                                {pending}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-center">{streamLen}</td>
+                            <td className="py-2.5 px-3 text-right">
+                              {pending === 0 ? (
+                                <span className="text-primary font-bold">Đã đồng bộ</span>
+                              ) : (
+                                <span className="text-tertiary font-bold">Đang chờ Relay</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {dlqData && (
+                <div
+                  className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-3"
+                  data-testid="dlq-inspector-panel"
+                >
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-on-surface">
+                      Thanh tra Hàng đợi Lỗi Dead-Letter Queue ({dlqData.dlq_count} bản tin)
+                    </h2>
+                    <span className="text-[11px] font-mono text-outline">
+                      Redis: {dlqData.redis_connected ? 'Connected' : 'Offline'}
+                    </span>
+                  </div>
+                  {dlqData.entries.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-primary-container/50 border border-primary/30 text-xs text-on-primary-container">
+                      Không có bản tin lỗi nào trong Dead-Letter Queue.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {dlqData.entries.map((entry) => (
+                        <div
+                          key={`${entry.stream}-${entry.msg_id}`}
+                          className="p-3 rounded-xl bg-error-container/60 border border-error/35 text-[11px] font-mono space-y-1"
+                        >
+                          <div className="flex justify-between font-bold text-error">
+                            <span>{entry.stream}</span>
+                            <span>{entry.msg_id}</span>
+                          </div>
+                          <pre className="text-[10px] text-on-surface-variant whitespace-pre-wrap break-all">
+                            {JSON.stringify(entry.fields, null, 2)}
+                          </pre>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

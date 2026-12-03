@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,10 +11,9 @@ import {
 } from 'lucide-react'
 import { apiCompletePlaybook, apiGetConceptPlaybook } from '../../api'
 import { ArchitectureMotionPlayer } from '../../components/learner/ArchitectureMotionPlayer'
-import { ConceptJourneyStepper } from '../../components/learner/ConceptJourneyStepper'
+import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { cleanMathText, MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
-import { PageContextBar } from '../../components/ui/PageContextBar'
 import { RetentionMeter } from '../../components/ui/RetentionMeter'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
@@ -44,6 +43,18 @@ export function LessonPlaybookPage({
   const [selfCheckConfirmed, setSelfCheckConfirmed] = useState(false)
   const [checkedReflections, setCheckedReflections] = useState<Record<string, boolean>>({})
   const [microCheckAnswers, setMicroCheckAnswers] = useState<Record<string, string>>({})
+  const [readProgress, setReadProgress] = useState(0.08)
+
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement
+      const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight)
+      setReadProgress(Math.min(1, Math.max(0.08, window.scrollY / scrollable)))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [conceptSlug])
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     (signal) => apiGetConceptPlaybook(domainSlug, conceptSlug, signal),
@@ -126,18 +137,26 @@ export function LessonPlaybookPage({
       className="w-full pb-10 space-y-6"
       data-testid={loading && !node ? 'lesson-playbook-loading' : 'lesson-playbook-page'}
     >
-      <PageContextBar
-        backLabel={`Quay về Lộ trình (${domainTitle})`}
+      <ConceptWorkspaceBar
+        backLabel={`Lộ trình (${domainTitle})`}
         onBack={onBackToRoadmap}
-        breadcrumbs={[
-          { label: domainTitle, onClick: onBackToRoadmap },
-          { label: node?.title ?? conceptSlug },
-          { label: 'Bài giảng Lý thuyết', isCurrent: true },
-        ]}
+        domainTitle={domainTitle}
+        conceptLabel={node?.title ?? conceptSlug}
+        currentStep="playbook"
+        playbookCompleted={isPlaybookCompleted}
+        depthNorm={node?.depth_level_norm ?? 0}
+        hasCodeChallenge={Boolean(node?.has_code_challenge)}
+        showStepper={Boolean(node)}
+        readingProgress={node ? readProgress : undefined}
+        onSelectStep={(step) => {
+          if (!node) return
+          if (step === 'depth_probe') onStartDepthProbe(node.slug)
+          if (step === 'engineering_lab') onStartCodeSandbox(node.slug)
+        }}
         rightSlot={
           node ? (
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary-container text-xs font-bold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary-container text-on-primary-container text-xs font-semibold">
                 <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Tầng {node.tier}</span>
               </span>
@@ -149,8 +168,8 @@ export function LessonPlaybookPage({
 
       {loading && !node && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 h-96 rounded-2xl bg-white border border-outline-variant/40 animate-pulse" />
-          <div className="lg:col-span-4 h-64 rounded-2xl bg-white border border-outline-variant/40 animate-pulse" />
+          <div className="lg:col-span-8 h-96 rounded-xl bg-surface-bright border border-outline-variant" />
+          <div className="lg:col-span-4 h-64 rounded-xl bg-surface-bright border border-outline-variant" />
         </div>
       )}
 
@@ -159,20 +178,9 @@ export function LessonPlaybookPage({
       )}
 
       {node && (
-        <>
-          <ConceptJourneyStepper
-            currentStep="playbook"
-            playbookCompleted={isPlaybookCompleted}
-            depthNorm={node.depth_level_norm}
-            hasCodeChallenge={Boolean(node.has_code_challenge)}
-            onSelectStep={(step) => {
-              if (step === 'depth_probe') onStartDepthProbe(node.slug)
-              if (step === 'engineering_lab') onStartCodeSandbox(node.slug)
-            }}
-          />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Playbook Reader (8 cols) */}
-          <article className="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-outline-variant/50 p-6 sm:p-8 space-y-6">
+          <article className="lg:col-span-8 bg-surface-bright rounded-xl border border-outline-variant p-6 sm:p-8 space-y-6">
             {!node.is_eligible && (
               <StatusAlertBanner
                 variant="warning"
@@ -201,7 +209,7 @@ export function LessonPlaybookPage({
                   ~{estReadMinutes} phút đọc
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-headline font-extrabold text-on-surface tracking-tight">
+              <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">
                 {node.title}
               </h1>
               <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
@@ -224,7 +232,7 @@ export function LessonPlaybookPage({
             {/* Interactive Section 5 Reflection Cards (D-38) */}
             {reflectionQuestions.length > 0 && (
               <div className="mt-6 pt-5 border-t border-surface-container space-y-3">
-                <h2 className="text-sm font-headline font-extrabold text-on-surface">
+                <h2 className="text-sm font-headline font-semibold text-on-surface">
                   Tự kiểm chứng nhanh trước khi sang bước luyện tập
                 </h2>
                 <div className="space-y-2.5">
@@ -282,13 +290,13 @@ export function LessonPlaybookPage({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="p-5 rounded-2xl bg-primary-container/40 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-xl bg-primary-container/40 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="text-xs sm:text-sm space-y-0.5">
-                      <p className="font-bold text-on-primary-container">
-                        Bạn đã hoàn thành Bài giảng Lý thuyết!
+                      <p className="font-semibold text-on-primary-container">
+                        Đã hoàn thành bài giảng lý thuyết.
                       </p>
                       <p className="text-xs text-on-surface-variant">
                         Sẵn sàng bước sang Kiểm tra Đào sâu 5 tầng để kiểm chứng và nâng bậc năng lực.
@@ -299,7 +307,7 @@ export function LessonPlaybookPage({
                     type="button"
                     disabled={!node.is_eligible}
                     onClick={() => onStartDepthProbe(node.slug)}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm disabled:opacity-45 cursor-pointer shrink-0 transition-colors"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl pl-btn-tactile text-xs sm:text-sm font-bold disabled:opacity-45 cursor-pointer shrink-0"
                     data-testid="proceed-to-depth-probe-btn"
                   >
                     <span>Vào Kiểm tra Đào sâu 5 tầng</span>
@@ -307,7 +315,7 @@ export function LessonPlaybookPage({
                   </button>
                 </div>
               ) : (
-                <div className="p-5 rounded-2xl bg-surface-container-low border border-outline-variant/60 space-y-4">
+                <div className="p-5 rounded-xl bg-surface-container-low border border-outline-variant space-y-4">
                   <div className="space-y-1">
                     <h2 className="text-sm font-bold text-on-surface">
                       {hasMicroChecks
@@ -359,7 +367,7 @@ export function LessonPlaybookPage({
                         (hasMicroChecks ? !allMicroAnswered : !selfCheckConfirmed)
                       }
                       onClick={() => void handleCompletePlaybook()}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl pl-btn-tactile text-xs sm:text-sm font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                       data-testid="complete-playbook-btn"
                     >
                       <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -383,11 +391,11 @@ export function LessonPlaybookPage({
               <nav
                 aria-label="Mục lục Playbook 5 phần"
                 data-testid="playbook-toc"
-                className="bg-white rounded-2xl shadow-sm border border-outline-variant/50 p-5 space-y-3"
+                className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-3"
               >
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-primary" aria-hidden="true" />
-                  <h2 className="text-xs font-headline font-extrabold uppercase tracking-wider text-on-surface">
+                  <h2 className="text-xs font-headline font-semibold text-on-surface">
                     Mục lục Playbook ({tocSections.length} phần)
                   </h2>
                 </div>
@@ -409,10 +417,10 @@ export function LessonPlaybookPage({
               </nav>
             )}
 
-            <div className="bg-white rounded-2xl shadow-sm border border-outline-variant/50 p-5 space-y-4">
+            <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
-                <h2 className="text-sm font-headline font-extrabold text-on-surface">
+                <h2 className="text-sm font-headline font-semibold text-on-surface">
                   Tiến độ &amp; Bước tiếp theo
                 </h2>
               </div>
@@ -493,7 +501,6 @@ export function LessonPlaybookPage({
             </div>
           </aside>
         </div>
-        </>
       )}
     </section>
   )

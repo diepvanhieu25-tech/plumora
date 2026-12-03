@@ -24,7 +24,7 @@ export function PageContextBar({
 }: PageContextBarProps) {
   return (
     <div
-      className={`w-full bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${className}`}
+      className={`w-full bg-surface-bright rounded-xl border border-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${className}`}
     >
       <div className="flex flex-wrap items-center gap-2.5 min-w-0">
         {backLabel && onBack && (

@@ -3,6 +3,7 @@ import type { CodeChallengeOut } from '../../types'
 
 interface EngineeringLabWorkspaceProps {
   challenge: CodeChallengeOut
+  embedded?: boolean
 }
 
 const LAB_TYPE_META: Record<string, { label: string; desc: string }> = {
@@ -24,7 +25,7 @@ const LAB_TYPE_META: Record<string, { label: string; desc: string }> = {
   },
 }
 
-export function EngineeringLabWorkspace({ challenge }: EngineeringLabWorkspaceProps) {
+export function EngineeringLabWorkspace({ challenge, embedded = false }: EngineeringLabWorkspaceProps) {
   const labType = challenge.lab_type ?? 'pr_audit'
   const meta = LAB_TYPE_META[labType] ?? LAB_TYPE_META.pr_audit
   const cfg = challenge.lab_config ?? {}
@@ -37,7 +38,11 @@ export function EngineeringLabWorkspace({ challenge }: EngineeringLabWorkspacePr
   return (
     <div
       data-testid="engineering-lab-workspace"
-      className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 space-y-3.5"
+      className={
+        embedded
+          ? 'p-5 space-y-3.5'
+          : 'bg-surface-bright rounded-xl p-5 border border-outline-variant space-y-3.5'
+      }
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold">
@@ -55,7 +60,7 @@ export function EngineeringLabWorkspace({ challenge }: EngineeringLabWorkspacePr
       </div>
 
       <div>
-        <h1 className="text-lg sm:text-xl font-headline font-extrabold text-on-surface leading-snug">
+        <h1 className="text-lg sm:text-xl font-headline font-semibold text-on-surface leading-snug">
           {challenge.title}
         </h1>
         <p className="mt-1 text-xs text-primary font-medium">{meta.desc}</p>
@@ -75,14 +80,14 @@ export function EngineeringLabWorkspace({ challenge }: EngineeringLabWorkspacePr
       )}
 
       {incidentLog && (
-        <div className="p-3 rounded-xl bg-[#0F172A] text-amber-300 font-mono text-[11px] leading-relaxed overflow-x-auto">
+        <div className="p-3.5 rounded-lg bg-obsidian border border-obsidian-border text-tertiary-fixed font-mono text-xs leading-relaxed overflow-x-auto">
           {incidentLog}
         </div>
       )}
 
       {reviewFocus.length > 0 && (
         <div className="space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+          <p className="text-xs font-medium text-on-surface-variant">
             Điểm cần kiểm tra (Adversarial Checklist)
           </p>
           <ul className="list-disc pl-4 space-y-1 text-xs text-on-surface-variant">

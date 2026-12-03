@@ -110,12 +110,12 @@ export function DepthProbeQuestionCard({
               return (
                 <label
                   key={k}
-                  className={`flex flex-col p-3.5 rounded-xl border transition-all ${
+                  className={`flex flex-col p-3.5 rounded-xl border transition-colors duration-150 ${
                     mcqFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                   } ${
                     isSelected
-                      ? 'border-2 border-primary bg-primary-container/25 shadow-2xs'
-                      : 'border-outline-variant/60 hover:border-primary/50 bg-surface-container-low'
+                      ? 'border-2 border-primary bg-primary-container/25'
+                      : 'border-outline-variant hover:border-primary/50 bg-surface-container-low'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
@@ -171,10 +171,10 @@ export function DepthProbeQuestionCard({
                   <XCircle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
                 )}
                 <div className="text-xs sm:text-sm space-y-0.5">
-                  <p className="font-bold">
+                  <p className="font-semibold">
                     {mcqFeedback.passed
-                      ? `Chính xác (${Math.round(mcqFeedback.score * 100)}%)! Bạn đã vượt qua Tầng ${stepItem.depth_tier}.`
-                      : 'Chưa chính xác! Hãy xem lại nhanh lý thuyết hoặc thử lại.'}
+                      ? `Chính xác (${Math.round(mcqFeedback.score * 100)}%). Bạn đã vượt qua Tầng ${stepItem.depth_tier}.`
+                      : 'Chưa chính xác. Hãy xem lại nhanh lý thuyết hoặc thử lại.'}
                   </p>
                   <p className="text-xs opacity-90">
                     {mcqFeedback.nextStep

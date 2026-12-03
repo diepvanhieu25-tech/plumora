@@ -27,7 +27,7 @@ export function DepthProbeSidebar({
 }: DepthProbeSidebarProps) {
   return (
     <aside className="lg:col-span-4 flex flex-col gap-5">
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 space-y-4">
+      <div className="bg-white rounded-xl p-5 border border-outline-variant space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-surface-container">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -79,10 +79,10 @@ export function DepthProbeSidebar({
 
         <div className="p-3 rounded-xl bg-primary-container/30 border border-primary/20 flex items-center justify-between">
           <div>
-            <span className="text-[10px] text-on-surface-variant uppercase font-bold block">
+            <span className="text-[11px] text-on-surface-variant font-medium block">
               Điểm bước gần nhất
             </span>
-            <span className="text-base font-extrabold text-primary font-mono">
+            <span className="text-base font-semibold text-primary font-mono">
               {completedTiers.length > 0 ? `${Math.round(lastScore * 100)} / 100` : '-- / 100'}
             </span>
           </div>
@@ -90,7 +90,7 @@ export function DepthProbeSidebar({
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/50 space-y-3">
+      <div className="bg-white rounded-xl p-5 border border-outline-variant space-y-3">
         <div className="flex items-center gap-2 pb-2 border-b border-surface-container">
           <Clock className="w-4 h-4 text-secondary" aria-hidden="true" />
           <h2 className="text-xs font-bold text-on-surface">Tiến trình Phiên này</h2>

@@ -79,20 +79,22 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
   }
 
   return (
-    <div className="space-y-5" data-testid="admin-users-rbac-page">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5">
+    <div className="space-y-5 text-on-surface" data-testid="admin-users-rbac-page">
+      <div className="pb-4 border-b border-outline-variant flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Shield className="h-5 w-5 text-emerald-700" />
+          <Shield className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
           <div>
-            <h1 className="text-lg font-bold text-stone-900">Quản trị Tài khoản &amp; RBAC</h1>
-            <p className="text-xs text-stone-500">
+            <h1 className="text-xl font-bold text-on-surface tracking-tight">
+              Quản trị Tài khoản &amp; RBAC
+            </h1>
+            <p className="text-xs text-on-surface-variant mt-0.5">
               Phân quyền Learner / Expert / Admin, gắn nhãn đoàn hệ Pilot / Standard / Demo và khóa tài khoản có Audit Log.
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="search"
               value={searchQuery}
@@ -102,13 +104,13 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
               }}
               placeholder="Tìm tên / username..."
               aria-label="Tìm kiếm tài khoản"
-              className="rounded-lg border border-stone-300 bg-white pl-8 pr-2.5 py-1.5 text-xs w-44 focus:border-emerald-700 focus:outline-none"
+              className="rounded-lg border border-outline-variant bg-surface-bright pl-8 pr-2.5 py-1.5 text-xs w-44 focus:border-primary focus:outline-none"
             />
           </div>
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+            className="rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs"
           >
             <option value="">Tất cả vai trò</option>
             <option value="learner">Learner</option>
@@ -118,7 +120,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
           <select
             value={cohortFilter}
             onChange={(e) => setCohortFilter(e.target.value)}
-            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+            className="rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs"
           >
             <option value="">Tất cả đoàn hệ</option>
             <option value="pilot">Pilot (Người thật)</option>
@@ -128,18 +130,18 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
           <button
             type="button"
             onClick={() => void loadUsers()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Làm mới
           </button>
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-xs">
+      <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface-bright">
         <table className="w-full min-w-[720px] border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-stone-200 bg-stone-50 text-stone-500">
+            <tr className="border-b border-outline-variant bg-surface-container-low text-outline">
               <th className="px-4 py-3 font-medium">Tài khoản</th>
               <th className="px-3 py-3 font-medium">Vai trò (RBAC)</th>
               <th className="px-3 py-3 font-medium">Đoàn hệ (Cohort)</th>
@@ -147,25 +149,25 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
               <th className="px-4 py-3 text-right font-medium">Hành động</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody className="divide-y divide-outline-variant/60">
             {loading && users.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-outline">
                   Đang tải danh sách tài khoản...
                 </td>
               </tr>
             ) : pagedUsers.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-outline">
                   Không tìm thấy tài khoản nào khớp bộ lọc.
                 </td>
               </tr>
             ) : (
               pagedUsers.map((u) => (
-                <tr key={u.id} className="hover:bg-stone-50/70">
+                <tr key={u.id} className="hover:bg-background">
                   <td className="px-4 py-3">
-                    <div className="font-semibold text-stone-900">{u.display_name}</div>
-                    <div className="font-mono text-[11px] text-stone-500">@{u.username}</div>
+                    <div className="font-semibold text-on-surface">{u.display_name}</div>
+                    <div className="font-mono text-[11px] text-outline">@{u.username}</div>
                   </td>
                   <td className="px-3 py-3">
                     <select
@@ -181,7 +183,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                           variant: nextRole === 'admin' ? 'danger' : 'warning',
                         })
                       }}
-                      className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-outline-variant bg-background px-2 py-1 text-xs"
                     >
                       <option value="learner">learner</option>
                       <option value="expert">expert</option>
@@ -193,7 +195,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                       value={u.cohort_type}
                       disabled={busyId === u.id}
                       onChange={(e) => void executePatch(u, { cohort_type: e.target.value })}
-                      className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-outline-variant bg-background px-2 py-1 text-xs"
                     >
                       <option value="pilot">pilot</option>
                       <option value="standard">standard</option>
@@ -202,13 +204,13 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                   </td>
                   <td className="px-3 py-3">
                     {u.is_active ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700">
-                        <UserCheck className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2.5 py-0.5 font-medium text-on-primary-container">
+                        <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                         Đang hoạt động
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 font-medium text-rose-700">
-                        <UserX className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-error-container px-2.5 py-0.5 font-medium text-error">
+                        <UserX className="h-3.5 w-3.5" aria-hidden="true" />
                         Đã khóa
                       </span>
                     )}
@@ -232,8 +234,8 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                       }
                       className={`rounded-lg px-3 py-1 text-xs font-medium cursor-pointer ${
                         u.is_active
-                          ? 'border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
-                          : 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                          ? 'border border-error/30 bg-error-container text-error hover:opacity-90'
+                          : 'border border-primary/30 bg-primary-container text-on-primary-container hover:opacity-90'
                       }`}
                     >
                       {u.is_active ? 'Vô hiệu hóa' : 'Mở khóa'}
@@ -246,7 +248,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
         </table>
 
         {filteredUsers.length > PAGE_SIZE && (
-          <div className="px-4 py-3 border-t border-stone-200 bg-stone-50/70 flex items-center justify-between text-xs text-stone-600">
+          <div className="px-4 py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between text-xs text-on-surface-variant">
             <span>
               Hiển thị {(currentPage - 1) * PAGE_SIZE + 1}–
               {Math.min(currentPage * PAGE_SIZE, filteredUsers.length)} / {filteredUsers.length} tài khoản
@@ -256,9 +258,9 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-300 bg-white disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-bright disabled:opacity-45 cursor-pointer"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 Trước
               </button>
               <span className="font-mono font-semibold px-2">
@@ -268,10 +270,10 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-300 bg-white disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-bright disabled:opacity-45 cursor-pointer"
               >
                 Sau
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>

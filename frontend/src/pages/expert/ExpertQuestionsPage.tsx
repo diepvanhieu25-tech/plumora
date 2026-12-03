@@ -293,24 +293,24 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
 
   return (
     <section
-      className="w-full space-y-5 text-[#14241B]"
+      className="w-full space-y-5 text-on-surface"
       data-testid="scr16-expert-questions"
     >
-      {/* Top Selection Bar */}
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Flat Top Selection Bar */}
+      <div className="pb-4 border-b border-outline-variant space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-xl font-extrabold text-[#14241B] tracking-tight">
+            <h1 className="text-xl font-bold text-on-surface tracking-tight">
               Ngân hàng Câu hỏi 5 Tầng &amp; Kiểm thử Rubric
             </h1>
-            <p className="text-xs text-[#3F5247] mt-0.5">
+            <p className="text-xs text-on-surface-variant mt-0.5">
               Quản lý toàn bộ câu hỏi hiện có của khái niệm, chỉnh sửa tiêu chí chấm và chạy thử bộ chấm trực tiếp.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void loadQuestions(conceptSlug)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] hover:bg-[#F0FDF4] text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-bright border border-outline-variant hover:bg-surface-container-low text-xs font-semibold cursor-pointer"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${loadingQuestions ? 'animate-spin' : ''}`}
@@ -321,10 +321,10 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-[#F6F8F5] p-3 rounded-xl border border-[#D8E2D8]">
+          <div className="bg-background p-3 rounded-xl border border-outline-variant">
             <label
               htmlFor="scr16-select-domain"
-              className="block text-[10px] uppercase font-bold text-[#57534E] mb-1"
+              className="block text-xs font-medium text-outline mb-1"
             >
               Lĩnh vực
             </label>
@@ -332,7 +332,7 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
               id="scr16-select-domain"
               value={selectedDomain}
               onChange={(e) => setSelectedDomain(e.target.value)}
-              className="w-full text-xs font-bold text-[#14241B] bg-transparent focus:outline-none cursor-pointer"
+              className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
             >
               {domains.map((d) => (
                 <option key={d.slug} value={d.slug}>
@@ -342,10 +342,10 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
             </select>
           </div>
 
-          <div className="bg-[#F6F8F5] p-3 rounded-xl border border-[#D8E2D8]">
+          <div className="bg-background p-3 rounded-xl border border-outline-variant">
             <label
               htmlFor="scr16-select-concept"
-              className="block text-[10px] uppercase font-bold text-[#57534E] mb-1"
+              className="block text-xs font-medium text-outline mb-1"
             >
               Khái niệm mục tiêu
             </label>
@@ -356,7 +356,7 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
                 setConceptSlug(e.target.value)
                 setEditingId(null)
               }}
-              className="w-full text-xs font-bold font-mono text-[#14241B] bg-transparent focus:outline-none cursor-pointer"
+              className="w-full text-xs font-bold font-mono text-on-surface bg-transparent focus:outline-none cursor-pointer"
             >
               {concepts.map((c) => (
                 <option key={c.slug} value={c.slug}>
@@ -366,10 +366,10 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
             </select>
           </div>
 
-          <div className="bg-[#F6F8F5] p-3 rounded-xl border border-[#D8E2D8]">
+          <div className="bg-background p-3 rounded-xl border border-outline-variant">
             <label
               htmlFor="scr16-select-tier"
-              className="block text-[10px] uppercase font-bold text-[#57534E] mb-1"
+              className="block text-xs font-medium text-outline mb-1"
             >
               Tầng sâu (1–5)
             </label>
@@ -381,7 +381,7 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
                 setDepthTier(t)
                 studio?.setSelectedDepthTier(t)
               }}
-              className="w-full text-xs font-bold text-[#14241B] bg-transparent focus:outline-none cursor-pointer"
+              className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
             >
               {[1, 2, 3, 4, 5].map((t) => (
                 <option key={t} value={t}>
@@ -391,18 +391,18 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
             </select>
           </div>
 
-          <div className="bg-[#F6F8F5] p-3 rounded-xl border border-[#D8E2D8]">
+          <div className="bg-background p-3 rounded-xl border border-outline-variant">
             <label
               htmlFor="scr16-select-tasktype"
-              className="block text-[10px] uppercase font-bold text-[#57534E] mb-1"
+              className="block text-xs font-medium text-outline mb-1"
             >
-              Dạng bài Đánh giá
+              Dạng bài đánh giá
             </label>
             <select
               id="scr16-select-tasktype"
               value={taskType}
               onChange={(e) => setTaskType(e.target.value as ExpertTaskType)}
-              className="w-full text-xs font-bold text-[#14241B] bg-transparent focus:outline-none cursor-pointer"
+              className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
             >
               {TASK_TYPE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -427,25 +427,25 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
                   studio?.setSelectedDepthTier(item.tier)
                   if (!editingId) setTaskType(item.defaultTask)
                 }}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                className={`p-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                   active
-                    ? 'bg-[#F0FDF4] border-[#15803D] ring-1 ring-[#15803D]'
-                    : 'bg-white border-[#D8E2D8] hover:bg-[#F6F8F5]'
+                    ? 'bg-primary-container/50 border-2 border-primary'
+                    : 'bg-surface-bright border-outline-variant hover:bg-background'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-bold text-[#14241B]">{item.short}</span>
+                  <span className="text-[11px] font-bold text-on-surface">{item.short}</span>
                   <span
                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
                       count === 0
-                        ? 'bg-[#FFFBEB] text-[#B45309] border border-[#F59E0B]/50'
-                        : 'bg-[#DCFCE7] text-[#14532D]'
+                        ? 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/50'
+                        : 'bg-primary-container text-on-primary-container'
                     }`}
                   >
                     {count === 0 ? 'Thiếu' : `${count} câu`}
                   </span>
                 </div>
-                <p className="text-[10px] text-[#57534E] truncate mt-0.5">{item.desc}</p>
+                <p className="text-[10px] text-outline truncate mt-0.5">{item.desc}</p>
               </button>
             )
           })}
@@ -502,25 +502,25 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
           aria-modal="true"
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4">
-            <h3 className="text-sm font-extrabold text-[#14241B]">
+          <div className="bg-surface-bright max-w-md w-full rounded-xl border border-outline-variant p-6 shadow-xl space-y-4">
+            <h3 className="text-sm font-semibold text-on-surface">
               Xác nhận gỡ câu hỏi khỏi ngân hàng đề
             </h3>
-            <p className="text-xs text-[#57534E]">
+            <p className="text-xs text-outline">
               Câu hỏi sẽ được đánh dấu ngừng hoạt động (soft-delete) để không ảnh hưởng lịch sử làm bài cũ của học viên.
             </p>
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteId(null)}
-                className="px-4 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-background border border-outline-variant text-xs font-semibold cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmDelete(confirmDeleteId)}
-                className="px-4 py-2 rounded-lg bg-[#9F1239] hover:bg-[#881337] text-xs font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-error hover:bg-error-dim text-xs font-bold text-white cursor-pointer"
               >
                 Xác nhận xóa
               </button>

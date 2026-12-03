@@ -116,17 +116,6 @@ export async function apiExpertListCodeChallenges(
   )
 }
 
-export async function apiExpertCreateCodeChallenge(
-  conceptSlug: string,
-  payload: ExpertCodeChallengeWritePayload,
-): Promise<ExpertCodeChallengeWriteResponse> {
-  return requestJson<ExpertCodeChallengeWriteResponse>(
-    `/api/v2/expert/concepts/${encodeURIComponent(conceptSlug)}/code-challenges`,
-    { method: 'POST', body: JSON.stringify(payload) },
-    'Lỗi kiểm chứng & lưu bài tập Code Sandbox',
-  )
-}
-
 export async function apiExpertPublishCodeChallenge(
   conceptSlug: string,
   payload: ExpertCodeChallengeWritePayload,
@@ -211,19 +200,6 @@ export async function apiExpertPublishDomain(
     `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/publish`,
     { method: 'PATCH' },
     'Chưa đủ điều kiện xuất bản lĩnh vực',
-  )
-}
-
-export async function apiExpertDeprecateConcept(
-  domainSlug: string,
-  conceptSlug: string,
-  rewireEdges: Record<string, string[]>,
-  reason: string,
-): Promise<{ concept_slug: string; lifecycle_status: string; graph_version: number }> {
-  return requestJson(
-    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/concepts/${encodeURIComponent(conceptSlug)}/deprecate`,
-    { method: 'POST', body: JSON.stringify({ rewire_edges: rewireEdges, reason }) },
-    'Không thể lưu trữ khái niệm (kiểm tra nối lại cạnh tiên quyết)',
   )
 }
 

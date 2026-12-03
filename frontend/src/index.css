@@ -1,52 +1,53 @@
+@import "./fonts.css";
 @import "tailwindcss";
 
 @theme {
-  /* Botanical Sprout & Sunlit Canopy — Unified Design Tokens (v3.0) */
-  --color-background: #f6f8f5;
-  --color-surface: #f6f8f5;
+  /* Brilliant Interactive Path (Direction A) — Cobalt Primary × Emerald Mastery × Obsidian Navy — v6.3 */
+  --color-background: #f8fafc;
+  --color-surface: #f8fafc;
   --color-surface-bright: #ffffff;
-  --color-surface-dim: #e2e8e2;
-  --color-surface-variant: #d8e2d8;
+  --color-surface-dim: #e2e8f0;
+  --color-surface-variant: #cbd5e1;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f1f5f1;
-  --color-surface-container: #eaefeb;
-  --color-surface-container-high: #e2e9e3;
-  --color-surface-container-highest: #d8e2d8;
+  --color-surface-container-low: #f1f5f9;
+  --color-surface-container: #e2e8f0;
+  --color-surface-container-high: #cbd5e1;
+  --color-surface-container-highest: #94a3b8;
 
-  --color-on-background: #14241b;
-  --color-on-surface: #14241b;
-  --color-on-surface-variant: #3f5247;
-  --color-outline: #57534e;
-  --color-outline-variant: #c6d1c6;
+  --color-on-background: #0f172a;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-outline: #64748b;
+  --color-outline-variant: #e2e8f0;
 
-  /* Primary: Deep Forest & Sprout Green */
-  --color-primary: #15803d;
-  --color-primary-dim: #166534;
+  /* Primary: Cobalt Blue (Interactive Path & Active CTA) */
+  --color-primary: #2563eb;
+  --color-primary-dim: #1d4ed8;
   --color-on-primary: #ffffff;
-  --color-primary-container: #dcfce7;
-  --color-on-primary-container: #14532d;
-  --color-primary-fixed: #bbf7d0;
-  --color-primary-fixed-dim: #22c55e;
-  --color-on-primary-fixed: #14532d;
-  --color-on-primary-fixed-variant: #15803d;
+  --color-primary-container: #eff6ff;
+  --color-on-primary-container: #1e40af;
+  --color-primary-fixed: #bfdbfe;
+  --color-primary-fixed-dim: #3b82f6;
+  --color-on-primary-fixed: #1e3a8a;
+  --color-on-primary-fixed-variant: #1d4ed8;
 
-  /* Secondary: Sage Teal (Unlocked / Applied) */
-  --color-secondary: #0d9488;
-  --color-secondary-dim: #0f766e;
+  /* Secondary: Emerald Green (Mastery & Completed Verification) */
+  --color-secondary: #059669;
+  --color-secondary-dim: #047857;
   --color-on-secondary: #ffffff;
-  --color-secondary-container: #ccfbf1;
-  --color-on-secondary-container: #134e4a;
-  --color-secondary-fixed: #99f6e4;
-  --color-secondary-fixed-dim: #5eead4;
-  --color-on-secondary-fixed: #134e4a;
-  --color-on-secondary-fixed-variant: #0f766e;
+  --color-secondary-container: #ecfdf5;
+  --color-on-secondary-container: #065f46;
+  --color-secondary-fixed: #a7f3d0;
+  --color-secondary-fixed-dim: #10b981;
+  --color-on-secondary-fixed: #064e3b;
+  --color-on-secondary-fixed-variant: #047857;
 
-  /* Tertiary: Sunlit Amber (AI Recommendation & Ebbinghaus Review) */
+  /* Tertiary: Sunburst Amber (AI Recommendation & Ebbinghaus Review) */
   --color-tertiary: #d97706;
   --color-tertiary-dim: #b45309;
   --color-on-tertiary: #ffffff;
   --color-tertiary-container: #fef3c7;
-  --color-on-tertiary-container: #78350f;
+  --color-on-tertiary-container: #92400e;
   --color-tertiary-fixed: #f59e0b;
   --color-tertiary-fixed-dim: #d97706;
   --color-on-tertiary-fixed: #78350f;
@@ -54,48 +55,117 @@
 
   /* Semantic Sunlit AI & Cross-Domain Shared Tokens */
   --color-ai-sunlit-bg: #fffbeb;
-  --color-ai-sunlit-border: #d97706;
-  --color-ai-sunlit-text: #78350f;
-  --color-shared-bg: #eff6ff;
-  --color-shared-border: #93c5fd;
-  --color-shared-text: #1d4ed8;
+  --color-ai-sunlit-border: #f59e0b;
+  --color-ai-sunlit-text: #92400e;
+  --color-shared-bg: #eef2ff;
+  --color-shared-border: #c7d2fe;
+  --color-shared-text: #4338ca;
 
-  /* Error: Botanical Rose */
-  --color-error: #9f1239;
-  --color-error-dim: #881337;
+  /* Obsidian Navy: Dark Studio / Ring Card / IDE / Footer Surface */
+  --color-obsidian: #0f172a;
+  --color-obsidian-surface: #1e293b;
+  --color-obsidian-border: #334155;
+  --color-obsidian-ink: #f8fafc;
+  --color-obsidian-muted: #94a3b8;
+  --color-obsidian-accent: #38bdf8;
+
+  /* Error: Crimson */
+  --color-error: #e11d48;
+  --color-error-dim: #be123c;
   --color-error-container: #ffe4e6;
   --color-on-error: #ffffff;
   --color-on-error-container: #881337;
 
   /* Inverse */
   --color-inverse-surface: #0f172a;
-  --color-inverse-on-surface: #e2e8f0;
-  --color-inverse-primary: #86efac;
+  --color-inverse-on-surface: #f8fafc;
+  --color-inverse-primary: #60a5fa;
 
   /* Typography */
-  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --font-headline: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --font-label: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-headline: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-editorial: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-label: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  --bg-canvas: #f6f8f5;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f5f5f4;
-  --border-default: #d8e2d8;
-  --text-primary: #14241b;
-  --text-secondary: #3f5247;
-  --text-muted: #57534e;
-  --brand-primary: #15803d;
-  --brand-hover: #166534;
-  --ai-sunlit-bg: #fffbeb;
-  --ai-sunlit-border: #d97706;
-  --ai-sunlit-text: #78350f;
-  --state-mastered: #16a34a;
-  --state-unlocked: #0d9488;
-  --state-locked: #57534e;
-  --state-error: #9f1239;
+  --bg-canvas: #f8fafc;
+  --text-primary: #0f172a;
+  --ease-unslop: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tactile Pressable Primitives (Direction A: Brilliant Interactive Path) */
+.pl-btn-tactile {
+  background-color: #2563eb;
+  color: #ffffff;
+  border: 1px solid #1d4ed8;
+  border-bottom-width: 3px;
+  border-bottom-color: #1e40af;
+  transition: background-color 140ms ease, transform 90ms ease, border-bottom-width 90ms ease;
+}
+.pl-btn-tactile:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+.pl-btn-tactile:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pl-btn-tactile-emerald {
+  background-color: #10b981;
+  color: #ffffff;
+  border: 1px solid #059669;
+  border-bottom-width: 3px;
+  border-bottom-color: #047857;
+  transition: background-color 140ms ease, transform 90ms ease;
+}
+.pl-btn-tactile-emerald:hover:not(:disabled) {
+  background-color: #059669;
+}
+.pl-btn-tactile-emerald:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pl-btn-tactile-amber {
+  background-color: #f59e0b;
+  color: #0f172a;
+  border: 1px solid #d97706;
+  border-bottom-width: 3px;
+  border-bottom-color: #b45309;
+  transition: background-color 140ms ease, transform 90ms ease;
+}
+.pl-btn-tactile-amber:hover:not(:disabled) {
+  background-color: #d97706;
+  color: #ffffff;
+}
+.pl-btn-tactile-amber:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pl-btn-tactile-ghost {
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-bottom-width: 3px;
+  border-bottom-color: #94a3b8;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
+}
+.pl-btn-tactile-ghost:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+.pl-btn-tactile-ghost:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pl-card-brilliant {
+  background-color: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-radius: 1rem;
+  transition: border-color 160ms var(--ease-unslop), transform 160ms var(--ease-unslop);
+}
+.pl-card-brilliant:hover {
+  border-color: #93c5fd;
 }
 
 * {
@@ -107,7 +177,7 @@ body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  line-height: 1.5;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -115,4 +185,87 @@ code,
 pre,
 .font-mono {
   font-family: var(--font-mono);
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Learning Workspace: Crisp 180ms Step Transition */
+@keyframes plStepEnter {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.pl-step-enter {
+  animation: plStepEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* SQL / Code Playground: Execution Runner & Feedback Flash */
+@keyframes plRunnerSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.pl-runner-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.pl-runner-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, #34d399, transparent);
+  animation: plRunnerSweep 1.05s ease-in-out infinite;
+}
+
+@keyframes plFlashPass {
+  0% {
+    background-color: rgba(52, 211, 153, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes plFlashFail {
+  0% {
+    background-color: rgba(244, 63, 94, 0.2);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.pl-flash-pass {
+  animation: plFlashPass 450ms ease-out;
+}
+
+.pl-flash-fail {
+  animation: plFlashFail 450ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-step-enter,
+  .pl-runner-bar::after,
+  .pl-flash-pass,
+  .pl-flash-fail {
+    animation: none !important;
+  }
 }

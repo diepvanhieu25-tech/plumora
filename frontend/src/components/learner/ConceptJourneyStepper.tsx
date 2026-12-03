@@ -5,6 +5,7 @@ interface ConceptJourneyStepperProps {
   playbookCompleted?: boolean
   depthNorm?: number
   hasCodeChallenge?: boolean
+  variant?: 'card' | 'inline'
   onSelectStep?: (step: 'playbook' | 'depth_probe' | 'engineering_lab') => void
 }
 
@@ -13,6 +14,7 @@ export function ConceptJourneyStepper({
   playbookCompleted = false,
   depthNorm = 0,
   hasCodeChallenge = true,
+  variant = 'card',
   onSelectStep,
 }: ConceptJourneyStepperProps) {
   const probeUnlocked = playbookCompleted || depthNorm >= 0.25 || currentStep !== 'playbook'
@@ -22,7 +24,7 @@ export function ConceptJourneyStepper({
     {
       id: 'playbook' as const,
       num: 1,
-      label: 'Lý thuyết & Sơ đồ',
+      label: 'Lý thuyết',
       done: playbookCompleted || depthNorm >= 0.25,
       unlocked: true,
       icon: BookOpen,
@@ -49,11 +51,57 @@ export function ConceptJourneyStepper({
       : []),
   ]
 
+  if (variant === 'inline') {
+    return (
+      <nav aria-label="Tiến trình 3 bước của chủ đề" data-testid="concept-journey-stepper">
+        <ol className="flex flex-wrap items-center gap-1.5">
+          {steps.map((step, idx) => {
+            const isCurrent = step.id === currentStep
+            const clickable = Boolean(onSelectStep && step.unlocked && !isCurrent)
+
+            return (
+              <li key={step.id} className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!clickable}
+                  onClick={() => clickable && onSelectStep?.(step.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                    isCurrent
+                      ? 'bg-primary text-on-primary'
+                      : step.done
+                        ? 'bg-primary-container text-on-primary-container hover:opacity-90'
+                        : 'bg-surface-container-low text-outline opacity-75'
+                  } ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
+                >
+                  <span className="font-mono text-[11px]">
+                    {step.done && !isCurrent ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 inline" aria-hidden="true" />
+                    ) : !step.unlocked ? (
+                      <Lock className="w-3 h-3 inline" aria-hidden="true" />
+                    ) : (
+                      `${step.num}.`
+                    )}
+                  </span>
+                  <span>{step.label}</span>
+                </button>
+                {idx < steps.length - 1 && (
+                  <span aria-hidden="true" className="text-outline text-xs">
+                    /
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      </nav>
+    )
+  }
+
   return (
     <nav
       aria-label="Tiến trình 3 bước của chủ đề"
       data-testid="concept-journey-stepper"
-      className="bg-white rounded-2xl border border-outline-variant/50 px-4 py-3 shadow-2xs"
+      className="bg-surface-bright rounded-xl border border-outline-variant px-4 py-3"
     >
       <ol className="flex flex-wrap items-center gap-2 sm:gap-3">
         {steps.map((step, idx) => {

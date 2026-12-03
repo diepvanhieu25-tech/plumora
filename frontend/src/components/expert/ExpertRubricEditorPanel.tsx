@@ -112,11 +112,11 @@ export function ExpertRubricEditorPanel({
 
   return (
     <div className="lg:col-span-8 space-y-5">
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[#E7EFE7]">
-          <h2 className="text-sm font-extrabold text-[#14241B]">
-            {editingId ? 'Chỉnh sửa Câu hỏi Hiện có' : 'Soạn Câu hỏi Mới'} —{' '}
-            <code className="font-mono text-[#15803D]">{conceptSlug}</code> (Tầng {depthTier})
+      <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-outline-variant/60">
+          <h2 className="text-sm font-semibold text-on-surface">
+            {editingId ? 'Chỉnh sửa câu hỏi hiện có' : 'Soạn câu hỏi mới'} ·{' '}
+            <code className="font-mono text-primary">{conceptSlug}</code> (Tầng {depthTier})
           </h2>
           {editingId && (
             <button
@@ -349,7 +349,7 @@ export function ExpertRubricEditorPanel({
               data-testid="live-rubric-dry-run-panel"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-extrabold text-[#14532D]">
+                <h3 className="text-xs font-semibold text-on-primary-container">
                   Kiểm thử Bộ chấm Rubric Trực tiếp (Live Rubric Dry-Run)
                 </h3>
                 <button

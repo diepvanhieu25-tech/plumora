@@ -284,17 +284,17 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
 
   return (
     <section
-      className="w-full space-y-5 text-[#14241B]"
+      className="w-full space-y-5 text-on-surface"
       data-testid="scr17-expert-code"
     >
-      {/* Top Bar */}
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Flat Top Bar */}
+      <div className="pb-4 border-b border-outline-variant space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-xl font-extrabold text-[#14241B] tracking-tight">
+            <h1 className="text-xl font-bold text-on-surface tracking-tight">
               Thiết kế Bài tập Code Sandbox &amp; Kiểm chứng Kép
             </h1>
-            <p className="text-xs text-[#3F5247] mt-0.5">
+            <p className="text-xs text-on-surface-variant mt-0.5">
               Nạp bài tập hiện có từ CSDL, hỗ trợ Python / SQL / JavaScript và kiểm chứng đồng thời cả mã chuẩn lẫn mã khởi đầu lỗi.
             </p>
           </div>
@@ -302,7 +302,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
             <button
               type="button"
               onClick={() => resetToNewChallenge(language)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#14532D] text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-container/50 border border-primary/30 text-on-primary-container text-xs font-bold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Tạo bản mới</span>
@@ -310,7 +310,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
             <button
               type="button"
               onClick={() => void loadChallenges(conceptSlug)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-background border border-outline-variant text-xs font-semibold cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${loadingChallenges ? 'animate-spin' : ''}`}
@@ -326,7 +326,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
           <div className="lg:col-span-1">
             <label
               htmlFor="scr17-domain-select"
-              className="block text-[11px] font-bold text-[#57534E] mb-1"
+              className="block text-[11px] font-bold text-outline mb-1"
             >
               Lĩnh vực
             </label>
@@ -334,7 +334,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               id="scr17-domain-select"
               value={selectedDomain}
               onChange={(e) => setSelectedDomain(e.target.value)}
-              className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-2 text-xs font-bold"
+              className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-bold"
             >
               {domains.map((d) => (
                 <option key={d.slug} value={d.slug}>
@@ -347,7 +347,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
           <div className="lg:col-span-2">
             <label
               htmlFor="scr17-concept-select"
-              className="block text-[11px] font-bold text-[#57534E] mb-1"
+              className="block text-[11px] font-bold text-outline mb-1"
             >
               Khái niệm (Node)
             </label>
@@ -355,7 +355,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               id="scr17-concept-select"
               value={conceptSlug}
               onChange={(e) => setConceptSlug(e.target.value)}
-              className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-2 text-xs font-mono font-bold"
+              className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono font-bold"
             >
               {concepts.map((c) => (
                 <option key={c.slug} value={c.slug}>
@@ -368,7 +368,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
           <div>
             <label
               htmlFor="scr17-language-select"
-              className="block text-[11px] font-bold text-[#57534E] mb-1"
+              className="block text-[11px] font-bold text-outline mb-1"
             >
               Ngôn ngữ thực thi
             </label>
@@ -376,7 +376,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               id="scr17-language-select"
               value={language}
               onChange={(e) => setLanguage(e.target.value as CodeLanguage)}
-              className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-2 text-xs font-mono font-bold"
+              className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono font-bold"
             >
               <option value="python">Python 3.12</option>
               <option value="sql">SQL (SQLite)</option>
@@ -387,7 +387,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
           <div>
             <label
               htmlFor="scr17-timeout-input"
-              className="block text-[11px] font-bold text-[#57534E] mb-1"
+              className="block text-[11px] font-bold text-outline mb-1"
             >
               Timeout (200–3000ms)
             </label>
@@ -399,14 +399,14 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               step={100}
               value={timeoutMs}
               onChange={(e) => setTimeoutMs(Number(e.target.value))}
-              className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-2 text-xs font-mono"
+              className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono"
             />
           </div>
 
           <div>
             <label
               htmlFor="scr17-memory-input"
-              className="block text-[11px] font-bold text-[#57534E] mb-1"
+              className="block text-[11px] font-bold text-outline mb-1"
             >
               RAM tối đa (32–128MB)
             </label>
@@ -418,15 +418,15 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               step={16}
               value={memoryLimitMb}
               onChange={(e) => setMemoryLimitMb(Number(e.target.value))}
-              className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-2 text-xs font-mono"
+              className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono"
             />
           </div>
         </div>
 
         {/* Existing Versions Strip */}
         {existingChallenges.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E7EFE7] text-xs">
-            <span className="font-bold text-[#57534E]">Phiên bản trong CSDL:</span>
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant/60 text-xs">
+            <span className="font-bold text-outline">Phiên bản trong CSDL:</span>
             {existingChallenges.map((ch) => (
               <button
                 key={ch.id}
@@ -434,8 +434,8 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
                 onClick={() => hydrateFromChallenge(ch)}
                 className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] cursor-pointer ${
                   selectedChallengeId === ch.id
-                    ? 'bg-[#DCFCE7] border-[#15803D] text-[#14532D] font-bold'
-                    : 'bg-[#F6F8F5] border-[#D8E2D8] text-[#3F5247]'
+                    ? 'bg-primary-container border-primary text-on-primary-container font-bold'
+                    : 'bg-background border-outline-variant text-on-surface-variant'
                 }`}
               >
                 v{ch.version} • {ch.language} {ch.is_active ? '(Active)' : '(Archived)'}
@@ -446,7 +446,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="scr17-title-input" className="block text-xs font-bold text-[#14241B] mb-1">
+            <label htmlFor="scr17-title-input" className="block text-xs font-bold text-on-surface mb-1">
               Tiêu đề bài tập
             </label>
             <input
@@ -454,13 +454,13 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="vd: Tối ưu truy vấn tránh N+1 Query"
-              className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-3 py-2 text-xs focus:bg-white focus:border-[#15803D] focus:outline-none"
+              className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs focus:bg-surface-bright focus:border-primary focus:outline-none"
             />
           </div>
           <div>
             <label
               htmlFor="scr17-prompt-textarea"
-              className="block text-xs font-bold text-[#14241B] mb-1"
+              className="block text-xs font-bold text-on-surface mb-1"
             >
               Đề bài &amp; Yêu cầu Refactoring
             </label>
@@ -469,7 +469,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Mô tả lỗi cần sửa và điều kiện nghiệm thu..."
-              className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-3 py-2 text-xs focus:bg-white focus:border-[#15803D] focus:outline-none"
+              className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs focus:bg-surface-bright focus:border-primary focus:outline-none"
             />
           </div>
         </div>
@@ -479,9 +479,9 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
           <div className="space-y-1.5" data-testid="setup-sql-editor">
             <label
               htmlFor="scr17-setup-sql"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#14241B]"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-on-surface"
             >
-              <Database className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+              <Database className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
               <span>Schema &amp; Dữ liệu Khởi tạo SQL (setup_sql)</span>
             </label>
             <textarea
@@ -491,7 +491,7 @@ export function ExpertCodeChallengesPage({ onNavigate }: ExpertCodeChallengesPag
               onChange={(e) => setSetupSql(e.target.value)}
               placeholder="CREATE TABLE items (id INT, name TEXT); INSERT INTO items VALUES (1, 'A');"
               spellCheck={false}
-              className="w-full rounded-xl border border-[#D8E2D8] bg-[#0F172A] text-emerald-300 p-3 font-mono text-xs focus:outline-none"
+              className="w-full rounded-xl border border-obsidian-border bg-obsidian text-obsidian-accent p-3 font-mono text-xs focus:outline-none"
             />
           </div>
         )}

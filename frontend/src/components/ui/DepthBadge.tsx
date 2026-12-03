@@ -13,8 +13,8 @@ export function getDepthMeta(depthNorm: number, isEligible: boolean = true): Dep
     return {
       label: 'Làm chủ (100%)',
       shortLabel: 'Làm chủ',
-      bgClass: 'bg-primary-container text-on-primary-container border border-primary/25',
-      barClass: 'bg-primary',
+      bgClass: 'bg-secondary-container text-on-secondary-container border border-secondary/30',
+      barClass: 'bg-secondary-fixed-dim',
       Icon: Award,
     }
   }
@@ -22,8 +22,8 @@ export function getDepthMeta(depthNorm: number, isEligible: boolean = true): Dep
     return {
       label: 'Hiểu bản chất (75%)',
       shortLabel: 'Hiểu bản chất',
-      bgClass: 'bg-primary-container/60 text-on-primary-fixed-variant border border-primary/20',
-      barClass: 'bg-primary',
+      bgClass: 'bg-secondary-container/70 text-on-secondary-container border border-secondary/25',
+      barClass: 'bg-secondary-fixed-dim',
       Icon: ShieldCheck,
     }
   }
@@ -31,8 +31,8 @@ export function getDepthMeta(depthNorm: number, isEligible: boolean = true): Dep
     return {
       label: 'Biết áp dụng (50%)',
       shortLabel: 'Biết áp dụng',
-      bgClass: 'bg-secondary-container text-on-secondary-container border border-secondary/20',
-      barClass: 'bg-secondary',
+      bgClass: 'bg-primary-container text-on-primary-container border border-primary/25',
+      barClass: 'bg-primary',
       Icon: Wrench,
     }
   }
@@ -71,7 +71,7 @@ export function DepthBadge({
   const Icon = meta.Icon
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${meta.bgClass} ${className}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded ${meta.bgClass} ${className}`}
     >
       <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
       <span>{compact ? meta.shortLabel : meta.label}</span>

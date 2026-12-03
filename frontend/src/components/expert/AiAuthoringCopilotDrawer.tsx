@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Sparkles, X } from 'lucide-react'
+import { Bot, X } from 'lucide-react'
 import { apiExpertCopilotDraftConcept } from '../../api/expertApi'
 import type { ExpertCopilotDraftResponse } from '../../types/expert'
 
@@ -57,23 +57,23 @@ export function AiAuthoringCopilotDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-end bg-stone-900/40 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-end bg-inverse-surface/40 backdrop-blur-[1px]"
       onClick={onClose}
       data-testid="expert-copilot-drawer"
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
+        className="flex h-full w-full max-w-xl flex-col bg-surface-bright shadow-2xl border-l border-outline-variant"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-emerald-700" />
+            <Bot className="h-5 w-5 text-primary" />
             <div>
-              <h3 className="text-base font-semibold text-stone-900">
+              <h3 className="text-base font-semibold text-on-surface">
                 AI Authoring Copilot (Human-in-the-Loop)
               </h3>
-              <p className="text-xs text-stone-500">
-                Sinh bản nháp Draft (Playbook + Diagram DSL + Câu hỏi) để Chuyên gia kiểm duyệt.
+              <p className="text-xs text-outline">
+                Sinh bản nháp Draft (Playbook + Diagram DSL + Câu hỏi) để chuyên gia kiểm duyệt.
               </p>
             </div>
           </div>
@@ -81,7 +81,7 @@ export function AiAuthoringCopilotDrawer({
             type="button"
             onClick={onClose}
             aria-label="Đóng Copilot"
-            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100"
+            className="rounded-lg p-1.5 text-outline hover:bg-surface-container-low cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -89,24 +89,24 @@ export function AiAuthoringCopilotDrawer({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <form onSubmit={handleGenerate} className="space-y-3">
-            <label className="block text-xs font-medium text-stone-700">
+            <label className="block text-xs font-medium text-on-surface-variant">
               Tên chủ đề SE mới cần soạn nháp
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="vd: Idempotency Keys & Distributed Locks"
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-sm text-on-surface"
                 required
               />
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs font-medium text-stone-700">
+              <label className="block text-xs font-medium text-on-surface-variant">
                 Tầng độ khó (Tier 1–4)
                 <select
                   value={tier}
                   onChange={(e) => setTier(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-sm text-on-surface"
                 >
                   <option value={1}>Tier 1 — Nền tảng</option>
                   <option value={2}>Tier 2 — Ứng dụng</option>
@@ -114,52 +114,52 @@ export function AiAuthoringCopilotDrawer({
                   <option value={4}>Tier 4 — Hệ thống quy mô lớn</option>
                 </select>
               </label>
-              <label className="block text-xs font-medium text-stone-700">
+              <label className="block text-xs font-medium text-on-surface-variant">
                 Cụm SDLC
                 <input
                   type="text"
                   value={domainSlug}
                   disabled
-                  className="mt-1 w-full rounded-lg border border-stone-200 bg-stone-100 px-3 py-2 text-sm text-stone-600"
+                  className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-outline"
                 />
               </label>
             </div>
-            <label className="block text-xs font-medium text-stone-700">
+            <label className="block text-xs font-medium text-on-surface-variant">
               Ghi chú định hướng chuyên môn (tùy chọn)
               <textarea
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="vd: Nhấn mạnh sự cố timeout, retry storm và trade-off consistency"
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs text-stone-900"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs text-on-surface"
               />
             </label>
             <button
               type="submit"
               disabled={loading || !title.trim()}
-              className="w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:bg-stone-300"
+              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-dim disabled:opacity-45 cursor-pointer"
             >
               {loading ? 'Đang tạo bản nháp...' : 'Sinh bản nháp Draft'}
             </button>
           </form>
 
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+            <div className="rounded-lg border border-error/35 bg-error-container p-3 text-xs text-error">
               {error}
             </div>
           )}
 
           {result && (
-            <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+            <div className="space-y-3 rounded-xl border border-primary/25 bg-primary-container/35 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-emerald-900">
+                <span className="font-semibold text-on-primary-container">
                   Bản nháp sẵn sàng ({result.draft.concept_slug})
                 </span>
-                <span className="rounded-full bg-white px-2 py-0.5 text-stone-600 ring-1 ring-stone-200">
+                <span className="rounded-full bg-surface-bright px-2 py-0.5 text-on-surface-variant border border-outline-variant">
                   Nguồn: {result.source} ({result.latency_ms}ms)
                 </span>
               </div>
-              <pre className="max-h-56 overflow-auto rounded-lg border border-stone-200 bg-white p-3 text-xs whitespace-pre-wrap text-stone-800">
+              <pre className="max-h-56 overflow-auto rounded-lg border border-outline-variant bg-surface-bright p-3 text-xs whitespace-pre-wrap text-on-surface">
                 {result.draft.lesson_markdown}
               </pre>
               <div className="flex justify-end gap-2">
@@ -169,7 +169,7 @@ export function AiAuthoringCopilotDrawer({
                     onApplyDraft(result.draft)
                     onClose()
                   }}
-                  className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                  className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-dim cursor-pointer"
                 >
                   Áp dụng bản nháp vào Studio
                 </button>

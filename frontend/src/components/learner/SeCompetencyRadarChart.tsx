@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react'
 import { Radar } from 'lucide-react'
+import { runGsapContext } from '../../utils/motion'
+import { ProgressBar } from '../ui/ProgressBar'
 
 interface SeCompetencyRadarChartProps {
   radar: Record<string, number>
@@ -19,6 +22,36 @@ export function SeCompetencyRadarChart({
   title = 'Biểu đồ Năng lực Kỹ sư Phần mềm (SE Radar)',
 }: SeCompetencyRadarChartProps) {
   const entries = Object.entries(radar)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const polyRef = useRef<SVGPolygonElement | null>(null)
+
+  useEffect(() => {
+    if (entries.length < 3) return
+    return runGsapContext(containerRef.current, (g) => {
+      if (polyRef.current) {
+        g.from(polyRef.current, {
+          scale: 0.25,
+          opacity: 0,
+          transformOrigin: '120px 110px',
+          duration: 0.55,
+          ease: 'power2.out',
+        })
+      }
+      const dots = containerRef.current?.querySelectorAll<SVGCircleElement>('[data-radar-dot]')
+      if (dots && dots.length > 0) {
+        g.from(dots, {
+          opacity: 0,
+          scale: 0,
+          transformOrigin: 'center',
+          duration: 0.3,
+          stagger: 0.04,
+          delay: 0.2,
+          ease: 'power2.out',
+        })
+      }
+    })
+  }, [entries.length])
+
   if (entries.length === 0) return null
 
   const axes = entries.map(([key, val]) => ({
@@ -49,16 +82,15 @@ export function SeCompetencyRadarChart({
 
   return (
     <div
+      ref={containerRef}
       data-testid="se-competency-radar"
-      className="bg-white rounded-2xl border border-outline-variant/50 p-5 space-y-4"
+      className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4"
     >
-      <div className="flex items-center gap-2">
-        <div className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
-          <Radar className="w-4 h-4" aria-hidden="true" />
-        </div>
+      <div className="flex items-center gap-2.5">
+        <Radar className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
         <div>
-          <h3 className="text-sm font-headline font-bold text-on-surface">{title}</h3>
-          <p className="text-[11px] text-on-surface-variant">
+          <h3 className="text-sm font-headline font-semibold text-on-surface">{title}</h3>
+          <p className="text-xs text-on-surface-variant">
             Phân bố năng lực ban đầu theo các cụm SDLC (khởi tạo thận trọng &le; 50% khi suy diễn).
           </p>
         </div>
@@ -83,7 +115,7 @@ export function SeCompetencyRadarChart({
                     })
                     .join(' ')}
                   fill="none"
-                  stroke="#E2E8F0"
+                  stroke="#DCD8CD"
                   strokeWidth="1"
                 />
               ))}
@@ -92,13 +124,13 @@ export function SeCompetencyRadarChart({
                 const [lx, ly] = pointAt(idx, maxR + 20)
                 return (
                   <g key={a.key}>
-                    <line x1={cx} y1={cy} x2={x} y2={y} stroke="#CBD5E1" strokeWidth="1" />
+                    <line x1={cx} y1={cy} x2={x} y2={y} stroke="#DCD8CD" strokeWidth="1" />
                     <text
                       x={lx}
                       y={ly}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      className="fill-slate-600 text-[10px] font-semibold"
+                      className="fill-[#434E47] text-[10px] font-semibold"
                     >
                       {a.label}
                     </text>
@@ -106,34 +138,30 @@ export function SeCompetencyRadarChart({
                 )
               })}
               <polygon
+                ref={polyRef}
                 points={polygonPoints}
-                fill="rgba(22, 163, 74, 0.22)"
-                stroke="#15803D"
+                fill="rgba(20, 108, 67, 0.18)"
+                stroke="#146C43"
                 strokeWidth="2"
               />
               {axes.map((a, idx) => {
                 const [x, y] = pointAt(idx, Math.max(0.08, a.value) * maxR)
-                return <circle key={a.key} cx={x} cy={y} r="3.5" fill="#15803D" />
+                return <circle data-radar-dot key={a.key} cx={x} cy={y} r="3.5" fill="#146C43" />
               })}
             </svg>
           </div>
         )}
 
-        <div className={n >= 3 ? 'sm:col-span-6 space-y-2' : 'sm:col-span-12 space-y-2'}>
+        <div className={n >= 3 ? 'sm:col-span-6 space-y-2.5' : 'sm:col-span-12 space-y-2.5'}>
           {axes.map((a) => {
             const pct = Math.round(a.value * 100)
             return (
               <div key={a.key} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-on-surface">{a.label}</span>
-                  <span className="font-mono font-bold text-primary tabular-nums">{pct}%</span>
+                  <span className="font-mono font-semibold text-primary tabular-nums">{pct}%</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-primary transition-all duration-300"
-                    style={{ width: `${Math.max(4, pct)}%` }}
-                  />
-                </div>
+                <ProgressBar ratio={Math.max(0.04, a.value)} heightClass="h-1.5" />
               </div>
             )
           })}

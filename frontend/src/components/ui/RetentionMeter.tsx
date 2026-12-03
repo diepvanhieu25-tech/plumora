@@ -1,4 +1,5 @@
 import { Clock, History } from 'lucide-react'
+import { ProgressBar } from './ProgressBar'
 
 export function formatNextReviewCountdown(
   nextReviewDueAt?: string | null,
@@ -45,10 +46,10 @@ export function RetentionMeter({
 
   return (
     <div className={`space-y-1 ${className}`}>
-      <div className="flex items-center justify-between text-[11px]">
+      <div className="flex items-center justify-between text-xs">
         <span
           className={`inline-flex items-center gap-1 font-medium ${
-            needsReview ? 'text-tertiary font-bold' : 'text-on-surface-variant'
+            needsReview ? 'text-tertiary font-semibold' : 'text-on-surface-variant'
           }`}
         >
           {needsReview ? (
@@ -59,7 +60,7 @@ export function RetentionMeter({
           <span>Độ bền ghi nhớ</span>
         </span>
         <span
-          className={`font-mono font-bold ${
+          className={`font-mono font-semibold tabular-nums ${
             !active
               ? 'text-outline'
               : needsReview
@@ -71,18 +72,16 @@ export function RetentionMeter({
         </span>
       </div>
 
-      <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all duration-300 ${
-            needsReview ? 'bg-tertiary' : 'bg-secondary'
-          }`}
-          style={{ width: `${active ? Math.max(4, retentionPct) : 0}%` }}
-        />
-      </div>
+      <ProgressBar
+        ratio={active ? Math.max(0.04, retention) : 0}
+        colorClass={needsReview ? 'bg-tertiary' : 'bg-secondary'}
+        trackClass="bg-surface-container-highest"
+        heightClass="h-1.5"
+      />
 
       {showSchedule && (
         <p
-          className={`text-[10px] font-medium ${
+          className={`text-xs font-medium ${
             needsReview ? 'text-tertiary font-semibold' : 'text-outline'
           }`}
         >

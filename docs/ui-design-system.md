@@ -462,3 +462,87 @@ flowchart TD
 | **`AiTutorRubricDrawer`** (`SCR-14`) | Ngăn kéo phân tích điểm từng tiêu chí Rubric, giải thích **AI Tutor** & ôn tập *Ebbinghaus* | Bảng điểm từng tiêu chí $w_j s_j$, lời giải thích **AI Tutor**, huy hiệu nguồn `llm_rubric` / `deterministic_fallback` và mức tăng độ bền $S_{\text{old}} \rightarrow S_{\text{new}}$ | Shimmer 3 dòng văn bản trong lúc tổng hợp phản hồi Tutor | Khi chưa có lượt nộp tầng 3–5: hiển thị hướng dẫn cách đạt mức `Deep` & `Mastery` | Khi `Circuit Breaker` mở: hiển thị thông báo rõ `"Đang dùng Chấm tất định & Giải thích chuẩn (Offline Mode)"` | Khóa nút `"Hoàn tất Ôn tập"` khi chưa trả lời câu hỏi ôn tập nhanh | Hiển thị `"Đang đối chiếu câu trả lời với các tiêu chí Rubric..."` | Khi câu trả lời lạc đề (`confidence < 0.50`): AI Tutor chỉ rõ tiêu chí còn thiếu và yêu cầu bổ sung bằng chứng |
 | **`ExpertDagStudioCanvas` & `RubricEditor`** (`SCR-15`, `SCR-16`, `SCR-17`) | Công cụ cho `Expert` biên tập đồ thị DAG, câu hỏi 5 tầng, Rubric & bài tập Code | Lưới node/cạnh trực quan, hộp báo `DAG Valid (Không chu trình)`, bộ kiểm tra tổng trọng số Rubric $\sum w_j = 1.00$ | Spinner khi chạy `DAG Cycle Validator` hoặc chạy thử `solution_code` trên Sandbox | Đồ thị lĩnh vực mới tạo: hiển thị hướng dẫn `"Thêm Root Node Tầng 1 đầu tiên"` | Tô đỏ cạnh gây vòng lặp khi gặp lỗi `422 DAG_CYCLE_DETECTED` hoặc báo lỗi khi $\sum w_j \ne 1.00$ | Khóa nút `"Xuất bản Đồ thị"` khi đang có lỗi chu trình DAG hoặc `solution_code` chưa pass 100% test cases | Hiển thị `"Đang chạy thử Solution Code trên Sandbox Worker để xác nhận bộ Test Cases..."` | Cảnh báo `Expert` nếu một khái niệm chưa có đủ câu hỏi ở cả 5 tầng sâu hoặc thiếu từ khóa fallback |
 | **`AdminSafetyGateRollbackPanel`** (`SCR-18`, `SCR-19`, `SCR-20`) | Bảng giám sát `Online RL`, `Safety Evaluation Gate`, `1-Click Rollback` & sức khỏe 4 Microservices | Bảng so sánh `Prod` vs `Candidate`, huy hiệu `SAFETY GATE: PASSED`, nút `Activate`, nút `1-Click Rollback` và đèn sức khỏe 4 Schema / Outbox | Tiến trình chạy 200 episodes của `Automated Safety Evaluation Gate` | Khi `Experience Buffer` chưa đủ mẫu (`< 128`): hiển thị `"Đang thu thập thêm tương tác đã kiểm chứng"` | Cảnh báo đỏ khi `Safety Gate: BLOCKED` hoặc khi `redis_stream_lag_ms > 500ms` | **Khóa cứng (`Disabled`) nút `"Activate Candidate"`** khi `gate_verdict != "PASSED"` (`INV-ONLINE-RL-01`) | Hiển thị `"Đang tinh chỉnh KL-Constrained PPO & chạy 200 kịch bản Safety Gate..."` | Khi số lượng mẫu trong `rl_experience_buffer < batch_size`: khóa chạy lô tinh chỉnh (`409 INSUFFICIENT_BUFFER_SAMPLES`) |
+
+---
+
+## 11. Nâng cấp Hệ thống Thị giác & Chuyển động `v6.0` (Anti-Slop, Phối màu `Warm Paper × Obsidian`, 6-Zone Animation Strategy & 9 Ảnh Độc bản — `D-54`)
+
+- **Phiên bản:** **`6.0.0`** — **APPROVED (`D-54` — `2026-12-02`)**. Giữ 100% quy tắc không Emoji (`lucide-react`), không màu tím AI slop, tương phản WCAG 2.1 AA/AAA và giới hạn `<= 550 LOC/file`.
+
+### 11.1. Hệ màu `Warm Paper × Botanical Emerald × Forest Obsidian` (Tỷ lệ 90 / 7 / 3)
+- **Bề mặt Sáng Biên tập (*Warm Paper*):** `--color-background: #FAF9F5`, `--color-surface-bright: #FFFFFF`, `--color-surface-container-low: #F2F0E9`, `--color-outline-variant: #DCD8CD`, mực chữ `--color-on-surface: #141A16` (`16.76:1`), chữ phụ `--color-on-surface-variant: #434E47` (`8.24:1`), chữ mờ `--color-outline: #5C6860` (`5.53:1`).
+- **Bề mặt Tương phản Tối (*Forest Obsidian*):** `--color-obsidian: #0F1412`, `--color-obsidian-surface: #161E1B`, `--color-obsidian-border: #26322D`, `--color-obsidian-ink: #E8EFEA` (`15.91:1`), `--color-obsidian-muted: #93A399` (`7.03:1`), nhấn sáng `--color-obsidian-accent: #34D399` (`9.67:1`). Dùng cho Landing Story Band, Footer, IDE SQL/Code Playground và khung ảnh Auth.
+- **Màu nhấn Ngữ nghĩa (`<= 3%`):** Primary CTA & Mastered `#146C43` (hover `#0F5132`), AI/Ôn tập `#D97706` / chữ `#9A4A10` (chỉ dùng vạch nhấn trái `3px` + dấu chấm trạng thái, bỏ khung vàng nguyên khối `border-2 ring-4`), Applied `#0F6660`, Liên thông `#1D4ED8`, Lỗi `#9F1239`.
+
+### 11.2. Webfont Stack Chính thức
+- **Editorial Display (`--font-editorial`):** `Newsreader` (Serif học thuật cho H1/H2 Public Showcase & Playbook).
+- **UI & Nội dung (`--font-sans`):** `Be Vietnam Pro` (hỗ trợ hoàn hảo dấu tiếng Việt, nâng cỡ đọc chuẩn `15px–16px`).
+- **Kỹ thuật & Mã nguồn (`--font-mono`):** `JetBrains Mono` kèm `tabular-nums` cho bảng dữ liệu, SQL/Python/JS Editor và chỉ số RL.
+
+### 11.3. Ma trận Chiến lược Animation 6 Khu vực (`Animation Strategy`)
+| Khu vực | Màn hình / Component áp dụng | Chuyển động chính | Nguyên tắc hiệu năng & tập trung |
+|---|---|---|---|
+| **1. Landing** | `PublicHomePage`, `PublicHowItWorksPage`, `PublicCurriculumPage`, `PublicAboutPage` | **GSAP `ScrollTrigger` + Parallax** nhẹ trên layer ảnh/visual (`yPercent: -10%`) | Không parallax chữ đọc; `toggleActions: 'play none none none'`; tôn trọng `prefers-reduced-motion`. |
+| **2. Dashboard** | `MultiDomainHubPage`, `MultiDomainRoadmapPage` | **Counter + Progress Transition** (`AnimatedCounter` + GPU `scaleX` `ProgressBar`) | `tabular-nums`, `CLS = 0`, chạy mượt `350–550ms`. |
+| **3. Course / Concept Cards** | `DomainHubCard`, `MultiDomainKgNodeCard` | **Hover + Stagger** (ảnh zoom `1.03`, thẻ nâng `-2px`, stagger lưới `35ms/card`) | Tổng stagger `< 450ms`, không dùng nảy `back.out` hay tilt 3D. |
+| **4. Learning Workspace** | `LessonPlaybookPage`, `DepthProbePage`, `AdaptivePlacementPage`, `OnboardingDiscoveryPage` | **Step Transition** (`180ms` trượt ngang nhẹ `10px`) | Tuyệt đối không ScrollTrigger, không parallax, không ảnh trang trí gây mất tập trung. |
+| **5. SQL / Code Playground** | `CodeSyntaxEditor`, `CodeSandboxPage`, `EngineeringLabWorkspace` | **Syntax Highlight + Execution Feedback** (highlight từ khóa/lỗi dòng, thanh chạy `.pl-runner-bar`, stagger kết quả PASS/FAIL) | Tokenizer thuần React JSX (0 `dangerouslySetInnerHTML`), phản hồi `< 100ms`. |
+| **6. Analytics** | `RlLearningCurveChart`, `SeCompetencyRadarChart`, `AdminRlObservabilityPage`, `CohortAnalyticsPage`, `AdminOnlineRlPage` | **Chart Animation** (GSAP `stroke-dashoffset` vẽ đường cong, radar morph từ tâm, `AnimatedCounter` KPI) | Tooltip tương tác, số liệu `tabular-nums`. |
+
+### 11.4. Tài sản Thị giác Thực & Sơ đồ SVG Tương tác (`v6.1`)
+- **Ảnh thật / Studio (`frontend/public/images/*.webp` — 2 ảnh có chủ đích):**
+  1. `hero-canopy-graph.webp` (`16:10`) — Landing Hero (`PUB-01`).
+  2. `auth-focus-desk.webp` (`3:4`) — Khung ảnh không gian học tập bên phải trang Đăng nhập/Đăng ký (`SCR-01`).
+- **Biểu đồ Vector Tương tác (`frontend/src/components/ui/` — thay thế toàn bộ ảnh Canvas giả):**
+  1. `InteractiveEbbinghausCurve.tsx` — Đường cong suy giảm trí nhớ $R(t) = e^{-t/S}$ kèm thanh trượt ngày kiểm tra & độ bền $S_0$ (`PUB-01`, `PUB-02`).
+  2. `MicroservicesTopologyDiagram.tsx` — Sơ đồ 4 microservices + API Gateway + PostgreSQL/Redis cho phép click xem chi tiết (`PUB-04`).
+- **Trong Không gian Học tập (`Learn`):** Loại bỏ hoàn toàn ảnh trang trí giả trên `DomainHubCard`, ưu tiên mật độ thông tin rõ ràng, thanh tiến độ và tên chuyên ngành (`BE`, `FE`, `OPS`, `DE`, `QA`).
+
+### 11.5. Tái cấu trúc Bố cục & Kiến trúc Thông tin (`v6.1` — `A1 + A2`)
+- **Learner Portal (`A1`):**
+  - `LearnerAppShell.tsx`: Sidebar trái cố định `228px` (chứa Tổng quan, Chẩn đoán lộ trình, 5 Chuyên ngành + tiến độ) ở chế độ duyệt (`domains`, `domain_roadmap`, `onboarding_discover`); tự động ẩn Sidebar khi vào chế độ tập trung (`playbook`, `depth_probe`, `code_sandbox`, `placement`).
+  - `MultiDomainHubPage.tsx` + `DomainHubCard.tsx`: Bố cục 2 cột bất đối xứng (`8/12` danh sách chuyên ngành + `4/12` thanh Tổng quan & Ôn tập Ebbinghaus cố định bên phải), bỏ hộp banner/thống kê xếp chồng.
+  - `MultiDomainRoadmapPage.tsx` + `MultiDomainKgNodeCard.tsx`: Khối header phẳng + nút mở bảng chọn Mục tiêu/Replan khi cần + banner gợi ý AI thu gọn + danh sách giáo trình theo tầng (**Syllabus Rows**) chỉ nhấn mạnh **1 CTA hành động tiếp theo đúng thứ tự** (`INV-SEQ-01..02`), các thao tác khác ở dạng phụ nhẹ.
+  - `ConceptWorkspaceBar.tsx` + `CodeSandboxPage.tsx`: Gộp `PageContextBar` và `ConceptJourneyStepper` (`variant="inline"`) thành một thanh ngang `~52px`; chuyển Phòng Thực hành SQL/Code sang bố cục **IDE Split-Pane** liền mạch (Đề bài & Test Cases bên trái | Editor + Console kết quả bên phải).
+- **Back-Office (`A2`):**
+  - `BackOfficeAppShell.tsx`: Nới Sidebar lên `264px` (0 mục bị cắt chữ `...`), chia 3 nhóm rõ vai trò (*Vận hành AI (MLOps RL)*, *Hệ thống & Thực nghiệm*, *Biên soạn & Lớp học*); chỉ hiển thị thanh `Ngữ cảnh Studio` ở 3 màn hình biên soạn nội dung.
+  - Tiêu đề phẳng + `SubTabBar.tsx` tách rõ tác vụ trên 4 trang Admin: `AdminRlObservabilityPage` (3 tab: *Tổng quan phân bổ* · *Nhật ký quyết định* · *Kiểm thử Suy luận What-If*, hợp nhất 1 hàng KPI chuẩn), `AdminOnlineRlPage` (2 tab: *Buffer & Tinh chỉnh Micro-batch* chứa `TrainingDataQualityGateCard` · *Thanh tra Policy & Logits*), `AdminModelRegistryPage` (2 tab: *Safety Gate & Checkpoints* · *Đường cong Học & Benchmark 4 Tầng*), `AdminSystemHealthPage` (2 tab: *Microservices & LLM Gateway* · *Outbox & Dead-Letter Queue*).
+
+---
+
+## 12. Chuẩn hóa `v6.2 Swiss Technical Studio` & Quy trình 9 Bước `heydamir/unslop` (`D-55`)
+
+- **Phiên bản:** **`6.2.0`** — **APPROVED (`D-55` — `2026-12-03`)**. Thực thi dựa trên 2 skill cục bộ [`.agents/skills/unslop/`](../.agents/skills/unslop/SKILL.md) (trích nguồn `heydamir/unslop` của `@heydamir`, giấy phép **CC BY 4.0**) và [`.agents/skills/ui-ux-pro-max/`](../.agents/skills/ui-ux-pro-max/SKILL.md) (`Minimalism & Swiss Style` + `Flat Design`).
+
+### 12.1. Hai Lớp Bề mặt Có Chủ đích (`Two-Scope Surface Architecture`)
+- **Bề mặt Công cụ Học tập & Vận hành (*Graphite Neutral* tại `:root` & `@theme`):** Dành cho **Auth, Learner Portal, Assessment Lab, Expert Studio & Admin Console**: nền `--color-background: #FAFAFA`, bề mặt nổi `--color-surface-bright: #FFFFFF`, nền phụ `--color-surface-container-low: #F4F4F5`, viền hairline `--color-outline-variant: #E4E4E7`, chữ chính `--color-on-surface: #171717`, chữ phụ `--color-on-surface-variant: #525252`, chữ mờ `--color-outline: #737373`. Loại bỏ toàn bộ mã màu Tailwind cứng rải rác (`stone-*`, `emerald-*`, `teal-*`, `amber-*`, `#D8E2D8`).
+- **Bề mặt Biên tập Công khai (*Warm Paper* tại `.pl-editorial-surface`):** Áp dụng riêng cho `PublicShowcaseShell` (`PUB-01`..`PUB-04`): `--color-background: #F7F4EE`, `--color-surface-bright: #FDFBF7`, `--color-on-surface: #1F1B16`, `--color-outline-variant: #E3DDD3`.
+- **Điểm nhấn Ngữ nghĩa Duy nhất (`Primary Botanical Moss #146C43`):** Chỉ các CTA chính và trạng thái Mastered dùng xanh rêu `#146C43`; các nhãn phụ sử dụng chữ Sentence case + chấm trạng thái gọn thay vì badge rực màu.
+
+### 12.2. Quy ước 9-Pass Unslop Toàn Dự án
+1. **Spacing & Elevation:** Dùng viền hairline `1px` sắc nét (`border-outline-variant`), loại bỏ bóng đổ dày (`shadow-2xs`, `shadow-sm` trên thẻ phẳng), giữ bước đệm bội `4px`.
+2. **Typography & Weight Scale (`400–600`):** Xóa toàn bộ `font-extrabold`, `font-black` và tiêu đề/nhãn `uppercase tracking-wider`; chuyển sang Sentence case và `tabular-nums` cho mọi chỉ số KPI, bảng benchmark và timer.
+3. **Radius Alignment:** Đồng bộ bán kính lồng nhau `rounded-xl` (khung chứa) và `rounded-lg` (thẻ con/nút/ô nhập liệu); xóa sạch `rounded-2xl`.
+4. **Icons & Copy:** Thay toàn bộ icon trang trí `Sparkles` bằng `Compass`, `Bot`, `MessageSquare`, `CheckCircle2`; viết câu trung thực, súc tích, không lời chào thừa hay dấu `!` cảm thán.
+5. **Motion Discipline (`--ease-unslop`):** Đường cong duy nhất `cubic-bezier(0.22, 1, 0.36, 1)`; xóa bỏ `transition-all` (thay bằng `transition-colors duration-150` hoặc `transition-[width]`) và giữ nghiêm nguyên tắc **Landing có Parallax/ScrollTrigger — Learning Workspace tối giản 180ms tập trung**.
+6. **Signature Detail:** Nhãn định danh tầng nút `[T1]..[T4]` bằng monospace cùng cấu trúc phân tầng rõ ràng trên `MultiDomainKgNodeCard`, `Syllabus Rows` và các bảng kiểm định Admin/Expert.
+
+
+---
+
+## 13. Hệ thống `v6.3 Brilliant Interactive Path` (`D-56`)
+
+- **Phiên bản:** **`6.3.0`** — **APPROVED (`D-56` — `2026-12-03`)**. Phá bỏ bố cục ERP/hộp card đơn sắc trên toàn hệ thống, hợp nhất 1 ngôn ngữ **Brilliant Interactive Path** trên **Public + Auth + Learn + Back-Office**.
+
+### 13.1. Bảng màu & Nút bấm Tactile (`index.css`)
+- **Nền & Bề mặt:** `--color-background: #f8fafc`, `--color-surface-bright: #ffffff`, `--color-surface-container-low: #f1f5f9`, `--color-outline-variant: #e2e8f0`, `--color-on-surface: #0f172a`, `--color-on-surface-variant: #475569`.
+- **Hệ màu Ngữ nghĩa:** Primary **Cobalt Blue (`#2563eb` / `#eff6ff`)** cho lộ trình đang học và CTA chính; Secondary **Emerald (`#059669` / `#10b981` / `#ecfdf5`)** cho mốc Làm chủ/Đạt chuẩn; Tertiary **Sunburst Amber (`#d97706` / `#f59e0b` / `#fef3c7`)** cho ôn tập *Ebbinghaus*; Dark Contrast **Obsidian Navy (`#0f172a` / `#1e293b`)** cho thẻ *Ebbinghaus Memory Ring* và IDE Code Sandbox.
+- **Tactile Button Primitives:** `.pl-btn-tactile` (Cobalt), `.pl-btn-tactile-emerald` (Emerald), `.pl-btn-tactile-amber` (Amber), `.pl-btn-tactile-ghost` (White), dùng viền đáy `3px` và phản hồi nhấn `translateY(1px)`.
+
+### 13.2. Tái cấu trúc 6 Khu vực Trình bày UX
+1. **Learner Navigation & Active Mission Hub:** Gỡ hoàn toàn Left Sidebar khỏi `LearnerAppShell` để nhường không gian cho Top Navigation `64px`; trang Hub mở đầu bằng `ActiveMissionHero` (chuỗi 4 chặng nối dây + vòng tròn *Ebbinghaus* nền `#0F172A`) và lưới Course Deck 2 cột (`DomainClusterArt` + thanh đốt tiến độ nhiều màu).
+2. **Roadmap & Node Actions:** Mỗi khái niệm trong `MultiDomainKgNodeCard` chỉ giữ **1 CTA chính tactile** + 3 pill chặng thu gọn (`1·Bài` / `2·5 tầng` / `3·Lab`); `RoadmapDagCanvas` chạy trên nền dot-grid `18px`.
+3. **Focus Learning Workspaces:** `ConceptWorkspaceBar` hiển thị thanh tiến độ cuộn đọc Playbook; `DepthProbeStepperBar` nén thành chuỗi 5 vòng tròn nối dây giải phóng ~100px chiều dọc; `CodeSandboxPage` tách cột trái thành 2 tab (`Đề bài & Bối cảnh` | `Test Cases`).
+4. **Public & Auth:** Bỏ lệch màu Warm Paper cũ, đồng bộ 100% palette Cobalt × Emerald với sơ đồ SVG 4 nút tương tác trực tiếp ngay tại Hero `PublicHomePage`.
+5. **Back-Office Analytics Studio:** Giữ Sidebar `264px` cho Admin/Expert, bổ sung SVG Donut Chart (`RlModeDonutChart`) và vòng tròn tiến độ `CircularGaugeRing` tại `AdminRlObservabilityPage` / `AdminOnlineRlPage`.
+6. **Giới hạn An toàn & Chuyển động:** `<= 550 LOC/file`, `0` emoji Unicode, giữ nguyên `Animation Strategy 6 khu vực` (Landing giàu chuyển động, Learning Workspace `< 180ms` tập trung).

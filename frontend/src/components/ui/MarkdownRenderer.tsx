@@ -99,13 +99,13 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   }
 
   return (
-    <div className="my-4 rounded-xl overflow-hidden border border-outline-variant/30 bg-[#14241B] text-[#E9FFE7]">
-      <div className="flex items-center justify-between px-4 py-2 bg-[#0C1711] text-[11px] font-mono text-[#98FBA9]">
+    <div className="my-4 rounded-lg overflow-hidden border border-obsidian-border bg-obsidian text-obsidian-ink">
+      <div className="flex items-center justify-between px-4 py-2 bg-obsidian-surface border-b border-obsidian-border text-xs font-mono text-obsidian-accent">
         <span>{lang || 'code'}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-obsidian-ink cursor-pointer transition-colors"
         >
           {copied ? (
             <>
@@ -226,17 +226,17 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
         const isWarn = kind === 'WARNING'
         const isTip = kind === 'TIP'
         const boxCls = isWarn
-          ? 'border-[#F59E0B] bg-[#FFFBEB] text-[#78350F]'
+          ? 'border-ai-sunlit-border bg-ai-sunlit-bg text-ai-sunlit-text'
           : isTip
-            ? 'border-[#15803D] bg-[#F0FDF4] text-[#14532D]'
-            : 'border-secondary bg-secondary-container/25 text-on-surface'
+            ? 'border-primary bg-primary-container/50 text-on-primary-container'
+            : 'border-secondary bg-secondary-container/40 text-on-surface'
         const label = isWarn ? 'Lưu ý quan trọng' : isTip ? 'Mẹo thực chiến' : 'Ghi chú'
         blocks.push(
           <aside
             key={`callout-${i}`}
-            className={`my-4 pl-4 pr-4 py-3 rounded-xl border-l-4 text-xs sm:text-sm leading-relaxed space-y-1 ${boxCls}`}
+            className={`my-4 pl-4 pr-4 py-3 rounded-r-lg border-l-[3px] text-sm leading-relaxed space-y-1 ${boxCls}`}
           >
-            <div className="flex items-center gap-1.5 font-bold text-xs uppercase tracking-wide">
+            <div className="flex items-center gap-1.5 font-semibold text-xs">
               {isWarn ? (
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               ) : isTip ? (
@@ -270,7 +270,7 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
       blocks.push(
         <h1
           key={`h1-${i}`}
-          className="text-xl sm:text-2xl font-headline font-extrabold text-on-surface mt-6 mb-3"
+          className="font-editorial text-2xl sm:text-3xl font-semibold text-on-surface mt-6 mb-3"
         >
           {renderInlineMarkdown(line.slice(2))}
         </h1>,
@@ -285,7 +285,7 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
         <h2
           key={`h2-${i}`}
           id={anchorId}
-          className="scroll-mt-24 text-lg font-headline font-extrabold text-on-surface mt-7 mb-2.5 pl-3 border-l-4 border-primary"
+          className="scroll-mt-24 font-editorial text-xl font-semibold text-on-surface mt-8 mb-3 pl-3.5 border-l-[3px] border-primary"
         >
           {renderInlineMarkdown(headingText)}
         </h2>,
@@ -390,7 +390,7 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
     blocks.push(
       <p
         key={`p-${i}`}
-        className="text-sm sm:text-[15px] text-on-surface-variant leading-relaxed my-2.5 max-w-[68ch]"
+        className="text-[15px] sm:text-base text-on-surface-variant leading-[1.7] my-3 max-w-[68ch]"
       >
         {renderInlineMarkdown(line)}
       </p>,

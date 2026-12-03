@@ -72,7 +72,7 @@ function SingleToastItem({
       role="status"
       aria-live="polite"
       data-testid={`system-toast-${type}`}
-      className={`pointer-events-auto rounded-2xl border shadow-lg overflow-hidden backdrop-blur-sm transition-all ${style.container}`}
+      className={`pointer-events-auto rounded-xl border shadow-md overflow-hidden backdrop-blur-sm transition-colors duration-150 ${style.container}`}
     >
       <div className="px-4 py-3 flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
@@ -82,7 +82,7 @@ function SingleToastItem({
             <IconComponent className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0 space-y-0.5">
-            <span className="text-[11px] font-headline font-extrabold uppercase tracking-wider opacity-80 block">
+            <span className="text-[11px] font-headline font-semibold opacity-80 block">
               {item.title ?? style.titleDefault}
             </span>
             <p className="text-xs font-semibold leading-snug break-words">{item.message}</p>
