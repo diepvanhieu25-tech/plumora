@@ -44,37 +44,7 @@ interface NavItemDef {
   testId: string
 }
 
-const STUDIO_NAV_ITEMS: NavItemDef[] = [
-  {
-    view: 'expert_domains',
-    label: 'Đồ thị & Bài giảng',
-    icon: GitBranch,
-    testId: 'bo-nav-domains',
-  },
-  {
-    view: 'expert_questions',
-    label: 'Ngân hàng Câu hỏi 5 Tầng',
-    icon: FileQuestion,
-    testId: 'bo-nav-questions',
-  },
-  {
-    view: 'expert_code',
-    label: 'Bài tập Code Sandbox',
-    icon: Code2,
-    testId: 'bo-nav-code',
-  },
-]
-
-const COHORT_NAV_ITEMS: NavItemDef[] = [
-  {
-    view: 'expert_cohort',
-    label: 'Phân tích Đoàn hệ & Độ nhớ',
-    icon: BarChart3,
-    testId: 'bo-nav-cohort',
-  },
-]
-
-const MLOPS_NAV_ITEMS: NavItemDef[] = [
+const AI_OPS_NAV_ITEMS: NavItemDef[] = [
   {
     view: 'admin_rl_observability',
     label: 'Giám sát RL Production',
@@ -83,16 +53,19 @@ const MLOPS_NAV_ITEMS: NavItemDef[] = [
   },
   {
     view: 'admin_online_rl',
-    label: 'Online RL & Policy Inspector',
+    label: 'Online RL & Policy',
     icon: Activity,
     testId: 'bo-nav-online-rl',
   },
   {
     view: 'admin_registry',
-    label: 'Safety Gate & Model Registry',
+    label: 'Safety Gate & Registry',
     icon: ShieldCheck,
     testId: 'bo-nav-registry',
   },
+]
+
+const SYSTEM_PILOT_NAV_ITEMS: NavItemDef[] = [
   {
     view: 'admin_health',
     label: 'Hạ tầng & Outbox / DLQ',
@@ -110,6 +83,33 @@ const MLOPS_NAV_ITEMS: NavItemDef[] = [
     label: 'Tài khoản & RBAC',
     icon: Shield,
     testId: 'bo-nav-users',
+  },
+]
+
+const AUTHORING_COHORT_NAV_ITEMS: NavItemDef[] = [
+  {
+    view: 'expert_domains',
+    label: 'Đồ thị & Bài giảng',
+    icon: GitBranch,
+    testId: 'bo-nav-domains',
+  },
+  {
+    view: 'expert_questions',
+    label: 'Câu hỏi 5 Tầng',
+    icon: FileQuestion,
+    testId: 'bo-nav-questions',
+  },
+  {
+    view: 'expert_code',
+    label: 'Bài tập Code Sandbox',
+    icon: Code2,
+    testId: 'bo-nav-code',
+  },
+  {
+    view: 'expert_cohort',
+    label: 'Phân tích Đoàn hệ',
+    icon: BarChart3,
+    testId: 'bo-nav-cohort',
   },
 ]
 
@@ -146,6 +146,10 @@ function BackOfficeShellInner({
   const currentView = normalizeBackOfficeView(activeView, role)
   const studio = useBackOfficeStudio()
   const handleNotify = onNotify ?? (() => {})
+  const isStudioAuthoringView =
+    currentView === 'expert_domains' ||
+    currentView === 'expert_questions' ||
+    currentView === 'expert_code'
 
   useEffect(() => {
     if (!studio.pendingNavigationPrompt.open) return
@@ -173,7 +177,7 @@ function BackOfficeShellInner({
   function renderNavGroup(title: string, items: NavItemDef[]) {
     return (
       <div className="space-y-1">
-        <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
+        <div className="px-3 text-xs font-medium text-outline">
           {title}
         </div>
         {items.map((item) => {
@@ -187,12 +191,12 @@ function BackOfficeShellInner({
               onClick={() => handleGuardedNavigate(item.view)}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer text-left ${
                 active
-                  ? 'bg-[#DCFCE7] text-[#14532D] border border-[#86EFAC]'
-                  : 'text-[#3F5247] hover:bg-[#F6F8F5] hover:text-[#14241B]'
+                  ? 'bg-primary-container text-on-primary-container border border-primary/30'
+                  : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{item.label}</span>
+              <span className="leading-snug">{item.label}</span>
             </button>
           )
         })}
@@ -202,44 +206,40 @@ function BackOfficeShellInner({
 
   return (
     <div
-      className="min-h-screen bg-[#F6F8F5] text-[#14241B] flex flex-col lg:flex-row overflow-x-hidden"
+      className="min-h-screen bg-background text-on-surface flex flex-col lg:flex-row overflow-x-hidden"
       data-testid="backoffice-app-shell"
     >
-      {/* 240px Fixed Left Vertical Sidebar */}
-      <aside className="w-full lg:w-[240px] lg:min-h-screen bg-white border-b lg:border-b-0 lg:border-r border-[#D8E2D8] flex flex-col justify-between shrink-0">
-        <div className="p-4 space-y-6">
-          {/* Brand & Role Header */}
-          <div className="flex items-center gap-2.5 pb-4 border-b border-[#E7EFE7]">
-            <div className="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#16A34A] flex items-center justify-center text-[#15803D] shrink-0">
-              <Sprout className="w-5 h-5" aria-hidden="true" />
+      {/* 264px Left Vertical Sidebar — Zero truncated labels */}
+      <aside className="w-full lg:w-[264px] lg:min-h-screen bg-surface-bright border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col justify-between shrink-0">
+        <div className="p-4 space-y-5">
+          <div className="flex items-center gap-2.5 pb-4 border-b border-outline-variant">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary-fixed-dim text-white flex items-center justify-center shrink-0">
+              <Sprout className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="font-extrabold text-sm text-[#15803D] truncate">Plumora Back-Office</div>
-              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F0FDF4] text-[#14532D] border border-[#BBF7D0]">
+              <div className="font-bold text-sm text-on-surface">Plumora Back-Office</div>
+              <span className="inline-block text-[11px] font-mono font-bold text-primary">
                 {isAdmin ? 'Quản trị viên (Admin)' : 'Chuyên gia (Expert)'}
               </span>
             </div>
           </div>
 
-          {/* RBAC Grouped Navigation: Admin prioritizes MLOps & RL Observability first (D-40) */}
           <nav aria-label="Điều hướng Back-Office" className="space-y-5">
-            {isAdmin && renderNavGroup('Giám sát & MLOps RL', MLOPS_NAV_ITEMS)}
-            {isAdmin && renderNavGroup('Giám sát Học viên', COHORT_NAV_ITEMS)}
-            {renderNavGroup('Content Studio', STUDIO_NAV_ITEMS)}
-            {!isAdmin && renderNavGroup('Giám sát Học viên', COHORT_NAV_ITEMS)}
+            {isAdmin && renderNavGroup('Vận hành AI (MLOps RL)', AI_OPS_NAV_ITEMS)}
+            {isAdmin && renderNavGroup('Hệ thống & Thực nghiệm', SYSTEM_PILOT_NAV_ITEMS)}
+            {renderNavGroup('Biên soạn & Lớp học', AUTHORING_COHORT_NAV_ITEMS)}
           </nav>
         </div>
 
-        {/* Bottom User & Logout Footer */}
-        <div className="p-4 border-t border-[#E7EFE7] flex items-center justify-between gap-2">
+        <div className="p-4 border-t border-outline-variant flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div
-              className="text-xs font-bold text-[#14241B] truncate"
+              className="text-xs font-bold text-on-surface truncate"
               data-testid="active-username"
             >
               {user.username}
             </div>
-            <div className="text-[11px] text-[#57534E] truncate">{user.display_name}</div>
+            <div className="text-xs text-outline truncate">{user.display_name}</div>
           </div>
           <button
             type="button"
@@ -247,39 +247,44 @@ function BackOfficeShellInner({
             data-testid="logout-btn"
             aria-label="Đăng xuất khỏi Back-Office"
             title="Đăng xuất"
-            className="p-2 rounded-lg text-[#57534E] hover:text-[#9F1239] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-outline hover:text-error hover:bg-error-container/60 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area with Top Context & Dirty-State Bar */}
+      {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-[#D8E2D8] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-[#57534E]">Ngữ cảnh Studio:</span>
-            <span className="px-2.5 py-0.5 rounded-md bg-[#F6F8F5] border border-[#D8E2D8] font-mono font-bold text-[#14241B]">
-              {studio.selectedDomainSlug}
-            </span>
-            <span className="text-[#57534E]">/</span>
-            <span className="px-2.5 py-0.5 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] font-mono font-bold text-[#15803D]">
-              {studio.selectedConceptSlug}
-            </span>
-          </div>
+        {/* Conditional Studio Context Bar: ONLY visible inside Content Studio authoring views */}
+        {(isStudioAuthoringView || studio.isDirty) && (
+          <header className="sticky top-0 z-20 bg-surface-bright border-b border-outline-variant px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            {isStudioAuthoringView ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-semibold text-outline">Ngữ cảnh Studio:</span>
+                <span className="px-2.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono font-semibold text-on-surface">
+                  {studio.selectedDomainSlug}
+                </span>
+                <span className="text-outline">/</span>
+                <span className="px-2.5 py-0.5 rounded bg-primary-container border border-primary/25 font-mono font-semibold text-on-primary-container">
+                  {studio.selectedConceptSlug}
+                </span>
+              </div>
+            ) : (
+              <div />
+            )}
 
-          <div className="flex items-center gap-2">
             {studio.isDirty && (
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#F59E0B] text-[11px] font-bold text-[#92400E]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-ai-sunlit-bg border border-ai-sunlit-border text-xs font-semibold text-ai-sunlit-text"
                 data-testid="bo-dirty-indicator"
               >
                 <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Có thay đổi chưa xuất bản</span>
               </span>
             )}
-          </div>
-        </header>
+          </header>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1680px] w-full min-w-0 overflow-x-hidden mx-auto">
           {currentView === 'expert_domains' && (
@@ -307,7 +312,6 @@ function BackOfficeShellInner({
         </main>
       </div>
 
-      {/* Unsaved Changes Confirmation Modal */}
       {studio.pendingNavigationPrompt.open && (
         <div
           role="dialog"
@@ -315,16 +319,16 @@ function BackOfficeShellInner({
           aria-labelledby="dirty-guard-title"
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4">
+          <div className="bg-surface-bright max-w-md w-full rounded-xl border border-outline-variant p-6 shadow-xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FFFBEB] border border-[#F59E0B] flex items-center justify-center text-[#D97706]">
+              <div className="w-10 h-10 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border flex items-center justify-center text-tertiary">
                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 id="dirty-guard-title" className="text-sm font-extrabold text-[#14241B]">
+                <h3 id="dirty-guard-title" className="text-sm font-semibold text-on-surface">
                   Bạn có thay đổi chưa được lưu
                 </h3>
-                <p className="text-xs text-[#57534E]">
+                <p className="text-xs text-on-surface-variant">
                   Nếu rời khỏi trang hiện tại, các chỉnh sửa chưa xuất bản sẽ bị hủy bỏ.
                 </p>
               </div>
@@ -333,14 +337,14 @@ function BackOfficeShellInner({
               <button
                 type="button"
                 onClick={studio.pendingNavigationPrompt.cancel}
-                className="px-4 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] text-xs font-semibold text-[#14241B] cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-surface-container-low border border-outline-variant text-xs font-semibold text-on-surface cursor-pointer"
               >
                 Ở lại chỉnh sửa
               </button>
               <button
                 type="button"
                 onClick={studio.pendingNavigationPrompt.confirmDiscard}
-                className="px-4 py-2 rounded-lg bg-[#9F1239] hover:bg-[#881337] text-xs font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-error hover:opacity-90 text-xs font-bold text-white cursor-pointer"
               >
                 Hủy thay đổi &amp; Chuyển trang
               </button>

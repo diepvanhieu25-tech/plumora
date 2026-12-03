@@ -48,7 +48,7 @@ export function PathReplanDiffCard({
   return (
     <div
       data-testid="path-replan-diff-card"
-      className="bg-white rounded-2xl p-4 sm:p-5 border border-outline-variant/50 shadow-sm space-y-3"
+      className="bg-white rounded-xl p-4 sm:p-5 border border-outline-variant space-y-3"
     >
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-start gap-2.5">

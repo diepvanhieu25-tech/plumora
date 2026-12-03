@@ -52,15 +52,15 @@ export function AdminPilotStudyPage({ onNotify }: AdminPilotStudyPageProps) {
   }
 
   return (
-    <div className="space-y-5" data-testid="admin-pilot-study-page">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5">
+    <div className="space-y-5 text-on-surface" data-testid="admin-pilot-study-page">
+      <div className="pb-4 border-b border-outline-variant flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Users className="h-5 w-5 text-teal-700" />
+          <Users className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
           <div>
-            <h1 className="text-lg font-bold text-stone-900">
+            <h1 className="text-xl font-bold text-on-surface tracking-tight">
               Nghiên cứu Thực nghiệm Người dùng Thật (Pilot Study)
             </h1>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-on-surface-variant mt-0.5">
               Tách biệt 100% tài khoản <strong>cohort_type = pilot</strong> khỏi tài khoản Demo/Seed để đưa vào chương Thực nghiệm đồ án.
             </p>
           </div>
@@ -69,27 +69,27 @@ export function AdminPilotStudyPage({ onNotify }: AdminPilotStudyPageProps) {
           <button
             type="button"
             onClick={() => void loadSummary()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Làm mới
           </button>
           <button
             type="button"
             onClick={() => triggerDownload('csv')}
             data-testid="admin-pilot-export-csv-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-dim cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Xuất CSV
           </button>
           <button
             type="button"
             onClick={() => triggerDownload('json')}
             data-testid="admin-pilot-export-json-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-teal-50 px-3.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary-container px-3.5 py-1.5 text-xs font-semibold text-on-primary-container hover:opacity-90 cursor-pointer"
           >
-            <FileJson className="h-3.5 w-3.5" />
+            <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
             Xuất JSON
           </button>
         </div>
@@ -98,40 +98,40 @@ export function AdminPilotStudyPage({ onNotify }: AdminPilotStudyPageProps) {
       {summary && (
         <>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <div className="text-xs text-stone-500">Người dùng Pilot thật</div>
-              <div className="mt-1 text-2xl font-bold text-emerald-700">
+            <div className="rounded-xl border border-outline-variant bg-surface-bright p-4">
+              <div className="text-xs text-outline">Người dùng Pilot thật</div>
+              <div className="mt-1 text-2xl font-bold font-mono text-primary">
                 {summary.pilot_users_count}
               </div>
-              <div className="mt-1 text-[11px] text-stone-400">
+              <div className="mt-1 text-[11px] text-outline">
                 Đã loại trừ {summary.demo_users_excluded} tài khoản demo
               </div>
             </div>
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <div className="text-xs text-stone-500">Mastery trung bình Pilot</div>
-              <div className="mt-1 text-2xl font-bold text-teal-700">
+            <div className="rounded-xl border border-outline-variant bg-surface-bright p-4">
+              <div className="text-xs text-outline">Mastery trung bình Pilot</div>
+              <div className="mt-1 text-2xl font-bold font-mono text-secondary">
                 {(summary.avg_pilot_mastery * 100).toFixed(1)}%
               </div>
             </div>
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <div className="text-xs text-stone-500">Tổng lượt làm bài Pilot</div>
-              <div className="mt-1 text-2xl font-bold text-stone-900">
+            <div className="rounded-xl border border-outline-variant bg-surface-bright p-4">
+              <div className="text-xs text-outline">Tổng lượt làm bài Pilot</div>
+              <div className="mt-1 text-2xl font-bold font-mono text-on-surface">
                 {summary.total_pilot_attempts}
               </div>
             </div>
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <div className="text-xs text-stone-500">Phản hồi ZPD 1 chạm</div>
-              <div className="mt-1 text-sm font-semibold text-stone-900">
+            <div className="rounded-xl border border-outline-variant bg-surface-bright p-4">
+              <div className="text-xs text-outline">Phản hồi ZPD 1 chạm</div>
+              <div className="mt-1 text-sm font-semibold text-on-surface">
                 Vừa sức: {summary.pilot_zpd_feedback.just_right} • Khó:{' '}
                 {summary.pilot_zpd_feedback.too_hard} • Dễ: {summary.pilot_zpd_feedback.too_easy}
               </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-xs">
+          <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface-bright">
             <table className="w-full min-w-[700px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-stone-200 bg-stone-50 text-stone-500">
+                <tr className="border-b border-outline-variant bg-surface-container-low text-outline">
                   <th className="px-4 py-3 font-medium">Thành viên Pilot</th>
                   <th className="px-3 py-3 font-medium">Mục tiêu SE</th>
                   <th className="px-3 py-3 font-medium">Tiến độ Chủ đề</th>
@@ -140,32 +140,32 @@ export function AdminPilotStudyPage({ onNotify }: AdminPilotStudyPageProps) {
                   <th className="px-4 py-3 font-medium">ZPD (Vừa / Khó / Dễ)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-outline-variant/60">
                 {summary.case_studies.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
+                    <td colSpan={6} className="px-4 py-8 text-center text-outline">
                       Chưa có tài khoản nào được gắn nhãn <code>cohort_type = pilot</code>. Hãy vào
-                      mục <strong>Tài khoản & RBAC</strong> để gắn nhãn nhóm người thật.
+                      mục <strong>Tài khoản &amp; RBAC</strong> để gắn nhãn nhóm người thật.
                     </td>
                   </tr>
                 ) : (
                   summary.case_studies.map((c) => (
-                    <tr key={c.id} className="hover:bg-stone-50/70">
+                    <tr key={c.id} className="hover:bg-background">
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-stone-900">{c.display_name}</div>
-                        <div className="font-mono text-[11px] text-stone-500">@{c.username}</div>
+                        <div className="font-semibold text-on-surface">{c.display_name}</div>
+                        <div className="font-mono text-[11px] text-outline">@{c.username}</div>
                       </td>
-                      <td className="px-3 py-3 text-stone-700">
+                      <td className="px-3 py-3 text-on-surface-variant">
                         {c.goal_blueprints.length > 0 ? c.goal_blueprints.join(', ') : 'Chưa chọn'}
                       </td>
-                      <td className="px-3 py-3 text-stone-700">
+                      <td className="px-3 py-3 text-on-surface-variant">
                         {c.concepts_mastered} / {c.concepts_touched} chủ đề
                       </td>
-                      <td className="px-3 py-3 font-semibold text-emerald-700">
+                      <td className="px-3 py-3 font-semibold font-mono text-primary">
                         {(c.avg_mastery * 100).toFixed(1)}%
                       </td>
-                      <td className="px-3 py-3 text-stone-700">{c.rl_decisions_count}</td>
-                      <td className="px-4 py-3 text-stone-700">
+                      <td className="px-3 py-3 font-mono text-on-surface-variant">{c.rl_decisions_count}</td>
+                      <td className="px-4 py-3 font-mono text-on-surface-variant">
                         {c.zpd_feedback.just_right} / {c.zpd_feedback.too_hard} /{' '}
                         {c.zpd_feedback.too_easy}
                       </td>
@@ -179,7 +179,7 @@ export function AdminPilotStudyPage({ onNotify }: AdminPilotStudyPageProps) {
       )}
 
       {loading && !summary && (
-        <div className="rounded-xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
+        <div className="rounded-xl border border-outline-variant bg-surface-bright p-6 text-center text-sm text-outline">
           Đang tổng hợp số liệu Pilot Study...
         </div>
       )}

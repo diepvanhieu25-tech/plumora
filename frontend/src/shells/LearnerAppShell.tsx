@@ -39,6 +39,14 @@ interface LearnerAppShellProps {
   onNotify?: (message: string, type?: ToastType) => void
 }
 
+const DOMAIN_SHORT_LABELS: Record<string, string> = {
+  backend: 'Backend & Phân tán',
+  frontend: 'Frontend & Web UI',
+  devops: 'DevOps & Cloud',
+  data_engineering: 'Data Engineering',
+  testing_qa: 'Testing & QA',
+}
+
 export function LearnerAppShell({
   user,
   activeView,
@@ -77,8 +85,26 @@ export function LearnerAppShell({
   const totalDueReviews =
     domainsData?.unique_needs_review_total ??
     domains.reduce((acc, d) => acc + d.user_summary.needs_review_count, 0)
+  const totalLearned =
+    domainsData?.unique_learned_total ??
+    domains.reduce(
+      (acc, d) =>
+        acc +
+        d.user_summary.mastery_count +
+        d.user_summary.deep_count +
+        d.user_summary.applied_count +
+        d.user_summary.surface_count,
+      0,
+    )
+  const totalUniqueNodes = domainsData?.unique_concepts_total ?? 33
   const firstReviewDomain = domains.find((d) => d.user_summary.needs_review_count > 0)
   const activeDomainObj = domains.find((d) => d.slug === domainSlug)
+
+  const isFocusView =
+    activeView === 'playbook' ||
+    activeView === 'depth_probe' ||
+    activeView === 'code_sandbox' ||
+    activeView === 'placement'
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
@@ -91,47 +117,72 @@ export function LearnerAppShell({
   }, [])
 
   return (
-    <div className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col justify-between overflow-x-hidden w-full">
-      {/* Clean Botanical Top Navigation Bar */}
-      <header className="w-full bg-white border-b border-outline-variant/60 sticky top-0 z-30 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
-          {/* Brand Logo */}
-          <button
-            type="button"
-            onClick={() => onNavigate('domains')}
-            className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
-            title="Về Trung tâm Học tập Plumora"
-          >
-            <div className="w-9 h-9 rounded-xl bg-primary-container border border-primary/40 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors shrink-0">
-              <Sprout className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div>
-              <span className="font-headline font-extrabold text-base sm:text-lg text-primary tracking-tight block leading-none">
+    <div className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-hidden w-full">
+      {/* Brilliant Airy Top Navigation Bar (NO ERP Left Sidebar) */}
+      <header className="w-full bg-surface-bright border-b border-outline-variant sticky top-0 z-30">
+        <div
+          className={`${
+            isFocusView ? 'max-w-7xl' : 'max-w-[1160px]'
+          } mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3`}
+        >
+          {/* Left: Brand + Airy Top Pills */}
+          <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('domains')}
+              className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
+              title="Về Trung tâm Học tập Plumora"
+            >
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary-fixed-dim text-white flex items-center justify-center shrink-0">
+                <Sprout className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <span className="font-headline font-bold text-base sm:text-lg text-on-surface tracking-tight">
                 Plumora
               </span>
-              <span className="text-[11px] text-on-surface-variant font-medium hidden sm:block mt-0.5">
-                Không gian Học tập Thích ứng
-              </span>
-            </div>
-          </button>
+            </button>
 
-          {/* Center / Right Learner Controls */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Quick Domain Switcher Dropdown */}
+            <nav aria-label="Điều hướng học tập" className="hidden md:flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onNavigate('domains')}
+                className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  activeView === 'domains'
+                    ? 'bg-primary-container text-on-primary-container'
+                    : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                }`}
+              >
+                Hành trình học
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('onboarding_discover')}
+                className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  activeView === 'onboarding_discover'
+                    ? 'bg-primary-container text-on-primary-container'
+                    : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                }`}
+              >
+                Chẩn đoán
+              </button>
+            </nav>
+          </div>
+
+          {/* Right Controls: 5 Cụm SE Dropdown + Notifications + Amber Review Pill + Progress Pill + User */}
+          <div className="flex items-center gap-2">
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setDomainMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-low hover:bg-primary-container/50 border border-outline-variant/60 text-xs font-bold text-on-surface cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-primary-container/60 border border-outline-variant text-xs font-semibold text-on-surface cursor-pointer transition-colors"
                 aria-expanded={domainMenuOpen}
                 aria-haspopup="menu"
                 data-testid="nav-multi-domain-btn"
               >
-                <Compass className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                <Compass className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline max-w-[140px] truncate">
                   {activeView === 'domains'
-                    ? 'Chuyên ngành'
-                    : activeDomainObj?.title ?? domainSlug}
+                    ? '5 Cụm SE'
+                    : DOMAIN_SHORT_LABELS[domainSlug] ?? activeDomainObj?.title ?? domainSlug}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
               </button>
@@ -139,7 +190,7 @@ export function LearnerAppShell({
               {domainMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-64 rounded-xl bg-white border border-outline-variant/70 shadow-lg py-1.5 z-40"
+                  className="absolute right-0 mt-1.5 w-64 rounded-2xl bg-surface-bright border-2 border-outline-variant shadow-lg py-1.5 z-40"
                 >
                   <button
                     type="button"
@@ -148,14 +199,16 @@ export function LearnerAppShell({
                       setDomainMenuOpen(false)
                       onNavigate('domains')
                     }}
-                    className={`w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-surface-container-low cursor-pointer flex items-center justify-between ${
-                      activeView === 'domains' ? 'text-primary bg-primary-container/30' : 'text-on-surface'
+                    className={`w-full text-left px-3.5 py-2 text-xs font-semibold hover:bg-surface-container-low cursor-pointer flex items-center justify-between ${
+                      activeView === 'domains'
+                        ? 'text-primary bg-primary-container/50'
+                        : 'text-on-surface'
                     }`}
                   >
                     <span>Tất cả Chuyên ngành</span>
-                    <span className="text-[11px] font-normal text-outline">{domains.length}</span>
+                    <span className="text-[11px] font-mono text-outline">{domains.length}</span>
                   </button>
-                  {domains.length > 0 && <div className="my-1 border-t border-surface-container" />}
+                  {domains.length > 0 && <div className="my-1 border-t border-outline-variant/60" />}
                   {domains.map((d) => (
                     <button
                       key={d.slug}
@@ -167,14 +220,14 @@ export function LearnerAppShell({
                       }}
                       className={`w-full text-left px-3.5 py-2 text-xs hover:bg-surface-container-low cursor-pointer flex items-center justify-between gap-2 ${
                         activeView !== 'domains' && domainSlug === d.slug
-                          ? 'text-primary font-bold bg-primary-container/25'
+                          ? 'text-primary font-semibold bg-primary-container/40'
                           : 'text-on-surface font-medium'
                       }`}
                     >
                       <span className="truncate">{d.title}</span>
                       {d.user_summary.needs_review_count > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-ai-sunlit-bg text-tertiary text-[10px] font-bold shrink-0">
-                          {d.user_summary.needs_review_count} ôn tập
+                        <span className="px-1.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container text-[10px] font-mono font-bold shrink-0">
+                          {d.user_summary.needs_review_count} ôn
                         </span>
                       )}
                     </button>
@@ -183,7 +236,6 @@ export function LearnerAppShell({
               )}
             </div>
 
-            {/* Notification Center Popover */}
             <NotificationPopover
               domains={domains}
               totalDueReviews={totalDueReviews}
@@ -204,29 +256,31 @@ export function LearnerAppShell({
               }}
             />
 
-            {/* Real-Time Ebbinghaus Due-Review Badge */}
             {totalDueReviews > 0 && firstReviewDomain && (
               <button
                 type="button"
                 onClick={() => onNavigate('domain_roadmap', { domainSlug: firstReviewDomain.slug })}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/50 text-ai-sunlit-text hover:bg-tertiary-container text-xs font-bold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-tertiary-container text-on-tertiary-container hover:bg-ai-sunlit-border/25 text-xs font-bold cursor-pointer transition-colors"
                 title="Bạn có chủ đề đến hạn ôn tập củng cố trí nhớ"
                 data-testid="header-due-reviews-btn"
               >
-                <History className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
-                <span className="hidden md:inline">Cần ôn tập</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-tertiary text-white text-[10px] font-mono">
+                <History className="w-3.5 h-3.5 text-tertiary shrink-0" aria-hidden="true" />
+                <span className="hidden md:inline">Cần ôn</span>
+                <span className="px-1.5 rounded-full bg-tertiary text-white text-[10px] font-mono">
                   {totalDueReviews}
                 </span>
               </button>
             )}
 
-            {/* User Pill & Logout */}
-            <div className="flex items-center gap-1.5 pl-2 border-l border-outline-variant/50">
-              <div className="flex items-center gap-1.5 bg-surface-container-low px-2.5 py-1.5 rounded-full border border-outline-variant/50 max-w-[130px] sm:max-w-[180px]">
-                <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
+            <span className="hidden xl:inline-flex items-center px-2.5 py-1.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold font-mono">
+              {totalLearned}/{totalUniqueNodes}
+            </span>
+
+            <div className="flex items-center gap-1 pl-1.5 sm:pl-2 border-l border-outline-variant/60">
+              <div className="flex items-center gap-1.5 bg-surface-container-low px-2 sm:px-2.5 py-1 rounded-full border border-outline-variant max-w-[92px] sm:max-w-[165px]">
+                <span className="w-2 h-2 rounded-full bg-secondary-fixed-dim shrink-0" />
                 <span
-                  className="text-xs font-bold text-on-surface truncate"
+                  className="text-xs font-semibold text-on-surface truncate"
                   data-testid="active-username"
                 >
                   {user.display_name || user.username}
@@ -235,7 +289,7 @@ export function LearnerAppShell({
               <button
                 type="button"
                 onClick={() => void onLogout()}
-                className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] text-outline hover:text-error p-2 rounded-xl hover:bg-error-container/40 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 text-outline hover:text-error rounded-lg hover:bg-error-container/40 transition-colors cursor-pointer"
                 title="Đăng xuất"
                 data-testid="logout-btn"
                 aria-label="Đăng xuất khỏi tài khoản"
@@ -247,124 +301,112 @@ export function LearnerAppShell({
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activeView === 'onboarding_discover' && (
-          <OnboardingDiscoveryPage
-            onSkipToHub={() => onNavigate('domains')}
-            onSelectBlueprintForPlacement={(dSlug, bpSlug) =>
-              onNavigate('placement', { domainSlug: dSlug, blueprintSlug: bpSlug })
-            }
-            onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
-          />
-        )}
+      <main
+        className={`flex-1 w-full mx-auto ${
+          isFocusView ? 'max-w-7xl px-3 sm:px-6 py-4' : 'max-w-[1160px] px-4 sm:px-6 py-6'
+        }`}
+      >
+          {activeView === 'onboarding_discover' && (
+            <OnboardingDiscoveryPage
+              onSkipToHub={() => onNavigate('domains')}
+              onSelectBlueprintForPlacement={(dSlug, bpSlug) =>
+                onNavigate('placement', { domainSlug: dSlug, blueprintSlug: bpSlug })
+              }
+              onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+            />
+          )}
 
-        {activeView === 'domains' && (
-          <MultiDomainHubPage
-            onSelectDomainRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
-            onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
-            onStartDiscovery={() => onNavigate('onboarding_discover')}
-          />
-        )}
+          {activeView === 'domains' && (
+            <MultiDomainHubPage
+              onSelectDomainRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+              onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
+              onStartDiscovery={() => onNavigate('onboarding_discover')}
+            />
+          )}
 
-        {activeView === 'placement' && (
-          <AdaptivePlacementPage
-            domainSlug={domainSlug}
-            onFinished={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
-            onBack={() => onNavigate('domains')}
-          />
-        )}
+          {activeView === 'placement' && (
+            <AdaptivePlacementPage
+              domainSlug={domainSlug}
+              onFinished={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+              onBack={() => onNavigate('domains')}
+            />
+          )}
 
-        {activeView === 'domain_roadmap' && (
-          <MultiDomainRoadmapPage
-            domainSlug={domainSlug}
-            onBackToHub={() => onNavigate('domains')}
-            onNotify={onNotify}
-            onOpenPlaybook={(dSlug, node) => {
-              setPlaybookNode(node)
-              onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug })
-            }}
-            onStartDepthProbe={(dSlug, cSlug) =>
-              onNavigate('depth_probe', {
-                domainSlug: dSlug,
-                conceptSlug: cSlug,
-                sessionMode: 'depth_probe',
-              })
-            }
-            onStartCodeSandbox={(dSlug, cSlug) =>
-              onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug })
-            }
-            onStartReview={(dSlug, cSlug) =>
-              onNavigate('depth_probe', {
-                domainSlug: dSlug,
-                conceptSlug: cSlug,
-                sessionMode: 'spaced_review',
-              })
-            }
-          />
-        )}
+          {activeView === 'domain_roadmap' && (
+            <MultiDomainRoadmapPage
+              domainSlug={domainSlug}
+              onBackToHub={() => onNavigate('domains')}
+              onNotify={onNotify}
+              onOpenPlaybook={(dSlug, node) => {
+                setPlaybookNode(node)
+                onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug })
+              }}
+              onStartDepthProbe={(dSlug, cSlug) =>
+                onNavigate('depth_probe', {
+                  domainSlug: dSlug,
+                  conceptSlug: cSlug,
+                  sessionMode: 'depth_probe',
+                })
+              }
+              onStartCodeSandbox={(dSlug, cSlug) =>
+                onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug })
+              }
+              onStartReview={(dSlug, cSlug) =>
+                onNavigate('depth_probe', {
+                  domainSlug: dSlug,
+                  conceptSlug: cSlug,
+                  sessionMode: 'spaced_review',
+                })
+              }
+            />
+          )}
 
-        {activeView === 'playbook' && (
-          <LessonPlaybookPage
-            domainSlug={domainSlug}
-            conceptSlug={conceptSlug}
-            initialNode={playbookNode?.slug === conceptSlug ? playbookNode : null}
-            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
-            onStartDepthProbe={(cSlug) =>
-              onNavigate('depth_probe', {
-                domainSlug,
-                conceptSlug: cSlug,
-                sessionMode: 'depth_probe',
-              })
-            }
-            onStartCodeSandbox={(cSlug) =>
-              onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
-            }
-          />
-        )}
+          {activeView === 'playbook' && (
+            <LessonPlaybookPage
+              domainSlug={domainSlug}
+              conceptSlug={conceptSlug}
+              initialNode={playbookNode?.slug === conceptSlug ? playbookNode : null}
+              onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+              onStartDepthProbe={(cSlug) =>
+                onNavigate('depth_probe', {
+                  domainSlug,
+                  conceptSlug: cSlug,
+                  sessionMode: 'depth_probe',
+                })
+              }
+              onStartCodeSandbox={(cSlug) =>
+                onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
+              }
+            />
+          )}
 
-        {activeView === 'depth_probe' && (
-          <DepthProbePage
-            domainSlug={domainSlug}
-            conceptSlug={conceptSlug}
-            sessionMode={sessionMode}
-            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
-            onStartCodeSandbox={(cSlug) =>
-              onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
-            }
-          />
-        )}
+          {activeView === 'depth_probe' && (
+            <DepthProbePage
+              domainSlug={domainSlug}
+              conceptSlug={conceptSlug}
+              sessionMode={sessionMode}
+              onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+              onStartCodeSandbox={(cSlug) =>
+                onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
+              }
+            />
+          )}
 
-        {activeView === 'code_sandbox' && (
-          <CodeSandboxPage
-            domainSlug={domainSlug}
-            conceptSlug={conceptSlug}
-            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
-            onStartDepthProbe={(cSlug) =>
-              onNavigate('depth_probe', {
-                domainSlug,
-                conceptSlug: cSlug,
-                sessionMode: 'depth_probe',
-              })
-            }
-          />
-        )}
-      </main>
-
-      {/* Clean Learner Footer */}
-      <footer className="w-full bg-white border-t border-outline-variant/50 py-3.5 px-6 text-xs text-outline">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sprout className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            <span className="font-semibold text-on-surface">
-              Plumora — Nền tảng Học tập Thích ứng Cá nhân hóa
-            </span>
-          </div>
-          <span className="text-[11px] text-on-surface-variant">
-            Lộ trình Chuyên môn • Đánh giá Chiều sâu • Thực hành Trực tiếp • Ôn tập Bền vững
-          </span>
-        </div>
-      </footer>
+          {activeView === 'code_sandbox' && (
+            <CodeSandboxPage
+              domainSlug={domainSlug}
+              conceptSlug={conceptSlug}
+              onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+              onStartDepthProbe={(cSlug) =>
+                onNavigate('depth_probe', {
+                  domainSlug,
+                  conceptSlug: cSlug,
+                  sessionMode: 'depth_probe',
+                })
+              }
+            />
+          )}
+        </main>
     </div>
   )
 }

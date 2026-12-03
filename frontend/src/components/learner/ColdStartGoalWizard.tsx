@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, CheckCircle2, Clock, Compass, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Clock, Compass, Target } from 'lucide-react'
 import { apiPutLearningPath } from '../../api'
 import type { SeGoalBlueprint } from '../../types'
 
@@ -55,16 +55,16 @@ export function ColdStartGoalWizard({
   return (
     <section
       data-testid="cold-start-goal-wizard"
-      className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-primary/30 space-y-5"
+      className="bg-white rounded-xl p-5 sm:p-6 border border-outline-variant space-y-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-bold">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Khởi tạo Lộ trình Kỹ sư Phần mềm (Cold-Start Goal)</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-medium">
+            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Khởi tạo lộ trình kỹ sư phần mềm (Cold-Start Goal)</span>
           </div>
-          <h2 className="text-base sm:text-lg font-headline font-extrabold text-on-surface">
-            Chọn Mục tiêu Nghề nghiệp SE — AI tự động lọc Đồ thị Kiến thức cho Bạn
+          <h2 className="text-base sm:text-lg font-headline font-semibold text-on-surface">
+            Chọn mục tiêu nghề nghiệp SE · Lọc đồ thị kiến thức
           </h2>
           <p className="text-xs text-on-surface-variant max-w-2xl">
             Thay vì tự chọn rời rạc từng môn, hãy chọn mục tiêu hệ thống bạn muốn làm chủ. Plumora sẽ trích xuất nhánh tiên quyết tối ưu và đề xuất bài định vị đầu vào phù hợp.
@@ -98,10 +98,10 @@ export function ColdStartGoalWizard({
               type="button"
               onClick={() => setSelectedSlug(bp.slug)}
               data-testid={`goal-blueprint-${bp.slug}`}
-              className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+              className={`text-left p-3.5 rounded-xl border transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-2.5 ${
                 isSelected
-                  ? 'bg-primary-container/35 border-2 border-primary shadow-xs'
-                  : 'bg-surface-container-low border-outline-variant/50 hover:border-primary/40'
+                  ? 'bg-primary-container/35 border-2 border-primary'
+                  : 'bg-surface-container-low border-outline-variant hover:border-primary/40'
               }`}
             >
               <div className="space-y-1.5">

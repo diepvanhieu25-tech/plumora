@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, CheckCircle2, Compass, Sparkles } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Compass } from 'lucide-react'
 import { apiGetV2Recommendation } from '../../api'
 import type { V2RecommendationResponse } from '../../types'
 
@@ -39,7 +39,7 @@ export function AdaptiveNextStepCard({ domainSlug, onAction }: AdaptiveNextStepC
 
   if (loading) {
     return (
-      <div className="p-4 rounded-2xl bg-ai-sunlit-bg/60 border border-ai-sunlit-border/40 animate-pulse text-xs text-ai-sunlit-text">
+      <div className="p-4 rounded-xl bg-ai-sunlit-bg/60 border border-ai-sunlit-border/40 text-xs text-ai-sunlit-text">
         Đang cập nhật lộ trình thích ứng theo kết quả vừa hoàn thành...
       </div>
     )
@@ -50,13 +50,13 @@ export function AdaptiveNextStepCard({ domainSlug, onAction }: AdaptiveNextStepC
   if (rec.status === 'completed' || !rec.recommended_action) {
     return (
       <div
-        className="p-4 rounded-2xl bg-primary-container/40 border border-primary/30 flex items-center gap-3 text-xs"
+        className="p-4 rounded-xl bg-primary-container/40 border border-primary/30 flex items-center gap-3 text-xs"
         data-testid="adaptive-next-step-card"
       >
         <CheckCircle2 className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
         <div>
-          <p className="font-bold text-on-primary-container">
-            Bạn đã đạt chuẩn Hiểu bản chất toàn bộ chuyên ngành này!
+          <p className="font-semibold text-on-primary-container">
+            Bạn đã đạt chuẩn Hiểu bản chất toàn bộ chuyên ngành này.
           </p>
           <p className="text-on-surface-variant mt-0.5">
             Hệ thống sẽ tự động nhắc bạn khi có chủ đề đến hạn ôn tập củng cố trí nhớ.
@@ -72,22 +72,21 @@ export function AdaptiveNextStepCard({ domainSlug, onAction }: AdaptiveNextStepC
 
   return (
     <div
-      className="p-4 rounded-2xl bg-ai-sunlit-bg border border-ai-sunlit-border/70 space-y-3"
+      className="p-4 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/70 space-y-3"
       data-testid="adaptive-next-step-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary text-on-tertiary text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary text-on-tertiary text-[11px] font-medium">
           <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Lộ trình vừa được AI điều chỉnh</span>
+          <span>Lộ trình được đề xuất điều chỉnh</span>
         </span>
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ai-sunlit-text">
-          <Sparkles className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ai-sunlit-text">
           <span>{meta.label}</span>
         </span>
       </div>
 
       <div className="space-y-1">
-        <h3 className="text-sm font-headline font-extrabold text-on-surface">
+        <h3 className="text-sm font-headline font-semibold text-on-surface">
           Bước tối ưu tiếp theo: {act.title}
         </h3>
         <p className="text-xs text-on-surface-variant leading-relaxed">{act.reason_vi}</p>

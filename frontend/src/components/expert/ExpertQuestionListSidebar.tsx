@@ -23,11 +23,11 @@ export function ExpertQuestionListSidebar({
   onRequestDelete,
 }: ExpertQuestionListSidebarProps) {
   return (
-    <div className="lg:col-span-4 bg-white rounded-2xl border border-[#D8E2D8] p-4 shadow-xs space-y-3">
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E7EFE7]">
+    <div className="lg:col-span-4 bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant/60">
         <div className="flex items-center gap-1.5">
-          <FileQuestion className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#14241B]">
+          <FileQuestion className="w-4 h-4 text-primary" aria-hidden="true" />
+          <h2 className="text-xs font-semibold text-on-surface">
             Câu hỏi Tầng {depthTier} ({questions.length})
           </h2>
         </div>
@@ -62,10 +62,10 @@ export function ExpertQuestionListSidebar({
             return (
               <div
                 key={q.id}
-                className={`p-3 rounded-xl border transition-all ${
+                className={`p-3 rounded-xl border transition-colors duration-150 ${
                   isSelected
-                    ? 'bg-[#F0FDF4] border-[#15803D]'
-                    : 'bg-[#F6F8F5] border-[#D8E2D8] hover:border-[#15803D]/60'
+                    ? 'bg-primary-container/40 border-primary'
+                    : 'bg-background border-outline-variant hover:border-primary/60'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">

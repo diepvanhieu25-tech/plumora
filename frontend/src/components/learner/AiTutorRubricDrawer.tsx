@@ -7,7 +7,6 @@ import {
   History,
   Lightbulb,
   ShieldCheck,
-  Sparkles,
   ThumbsUp,
   X,
   XCircle,
@@ -97,12 +96,12 @@ export function AiTutorRubricDrawer({
         {/* Top Drawer Context Bar */}
         <div className="px-6 py-4 border-b border-outline-variant/30 flex items-center justify-between bg-white">
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-sm shrink-0">
-              <Sparkles className="w-5 h-5" aria-hidden="true" />
+            <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <Bot className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-headline font-extrabold text-on-surface">
-                Nhận xét Gia sư AI &amp; Bóc tách Tiêu chí
+              <h2 className="text-base font-headline font-semibold text-on-surface">
+                Nhận xét gia sư AI &amp; Bóc tách tiêu chí
               </h2>
               <p className="text-xs text-on-surface-variant mt-0.5">
                 Chủ đề: <strong className="text-primary">{conceptTitle}</strong>
@@ -126,7 +125,7 @@ export function AiTutorRubricDrawer({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* LEFT COLUMN (5 cols): Memory & Competency Progress */}
             <div className="lg:col-span-5 flex flex-col gap-4">
-              <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/40 space-y-4">
+              <div className="bg-white rounded-xl p-5 border border-outline-variant space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
@@ -152,7 +151,7 @@ export function AiTutorRubricDrawer({
                       Mức độ ghi nhớ hiện tại
                     </span>
                     <span
-                      className={`text-xl font-black font-mono ${
+                      className={`text-xl font-semibold font-mono ${
                         retentionPct < 60 ? 'text-tertiary' : 'text-primary'
                       }`}
                     >
@@ -161,7 +160,7 @@ export function AiTutorRubricDrawer({
                   </div>
                   <div className="w-full h-2.5 bg-surface-container-highest rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${
+                      className={`h-full rounded-full transition-[width] duration-500 ${
                         retentionPct < 60 ? 'bg-tertiary' : 'bg-primary'
                       }`}
                       style={{ width: `${Math.max(5, retentionPct)}%` }}
@@ -206,32 +205,32 @@ export function AiTutorRubricDrawer({
             {/* RIGHT COLUMN (7 cols): Score, Rubric Breakdown & Socratic AI Tutor */}
             <div className="lg:col-span-7 flex flex-col gap-4">
               {/* Score Header */}
-              <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-white rounded-xl p-5 border border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-container text-on-primary-container">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-primary-container text-on-primary-container">
                     <Bot className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{isLlm ? 'Phân tích bởi Gia sư AI' : 'Đánh giá theo Tiêu chí Chuẩn'}</span>
+                    <span>{isLlm ? 'Phân tích bởi gia sư AI' : 'Đánh giá theo tiêu chí chuẩn'}</span>
                   </span>
-                  <h3 className="text-base font-extrabold text-on-surface">
-                    Kết quả Đánh giá Câu trả lời
+                  <h3 className="text-base font-semibold text-on-surface">
+                    Kết quả đánh giá câu trả lời
                   </h3>
                 </div>
 
                 <div className="shrink-0 flex sm:flex-col items-center sm:items-end justify-between bg-primary-container/40 px-4 py-2.5 rounded-xl border border-primary/20">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                  <span className="text-[11px] font-medium text-primary">
                     Điểm bước này
                   </span>
-                  <span className="text-2xl font-black text-primary font-mono">
+                  <span className="text-2xl font-semibold text-primary font-mono">
                     {scorePct} / 100
                   </span>
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full mt-0.5 ${
+                    className={`text-[11px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${
                       scorePct >= 75
                         ? 'bg-primary text-on-primary'
                         : 'bg-tertiary text-on-tertiary'
                     }`}
                   >
-                    {scorePct >= 75 ? 'ĐẠT CHUẨN' : 'CẦN BỔ SUNG'}
+                    {scorePct >= 75 ? 'Đạt chuẩn' : 'Cần bổ sung'}
                   </span>
                 </div>
               </div>
@@ -243,7 +242,7 @@ export function AiTutorRubricDrawer({
               ) : (
                 <>
                   {/* Structured Criteria Breakdown */}
-                  <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/40 space-y-3">
+                  <div className="bg-white rounded-xl p-5 border border-outline-variant space-y-3">
                     <h3 className="text-sm font-bold text-on-surface flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-primary" aria-hidden="true" />
                       <span>Chi tiết từng Tiêu chí ({tutorFeedback.criteria_results.length})</span>
@@ -340,7 +339,7 @@ export function AiTutorRubricDrawer({
                   </div>
 
                   {/* Socratic AI Tutor Guidance */}
-                  <div className="bg-white rounded-2xl p-5 shadow-sm border border-outline-variant/40 space-y-3 text-xs leading-relaxed">
+                  <div className="bg-white rounded-xl p-5 border border-outline-variant space-y-3 text-xs leading-relaxed">
                     <div className="p-3.5 rounded-xl bg-primary-container/30 flex items-start gap-3">
                       <ThumbsUp className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                       <div>

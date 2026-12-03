@@ -150,12 +150,12 @@ export function ArchitectureMotionPlayer({
             return (
               <div
                 key={node.id}
-                className={`rounded-xl p-3.5 border transition-all flex flex-col justify-between gap-2.5 ${
+                className={`rounded-xl p-3.5 border transition-colors duration-150 flex flex-col justify-between gap-2.5 ${
                   isActive
                     ? failureMode
-                      ? 'bg-error-container/35 border-2 border-error shadow-xs'
-                      : 'bg-white border-2 border-primary shadow-xs ring-2 ring-primary/15'
-                    : 'bg-white border-outline-variant/60'
+                      ? 'bg-error-container/35 border-2 border-error'
+                      : 'bg-white border-2 border-primary'
+                    : 'bg-white border-outline-variant'
                 }`}
               >
                 <div className="space-y-2">
@@ -172,8 +172,8 @@ export function ArchitectureMotionPlayer({
                       >
                         <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                       </div>
-                      <span className="text-[10px] font-mono font-bold text-outline uppercase">
-                        0{idx + 1} • {node.role ?? 'node'}
+                      <span className="text-[11px] font-mono font-medium text-outline">
+                        0{idx + 1} · {node.role ?? 'node'}
                       </span>
                     </div>
                     {isActive && (
@@ -260,7 +260,7 @@ export function ArchitectureMotionPlayer({
                 if (activeEdges.length === 0) return null
                 return (
                   <div className="pt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-outline">
+                    <span className="text-[11px] font-medium text-outline">
                       Luồng dữ liệu đang kích hoạt:
                     </span>
                     {activeEdges.slice(0, 3).map((e, eIdx) => (
@@ -287,7 +287,7 @@ export function ArchitectureMotionPlayer({
   return (
     <section
       data-testid="architecture-motion-player"
-      className="rounded-2xl border border-outline-variant/60 bg-white overflow-hidden shadow-2xs"
+      className="rounded-xl border border-outline-variant bg-white overflow-hidden"
     >
       {/* Header & Controls */}
       <div className="px-4 py-3.5 border-b border-surface-container flex flex-wrap items-center justify-between gap-3">
@@ -474,7 +474,7 @@ export function ArchitectureMotionPlayer({
             if (e.target === e.currentTarget) setExpanded(false)
           }}
         >
-          <div className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl border border-outline-variant shadow-2xl">
+          <div className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-white rounded-xl border border-outline-variant shadow-xl">
             <div className="px-5 py-3.5 border-b border-surface-container flex items-center justify-between gap-3">
               <h3 className="text-sm font-headline font-bold text-on-surface">
                 Sơ đồ Luồng Kiến trúc: {dsl.title}

@@ -53,8 +53,8 @@ export function PlaybookQuickDrawer({
               <BookOpen className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-bold text-primary uppercase tracking-wider block">
-                Tra cứu nhanh Lý thuyết
+              <span className="text-[11px] font-medium text-primary block">
+                Tra cứu nhanh lý thuyết
               </span>
               <h2 className="text-sm sm:text-base font-bold text-on-surface truncate">
                 {data?.node.title ?? 'Đang tải bài học...'}

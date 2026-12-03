@@ -19,9 +19,11 @@ import {
 import { SafetyGateScorecard } from '../../components/admin/SafetyGateScorecard'
 import { Benchmark4TierTable } from '../../components/admin/Benchmark4TierTable'
 import { RlLearningCurveChart } from '../../components/admin/RlLearningCurveChart'
+import { SubTabBar } from '../../components/ui/SubTabBar'
 import type { ModelRegistryItem, OnlineRlStatusResponse } from '../../types/admin'
 
 const PAGE_SIZE = 8
+type RegistryTab = 'gate' | 'benchmarks'
 
 export function AdminModelRegistryPage() {
   const [status, setStatus] = useState<OnlineRlStatusResponse | null>(null)
@@ -32,6 +34,7 @@ export function AdminModelRegistryPage() {
   const [verdictFilter, setVerdictFilter] = useState<'ALL' | 'PASSED' | 'BLOCKED'>('ALL')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [activeTab, setActiveTab] = useState<RegistryTab>('gate')
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null)
 
   const [confirmAction, setConfirmAction] = useState<
@@ -127,17 +130,17 @@ export function AdminModelRegistryPage() {
 
   return (
     <section
-      className="w-full space-y-6 text-[#14241B]"
+      className="w-full space-y-5 text-on-surface"
       data-testid="scr19-admin-registry"
     >
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Flat Page Header */}
+      <div className="pb-4 border-b border-outline-variant flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-extrabold text-[#14241B] tracking-tight">
-            Cổng Kiểm định An toàn (Safety Gate) &amp; Điều phối Model Registry
+          <h1 className="text-xl font-bold text-on-surface tracking-tight">
+            Safety Gate &amp; Model Registry
           </h1>
-          <p className="text-xs text-[#3F5247] mt-1">
-            Đối sánh trực diện chỉ số kiểm định thực tế giữa Candidate và Production, kèm xác nhận kiểm toán cho mọi thao tác Activate / Rollback.
+          <p className="text-xs text-on-surface-variant mt-1">
+            Đối sánh chỉ số an toàn giữa Candidate và Production, kích hoạt hoặc 1-Click Rollback kèm Audit Log.
           </p>
         </div>
 
@@ -150,16 +153,16 @@ export function AdminModelRegistryPage() {
               setConfirmAction({ kind: 'rollback' })
             }}
             data-testid="open-rollback-modal-btn"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FFFBEB] border border-[#F59E0B] text-[#78350F] hover:bg-[#FEF3C7] disabled:opacity-45 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl pl-btn-tactile-amber disabled:opacity-45 text-xs font-bold cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>1-Click Rollback</span>
           </button>
 
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] hover:bg-[#F0FDF4] text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-background border border-outline-variant hover:bg-primary-container/50 text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Làm mới</span>
@@ -170,7 +173,7 @@ export function AdminModelRegistryPage() {
       {msg && (
         <div
           role="status"
-          className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#86EFAC] text-xs font-bold text-[#14532D] flex items-center gap-2"
+          className="p-3.5 rounded-xl bg-primary-container/50 border border-primary/40 text-xs font-bold text-on-primary-container flex items-center gap-2"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{msg}</span>
@@ -179,15 +182,34 @@ export function AdminModelRegistryPage() {
       {err && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] text-xs font-bold text-[#9F1239] flex items-center gap-2"
+          className="p-3.5 rounded-xl bg-error-container border border-error/35 text-xs font-bold text-error flex items-center gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{err}</span>
         </div>
       )}
 
-      {/* Main 2-Column Layout: Left Head-to-Head Scorecard (7) + Right Registry List (5) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <SubTabBar<RegistryTab>
+        ariaLabel="Khu vực Safety Gate & Registry"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          {
+            id: 'gate',
+            label: 'Safety Gate & Checkpoints',
+            badge: filteredModels.length,
+            testId: 'bo-registry-tab-gate',
+          },
+          {
+            id: 'benchmarks',
+            label: 'Đường cong Học & Benchmark 4 Tầng',
+            testId: 'bo-registry-tab-benchmarks',
+          },
+        ]}
+      />
+
+      {activeTab === 'gate' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <SafetyGateScorecard
           activeModel={activeModel}
           selectedCandidate={selectedCandidate}
@@ -202,10 +224,10 @@ export function AdminModelRegistryPage() {
         />
 
         {/* Right: Immutable Model Registry List */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4">
+        <div className="lg:col-span-5 bg-surface-bright rounded-2xl border-2 border-outline-variant p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-[#14241B] flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-on-surface flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-secondary" aria-hidden="true" />
               <span>Kho Checkpoints ({filteredModels.length})</span>
             </h2>
           </div>
@@ -213,7 +235,7 @@ export function AdminModelRegistryPage() {
           <div className="space-y-2">
             <div className="relative">
               <Search
-                className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2"
+                className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
               />
               <input
@@ -224,11 +246,11 @@ export function AdminModelRegistryPage() {
                   setPage(1)
                 }}
                 placeholder="Tìm version_tag hoặc SHA-256..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] text-xs font-mono focus:bg-white focus:border-[#15803D] focus:outline-none"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-outline-variant bg-background text-xs font-mono focus:bg-surface-bright focus:border-primary focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F6F8F5] text-xs">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-background text-xs">
               {(['ALL', 'PASSED', 'BLOCKED'] as const).map((f) => (
                 <button
                   key={f}
@@ -238,7 +260,7 @@ export function AdminModelRegistryPage() {
                     setPage(1)
                   }}
                   className={`flex-1 py-1.5 rounded font-semibold cursor-pointer ${
-                    verdictFilter === f ? 'bg-white text-[#14241B] shadow-2xs' : 'text-[#57534E]'
+                    verdictFilter === f ? 'bg-surface-bright text-on-surface shadow-2xs' : 'text-outline'
                   }`}
                 >
                   {f === 'ALL' ? 'Tất cả' : f}
@@ -255,34 +277,34 @@ export function AdminModelRegistryPage() {
                   key={m.model_id}
                   type="button"
                   onClick={() => setSelectedCandidateId(m.model_id)}
-                  className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                  className={`w-full text-left p-3.5 rounded-xl border transition-colors duration-150 cursor-pointer space-y-1.5 ${
                     isSelected
-                      ? 'border-[#15803D] ring-1 ring-[#15803D] bg-[#F0FDF4]/60'
-                      : 'border-[#D8E2D8] bg-[#F6F8F5] hover:bg-white'
+                      ? 'border-2 border-primary bg-primary-container/35'
+                      : 'border-outline-variant bg-background hover:bg-surface-bright'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-[#14241B] truncate">
+                    <span className="font-mono text-xs font-bold text-on-surface truncate">
                       {m.version_tag}
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
                       {m.is_active && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#14532D] font-mono text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-mono text-[10px] font-bold">
                           PROD
                         </span>
                       )}
                       <span
                         className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
                           m.gate_verdict === 'PASSED'
-                            ? 'bg-[#DCFCE7] text-[#14532D]'
-                            : 'bg-[#FFF1F2] text-[#9F1239]'
+                            ? 'bg-primary-container text-on-primary-container'
+                            : 'bg-error-container text-error'
                         }`}
                       >
                         {m.gate_verdict}
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#57534E]">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-outline">
                     <span>SHA: {m.checkpoint_sha256.slice(0, 14)}...</span>
                     <span>KL: {m.kl_divergence.toFixed(4)}</span>
                   </div>
@@ -292,12 +314,12 @@ export function AdminModelRegistryPage() {
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 text-xs font-mono text-[#57534E]">
+            <div className="flex items-center justify-between pt-2 text-xs font-mono text-outline">
               <button
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#F6F8F5] disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-background disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 Trước
@@ -309,7 +331,7 @@ export function AdminModelRegistryPage() {
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#F6F8F5] disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-background disabled:opacity-40 cursor-pointer"
               >
                 Sau
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -317,9 +339,10 @@ export function AdminModelRegistryPage() {
             </div>
           )}
         </div>
-      </div>
+        </div>
+      )}
 
-      {status && (
+      {activeTab === 'benchmarks' && status && (
         <div className="space-y-4">
           {status.active_model && (
             <RlLearningCurveChart
@@ -341,14 +364,14 @@ export function AdminModelRegistryPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white max-w-md w-full rounded-2xl border border-[#D8E2D8] p-6 shadow-xl space-y-4"
+            className="bg-surface-bright max-w-md w-full rounded-xl border border-outline-variant p-6 shadow-xl space-y-4"
           >
             <div className="flex items-center gap-3">
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   confirmAction.kind === 'rollback'
-                    ? 'bg-[#FFFBEB] text-[#D97706] border border-[#F59E0B]'
-                    : 'bg-[#DCFCE7] text-[#15803D]'
+                    ? 'bg-ai-sunlit-bg text-tertiary border border-ai-sunlit-border'
+                    : 'bg-primary-container text-primary'
                 }`}
               >
                 {confirmAction.kind === 'rollback' ? (
@@ -358,12 +381,12 @@ export function AdminModelRegistryPage() {
                 )}
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-[#14241B]">
+                <h3 className="text-sm font-semibold text-on-surface">
                   {confirmAction.kind === 'rollback'
                     ? 'Xác nhận Khôi phục Khẩn cấp (1-Click Rollback)'
                     : `Xác nhận Kích hoạt ${confirmAction.model.version_tag}`}
                 </h3>
-                <p className="text-xs text-[#57534E]">
+                <p className="text-xs text-outline">
                   Thao tác sẽ chuyển đổi con trỏ Serving Production và ghi nhận lý do kiểm toán.
                 </p>
               </div>
@@ -372,7 +395,7 @@ export function AdminModelRegistryPage() {
             <div>
               <label
                 htmlFor="model-audit-reason"
-                className="block text-xs font-bold text-[#14241B] mb-1"
+                className="block text-xs font-bold text-on-surface mb-1"
               >
                 Lý do thực hiện (Bắt buộc cho Audit Log)
               </label>
@@ -382,7 +405,7 @@ export function AdminModelRegistryPage() {
                 value={auditReason}
                 onChange={(e) => setAuditReason(e.target.value)}
                 placeholder="Nhập lý do kích hoạt hoặc rollback..."
-                className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] p-2.5 text-xs focus:bg-white focus:border-[#15803D] focus:outline-none"
+                className="w-full rounded-lg border border-outline-variant bg-background p-2.5 text-xs focus:bg-surface-bright focus:border-primary focus:outline-none"
               />
             </div>
 
@@ -390,7 +413,7 @@ export function AdminModelRegistryPage() {
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="px-4 py-2 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-background border border-outline-variant text-xs font-semibold cursor-pointer"
               >
                 Hủy bỏ
               </button>
@@ -401,7 +424,7 @@ export function AdminModelRegistryPage() {
                 className={`px-4 py-2 rounded-lg text-xs font-bold text-white inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer ${
                   confirmAction.kind === 'rollback'
                     ? 'bg-[#D97706] hover:bg-[#B45309]'
-                    : 'bg-[#15803D] hover:bg-[#166534]'
+                    : 'bg-primary hover:bg-primary-dim'
                 }`}
               >
                 {busyAction !== null && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}

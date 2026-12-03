@@ -179,7 +179,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         const role = authRes.user.role ?? 'learner'
         setUser(authRes.user)
         pushPath(defaultPathForRole(role))
-        showToast(`Chào mừng ${authRes.user.display_name}!`, 'success')
+        showToast(`Đã đăng nhập: ${authRes.user.display_name}`, 'success')
       } else {
         const regRes = await apiRegister(
           usernameInput.trim(),
@@ -197,7 +197,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           const role = regRes.user.role ?? 'learner'
           setUser(regRes.user)
           pushPath(defaultPathForRole(role))
-          showToast(`Chào mừng ${regRes.user.display_name}!`, 'success')
+          showToast(`Tạo tài khoản thành công: ${regRes.user.display_name}`, 'success')
         }
       }
     } catch (err) {
@@ -231,7 +231,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           onVerified={(verifiedUser, nextPath) => {
             setUser(verifiedUser)
             pushPath(nextPath || '/onboarding/discover')
-            showToast(`Chào mừng ${verifiedUser.display_name}! Email đã được xác thực.`, 'success')
+            showToast(`Đã xác thực email: ${verifiedUser.display_name}`, 'success')
           }}
           onBackToLogin={() => handlePublicNavigate('/login')}
         />
@@ -248,7 +248,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         aria-live="polite"
         className="min-h-screen bg-background text-on-surface font-sans antialiased flex items-center justify-center px-4"
       >
-        <div className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-white border border-outline-variant/60 shadow-xs">
+        <div className="flex flex-col items-center gap-3 p-6 rounded-xl bg-surface-bright border border-outline-variant">
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
             <Sprout className="w-5 h-5" aria-hidden="true" />
           </div>

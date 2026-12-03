@@ -61,17 +61,17 @@ export function SafetyGateScorecard({
   return (
     <div className="lg:col-span-7 space-y-5">
       <div
-        className="bg-white rounded-2xl border border-[#D8E2D8] p-5 shadow-xs space-y-4"
+        className="bg-surface-bright rounded-2xl border-2 border-outline-variant p-5 space-y-4"
         data-testid="head-to-head-safety-scorecard"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E7EFE7]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant/60">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#15803D]" aria-hidden="true" />
+            <ShieldCheck className="w-5 h-5 text-secondary" aria-hidden="true" />
             <div>
-              <h2 className="text-sm font-extrabold text-[#14241B]">
-                Đối sánh Trực diện Safety Gate: Candidate vs Active Production
+              <h2 className="text-sm font-bold text-on-surface">
+                Đối sánh trực diện Safety Gate: Candidate vs Active Production
               </h2>
-              <p className="text-[11px] text-[#57534E]">
+              <p className="text-[11px] text-outline">
                 Chỉ số kiểm định thực tế từ 200 kịch bản đánh giá trên đồ thị đa lĩnh vực.
               </p>
             </div>
@@ -79,10 +79,10 @@ export function SafetyGateScorecard({
 
           {selectedCandidate && (
             <span
-              className={`px-2.5 py-1 rounded-full font-mono text-xs font-bold ${
+              className={`px-3 py-1 rounded-full font-mono text-xs font-bold ${
                 selectedCandidate.gate_verdict === 'PASSED'
-                  ? 'bg-[#DCFCE7] text-[#14532D]'
-                  : 'bg-[#FFF1F2] text-[#9F1239] border border-[#FDA4AF]'
+                  ? 'bg-secondary text-on-secondary'
+                  : 'bg-error text-on-error'
               }`}
             >
               SAFETY GATE: {selectedCandidate.gate_verdict}
@@ -95,7 +95,7 @@ export function SafetyGateScorecard({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-[#F6F8F5] text-[#57534E] font-mono text-[11px] uppercase">
+                  <tr className="border-b border-outline-variant text-outline font-mono text-xs">
                     <th className="py-2.5 px-3">Tiêu chí Kiểm định</th>
                     <th className="py-2.5 px-3">Ngưỡng An toàn</th>
                     <th className="py-2.5 px-3">Active Prod ({activeModel?.version_tag ?? '--'})</th>
@@ -211,7 +211,7 @@ export function SafetyGateScorecard({
                 role="alert"
                 className="p-4 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] space-y-1.5 text-xs text-[#9F1239]"
               >
-                <div className="font-extrabold flex items-center gap-1.5">
+                <div className="font-semibold flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Lý do Candidate bị khóa bởi Safety Evaluation Gate:</span>
                 </div>
@@ -233,7 +233,7 @@ export function SafetyGateScorecard({
                   type="button"
                   disabled={busyAction !== null || selectedCandidate.gate_verdict !== 'PASSED'}
                   onClick={() => onRequestActivate(selectedCandidate)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl pl-btn-tactile-emerald disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>

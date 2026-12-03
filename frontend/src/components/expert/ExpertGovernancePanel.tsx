@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, Sparkles } from 'lucide-react'
+import { Activity, Bot } from 'lucide-react'
 import {
   apiExpertCreateGoalBlueprint,
   apiExpertGetDomainReadiness,
@@ -128,7 +128,7 @@ export function ExpertGovernancePanel({
 
   return (
     <div className="space-y-4" data-testid="expert-v5-governance-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-outline-variant bg-surface-bright px-4 py-3">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: 'readiness', label: 'Readiness & Xuất bản' },
@@ -139,10 +139,10 @@ export function ExpertGovernancePanel({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as 'readiness' | 'blueprints' | 'diagram')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
               }`}
             >
               {tab.label}
@@ -155,18 +155,18 @@ export function ExpertGovernancePanel({
             type="button"
             onClick={() => void handleRunShadow()}
             data-testid="expert-open-shadow-check-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+            className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile-ghost px-3 py-1.5 text-xs font-semibold cursor-pointer"
           >
-            <Activity className="h-3.5 w-3.5" />
+            <Activity className="h-3.5 w-3.5 text-primary" />
             Shadow Topology Check
           </button>
           <button
             type="button"
             onClick={() => setCopilotOpen(true)}
             data-testid="expert-open-copilot-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+            className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile px-3 py-1.5 text-xs font-bold cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Bot className="h-3.5 w-3.5" />
             AI Copilot Draft
           </button>
         </div>

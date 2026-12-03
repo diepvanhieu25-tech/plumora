@@ -103,15 +103,18 @@ def _upsert_domain_and_nodes(
         db.add(domain)
         db.flush()
     elif domain.graph_version > 1:
-        # Expert has published graph updates in Studio -> never overwrite edits, only backfill missing v5 diagram DSL
+        # Expert has published graph updates in Studio -> never overwrite edits, only backfill missing v5 diagram DSL & canonical shared flags
         for n in nodes_data:
             c_slug = str(n["slug"])
             row = db.get(DomainConceptMapModel, (slug, c_slug))
-            if row is not None and row.diagram_dsl_json is None:
-                prereqs = list(row.prerequisites_json or [])
-                row.diagram_dsl_json = diagrams_by_slug.get(c_slug) or _default_diagram_dsl(
-                    c_slug, row.title, prereqs
-                )
+            if row is not None:
+                if row.diagram_dsl_json is None:
+                    prereqs = list(row.prerequisites_json or [])
+                    row.diagram_dsl_json = diagrams_by_slug.get(c_slug) or _default_diagram_dsl(
+                        c_slug, row.title, prereqs
+                    )
+                if bool(n.get("is_shared")) and not row.is_shared:
+                    row.is_shared = True
         return
 
     for n in nodes_data:

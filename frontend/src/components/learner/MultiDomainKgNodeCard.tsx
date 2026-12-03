@@ -1,16 +1,17 @@
 import {
+  ArrowRight,
   BookOpen,
   CheckCircle2,
+  CircleDot,
   Code2,
-  Compass,
   GitMerge,
   History,
   Lock,
   ShieldCheck,
 } from 'lucide-react'
 import type { DomainRoadmapNode } from '../../types'
-import { DepthBadge, getDepthMeta } from '../ui/DepthBadge'
-import { RetentionMeter } from '../ui/RetentionMeter'
+import { getDepthMeta } from '../ui/DepthBadge'
+import { ProgressBar } from '../ui/ProgressBar'
 
 interface MultiDomainKgNodeCardProps {
   node: DomainRoadmapNode
@@ -20,6 +21,17 @@ interface MultiDomainKgNodeCardProps {
   onStartCodeSandbox: (slug: string) => void
   onStartReview: (slug: string) => void
   onFocusPrerequisite?: (prereqSlug: string) => void
+}
+
+type PrimaryStep = 'locked' | 'review' | 'playbook' | 'depth_probe' | 'engineering_lab' | 'done'
+
+function getPrimaryStep(node: DomainRoadmapNode): PrimaryStep {
+  if (!node.is_eligible) return 'locked'
+  if (node.needs_review) return 'review'
+  if (!node.playbook_completed && node.depth_level_norm < 0.25) return 'playbook'
+  if (node.depth_level_norm < 0.75) return 'depth_probe'
+  if (node.has_code_challenge && node.depth_level_norm < 1.0) return 'engineering_lab'
+  return 'done'
 }
 
 export function MultiDomainKgNodeCard({
@@ -33,7 +45,8 @@ export function MultiDomainKgNodeCard({
 }: MultiDomainKgNodeCardProps) {
   const depthMeta = getDepthMeta(node.depth_level_norm, node.is_eligible)
   const depthPct = Math.round(node.depth_level_norm * 100)
-  const insufficientEvidence = node.depth_level_norm > 0 && node.confidence < 0.5
+  const retentionPct = Math.round(node.retention_ebbinghaus * 100)
+  const primaryStep = getPrimaryStep(node)
   const prereqItems =
     node.prerequisite_titles && node.prerequisite_titles.length > 0
       ? node.prerequisite_titles
@@ -41,197 +54,227 @@ export function MultiDomainKgNodeCard({
 
   return (
     <article
+      data-stagger-card
       id={`concept-card-${node.slug}`}
       data-testid={`kg-node-${node.slug}`}
-      className={`relative rounded-2xl p-5 transition-all flex flex-col justify-between gap-4 overflow-hidden ${
+      className={`px-4 py-3.5 transition-colors flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 ${
         isRecommended
-          ? 'bg-ai-sunlit-bg border-2 border-ai-sunlit-border shadow-md ring-4 ring-ai-sunlit-border/15'
+          ? 'bg-ai-sunlit-bg/35 border-l-[3px] border-l-ai-sunlit-border'
           : node.needs_review
-            ? 'bg-white border-2 border-tertiary shadow-sm'
+            ? 'bg-surface-bright border-l-[3px] border-l-tertiary'
             : node.is_eligible
-              ? 'bg-white border border-outline-variant/60 shadow-sm hover:shadow-md'
-              : 'bg-surface-container-low/80 border border-outline-variant/40 opacity-85'
+              ? 'bg-surface-bright hover:bg-surface-container-low/45'
+              : 'bg-surface-container-low/65 opacity-75'
       }`}
     >
-      {node.needs_review && (
-        <div className="absolute top-0 right-0 px-2.5 py-0.5 bg-tertiary text-on-tertiary font-bold text-[10px] uppercase tracking-wider rounded-bl-lg">
-          Đến hạn ôn tập
-        </div>
-      )}
-
-      <div className="space-y-3 relative z-10">
-        {/* Top Metadata Badges */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {isRecommended && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-tertiary text-on-tertiary shadow-2xs">
-                <Compass className="w-3 h-3" aria-hidden="true" />
-                <span>AI Đề xuất</span>
-              </span>
-            )}
-            <DepthBadge depthNorm={node.depth_level_norm} isEligible={node.is_eligible} />
-            {node.is_shared && (
-              <span
-                className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-shared-bg text-shared-text border border-shared-border"
-                title="Kiến thức dùng chung và tự động đồng bộ tiến độ giữa các chuyên ngành"
-              >
-                <GitMerge className="w-3 h-3" aria-hidden="true" />
-                <span>Liên thông</span>
-              </span>
-            )}
-          </div>
-
+      {/* Left: Status Icon, Title & Concise Context Line */}
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
           {!node.is_eligible ? (
-            <div
-              className="w-8 h-8 rounded-xl bg-surface-container text-outline flex items-center justify-center shrink-0"
-              title="Cần hoàn thành các bài tiên quyết đạt mức Hiểu bản chất (75%)"
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-            </div>
+            <Lock className="w-4 h-4 text-outline shrink-0" aria-label="Chưa mở khóa" />
           ) : node.depth_level_norm >= 0.75 ? (
-            <div
-              className="w-8 h-8 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0"
-              title="Đã đạt chuẩn mở khóa tầng kế tiếp"
-            >
-              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-            </div>
-          ) : null}
-        </div>
+            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-label="Đã đạt chuẩn" />
+          ) : (
+            <CircleDot className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
+          )}
 
-        {/* Title */}
-        <div className="space-y-1">
-          <h3 className="font-headline font-bold text-sm sm:text-[15px] text-on-surface leading-snug">
+          <span className="text-[11px] font-mono text-outline shrink-0">
+            [T{node.tier}]
+          </span>
+
+          <h3 className="font-headline font-semibold text-sm text-on-surface leading-snug">
             {node.title}
           </h3>
-          {node.playbook_completed && node.depth_level_norm < 0.75 && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
-              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-              <span>Đã đọc xong bài giảng lý thuyết</span>
+
+          {isRecommended && (
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40">
+              AI đề xuất
+            </span>
+          )}
+
+          {!isRecommended && node.needs_review && (
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40">
+              Cần ôn tập
+            </span>
+          )}
+
+          {node.is_shared && (
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant"
+              title="Kiến thức dùng chung giữa các chuyên ngành"
+            >
+              <GitMerge className="w-3 h-3 text-shared-text" aria-hidden="true" />
+              <span>Liên thông</span>
             </span>
           )}
         </div>
 
-        {insufficientEvidence && (
-          <div className="px-2.5 py-1.5 rounded-lg bg-surface-container text-[11px] text-on-surface-variant font-medium">
-            Chưa đủ bằng chứng đánh giá — Hãy hoàn thành thêm bước kiểm tra để xác lập mức hiểu.
-          </div>
-        )}
-
-        {/* Double Progress Indicators (Depth + Real-Time Retention) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-container-low/80 p-3 rounded-xl border border-outline-variant/30">
-          <div className="space-y-1">
-            <div className="flex justify-between text-[11px]">
-              <span className="text-on-surface-variant font-medium">Mức độ nắm vững</span>
-              <span className="font-mono font-bold text-primary">{depthPct}%</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${depthMeta.barClass}`}
-                style={{ width: `${Math.max(4, depthPct)}%` }}
-              />
-            </div>
-            <p className="text-[10px] text-outline">
-              Hiệu dụng: <strong className="font-mono text-on-surface">{Math.round((node.effective_mastery ?? node.depth_level_norm * node.retention_ebbinghaus) * 100)}%</strong> • Mở sau: 75%
-            </p>
-          </div>
-
-          <RetentionMeter
-            retention={node.retention_ebbinghaus}
-            needsReview={node.needs_review}
-            active={node.depth_level_norm >= 0.5}
-            nextReviewDueAt={node.next_review_due_at}
-            showSchedule
-          />
-
-          {/* Prerequisites Row (Vietnamese Titles) */}
-          <div className="sm:col-span-2 pt-2 border-t border-surface-container-high text-[11px] text-on-surface-variant">
-            {prereqItems.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="font-semibold text-outline shrink-0">Cần nắm trước:</span>
-                {prereqItems.map((p, idx) => (
-                  <span key={p.slug} className="inline-flex items-center">
-                    {onFocusPrerequisite ? (
-                      <button
-                        type="button"
-                        onClick={() => onFocusPrerequisite(p.slug)}
-                        className="text-primary hover:underline font-medium cursor-pointer text-left"
-                      >
-                        {p.title}
-                      </button>
-                    ) : (
-                      <span className="font-medium text-on-surface">{p.title}</span>
-                    )}
-                    {idx < prereqItems.length - 1 && <span className="mr-1">,</span>}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <span className="text-outline font-medium">Chủ đề nền tảng gốc — Học ngay không cần điều kiện trước</span>
-            )}
-          </div>
+        <div className="pl-6 text-xs text-on-surface-variant flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          {!node.is_eligible && prereqItems.length > 0 ? (
+            <span className="flex flex-wrap items-center gap-1">
+              <span className="text-outline">Cần đạt 75%:</span>
+              {prereqItems.map((p, idx) => (
+                <span key={p.slug}>
+                  {onFocusPrerequisite ? (
+                    <button
+                      type="button"
+                      onClick={() => onFocusPrerequisite(p.slug)}
+                      className="text-primary hover:underline font-medium cursor-pointer"
+                    >
+                      {p.title}
+                    </button>
+                  ) : (
+                    <span className="font-medium text-on-surface">{p.title}</span>
+                  )}
+                  {idx < prereqItems.length - 1 ? ', ' : ''}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span>
+              {depthMeta.label}
+              {node.playbook_completed && node.depth_level_norm < 0.75
+                ? ' · Đã xong bài giảng'
+                : ''}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Actions Bar */}
-      <div className="pt-2 border-t border-surface-container flex flex-col gap-2 relative z-10">
-        {onOpenPlaybook && (
-          <button
-            type="button"
-            disabled={!node.is_eligible}
-            onClick={() => onOpenPlaybook(node)}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface-container-low text-primary border border-primary/25 hover:bg-primary-container/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
-            data-testid={`open-playbook-${node.slug}`}
-          >
-            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{node.playbook_completed ? 'Xem lại Bài giảng Lý thuyết' : 'Đọc Bài giảng Lý thuyết'}</span>
-          </button>
-        )}
-          {node.is_eligible && !node.playbook_completed && node.depth_level_norm < 0.25 && (
-            <p className="text-[11px] font-medium text-tertiary">
-              Cần đọc và xác nhận hoàn thành Bài giảng Lý thuyết trước
-            </p>
+      {/* Middle: Single Clean Progress + Retention Readout */}
+      <div className="w-full xl:w-44 shrink-0 pl-6 xl:pl-0 space-y-1">
+        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+          <span className="font-semibold text-primary">{depthPct}% nắm vững</span>
+          {node.depth_level_norm >= 0.5 && (
+            <span className={node.needs_review ? 'font-semibold text-tertiary' : 'text-outline'}>
+              Nhớ {retentionPct}%
+            </span>
           )}
-        <div className="flex flex-wrap gap-2">
-          {node.needs_review && (
+        </div>
+        <ProgressBar
+          ratio={Math.max(0.03, node.depth_level_norm)}
+          colorClass={depthMeta.barClass}
+          heightClass="h-1.5"
+        />
+      </div>
+
+      {/* Right: 3 Compact Stage Pills + 1 Prominent Tactile Primary CTA */}
+      <div className="flex flex-wrap items-center gap-2 pl-6 xl:pl-0 shrink-0">
+        {/* Compact Sequential Stage Trail */}
+        <div className="inline-flex items-center gap-1 bg-surface-container-low border border-outline-variant rounded-xl p-1 text-[11px] font-semibold">
+          {onOpenPlaybook && (
             <button
               type="button"
-              onClick={() => onStartReview(node.slug)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-tertiary text-on-tertiary hover:bg-tertiary-dim shadow-sm cursor-pointer transition-colors"
+              disabled={!node.is_eligible}
+              onClick={() => onOpenPlaybook(node)}
+              data-testid={primaryStep === 'playbook' ? undefined : `open-playbook-${node.slug}`}
+              aria-label="Bài giảng Playbook"
+              title={node.playbook_completed ? 'Xem lại Bài giảng Playbook' : 'Mở Bài giảng Playbook'}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+                node.playbook_completed
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : 'text-on-surface-variant hover:bg-surface-bright'
+              }`}
             >
-              <History className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Ôn tập ngay</span>
+              <BookOpen className="w-3 h-3" aria-hidden="true" />
+              <span>1·Bài</span>
             </button>
           )}
           <button
             type="button"
             disabled={!node.is_eligible || (!node.playbook_completed && node.depth_level_norm < 0.25)}
             onClick={() => onStartDepthProbe(node.slug)}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-primary text-on-primary hover:bg-primary-dim disabled:opacity-45 disabled:cursor-not-allowed shadow-sm cursor-pointer transition-colors"
+            aria-label="Kiểm tra 5 tầng"
+            title="Kiểm tra Đào sâu 5 tầng"
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+              node.depth_level_norm >= 0.75
+                ? 'bg-secondary-container text-on-secondary-container'
+                : 'text-on-surface-variant hover:bg-surface-bright'
+            }`}
           >
-            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Kiểm tra 5 tầng</span>
+            <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+            <span>2·5 tầng</span>
           </button>
           {node.has_code_challenge && (
             <button
               type="button"
               disabled={!node.is_eligible || node.depth_level_norm < 0.75}
               onClick={() => onStartCodeSandbox(node.slug)}
-              className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-surface-container text-on-surface hover:bg-surface-container-high disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              aria-label="Engineering Lab"
               title={
                 node.depth_level_norm < 0.75
-                  ? 'Đạt Hiểu bản chất (75%) ở Kiểm tra 5 tầng để mở khóa Engineering Lab'
-                  : 'Thực hành Engineering Lab (PR Audit / Incident Triage)'
+                  ? 'Đạt Hiểu bản chất (75%) ở Kiểm tra 5 tầng để mở khóa Lab'
+                  : 'Thực hành Engineering Lab'
               }
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+                node.depth_level_norm >= 1.0
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : 'text-on-surface-variant hover:bg-surface-bright'
+              }`}
             >
               {node.depth_level_norm < 0.75 ? (
-                <Lock className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
+                <Lock className="w-3 h-3" aria-hidden="true" />
               ) : (
-                <Code2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                <Code2 className="w-3 h-3" aria-hidden="true" />
               )}
-              <span>Engineering Lab</span>
+              <span>3·Lab</span>
             </button>
           )}
         </div>
+
+        {/* Single Prominent Tactile Primary Action */}
+        {!node.is_eligible ? (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container text-outline text-xs font-semibold">
+            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Đang khóa</span>
+          </span>
+        ) : primaryStep === 'review' ? (
+          <button
+            type="button"
+            onClick={() => onStartReview(node.slug)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile-amber text-xs font-bold cursor-pointer"
+          >
+            <History className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Ôn tập ngay</span>
+          </button>
+        ) : primaryStep === 'playbook' && onOpenPlaybook ? (
+          <button
+            type="button"
+            onClick={() => onOpenPlaybook(node)}
+            data-testid={`open-playbook-${node.slug}`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile text-xs font-bold cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Học Bài giảng</span>
+          </button>
+        ) : primaryStep === 'depth_probe' ? (
+          <button
+            type="button"
+            onClick={() => onStartDepthProbe(node.slug)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile text-xs font-bold cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Thử thách 5 tầng</span>
+          </button>
+        ) : primaryStep === 'engineering_lab' ? (
+          <button
+            type="button"
+            onClick={() => onStartCodeSandbox(node.slug)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile-emerald text-xs font-bold cursor-pointer"
+          >
+            <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Mở Lab</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => (onOpenPlaybook ? onOpenPlaybook(node) : onStartDepthProbe(node.slug))}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
+          >
+            <span>Xem lại</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
     </article>
   )

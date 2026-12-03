@@ -7,7 +7,6 @@ import {
   Code2,
   History,
   Info,
-  Sparkles,
 } from 'lucide-react'
 import {
   apiGetNotifications,
@@ -33,7 +32,7 @@ function resolveNotificationStyle(category: string, severity: string) {
     return { icon: Code2, bg: 'bg-secondary-container text-secondary' }
   }
   if (category === 'mastery_milestone' || severity === 'success') {
-    return { icon: Sparkles, bg: 'bg-primary-container text-primary' }
+    return { icon: CheckCircle2, bg: 'bg-primary-container text-primary' }
   }
   return { icon: Info, bg: 'bg-surface-container text-on-surface-variant' }
 }
@@ -135,7 +134,7 @@ export function NotificationPopover({
           role="dialog"
           aria-label="Danh sách thông báo"
           data-testid="notifications-popover"
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-outline-variant/70 shadow-lg z-50 overflow-hidden"
+          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-white border border-outline-variant shadow-md z-50 overflow-hidden"
         >
           <div className="px-4 py-3 border-b border-surface-container flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

@@ -76,17 +76,17 @@ export function GoalBlueprintEditor({
 
   return (
     <section
-      className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
+      className="rounded-xl border border-outline-variant bg-surface-bright p-5"
       data-testid="expert-goal-blueprint-editor"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/60 pb-3">
         <div className="flex items-center gap-2">
-          <Compass className="h-5 w-5 text-teal-700" />
+          <Compass className="h-5 w-5 text-secondary" />
           <div>
-            <h3 className="text-base font-semibold text-stone-900">
-              Khuôn mẫu Mục tiêu SE (Goal Blueprints & IS_GOAL_PATH)
+            <h3 className="text-base font-semibold text-on-surface">
+              Khuôn mẫu mục tiêu SE (Goal Blueprints &amp; IS_GOAL_PATH)
             </h3>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-outline">
               Chọn các nút đích để hệ thống tự tính bao đóng tiên quyết tối thiểu cho GNN-PPO.
             </p>
           </div>
@@ -94,7 +94,7 @@ export function GoalBlueprintEditor({
         <button
           type="button"
           onClick={startCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-medium text-on-surface-variant hover:bg-surface-container-low cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
           Tạo mới
@@ -108,26 +108,26 @@ export function GoalBlueprintEditor({
               key={bp.slug}
               type="button"
               onClick={() => startEdit(bp)}
-              className={`w-full rounded-lg border p-3 text-left transition ${
+              className={`w-full rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer ${
                 editingSlug === bp.slug
-                  ? 'border-emerald-600 bg-emerald-50/60'
-                  : 'border-stone-200 bg-stone-50/40 hover:border-stone-300'
+                  ? 'border-primary bg-primary-container/35'
+                  : 'border-outline-variant bg-background hover:border-primary/50'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-stone-900">{bp.title}</span>
-                <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800">
+                <span className="text-sm font-semibold text-on-surface">{bp.title}</span>
+                <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[11px] font-medium text-secondary">
                   {bp.goal_subgraph_count} nút IS_GOAL_PATH
                 </span>
               </div>
-              <div className="mt-1 text-xs text-stone-600">
-                {bp.target_role} • {bp.default_weekly_minutes} phút/tuần
+              <div className="mt-1 text-xs text-on-surface-variant">
+                {bp.target_role} · {bp.default_weekly_minutes} phút/tuần
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {bp.goal_nodes.slice(0, 4).map((g) => (
                   <span
                     key={g}
-                    className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-600 ring-1 ring-stone-200"
+                    className="rounded bg-surface-bright px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant border border-outline-variant"
                   >
                     {g}
                   </span>
@@ -137,9 +137,9 @@ export function GoalBlueprintEditor({
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-stone-200 bg-stone-50/50 p-4 lg:col-span-7">
+        <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-outline-variant bg-background p-4 lg:col-span-7">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-medium text-stone-700">
+            <label className="block text-xs font-medium text-on-surface-variant">
               Mã Blueprint (slug)
               <input
                 type="text"
@@ -147,35 +147,35 @@ export function GoalBlueprintEditor({
                 disabled={editingSlug !== null}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder="vd: backend_scale_track"
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900 disabled:bg-stone-100"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface disabled:bg-surface-container-low"
                 required
               />
             </label>
-            <label className="block text-xs font-medium text-stone-700">
+            <label className="block text-xs font-medium text-on-surface-variant">
               Vai trò mục tiêu
               <input
                 type="text"
                 value={targetRole}
                 onChange={(e) => setTargetRole(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
                 required
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block text-xs font-medium text-stone-700 sm:col-span-2">
-              Tên Khuôn mẫu Mục tiêu
+            <label className="block text-xs font-medium text-on-surface-variant sm:col-span-2">
+              Tên khuôn mẫu mục tiêu
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="vd: Backend System Design & Scale"
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
                 required
               />
             </label>
-            <label className="block text-xs font-medium text-stone-700">
+            <label className="block text-xs font-medium text-on-surface-variant">
               Phút học / tuần
               <input
                 type="number"
@@ -183,26 +183,26 @@ export function GoalBlueprintEditor({
                 max={2400}
                 value={weeklyMinutes}
                 onChange={(e) => setWeeklyMinutes(Number(e.target.value) || 180)}
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
               />
             </label>
           </div>
 
-          <label className="block text-xs font-medium text-stone-700">
+          <label className="block text-xs font-medium text-on-surface-variant">
             Mô tả ngắn
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900"
+              className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
             />
           </label>
 
           <div>
-            <div className="mb-1.5 text-xs font-medium text-stone-700">
+            <div className="mb-1.5 text-xs font-medium text-on-surface-variant">
               Chọn các khái niệm đích ({selectedGoals.length} đã chọn)
             </div>
-            <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-stone-200 bg-white p-2">
+            <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-outline-variant bg-surface-bright p-2">
               {availableConcepts.map((c) => {
                 const active = selectedGoals.includes(c.slug)
                 return (
@@ -210,10 +210,10 @@ export function GoalBlueprintEditor({
                     key={c.slug}
                     type="button"
                     onClick={() => toggleGoal(c.slug)}
-                    className={`rounded-md px-2 py-1 text-xs transition ${
+                    className={`rounded-md px-2 py-1 text-xs transition-colors duration-150 cursor-pointer ${
                       active
-                        ? 'bg-emerald-700 font-medium text-white'
-                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                        ? 'bg-primary font-medium text-on-primary'
+                        : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
                     }`}
                   >
                     {c.title}
@@ -227,7 +227,7 @@ export function GoalBlueprintEditor({
             <button
               type="submit"
               disabled={saving || selectedGoals.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:bg-stone-300"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-dim disabled:opacity-45 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? 'Đang lưu...' : editingSlug ? 'Cập nhật Blueprint' : 'Lưu Blueprint mới'}

@@ -3,8 +3,8 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  MessageSquare,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react'
 import {
   apiAbandonAssessmentV2,
@@ -13,13 +13,12 @@ import {
 } from '../../api'
 import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
 import { AiTutorRubricDrawer } from '../../components/learner/AiTutorRubricDrawer'
-import { ConceptJourneyStepper } from '../../components/learner/ConceptJourneyStepper'
+import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { QuickZpdFeedbackBar } from '../../components/learner/QuickZpdFeedbackBar'
 import { DepthProbeQuestionCard } from '../../components/assessment/DepthProbeQuestionCard'
 import { DepthProbeSidebar } from '../../components/assessment/DepthProbeSidebar'
 import { DepthProbeStepperBar } from '../../components/assessment/DepthProbeStepperBar'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
-import { PageContextBar } from '../../components/ui/PageContextBar'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
@@ -221,18 +220,20 @@ export function DepthProbePage({
       className="w-full pb-8 space-y-6 text-on-surface"
       data-testid="scr12-depth-probe"
     >
-      {/* 1. CONTEXTUAL BAR */}
-      <PageContextBar
-        backLabel={`Quay về Lộ trình (${domainSlug})`}
+      {/* 1. UNIFIED WORKSPACE BAR */}
+      <ConceptWorkspaceBar
+        backLabel={`Lộ trình (${domainSlug})`}
         onBack={onBackToRoadmap}
-        breadcrumbs={[
-          { label: domainSlug, onClick: onBackToRoadmap },
-          { label: conceptSlug },
-          {
-            label: isSpacedReview ? 'Ôn tập Củng cố Trí nhớ' : 'Kiểm tra Đào sâu 5 Tầng',
-            isCurrent: true,
-          },
-        ]}
+        domainTitle={domainSlug}
+        conceptLabel={conceptSlug}
+        currentStep="depth_probe"
+        playbookCompleted
+        depthNorm={updatedComp?.depth_level_norm ?? 0.25}
+        showStepper={!isSpacedReview}
+        onSelectStep={(step) => {
+          if (step === 'playbook') setIsPlaybookOpen(true)
+          if (step === 'engineering_lab' && onStartCodeSandbox) onStartCodeSandbox(conceptSlug)
+        }}
         rightSlot={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -241,7 +242,7 @@ export function DepthProbePage({
                 setHintCount((c) => c + 1)
                 setIsPlaybookOpen(true)
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container/60 text-on-primary-container hover:bg-primary-container text-xs font-bold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:opacity-90 text-xs font-semibold cursor-pointer transition-opacity"
               data-testid="open-playbook-quick-drawer-btn"
             >
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
@@ -251,9 +252,9 @@ export function DepthProbePage({
               <button
                 type="button"
                 onClick={() => setIsDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-ai-sunlit-text text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-ai-sunlit-text text-xs font-semibold cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+                <MessageSquare className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
                 <span>Nhận xét Gia sư AI</span>
               </button>
             )}
@@ -261,18 +262,7 @@ export function DepthProbePage({
         }
       />
 
-      {/* 2. UNIFIED 3-STEP CONCEPT JOURNEY + 5-DEPTH STEPPER BAR */}
-      {!isSpacedReview && (
-        <ConceptJourneyStepper
-          currentStep="depth_probe"
-          playbookCompleted
-          depthNorm={updatedComp?.depth_level_norm ?? 0.25}
-          onSelectStep={(step) => {
-            if (step === 'playbook') setIsPlaybookOpen(true)
-            if (step === 'engineering_lab' && onStartCodeSandbox) onStartCodeSandbox(conceptSlug)
-          }}
-        />
-      )}
+      {/* 2. 5-DEPTH STEPPER BAR */}
       <DepthProbeStepperBar
         isSpacedReview={isSpacedReview}
         sessionStatus={sessionStatus}
@@ -284,7 +274,7 @@ export function DepthProbePage({
       {/* 3. MAIN ASSESSMENT WORKSPACE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8">
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-outline-variant/50 space-y-5">
+          <div className="bg-surface-bright rounded-xl p-6 border border-outline-variant space-y-5">
             {loading && (
               <div className="space-y-4">
                 <div className="h-6 w-1/3 rounded-lg bg-surface-container animate-pulse" />
@@ -302,36 +292,39 @@ export function DepthProbePage({
             )}
 
             {!loading && stepItem && (
-              <DepthProbeQuestionCard
-                stepItem={stepItem}
-                isSpacedReview={isSpacedReview}
-                isMcq={isMcq}
-                selectedOption={selectedOption}
-                onSelectOption={setSelectedOption}
-                writtenExplanation={writtenExplanation}
-                onWrittenExplanationChange={setWrittenExplanation}
-                mcqFeedback={mcqFeedback}
-                canSubmit={canSubmit}
-                submitting={submitting}
-                onContinueAfterMcq={handleContinueAfterMcq}
-                onRequestAbandon={() => setShowAbandonModal(true)}
-                onSubmit={() => void handleSubmit()}
-              />
+              <div key={stepItem.question_id} className="pl-step-enter">
+                <DepthProbeQuestionCard
+                  stepItem={stepItem}
+                  isSpacedReview={isSpacedReview}
+                  isMcq={isMcq}
+                  selectedOption={selectedOption}
+                  onSelectOption={setSelectedOption}
+                  writtenExplanation={writtenExplanation}
+                  onWrittenExplanationChange={setWrittenExplanation}
+                  mcqFeedback={mcqFeedback}
+                  canSubmit={canSubmit}
+                  submitting={submitting}
+                  onContinueAfterMcq={handleContinueAfterMcq}
+                  onRequestAbandon={() => setShowAbandonModal(true)}
+                  onSubmit={() => void handleSubmit()}
+                />
+              </div>
             )}
 
             {/* Session Finished / Ceiling / Insufficient Evidence Summary */}
             {!loading && !stepItem && updatedComp && (
               <div
+                key={`summary-${sessionStatus}`}
                 role="status"
                 aria-live="polite"
-                className={`rounded-2xl border p-5 space-y-4 ${
+                className={`pl-step-enter rounded-xl border p-5 space-y-4 ${
                   sessionStatus === 'insufficient_evidence'
                     ? 'border-ai-sunlit-border bg-ai-sunlit-bg'
                     : 'border-primary/35 bg-primary-container/30'
                 }`}
                 data-testid="assessment-session-summary"
               >
-                <div className="flex items-start gap-2.5 font-extrabold text-base text-on-surface">
+                <div className="flex items-start gap-2.5 font-semibold text-base text-on-surface">
                   {sessionStatus === 'insufficient_evidence' ? (
                     <>
                       <AlertTriangle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
@@ -350,8 +343,8 @@ export function DepthProbePage({
                           {sessionStatus === 'ceiling_reached'
                             ? 'Đã xác lập Mốc Năng lực Hiện tại — Điểm xuất phát tối ưu tiếp theo'
                             : isSpacedReview
-                              ? 'Hoàn tất Ôn tập Củng cố Trí nhớ!'
-                              : 'Hoàn tất Phiên Luyện tập Đào sâu 5 Cấp độ!'}
+                              ? 'Đã hoàn tất ôn tập củng cố trí nhớ.'
+                              : 'Đã hoàn tất phiên luyện tập đào sâu 5 cấp độ.'}
                         </span>
                       </div>
                     </>

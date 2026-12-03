@@ -1,32 +1,13 @@
 import { ArrowRight, Clock, GitMerge } from 'lucide-react'
 import type { DomainListItem } from '../../types'
+import { DomainClusterArt } from './DomainClusterArt'
 
-function getDomainVisualTheme(slug: string): {
-  gradient: string
-  subtitle: string
-} {
-  if (slug === 'backend') {
-    return {
-      gradient: 'from-[#14532d] via-[#15803d] to-[#0f3d21]',
-      subtitle: 'Backend Engineering',
-    }
-  }
-  if (slug === 'frontend') {
-    return {
-      gradient: 'from-[#134e4a] via-[#0d9488] to-[#0f3d39]',
-      subtitle: 'Frontend Engineering',
-    }
-  }
-  if (slug === 'devops') {
-    return {
-      gradient: 'from-[#1e3a2f] via-[#2c5241] to-[#11201a]',
-      subtitle: 'DevOps & Hệ thống',
-    }
-  }
-  return {
-    gradient: 'from-[#164e35] via-[#15803d] to-[#0d261a]',
-    subtitle: 'Chuyên ngành Kỹ thuật',
-  }
+const DOMAIN_META: Record<string, { code: string; accentText: string }> = {
+  backend: { code: 'BE', accentText: 'text-primary' },
+  frontend: { code: 'FE', accentText: 'text-secondary' },
+  devops: { code: 'OPS', accentText: 'text-tertiary' },
+  data_engineering: { code: 'DE', accentText: 'text-shared-text' },
+  testing_qa: { code: 'QA', accentText: 'text-error' },
 }
 
 export interface DomainHubCardProps {
@@ -44,106 +25,89 @@ export function DomainHubCard({
   const s = d.user_summary
   const learnedCount = s.surface_count + s.applied_count + s.deep_count + s.mastery_count
   const deepAndMastery = s.deep_count + s.mastery_count
-  const deepPct = d.total_nodes > 0 ? Math.round((deepAndMastery / d.total_nodes) * 100) : 0
-  const masteryW = d.total_nodes > 0 ? (s.mastery_count / d.total_nodes) * 100 : 0
-  const deepW = d.total_nodes > 0 ? (s.deep_count / d.total_nodes) * 100 : 0
-  const appliedW = d.total_nodes > 0 ? (s.applied_count / d.total_nodes) * 100 : 0
-  const theme = getDomainVisualTheme(d.slug)
+  const meta = DOMAIN_META[d.slug] ?? {
+    code: d.slug.slice(0, 3).toUpperCase(),
+    accentText: 'text-primary',
+  }
+
+  const segmentCount = Math.min(8, Math.max(5, d.total_nodes))
+  const masterySlots =
+    d.total_nodes > 0 ? Math.round((s.mastery_count / d.total_nodes) * segmentCount) : 0
+  const activeSlots =
+    d.total_nodes > 0
+      ? Math.round(((s.deep_count + s.applied_count) / d.total_nodes) * segmentCount)
+      : 0
 
   return (
     <article
+      data-stagger-card
       data-testid={`domain-card-${d.slug}`}
-      className="bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden border border-outline-variant/60"
+      className="group pl-card-brilliant p-5 flex items-center gap-4"
     >
-      <div>
-        <div
-          className={`relative h-40 w-full bg-gradient-to-br ${theme.gradient} overflow-hidden p-4 flex flex-col justify-between`}
-        >
-          <div className="flex items-center justify-between gap-2 relative z-10">
-            {learnedCount > 0 ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 text-on-primary-container text-[11px] font-bold">
-                <span className="w-2 h-2 rounded-full bg-primary" />
-                Đang theo học
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 text-on-surface text-[11px] font-bold">
-                Lộ trình mới
+      <DomainClusterArt slug={d.slug} />
+
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className={`font-mono text-xs font-bold shrink-0 ${meta.accentText}`}>
+              {meta.code}
+            </span>
+            <h2 className="font-headline font-bold text-base text-on-surface leading-snug truncate">
+              {d.title}
+            </h2>
+          </div>
+          <span className={`font-mono text-xs font-bold shrink-0 tabular-nums ${meta.accentText}`}>
+            {deepAndMastery}/{d.total_nodes}
+          </span>
+        </div>
+
+        <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-1">
+          {d.description}
+        </p>
+
+        {/* Tactile Multi-Dot Progress Strip */}
+        <div className="flex items-center gap-1.5 pt-0.5" aria-hidden="true">
+          {Array.from({ length: segmentCount }, (_, idx) => {
+            const cls =
+              idx < masterySlots
+                ? 'bg-secondary-fixed-dim'
+                : idx < masterySlots + activeSlots
+                  ? 'bg-primary'
+                  : 'bg-surface-container'
+            return <span key={idx} className={`h-2 flex-1 rounded-full ${cls}`} />
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+            {s.needs_review_count > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-semibold">
+                <Clock className="w-3 h-3" aria-hidden="true" />
+                <span>{s.needs_review_count} cần ôn</span>
               </span>
             )}
-            <span className="px-2.5 py-0.5 rounded-full bg-black/30 backdrop-blur-xs text-[11px] font-semibold text-white">
-              {d.total_nodes} chủ đề
-            </span>
-          </div>
-
-          <div className="relative z-10 text-white">
-            <h2 className="font-headline font-extrabold text-lg leading-tight">{d.title}</h2>
-            <p className="text-xs text-white/80 mt-0.5">{theme.subtitle}</p>
-          </div>
-        </div>
-
-        <div className="p-5 space-y-4">
-          <p className="text-xs text-on-surface-variant leading-relaxed">{d.description}</p>
-
-          {/* Progress Section */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-on-surface">Hoàn thành vững chắc</span>
-              <span className="font-mono font-bold text-primary">
-                {deepAndMastery}/{d.total_nodes} ({deepPct}%)
+            {d.shared_nodes_count > 0 && (
+              <span className="inline-flex items-center gap-1 text-shared-text">
+                <GitMerge className="w-3 h-3" aria-hidden="true" />
+                <span>{d.shared_nodes_count} liên thông</span>
               </span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden flex">
-              {masteryW > 0 && (
-                <div className="h-full bg-primary" style={{ width: `${masteryW}%` }} />
-              )}
-              {deepW > 0 && (
-                <div className="h-full bg-primary-fixed-dim" style={{ width: `${deepW}%` }} />
-              )}
-              {appliedW > 0 && (
-                <div className="h-full bg-secondary" style={{ width: `${appliedW}%` }} />
-              )}
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
-              <span>{s.mastery_count} Làm chủ</span>
-              <span>{s.deep_count} Hiểu sâu</span>
-              <span>{s.applied_count} Áp dụng</span>
-            </div>
+            )}
           </div>
 
-          {d.shared_nodes_count > 0 && (
-            <div className="p-2.5 rounded-xl bg-shared-bg/70 border border-shared-border/50 text-xs text-shared-text flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <GitMerge className="w-3.5 h-3.5" aria-hidden="true" />
-                Chủ đề liên thông
-              </span>
-              <span className="font-bold">{d.shared_nodes_count} chủ đề</span>
-            </div>
-          )}
-
-          {learnedCount === 0 && (
-            <div className="p-2.5 rounded-xl bg-surface-container-low text-[11px] font-medium text-on-surface-variant">
-              Chưa có tiến độ — Bạn có thể học từ Tầng 1 hoặc làm bài định vị nhanh để mở khóa phần đã biết.
-            </div>
-          )}
-
-          {s.needs_review_count > 0 && (
-            <div className="p-2.5 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-xs font-semibold text-ai-sunlit-text flex items-center gap-2">
-              <Clock className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
-              <span>{s.needs_review_count} chủ đề đến hạn ôn tập</span>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => onSelectDomainRoadmap(d.slug)}
+            className={`group/btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap ${
+              learnedCount > 0 ? 'pl-btn-tactile' : 'pl-btn-tactile-ghost'
+            }`}
+          >
+            <span>{learnedCount > 0 ? 'Tiếp tục Lộ trình' : 'Mở Lộ trình'}</span>
+            <ArrowRight
+              className="w-3.5 h-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </button>
         </div>
-      </div>
-
-      <div className="p-5 pt-0">
-        <button
-          type="button"
-          onClick={() => onSelectDomainRoadmap(d.slug)}
-          className="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
-        >
-          <span>{learnedCount > 0 ? 'Tiếp tục Lộ trình' : 'Mở Bản đồ Lộ trình'}</span>
-          <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </button>
       </div>
     </article>
   )

@@ -7,7 +7,6 @@ import {
   Compass,
   Loader2,
   SkipForward,
-  Sparkles,
   Target,
 } from 'lucide-react'
 import {
@@ -20,6 +19,7 @@ import {
   type DiscoverySubmitResponse,
 } from '../../api'
 import { SeCompetencyRadarChart } from '../../components/learner/SeCompetencyRadarChart'
+import { ProgressBar } from '../../components/ui/ProgressBar'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 
 interface OnboardingDiscoveryPageProps {
@@ -164,13 +164,13 @@ export function OnboardingDiscoveryPage({
   return (
     <section className="w-full max-w-4xl mx-auto py-4 space-y-6" data-testid="onboarding-discovery-page">
       {/* Top Banner + Skip Button */}
-      <div className="bg-white rounded-2xl border border-outline-variant/60 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-xl border border-outline-variant p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-bold">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Bước 1 / 2 • Chẩn đoán Năng lực Cá nhân &amp; Gợi ý Lộ trình</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-medium">
+            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Bước 1 / 2 · Chẩn đoán năng lực &amp; Gợi ý lộ trình</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-headline font-extrabold text-on-surface">
+          <h1 className="text-xl sm:text-2xl font-headline font-semibold tracking-tight text-on-surface">
             Khám phá điểm mạnh &amp; chọn lộ trình Kỹ sư Phần mềm phù hợp
           </h1>
         </div>
@@ -179,7 +179,7 @@ export function OnboardingDiscoveryPage({
           disabled={busy}
           onClick={() => void handleSkip()}
           data-testid="skip-discovery-btn"
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-xs font-bold text-on-surface-variant hover:text-on-surface cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer shrink-0 transition-colors duration-150"
         >
           <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Bỏ qua, tự chọn chuyên ngành</span>
@@ -190,7 +190,7 @@ export function OnboardingDiscoveryPage({
 
       {/* STAGE 1: SURVEY */}
       {stage === 'survey' && (
-        <div className="bg-white rounded-2xl border border-outline-variant/60 p-6 shadow-sm space-y-6">
+        <div key="disc-survey" className="pl-step-enter bg-surface-bright rounded-xl border border-outline-variant p-6 space-y-6">
           <div className="space-y-2.5">
             <h2 className="text-sm font-headline font-bold text-on-surface">
               1. Bạn quan tâm nhất tới hướng Kỹ sư Phần mềm nào? (chọn tối đa 2)
@@ -203,7 +203,7 @@ export function OnboardingDiscoveryPage({
                     key={opt.id}
                     type="button"
                     onClick={() => toggleInterest(opt.id)}
-                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer space-y-1 ${
+                    className={`text-left p-3.5 rounded-xl border transition-colors duration-150 cursor-pointer space-y-1 ${
                       selected
                         ? 'bg-primary-container/35 border-2 border-primary'
                         : 'bg-surface-container-low border-outline-variant/50 hover:border-primary/40'
@@ -289,21 +289,16 @@ export function OnboardingDiscoveryPage({
 
       {/* STAGE 2: 10-QUESTION MULTI-CLUSTER QUIZ */}
       {stage === 'quiz' && currentQ && (
-        <div className="bg-white rounded-2xl border border-outline-variant/60 p-6 shadow-sm space-y-5">
+        <div key={`disc-quiz-${currentQ.question_id}`} className="pl-step-enter bg-surface-bright rounded-xl border border-outline-variant p-6 space-y-5">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-bold text-primary bg-primary-container/60 px-3 py-1 rounded-full">
-              Câu {qIdx + 1} / {questions.length} • Cụm {currentQ.cluster_slug}
+            <span className="text-xs font-semibold text-primary bg-primary-container px-3 py-1 rounded-md">
+              Câu {qIdx + 1} / {questions.length} · Cụm {currentQ.cluster_slug}
             </span>
-            <span className="text-xs font-mono text-on-surface-variant">
+            <span className="text-xs font-mono text-on-surface-variant tabular-nums">
               Đã trả lời: {answeredCount}/{questions.length}
             </span>
           </div>
-          <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-            <div
-              className="h-full bg-primary transition-all"
-              style={{ width: `${Math.round(((qIdx + 1) / Math.max(1, questions.length)) * 100)}%` }}
-            />
-          </div>
+          <ProgressBar ratio={(qIdx + 1) / Math.max(1, questions.length)} heightClass="h-1.5" />
 
           <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-1.5">
             <span className="text-[11px] font-bold text-secondary">{currentQ.concept_title}</span>
@@ -318,7 +313,7 @@ export function OnboardingDiscoveryPage({
                   key={k}
                   type="button"
                   onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.question_id]: k }))}
-                  className={`w-full text-left p-3.5 rounded-xl border text-xs transition-all cursor-pointer flex items-start gap-2.5 ${
+                  className={`w-full text-left p-3.5 rounded-xl border text-xs transition-colors duration-150 cursor-pointer flex items-start gap-2.5 ${
                     chosen
                       ? 'bg-primary-container/30 border-2 border-primary font-semibold'
                       : 'bg-white border-outline-variant/60 hover:border-primary/40'
@@ -368,17 +363,17 @@ export function OnboardingDiscoveryPage({
 
       {/* STAGE 3: TRANSPARENT TOP 3 RECOMMENDATIONS */}
       {stage === 'results' && result && (
-        <div className="space-y-5" data-testid="discovery-results-panel">
-          <div className="bg-white rounded-2xl border border-outline-variant/60 p-6 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+        <div key="disc-results" className="pl-step-enter space-y-5" data-testid="discovery-results-panel">
+          <div className="bg-white rounded-xl border border-outline-variant p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
             <div className="md:col-span-5">
               <SeCompetencyRadarChart radar={result.cluster_scores} />
             </div>
             <div className="md:col-span-7 space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-medium">
                 <Target className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Hồ sơ Năng lực 5 Cụm SE</span>
+                <span>Hồ sơ năng lực 5 cụm SE</span>
               </span>
-              <h2 className="text-lg font-headline font-extrabold text-on-surface">
+              <h2 className="text-lg font-headline font-semibold text-on-surface">
                 Top 3 Lộ trình Phù hợp nhất với Bạn
               </h2>
               <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -395,8 +390,8 @@ export function OnboardingDiscoveryPage({
             {result.recommended_blueprints.map((bp, idx) => (
               <article
                 key={bp.slug}
-                className={`bg-white rounded-2xl p-5 border shadow-xs space-y-3 ${
-                  idx === 0 ? 'border-2 border-primary ring-2 ring-primary/10' : 'border-outline-variant/60'
+                className={`bg-white rounded-xl p-5 border space-y-3 ${
+                  idx === 0 ? 'border-2 border-primary' : 'border-outline-variant'
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -409,7 +404,7 @@ export function OnboardingDiscoveryPage({
                         {bp.subgraph_size} chủ đề • ~{bp.estimated_weeks} tuần
                       </span>
                     </div>
-                    <h3 className="text-base font-headline font-extrabold text-on-surface">
+                    <h3 className="text-base font-headline font-semibold text-on-surface">
                       {bp.title}
                     </h3>
                     <p className="text-xs text-on-surface-variant">{bp.description}</p>

@@ -279,6 +279,7 @@ async function main() {
     await page.getByTestId('backoffice-app-shell').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('scr18-admin-online-rl').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('experience-buffer-inspector').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('bo-online-rl-tab-policy').click();
     await page.getByTestId('admin-policy-inspector').waitFor({ state: 'visible', timeout: 10000 });
 
     await page.getByTestId('bo-nav-registry').click();
