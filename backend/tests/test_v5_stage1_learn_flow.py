@@ -117,14 +117,21 @@ def test_v5_diagnostic_placement_unsure_radar_and_zero_rl_pollution() -> None:
 
 
 def test_v5_playbook_micro_check_and_reread_no_reward() -> None:
-    """D-45: Playbook grades diagram micro_checks and re-reading emits no extra RL reward."""
+    """D-45: Playbook strips correct_key from Learner GET, grades micro_checks server-side, and re-reading emits no extra RL reward."""
+    from app.db.models import DomainConceptMapModel
+
     with TestClient(app) as client:
         uid_str, headers = _register_learner(client, "playbook")
         detail = client.get("/api/v2/domains/backend/concepts/net-internet", headers=headers)
         assert detail.status_code == 200
         dsl = detail.json()["node"]["diagram_dsl_json"]
         assert isinstance(dsl, dict) and dsl.get("steps") and dsl.get("micro_checks")
-        mc = dsl["micro_checks"][0]
+        assert "correct_key" not in dsl["micro_checks"][0]
+
+        with SessionLocal() as db:
+            row = db.get(DomainConceptMapModel, ("backend", "net-internet"))
+            assert row is not None and isinstance(row.diagram_dsl_json, dict)
+            checks = row.diagram_dsl_json["micro_checks"]
 
         c1 = client.post(
             "/api/v2/domains/backend/concepts/net-internet/playbook/complete",
@@ -132,6 +139,7 @@ def test_v5_playbook_micro_check_and_reread_no_reward() -> None:
                 "submission_id": str(uuid.uuid4()),
                 "quick_check_answers": [
                     {"question_id": mc["id"], "selected_option": mc["correct_key"]}
+                    for mc in checks
                 ],
             },
             headers=headers,

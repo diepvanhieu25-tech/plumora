@@ -33,10 +33,10 @@ export function useStaggerGrid(
 }
 
 /**
- * Landing choreography:
+ * Landing storytelling choreography:
  * - Hero stagger entrance once on mount (`[data-anim="hero-stagger"]`)
- * - Subtle parallax ONLY on decorative/visual frames (`[data-anim="parallax"]`), never on body copy
- * - ScrollTrigger section reveals (`[data-anim="reveal"]`)
+ * - Smooth SVG path drawing (`[data-anim="draw-path"]`) on scroll
+ * - ScrollTrigger section reveals (`[data-anim="reveal"]`), no text parallax
  */
 export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -49,24 +49,26 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
         g.from(heroItems, {
           opacity: 0,
           y: 14,
-          duration: 0.45,
-          stagger: 0.06,
+          duration: 0.5,
+          stagger: 0.07,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
         })
       }
 
-      const parallaxEls = root.querySelectorAll<HTMLElement>('[data-anim="parallax"]')
-      parallaxEls.forEach((el) => {
-        const trigger = el.closest('section') ?? el
-        g.to(el, {
-          yPercent: -8,
-          ease: 'none',
+      const drawPaths = root.querySelectorAll<SVGGeometryElement>('[data-anim="draw-path"]')
+      drawPaths.forEach((pathEl) => {
+        const len =
+          typeof pathEl.getTotalLength === 'function' ? pathEl.getTotalLength() : 280
+        g.set(pathEl, { strokeDasharray: len, strokeDashoffset: len })
+        g.to(pathEl, {
+          strokeDashoffset: 0,
+          duration: 0.85,
+          ease: 'power2.out',
           scrollTrigger: {
-            trigger,
-            start: 'top bottom',
-            end: 'bottom top',
-            scrub: 0.5,
+            trigger: pathEl,
+            start: 'top 86%',
+            toggleActions: 'play none none none',
           },
         })
       })
@@ -75,8 +77,8 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
       revealEls.forEach((el) => {
         g.from(el, {
           opacity: 0,
-          y: 16,
-          duration: 0.42,
+          y: 18,
+          duration: 0.48,
           ease: 'power2.out',
           clearProps: 'transform,opacity',
           scrollTrigger: {

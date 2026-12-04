@@ -4,9 +4,8 @@ import {
   Compass,
   History,
   LogOut,
-  Sprout,
 } from 'lucide-react'
-import { apiGetDiscoveryStatus, apiGetDomains } from '../api'
+import { apiGetDiscoveryStatus, apiGetDomains, type DiscoveryStatusResponse } from '../api'
 import { NotificationPopover } from '../components/learner/NotificationPopover'
 import { useAsyncQuery } from '../hooks/useAsyncQuery'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
@@ -61,17 +60,40 @@ export function LearnerAppShell({
   void blueprintSlug
   const [playbookNode, setPlaybookNode] = useState<DomainRoadmapNode | null>(null)
   const [domainMenuOpen, setDomainMenuOpen] = useState(false)
+  const [discoveryStatus, setDiscoveryStatus] = useState<DiscoveryStatusResponse | null>(null)
+  const [progressVersion, setProgressVersion] = useState(0)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const discoveryCheckedRef = useRef<string | null>(null)
 
+  const handleProgressMutated = () => setProgressVersion((v) => v + 1)
+
+  const handleNavigateNextStep = (slug: string, mode: string) => {
+    if (mode === 'Learn_New') {
+      onNavigate('playbook', { domainSlug, conceptSlug: slug })
+    } else if (mode === 'Code_Practice') {
+      onNavigate('code_sandbox', { domainSlug, conceptSlug: slug })
+    } else if (mode === 'Spaced_Review') {
+      onNavigate('depth_probe', { domainSlug, conceptSlug: slug, sessionMode: 'spaced_review' })
+    } else {
+      onNavigate('depth_probe', { domainSlug, conceptSlug: slug, sessionMode: 'depth_probe' })
+    }
+  }
+
   useEffect(() => {
-    if (activeView !== 'domains' || discoveryCheckedRef.current === user.id) return
-    discoveryCheckedRef.current = user.id
     let active = true
     void apiGetDiscoveryStatus()
       .then((st) => {
-        if (active && st.should_prompt_discovery) {
+        if (!active) return
+        setDiscoveryStatus(st)
+        if (
+          activeView === 'domains' &&
+          discoveryCheckedRef.current !== user.id &&
+          st.should_prompt_discovery
+        ) {
+          discoveryCheckedRef.current = user.id
           onNavigate('onboarding_discover')
+        } else {
+          discoveryCheckedRef.current = user.id
         }
       })
       .catch(() => {})
@@ -80,7 +102,10 @@ export function LearnerAppShell({
     }
   }, [activeView, user.id, onNavigate])
 
-  const { data: domainsData } = useAsyncQuery((signal) => apiGetDomains(signal), [user.id])
+  const { data: domainsData } = useAsyncQuery(
+    (signal) => apiGetDomains(signal),
+    [user.id, progressVersion],
+  )
   const domains = domainsData?.domains ?? []
   const totalDueReviews =
     domainsData?.unique_needs_review_total ??
@@ -117,15 +142,17 @@ export function LearnerAppShell({
   }, [])
 
   return (
-    <div className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-hidden w-full">
-      {/* Brilliant Airy Top Navigation Bar (NO ERP Left Sidebar) */}
-      <header className="w-full bg-surface-bright border-b border-outline-variant sticky top-0 z-30">
+    <div
+      data-portal="learner"
+      className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-hidden w-full"
+    >
+      {/* Airy Water-Mist Navigation */}
+      <header className="w-full bg-white/92 backdrop-blur-md border-b border-[#D5E6F5] shadow-[0_2px_14px_rgba(13,122,224,0.05)] sticky top-0 z-30">
         <div
           className={`${
-            isFocusView ? 'max-w-7xl' : 'max-w-[1160px]'
-          } mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3`}
+            isFocusView ? 'max-w-[1640px]' : 'max-w-[1520px]'
+          } mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3`}
         >
-          {/* Left: Brand + Airy Top Pills */}
           <div className="flex items-center gap-4 sm:gap-6 min-w-0">
             <button
               type="button"
@@ -133,10 +160,12 @@ export function LearnerAppShell({
               className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
               title="Về Trung tâm Học tập Plumora"
             >
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary-fixed-dim text-white flex items-center justify-center shrink-0">
-                <Sprout className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <span className="font-headline font-bold text-base sm:text-lg text-on-surface tracking-tight">
+              <img
+                src="/Logo_Secondary.webp"
+                alt="Logo Plumora"
+                className="w-8 h-8 object-contain shrink-0"
+              />
+              <span className="hidden sm:inline font-semibold text-base sm:text-[17px] text-on-surface tracking-tight">
                 Plumora
               </span>
             </button>
@@ -145,9 +174,9 @@ export function LearnerAppShell({
               <button
                 type="button"
                 onClick={() => onNavigate('domains')}
-                className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                   activeView === 'domains'
-                    ? 'bg-primary-container text-on-primary-container'
+                    ? 'bg-[#DFF0FF] text-[#09559C] font-semibold'
                     : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                 }`}
               >
@@ -156,30 +185,30 @@ export function LearnerAppShell({
               <button
                 type="button"
                 onClick={() => onNavigate('onboarding_discover')}
-                className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                   activeView === 'onboarding_discover'
-                    ? 'bg-primary-container text-on-primary-container'
+                    ? 'bg-[#DFF0FF] text-[#09559C] font-semibold'
                     : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                 }`}
+                data-testid="nav-discovery-btn"
               >
-                Chẩn đoán
+                {discoveryStatus?.completed ? 'Hồ sơ năng lực' : 'Chẩn đoán'}
               </button>
             </nav>
           </div>
 
-          {/* Right Controls: 5 Cụm SE Dropdown + Notifications + Amber Review Pill + Progress Pill + User */}
           <div className="flex items-center gap-2">
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setDomainMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-primary-container/60 border border-outline-variant text-xs font-semibold text-on-surface cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-[#DFF0FF] text-xs font-semibold text-on-surface cursor-pointer transition-colors"
                 aria-expanded={domainMenuOpen}
                 aria-haspopup="menu"
                 data-testid="nav-multi-domain-btn"
               >
-                <Compass className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline max-w-[140px] truncate">
+                <Compass className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline max-w-[150px] truncate">
                   {activeView === 'domains'
                     ? '5 Cụm SE'
                     : DOMAIN_SHORT_LABELS[domainSlug] ?? activeDomainObj?.title ?? domainSlug}
@@ -190,7 +219,7 @@ export function LearnerAppShell({
               {domainMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-1.5 w-64 rounded-2xl bg-surface-bright border-2 border-outline-variant shadow-lg py-1.5 z-40"
+                  className="absolute right-0 mt-1.5 w-64 rounded-xl bg-surface-bright border border-outline-variant shadow-lg py-1.5 z-40"
                 >
                   <button
                     type="button"
@@ -239,6 +268,7 @@ export function LearnerAppShell({
             <NotificationPopover
               domains={domains}
               totalDueReviews={totalDueReviews}
+              refreshSignal={progressVersion}
               onNavigateRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
               onNavigatePlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
               onNavigateUrl={(url) => {
@@ -260,27 +290,27 @@ export function LearnerAppShell({
               <button
                 type="button"
                 onClick={() => onNavigate('domain_roadmap', { domainSlug: firstReviewDomain.slug })}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-tertiary-container text-on-tertiary-container hover:bg-ai-sunlit-border/25 text-xs font-bold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-tertiary-container text-on-tertiary-container hover:bg-ai-sunlit-border/20 text-xs font-semibold cursor-pointer transition-colors"
                 title="Bạn có chủ đề đến hạn ôn tập củng cố trí nhớ"
                 data-testid="header-due-reviews-btn"
               >
                 <History className="w-3.5 h-3.5 text-tertiary shrink-0" aria-hidden="true" />
                 <span className="hidden md:inline">Cần ôn</span>
-                <span className="px-1.5 rounded-full bg-tertiary text-white text-[10px] font-mono">
+                <span className="px-1.5 rounded bg-tertiary text-white text-[10px] font-mono tabular-nums">
                   {totalDueReviews}
                 </span>
               </button>
             )}
 
-            <span className="hidden xl:inline-flex items-center px-2.5 py-1.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold font-mono">
+            <span className="hidden xl:inline-flex items-center px-3 py-1.5 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold font-mono tabular-nums">
               {totalLearned}/{totalUniqueNodes}
             </span>
 
-            <div className="flex items-center gap-1 pl-1.5 sm:pl-2 border-l border-outline-variant/60">
-              <div className="flex items-center gap-1.5 bg-surface-container-low px-2 sm:px-2.5 py-1 rounded-full border border-outline-variant max-w-[92px] sm:max-w-[165px]">
-                <span className="w-2 h-2 rounded-full bg-secondary-fixed-dim shrink-0" />
+            <div className="flex items-center gap-1 pl-1.5 sm:pl-2 border-l border-outline-variant">
+              <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-1.5 rounded-full max-w-[96px] sm:max-w-[165px]">
+                <span className="w-2 h-2 rounded-full bg-primary-fixed-dim shrink-0" />
                 <span
-                  className="text-xs font-semibold text-on-surface truncate"
+                  className="text-xs font-medium text-on-surface truncate"
                   data-testid="active-username"
                 >
                   {user.display_name || user.username}
@@ -303,7 +333,7 @@ export function LearnerAppShell({
 
       <main
         className={`flex-1 w-full mx-auto ${
-          isFocusView ? 'max-w-7xl px-3 sm:px-6 py-4' : 'max-w-[1160px] px-4 sm:px-6 py-6'
+          isFocusView ? 'max-w-[1640px] px-4 sm:px-6 lg:px-8 py-5' : 'max-w-[1520px] px-4 sm:px-6 lg:px-8 py-6'
         }`}
       >
           {activeView === 'onboarding_discover' && (
@@ -313,21 +343,34 @@ export function LearnerAppShell({
                 onNavigate('placement', { domainSlug: dSlug, blueprintSlug: bpSlug })
               }
               onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+              onDiscoveryCompleted={() => {
+                setDiscoveryStatus((prev) =>
+                  prev
+                    ? { ...prev, completed: true, should_prompt_discovery: false }
+                    : { completed: true, skipped: false, should_prompt_discovery: false, profile: null },
+                )
+                handleProgressMutated()
+              }}
             />
           )}
 
           {activeView === 'domains' && (
             <MultiDomainHubPage
+              discoveryCompleted={Boolean(discoveryStatus?.completed)}
               onSelectDomainRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
               onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
               onStartDiscovery={() => onNavigate('onboarding_discover')}
+              onProgressMutated={handleProgressMutated}
             />
           )}
 
           {activeView === 'placement' && (
             <AdaptivePlacementPage
               domainSlug={domainSlug}
-              onFinished={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+              onFinished={(slug) => {
+                handleProgressMutated()
+                onNavigate('domain_roadmap', { domainSlug: slug })
+              }}
               onBack={() => onNavigate('domains')}
             />
           )}
@@ -377,6 +420,7 @@ export function LearnerAppShell({
               onStartCodeSandbox={(cSlug) =>
                 onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
               }
+              onProgressMutated={handleProgressMutated}
             />
           )}
 
@@ -386,9 +430,15 @@ export function LearnerAppShell({
               conceptSlug={conceptSlug}
               sessionMode={sessionMode}
               onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+              onOpenHub={() => onNavigate('domains')}
+              onOpenConceptPlaybook={(cSlug) =>
+                onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
+              }
               onStartCodeSandbox={(cSlug) =>
                 onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
               }
+              onNavigateNextStep={handleNavigateNextStep}
+              onProgressMutated={handleProgressMutated}
             />
           )}
 
@@ -397,6 +447,10 @@ export function LearnerAppShell({
               domainSlug={domainSlug}
               conceptSlug={conceptSlug}
               onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+              onOpenHub={() => onNavigate('domains')}
+              onOpenConceptPlaybook={(cSlug) =>
+                onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
+              }
               onStartDepthProbe={(cSlug) =>
                 onNavigate('depth_probe', {
                   domainSlug,
@@ -404,6 +458,8 @@ export function LearnerAppShell({
                   sessionMode: 'depth_probe',
                 })
               }
+              onNavigateNextStep={handleNavigateNextStep}
+              onProgressMutated={handleProgressMutated}
             />
           )}
         </main>

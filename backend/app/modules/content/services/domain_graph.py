@@ -308,7 +308,7 @@ def update_expert_domain_graph(
                 tier=n.tier,
                 is_shared=n.is_shared,
                 sdlc_cluster=n.sdlc_cluster or existing_clusters.get(n.slug, domain_slug),
-                lifecycle_status=existing_status.get(n.slug, "draft" if not dom.is_published else "published"),
+                lifecycle_status=existing_status.get(n.slug, "draft"),
                 prerequisites_json=prereq_map[n.slug],
                 lesson_markdown=lesson_md,
                 diagram_dsl_json=diagram_dsl,

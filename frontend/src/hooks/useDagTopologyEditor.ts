@@ -7,7 +7,9 @@ export interface EditableGraphNode {
   title: string
   tier: number
   is_shared: boolean
+  lifecycle_status?: string
   lesson_markdown: string
+  diagram_dsl_json?: Record<string, unknown> | null
   prerequisites: string[]
   question_counts_by_tier: Record<string, number>
   has_code_challenge: boolean
@@ -160,6 +162,7 @@ type EditorAction =
   | { type: 'ADD_NODE'; node: EditableGraphNode }
   | { type: 'REMOVE_NODE'; slug: string }
   | { type: 'UPDATE_NODE_FIELD'; slug: string; patch: Partial<EditableGraphNode> }
+  | { type: 'SYNC_SERVER_NODE'; slug: string; patch: Partial<EditableGraphNode> }
   | { type: 'TOGGLE_PREREQ'; targetSlug: string; prereqSlug: string }
   | { type: 'DISCARD_CHANGES' }
   | { type: 'COMMIT_SNAPSHOT' }
@@ -167,6 +170,9 @@ type EditorAction =
 function cloneNodes(nodes: EditableGraphNode[]): EditableGraphNode[] {
   return nodes.map((n) => ({
     ...n,
+    diagram_dsl_json: n.diagram_dsl_json
+      ? (JSON.parse(JSON.stringify(n.diagram_dsl_json)) as Record<string, unknown>)
+      : null,
     prerequisites: [...n.prerequisites],
     question_counts_by_tier: { ...n.question_counts_by_tier },
   }))
@@ -180,6 +186,7 @@ function serializeComparable(nodes: EditableGraphNode[]): string {
       tier: n.tier,
       is_shared: n.is_shared,
       lesson_markdown: n.lesson_markdown,
+      diagram_dsl_json: n.diagram_dsl_json ?? null,
       prerequisites: [...n.prerequisites].sort(),
     })),
   )
@@ -229,6 +236,16 @@ function editorReducer(state: EditorState, action: EditorAction): EditorState {
           n.slug === action.slug ? { ...n, ...action.patch } : n,
         ),
       }
+    case 'SYNC_SERVER_NODE':
+      return {
+        ...state,
+        draftNodes: state.draftNodes.map((n) =>
+          n.slug === action.slug ? { ...n, ...action.patch } : n,
+        ),
+        serverSnapshot: state.serverSnapshot.map((n) =>
+          n.slug === action.slug ? { ...n, ...action.patch } : n,
+        ),
+      }
     case 'TOGGLE_PREREQ':
       return {
         ...state,
@@ -270,7 +287,9 @@ export function mapGraphItemsToEditable(items: ExpertGraphNodeItem[]): EditableG
     title: n.title,
     tier: n.tier,
     is_shared: n.is_shared,
+    lifecycle_status: n.lifecycle_status ?? 'published',
     lesson_markdown: n.lesson_markdown || '',
+    diagram_dsl_json: n.diagram_dsl_json ?? null,
     prerequisites: [...(n.prerequisites || [])],
     question_counts_by_tier: { ...(n.question_counts_by_tier || {}) },
     has_code_challenge: Boolean(n.has_code_challenge),
@@ -309,6 +328,10 @@ export function useDagTopologyEditor() {
 
   const updateNode = useCallback((slug: string, patch: Partial<EditableGraphNode>) => {
     dispatch({ type: 'UPDATE_NODE_FIELD', slug, patch })
+  }, [])
+
+  const syncNodeSnapshot = useCallback((slug: string, patch: Partial<EditableGraphNode>) => {
+    dispatch({ type: 'SYNC_SERVER_NODE', slug, patch })
   }, [])
 
   const togglePrereq = useCallback((targetSlug: string, prereqSlug: string) => {
@@ -357,8 +380,14 @@ export function useDagTopologyEditor() {
     [state.draftNodes, state.selectedSlug],
   )
 
+  const serverSlugs = useMemo(
+    () => new Set(state.serverSnapshot.map((n) => n.slug)),
+    [state.serverSnapshot],
+  )
+
   return {
     nodes: state.draftNodes,
+    serverSlugs,
     selectedNode,
     selectedSlug: selectedNode?.slug ?? null,
     allEdges,
@@ -370,6 +399,7 @@ export function useDagTopologyEditor() {
     addNode,
     removeNode,
     updateNode,
+    syncNodeSnapshot,
     togglePrereq,
     discardChanges,
     commitSnapshot,

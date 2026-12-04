@@ -446,9 +446,10 @@ def get_admin_users(
     db: DbSession,
     role: str | None = Query(default=None),
     cohort_type: str | None = Query(default=None),
+    q: str | None = Query(default=None),
 ) -> dict[str, Any]:
     """List accounts in auth_svc.users (admin only)."""
-    return list_admin_users(db, role=role, cohort_type=cohort_type)
+    return list_admin_users(db, role=role, cohort_type=cohort_type, q=q)
 
 
 @admin_users_router.patch("/{user_id}")

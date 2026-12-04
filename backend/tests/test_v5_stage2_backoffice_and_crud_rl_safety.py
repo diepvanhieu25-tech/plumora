@@ -34,14 +34,15 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
     slug = f"stage2_dom_{uuid.uuid4().hex[:6]}"
     c_root = f"{slug}_root"
     c_child = f"{slug}_child"
+    c_extra = f"{slug}_extra"
 
     def _cleanup() -> None:
         with SessionLocal() as db:
             db.query(UserNodeCompetencyModel).filter(
-                UserNodeCompetencyModel.concept_slug.in_([c_root, c_child])
+                UserNodeCompetencyModel.concept_slug.in_([c_root, c_child, c_extra])
             ).delete(synchronize_session=False)
             db.query(DepthQuestionModel).filter(
-                DepthQuestionModel.concept_slug.in_([c_root, c_child])
+                DepthQuestionModel.concept_slug.in_([c_root, c_child, c_extra])
             ).delete(synchronize_session=False)
             dom = db.get(DomainModel, slug)
             if dom is not None:
@@ -93,40 +94,93 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
             assert res_pub_blocked.status_code == 422
             assert res_pub_blocked.json()["detail"]["error_code"] == "DOMAIN_NOT_READY"
 
-            # 3. Add 2 tiers of valid questions to both concepts
-            for c_slug in (c_root, c_child):
-                r1 = client.post(
-                    f"/api/v2/expert/concepts/{c_slug}/questions",
-                    headers=headers,
-                    json={
-                        "depth_tier": 1,
-                        "task_type": "mcq",
-                        "prompt": f"Tier 1 MCQ question for {c_slug}?",
-                        "options": {"A": "Correct option", "B": "Wrong option"},
-                        "correct_option_key": "A",
-                    },
+            # 3. Concept publish blocked (422 CONCEPT_NOT_READY) until ALL 5 pillars pass
+            res_concept_blocked = client.patch(
+                f"/api/v2/expert/domains/{slug}/concepts/{c_root}/publish",
+                headers=headers,
+            )
+            assert res_concept_blocked.status_code == 422
+            assert res_concept_blocked.json()["detail"]["error_code"] == "CONCEPT_NOT_READY"
+
+            sample_dsl = {
+                "title": "Stage 2 Diagram",
+                "nodes": [
+                    {"id": "client", "label": "Client", "role": "client"},
+                    {"id": "api", "label": "API", "role": "service"},
+                ],
+                "edges": [{"from": "client", "to": "api", "label": "1. Call"}],
+                "steps": [{"step": 1, "active_nodes": ["client", "api"], "caption": "Step 1"}],
+            }
+
+            def _complete_5_pillars(c_slug: str) -> None:
+                assert (
+                    client.patch(
+                        f"/api/v2/expert/concepts/{c_slug}/diagram",
+                        headers=headers,
+                        json={"diagram_dsl_json": sample_dsl},
+                    ).status_code
+                    == 200
                 )
-                assert r1.status_code == 201, r1.text
-                r2 = client.post(
-                    f"/api/v2/expert/concepts/{c_slug}/questions",
-                    headers=headers,
-                    json={
-                        "depth_tier": 3,
-                        "task_type": "troubleshooting",
-                        "prompt": f"Tier 3 troubleshooting question for {c_slug}?",
-                        "rubric": {
-                            "criteria": [
-                                {
-                                    "name": "Root cause",
-                                    "weight": 1.0,
-                                    "required_keywords": ["latency", "timeout"],
-                                }
-                            ],
-                            "reference_explanation": "Check latency and timeout bounds.",
+                for tier, t_type in [(1, "mcq"), (2, "mcq")]:
+                    assert (
+                        client.post(
+                            f"/api/v2/expert/concepts/{c_slug}/questions",
+                            headers=headers,
+                            json={
+                                "depth_tier": tier,
+                                "task_type": t_type,
+                                "prompt": f"Tier {tier} MCQ question for {c_slug}?",
+                                "options": {"A": "Correct option", "B": "Wrong option"},
+                                "correct_option_key": "A",
+                            },
+                        ).status_code
+                        == 201
+                    )
+                for tier, t_type in [
+                    (3, "troubleshooting"),
+                    (4, "constraint_shifting"),
+                    (5, "teach_back"),
+                ]:
+                    assert (
+                        client.post(
+                            f"/api/v2/expert/concepts/{c_slug}/questions",
+                            headers=headers,
+                            json={
+                                "depth_tier": tier,
+                                "task_type": t_type,
+                                "prompt": f"Tier {tier} {t_type} question for {c_slug}?",
+                                "rubric": {
+                                    "criteria": [
+                                        {
+                                            "name": "Root cause",
+                                            "weight": 1.0,
+                                            "required_keywords": ["latency", "timeout"],
+                                        }
+                                    ],
+                                    "reference_explanation": "Check latency and timeout bounds.",
+                                },
+                            },
+                        ).status_code
+                        == 201
+                    )
+                assert (
+                    client.put(
+                        f"/api/v2/expert/concepts/{c_slug}/code-challenges",
+                        headers=headers,
+                        json={
+                            "title": f"Lab for {c_slug}",
+                            "language": "python",
+                            "prompt": "Fix add_one(x) to return x + 1.",
+                            "buggy_starter_code": "def add_one(x):\n    return x\n",
+                            "solution_code": "def add_one(x):\n    return x + 1\n",
+                            "test_cases": [{"name": "t1", "call": "add_one(2)", "expected": 3}],
                         },
-                    },
+                    ).status_code
+                    == 200
                 )
-                assert r2.status_code == 201, r2.text
+
+            for c_slug in (c_root, c_child):
+                _complete_5_pillars(c_slug)
 
             # 4. Readiness == 100% -> Shadow Topology Check -> Publish succeeds
             res_ready = client.get(f"/api/v2/expert/domains/{slug}/readiness", headers=headers)
@@ -150,6 +204,44 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
             assert res_pub.status_code == 200, res_pub.text
             assert res_pub.json()["is_published"] is True
             assert res_pub.json()["lifecycle_status"] == "published"
+
+            # 4b. Adding a new incomplete concept into an ALREADY PUBLISHED domain MUST keep it Draft & hidden from Learn
+            res_add_draft = client.put(
+                f"/api/v2/expert/domains/{slug}/graph",
+                headers=headers,
+                json={
+                    "nodes": [
+                        {"slug": c_root, "title": "Root Concept", "tier": 1, "is_shared": False, "lesson_markdown": "## Root Playbook\n" + ("Detailed engineering content. " * 4)},
+                        {"slug": c_child, "title": "Child Concept", "tier": 2, "is_shared": False, "lesson_markdown": "## Child Playbook\n" + ("Detailed engineering content. " * 4)},
+                        {"slug": c_extra, "title": "Draft Copilot Concept", "tier": 2, "is_shared": False, "lesson_markdown": "## Draft Only Playbook\n" + ("Detailed engineering content. " * 4)},
+                    ],
+                    "edges": [
+                        {"concept_slug": c_child, "prereq_slug": c_root},
+                        {"concept_slug": c_extra, "prereq_slug": c_root},
+                    ],
+                },
+            )
+            assert res_add_draft.status_code == 200
+            with TestClient(app) as learner_client:
+                learner_headers = _login(learner_client, "learner_foundation", "PlumoraDemo#2026", "learner")
+                rm_before = learner_client.get(f"/api/v2/domains/{slug}/roadmap", headers=learner_headers)
+                assert rm_before.status_code == 200
+                assert c_extra not in {n["slug"] for n in rm_before.json()["nodes"]}
+                pb_hidden = learner_client.get(f"/api/v2/domains/{slug}/concepts/{c_extra}/playbook", headers=learner_headers)
+                assert pb_hidden.status_code == 404
+
+                # Cannot publish c_extra until all 5 pillars exist
+                assert client.patch(f"/api/v2/expert/domains/{slug}/concepts/{c_extra}/publish", headers=headers).status_code == 422
+                _complete_5_pillars(c_extra)
+                pub_extra = client.patch(f"/api/v2/expert/domains/{slug}/concepts/{c_extra}/publish", headers=headers)
+                assert pub_extra.status_code == 200
+                assert pub_extra.json()["lifecycle_status"] == "published"
+                rm_after = learner_client.get(f"/api/v2/domains/{slug}/roadmap", headers=learner_headers)
+                assert c_extra in {n["slug"] for n in rm_after.json()["nodes"]}
+                unpub_extra = client.patch(f"/api/v2/expert/domains/{slug}/concepts/{c_extra}/unpublish", headers=headers)
+                assert unpub_extra.status_code == 200
+                assert unpub_extra.json()["lifecycle_status"] == "draft"
+                assert c_extra not in {n["slug"] for n in learner_client.get(f"/api/v2/domains/{slug}/roadmap", headers=learner_headers).json()["nodes"]}
 
             # 5. Soft-delete (deprecate) root without re-wiring child -> 422 EDGE_REWIRING_REQUIRED
             res_dep_fail = client.post(
@@ -180,7 +272,7 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
             res_dep_ok = client.post(
                 f"/api/v2/expert/domains/{slug}/concepts/{c_root}/deprecate",
                 headers=headers,
-                json={"rewire_edges": {c_child: []}, "reason": "Rewired child to root"},
+                json={"rewire_edges": {c_child: [], c_extra: []}, "reason": "Rewired child to root"},
             )
             assert res_dep_ok.status_code == 200, res_dep_ok.text
             assert res_dep_ok.json()["lifecycle_status"] == "archived"
@@ -348,6 +440,17 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         res_users = client.get("/api/v2/admin/users", headers=admin_headers)
         assert res_users.status_code == 200
         assert any(u["id"] == new_uid for u in res_users.json()["users"])
+
+        # Server-side search filter (?q=) accurately finds accounts by username or display_name
+        res_search_admin = client.get("/api/v2/admin/users?q=admin_demo", headers=admin_headers)
+        assert res_search_admin.status_code == 200
+        search_payload = res_search_admin.json()
+        assert search_payload["total"] >= 1
+        assert any(u["username"] == "admin_demo" for u in search_payload["users"])
+        res_search_pilot = client.get(f"/api/v2/admin/users?q={uname}", headers=admin_headers)
+        assert res_search_pilot.status_code == 200
+        assert res_search_pilot.json()["total"] == 1
+        assert res_search_pilot.json()["users"][0]["id"] == new_uid
 
         # Promote new user to cohort_type='pilot'
         res_patch = client.patch(

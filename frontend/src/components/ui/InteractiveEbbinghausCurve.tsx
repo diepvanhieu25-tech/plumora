@@ -1,23 +1,26 @@
 import { useMemo, useState } from 'react'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  CHART_AXIS_TICK,
+  CHART_COLORS,
+  CHART_GRID_PROPS,
+  CHART_TOOLTIP_STYLE,
+} from './chartTheme'
 
 export interface InteractiveEbbinghausCurveProps {
   theme?: 'dark' | 'light'
 }
 
-const W = 560
-const H = 260
-const PAD = { top: 24, right: 20, bottom: 38, left: 42 }
-const PLOT_W = W - PAD.left - PAD.right
-const PLOT_H = H - PAD.top - PAD.bottom
 const MAX_DAYS = 21
-
-function xPos(day: number): number {
-  return PAD.left + (day / MAX_DAYS) * PLOT_W
-}
-
-function yPos(r: number): number {
-  return PAD.top + (1 - Math.max(0, Math.min(1, r))) * PLOT_H
-}
 
 function retentionAt(day: number, stability: number, spaced: boolean): number {
   if (!spaced) return Math.exp(-day / stability)
@@ -33,135 +36,131 @@ function retentionAt(day: number, stability: number, spaced: boolean): number {
   return Math.exp(-(day - lastReview) / s)
 }
 
-export function InteractiveEbbinghausCurve({ theme = 'dark' }: InteractiveEbbinghausCurveProps) {
+export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbinghausCurveProps) {
   const [stabilityDays, setStabilityDays] = useState<number>(3.5)
   const [inspectDay, setInspectDay] = useState<number>(10)
 
-  const { noReviewPath, spacedPath } = useMemo(() => {
-    const steps = 105
-    const rawPts: string[] = []
-    const spacedPts: string[] = []
-    for (let i = 0; i <= steps; i++) {
-      const d = (i / steps) * MAX_DAYS
-      rawPts.push(`${i === 0 ? 'M' : 'L'}${xPos(d).toFixed(1)},${yPos(retentionAt(d, stabilityDays, false)).toFixed(1)}`)
-      spacedPts.push(`${i === 0 ? 'M' : 'L'}${xPos(d).toFixed(1)},${yPos(retentionAt(d, stabilityDays, true)).toFixed(1)}`)
+  const chartData = useMemo(() => {
+    const rows: Array<{ day: number; label: string; spaced: number; decay: number }> = []
+    for (let d = 0; d <= MAX_DAYS; d++) {
+      rows.push({
+        day: d,
+        label: `N${d}`,
+        spaced: Math.round(retentionAt(d, stabilityDays, true) * 100),
+        decay: Math.round(retentionAt(d, stabilityDays, false) * 100),
+      })
     }
-    return { noReviewPath: rawPts.join(' '), spacedPath: spacedPts.join(' ') }
+    return rows
   }, [stabilityDays])
 
-  const rNoReview = retentionAt(inspectDay, stabilityDays, false)
-  const rSpaced = retentionAt(inspectDay, stabilityDays, true)
+  const rNoReview = Math.round(retentionAt(inspectDay, stabilityDays, false) * 100)
+  const rSpaced = Math.round(retentionAt(inspectDay, stabilityDays, true) * 100)
   const isDark = theme === 'dark'
+
+  const spacedStroke = isDark ? '#4FD165' : CHART_COLORS.sprout
+  const decayStroke = isDark ? '#9BB8AE' : CHART_COLORS.water
 
   return (
     <div
       data-testid="interactive-ebbinghaus-curve"
-      className={`rounded-xl border p-4 sm:p-5 space-y-3 ${
+      className={`rounded-3xl p-5 sm:p-6 space-y-4 ${
         isDark
-          ? 'bg-obsidian-surface border-obsidian-border text-obsidian-ink'
-          : 'bg-surface-bright border-outline-variant text-on-surface'
+          ? 'bg-obsidian-surface text-obsidian-ink border border-obsidian-border'
+          : 'bg-[#F7FAF8] text-on-surface border border-black/5'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="font-mono font-medium text-obsidian-accent">
-          R(t) = e^(-t / S) · Mô phỏng trí nhớ
+        <div className={`font-semibold ${isDark ? 'text-obsidian-accent' : 'text-secondary'}`}>
+          Nhịp ghi nhớ Ebbinghaus theo số ngày
         </div>
         <div className="flex items-center gap-3 font-mono tabular-nums">
           <span className={isDark ? 'text-obsidian-muted' : 'text-on-surface-variant'}>
             Ngày {inspectDay}:
           </span>
-          <span className="text-tertiary font-semibold">
-            Không ôn {Math.round(rNoReview * 100)}%
+          <span className="font-semibold text-secondary">
+            Không ôn {rNoReview}%
           </span>
-          <span className="text-obsidian-accent font-semibold">
-            Ôn đúng hạn {Math.round(rSpaced * 100)}%
+          <span className={`font-semibold ${isDark ? 'text-[#4FD165]' : 'text-primary'}`}>
+            Ôn đúng hạn {rSpaced}%
           </span>
         </div>
       </div>
 
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto block"
+      <div
+        className="w-full h-[220px]"
         role="img"
         aria-label="Biểu đồ tương tác đường cong suy giảm trí nhớ Ebbinghaus khi không ôn tập và khi ôn tập ngắt quãng"
       >
-        {[0.25, 0.5, 0.75, 1.0].map((v) => (
-          <g key={v}>
-            <line
-              x1={PAD.left}
-              y1={yPos(v)}
-              x2={W - PAD.right}
-              y2={yPos(v)}
-              stroke={isDark ? '#24302A' : '#E2E8E2'}
-              strokeDasharray={v === 0.75 ? '4 4' : undefined}
+        <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 520, height: 220 }}>
+          <AreaChart data={chartData} margin={{ top: 10, right: 12, left: -16, bottom: 2 }}>
+            <defs>
+              <linearGradient id="ebbinghausSproutFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={spacedStroke} stopOpacity={0.28} />
+                <stop offset="95%" stopColor={spacedStroke} stopOpacity={0.02} />
+              </linearGradient>
+              <linearGradient id="ebbinghausWaterFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={decayStroke} stopOpacity={0.14} />
+                <stop offset="95%" stopColor={decayStroke} stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+
+            <CartesianGrid
+              {...CHART_GRID_PROPS}
+              stroke={isDark ? '#1E433D' : CHART_COLORS.gridStroke}
             />
-            <text
-              x={PAD.left - 8}
-              y={yPos(v) + 4}
-              textAnchor="end"
-              fontSize="10"
-              fill={isDark ? '#98AAA0' : '#5E6D63'}
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {Math.round(v * 100)}%
-            </text>
-          </g>
-        ))}
+            <XAxis
+              dataKey="day"
+              ticks={[0, 3, 8, 15, 21]}
+              tickFormatter={(v) => `N${v}`}
+              axisLine={false}
+              tickLine={false}
+              tick={isDark ? { ...CHART_AXIS_TICK, fill: '#9BB8AE' } : CHART_AXIS_TICK}
+            />
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 25, 50, 75, 100]}
+              tickFormatter={(v) => `${v}%`}
+              axisLine={false}
+              tickLine={false}
+              tick={isDark ? { ...CHART_AXIS_TICK, fill: '#9BB8AE' } : CHART_AXIS_TICK}
+            />
+            <Tooltip
+              contentStyle={CHART_TOOLTIP_STYLE}
+              labelFormatter={(day) => `Ngày thứ ${day}`}
+              formatter={(value, name) => [
+                `${value ?? 0}%`,
+                name === 'spaced' ? 'Ôn đúng nhịp' : 'Không ôn tập',
+              ]}
+            />
+            <ReferenceLine
+              x={inspectDay}
+              stroke={isDark ? '#53C6FF' : '#0D7AE0'}
+              strokeDasharray="3 3"
+              strokeWidth={1.5}
+            />
+            <Area
+              type="monotone"
+              dataKey="decay"
+              stroke={decayStroke}
+              strokeWidth={1.8}
+              strokeDasharray="5 4"
+              fill="url(#ebbinghausWaterFill)"
+              isAnimationActive={false}
+            />
+            <Area
+              type="monotone"
+              dataKey="spaced"
+              stroke={spacedStroke}
+              strokeWidth={2.5}
+              fill="url(#ebbinghausSproutFill)"
+              activeDot={{ r: 5, fill: '#FFFFFF', stroke: spacedStroke, strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
 
-        {[0, 3, 8, 15, 21].map((d) => (
-          <text
-            key={d}
-            x={xPos(d)}
-            y={H - 12}
-            textAnchor="middle"
-            fontSize="10"
-            fill={isDark ? '#98AAA0' : '#5E6D63'}
-            fontFamily="JetBrains Mono, monospace"
-          >
-            N{d}
-          </text>
-        ))}
-
-        <path
-          d={noReviewPath}
-          fill="none"
-          stroke="#D97706"
-          strokeWidth="2"
-          strokeDasharray="5 4"
-        />
-        <path
-          d={spacedPath}
-          fill="none"
-          stroke="#10B981"
-          strokeWidth="2.5"
-        />
-
-        {[3, 8, 15].map((rDay) => (
-          <circle
-            key={rDay}
-            cx={xPos(rDay)}
-            cy={yPos(1.0)}
-            r="4"
-            fill="#10B981"
-            stroke={isDark ? '#0F1412' : '#FFFFFF'}
-            strokeWidth="1.5"
-          />
-        ))}
-
-        <line
-          x1={xPos(inspectDay)}
-          y1={PAD.top}
-          x2={xPos(inspectDay)}
-          y2={H - PAD.bottom}
-          stroke={isDark ? '#4F6358' : '#94A39B'}
-          strokeWidth="1"
-          strokeDasharray="3 3"
-        />
-        <circle cx={xPos(inspectDay)} cy={yPos(rNoReview)} r="4.5" fill="#D97706" />
-        <circle cx={xPos(inspectDay)} cy={yPos(rSpaced)} r="5" fill="#10B981" />
-      </svg>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-outline-variant/25 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-outline-variant/60 text-xs">
         <label className="flex items-center justify-between gap-3">
           <span className={isDark ? 'text-obsidian-muted' : 'text-on-surface-variant'}>
             Ngày kiểm tra: <strong className="font-mono">{inspectDay}d</strong>
@@ -189,7 +188,7 @@ export function InteractiveEbbinghausCurve({ theme = 'dark' }: InteractiveEbbing
             step={0.5}
             value={stabilityDays}
             onChange={(e) => setStabilityDays(Number(e.target.value))}
-            className="w-28 accent-primary cursor-pointer"
+            className="w-28 accent-secondary cursor-pointer"
           />
         </label>
       </div>

@@ -1,10 +1,18 @@
-import { useState } from 'react'
-import { Compass, Plus, Save } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { AlertTriangle, Compass, Plus, Save } from 'lucide-react'
 import type { ExpertGoalBlueprintItem, ExpertGoalBlueprintPayload } from '../../types/expert'
+
+export interface CrossDomainConceptOption {
+  slug: string
+  title: string
+  domainSlug: string
+}
 
 interface GoalBlueprintEditorProps {
   blueprints: ExpertGoalBlueprintItem[]
   availableConcepts: Array<{ slug: string; title: string }>
+  allDomains?: Array<{ slug: string; title: string }>
+  allConcepts?: CrossDomainConceptOption[]
   currentDomainSlug: string
   onSaveBlueprint: (payload: ExpertGoalBlueprintPayload, isEdit: boolean) => Promise<void>
 }
@@ -12,6 +20,8 @@ interface GoalBlueprintEditorProps {
 export function GoalBlueprintEditor({
   blueprints,
   availableConcepts,
+  allDomains,
+  allConcepts,
   currentDomainSlug,
   onSaveBlueprint,
 }: GoalBlueprintEditorProps) {
@@ -19,19 +29,51 @@ export function GoalBlueprintEditor({
   const [slug, setSlug] = useState('')
   const [title, setTitle] = useState('')
   const [targetRole, setTargetRole] = useState('Software Engineer')
+  const [primaryDomainSlug, setPrimaryDomainSlug] = useState(currentDomainSlug)
   const [description, setDescription] = useState('')
   const [weeklyMinutes, setWeeklyMinutes] = useState(180)
   const [selectedGoals, setSelectedGoals] = useState<string[]>([])
+  const [conceptDomainFilter, setConceptDomainFilter] = useState<string>('all')
   const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const domainOptions = useMemo(() => {
+    if (allDomains && allDomains.length > 0) return allDomains
+    return [{ slug: currentDomainSlug, title: currentDomainSlug }]
+  }, [allDomains, currentDomainSlug])
+
+  const mergedConcepts = useMemo<CrossDomainConceptOption[]>(() => {
+    const bySlug = new Map<string, CrossDomainConceptOption>()
+    for (const c of allConcepts ?? []) {
+      bySlug.set(c.slug, c)
+    }
+    for (const c of availableConcepts) {
+      if (!bySlug.has(c.slug)) {
+        bySlug.set(c.slug, { slug: c.slug, title: c.title, domainSlug: currentDomainSlug })
+      }
+    }
+    return Array.from(bySlug.values())
+  }, [allConcepts, availableConcepts, currentDomainSlug])
+
+  const displayedConcepts = useMemo(() => {
+    return mergedConcepts.filter(
+      (c) =>
+        conceptDomainFilter === 'all' ||
+        c.domainSlug === conceptDomainFilter ||
+        selectedGoals.includes(c.slug),
+    )
+  }, [mergedConcepts, conceptDomainFilter, selectedGoals])
 
   const startCreate = () => {
     setEditingSlug(null)
     setSlug('')
     setTitle('')
     setTargetRole('Backend Engineer')
+    setPrimaryDomainSlug(currentDomainSlug)
     setDescription('')
     setWeeklyMinutes(180)
     setSelectedGoals(availableConcepts.slice(0, 1).map((c) => c.slug))
+    setFormError(null)
   }
 
   const startEdit = (bp: ExpertGoalBlueprintItem) => {
@@ -39,9 +81,11 @@ export function GoalBlueprintEditor({
     setSlug(bp.slug)
     setTitle(bp.title)
     setTargetRole(bp.target_role)
+    setPrimaryDomainSlug(bp.primary_domain_slug)
     setDescription(bp.description)
     setWeeklyMinutes(bp.default_weekly_minutes)
     setSelectedGoals(bp.goal_nodes)
+    setFormError(null)
   }
 
   const toggleGoal = (cSlug: string) => {
@@ -52,16 +96,22 @@ export function GoalBlueprintEditor({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!slug.trim() || !title.trim() || selectedGoals.length === 0) return
+    const cleanSlug = slug.trim()
+    if (!cleanSlug || !title.trim() || selectedGoals.length === 0) return
+    if (!/^[a-z0-9_-]{2,64}$/.test(cleanSlug)) {
+      setFormError('Mã Blueprint phải từ 2–64 ký tự và chỉ gồm chữ thường a-z, số 0-9, "-" hoặc "_".')
+      return
+    }
     setSaving(true)
+    setFormError(null)
     try {
       await onSaveBlueprint(
         {
-          slug: slug.trim(),
+          slug: cleanSlug,
           title: title.trim(),
           description: description.trim(),
           target_role: targetRole.trim() || 'Software Engineer',
-          primary_domain_slug: currentDomainSlug,
+          primary_domain_slug: primaryDomainSlug || currentDomainSlug,
           goal_nodes: selectedGoals,
           default_weekly_minutes: weeklyMinutes,
           is_published: true,
@@ -69,6 +119,8 @@ export function GoalBlueprintEditor({
         editingSlug !== null,
       )
       startCreate()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Không thể lưu Goal Blueprint.')
     } finally {
       setSaving(false)
     }
@@ -87,7 +139,7 @@ export function GoalBlueprintEditor({
               Khuôn mẫu mục tiêu SE (Goal Blueprints &amp; IS_GOAL_PATH)
             </h3>
             <p className="text-xs text-outline">
-              Chọn các nút đích để hệ thống tự tính bao đóng tiên quyết tối thiểu cho GNN-PPO.
+              Chọn các nút đích đa ngành để hệ thống tự tính bao đóng tiên quyết tối thiểu cho GNN-PPO.
             </p>
           </div>
         </div>
@@ -108,6 +160,7 @@ export function GoalBlueprintEditor({
               key={bp.slug}
               type="button"
               onClick={() => startEdit(bp)}
+              data-testid={`blueprint-item-${bp.slug}`}
               className={`w-full rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer ${
                 editingSlug === bp.slug
                   ? 'border-primary bg-primary-container/35'
@@ -116,11 +169,12 @@ export function GoalBlueprintEditor({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-on-surface">{bp.title}</span>
-                <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[11px] font-medium text-secondary">
+                <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[11px] font-medium text-secondary shrink-0">
                   {bp.goal_subgraph_count} nút IS_GOAL_PATH
                 </span>
               </div>
               <div className="mt-1 text-xs text-on-surface-variant">
+                <span className="font-mono text-primary mr-1.5">[{bp.primary_domain_slug}]</span>
                 {bp.target_role} · {bp.default_weekly_minutes} phút/tuần
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
@@ -137,17 +191,34 @@ export function GoalBlueprintEditor({
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-outline-variant bg-background p-4 lg:col-span-7">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-3 rounded-lg border border-outline-variant bg-background p-4 lg:col-span-7"
+        >
+          {formError && (
+            <div
+              role="alert"
+              data-testid="blueprint-form-error"
+              className="flex items-center gap-2 rounded-lg border border-error/35 bg-error-container px-3 py-2 text-xs font-semibold text-error"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="block text-xs font-medium text-on-surface-variant">
-              Mã Blueprint (slug)
+              Mã Blueprint (a-z, 0-9, -, _)
               <input
                 type="text"
                 value={slug}
                 disabled={editingSlug !== null}
-                onChange={(e) => setSlug(e.target.value)}
+                onChange={(e) => {
+                  setSlug(e.target.value)
+                  setFormError(null)
+                }}
                 placeholder="vd: backend_scale_track"
-                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface disabled:bg-surface-container-low"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 font-mono text-xs text-on-surface disabled:bg-surface-container-low"
                 required
               />
             </label>
@@ -160,6 +231,21 @@ export function GoalBlueprintEditor({
                 className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
                 required
               />
+            </label>
+            <label className="block text-xs font-medium text-on-surface-variant">
+              Ngành chính (primary)
+              <select
+                aria-label="Ngành chính Blueprint"
+                value={primaryDomainSlug}
+                onChange={(e) => setPrimaryDomainSlug(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
+              >
+                {domainOptions.map((d) => (
+                  <option key={d.slug} value={d.slug}>
+                    {d.slug} — {d.title}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
 
@@ -199,11 +285,26 @@ export function GoalBlueprintEditor({
           </label>
 
           <div>
-            <div className="mb-1.5 text-xs font-medium text-on-surface-variant">
-              Chọn các khái niệm đích ({selectedGoals.length} đã chọn)
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-on-surface-variant">
+                Chọn các khái niệm đích ({selectedGoals.length} đã chọn)
+              </span>
+              <select
+                aria-label="Lọc khái niệm theo ngành"
+                value={conceptDomainFilter}
+                onChange={(e) => setConceptDomainFilter(e.target.value)}
+                className="rounded-md border border-outline-variant bg-surface-bright px-2 py-1 text-[11px] text-on-surface"
+              >
+                <option value="all">Tất cả ngành ({mergedConcepts.length})</option>
+                {domainOptions.map((d) => (
+                  <option key={d.slug} value={d.slug}>
+                    {d.slug}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-outline-variant bg-surface-bright p-2">
-              {availableConcepts.map((c) => {
+            <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-outline-variant bg-surface-bright p-2">
+              {displayedConcepts.map((c) => {
                 const active = selectedGoals.includes(c.slug)
                 return (
                   <button
@@ -216,6 +317,7 @@ export function GoalBlueprintEditor({
                         : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
                     }`}
                   >
+                    <span className="font-mono text-[10px] opacity-75 mr-1">[{c.domainSlug}]</span>
                     {c.title}
                   </button>
                 )
@@ -227,7 +329,8 @@ export function GoalBlueprintEditor({
             <button
               type="submit"
               disabled={saving || selectedGoals.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-dim disabled:opacity-45 cursor-pointer"
+              data-testid="save-blueprint-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile px-4 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? 'Đang lưu...' : editingSlug ? 'Cập nhật Blueprint' : 'Lưu Blueprint mới'}

@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.observability import emit_audit_event
@@ -44,16 +44,29 @@ def list_admin_users(
     *,
     role: str | None = None,
     cohort_type: str | None = None,
+    q: str | None = None,
 ) -> dict[str, Any]:
-    """List users in auth_svc.users with optional role/cohort filters."""
-    stmt = select(UserModel).order_by(UserModel.created_at.desc()).limit(500)
+    """List users in auth_svc.users with optional role/cohort/search filters and accurate total."""
+    stmt = select(UserModel)
+    count_stmt = select(func.count()).select_from(UserModel)
     if role:
         stmt = stmt.where(UserModel.role == role)
+        count_stmt = count_stmt.where(UserModel.role == role)
     if cohort_type:
         stmt = stmt.where(UserModel.cohort_type == cohort_type)
-    rows = db.scalars(stmt).all()
+        count_stmt = count_stmt.where(UserModel.cohort_type == cohort_type)
+    q_clean = q.strip().lower() if q else ""
+    if q_clean:
+        search_expr = func.lower(UserModel.username).contains(q_clean) | func.lower(
+            UserModel.display_name
+        ).contains(q_clean)
+        stmt = stmt.where(search_expr)
+        count_stmt = count_stmt.where(search_expr)
+
+    total = int(db.scalar(count_stmt) or 0)
+    rows = db.scalars(stmt.order_by(UserModel.created_at.desc()).limit(500)).all()
     return {
-        "total": len(rows),
+        "total": total,
         "users": [serialize_admin_user(u) for u in rows],
     }
 

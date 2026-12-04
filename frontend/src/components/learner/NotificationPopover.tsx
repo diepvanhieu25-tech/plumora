@@ -16,14 +16,6 @@ import {
 } from '../../api'
 import type { DomainListItem } from '../../types'
 
-interface NotificationPopoverProps {
-  domains: DomainListItem[]
-  totalDueReviews: number
-  onNavigateRoadmap: (domainSlug: string) => void
-  onNavigatePlacement: (domainSlug: string) => void
-  onNavigateUrl?: (url: string) => void
-}
-
 function resolveNotificationStyle(category: string, severity: string) {
   if (category === 'spaced_review' || severity === 'warning') {
     return { icon: History, bg: 'bg-ai-sunlit-bg text-tertiary' }
@@ -37,9 +29,18 @@ function resolveNotificationStyle(category: string, severity: string) {
   return { icon: Info, bg: 'bg-surface-container text-on-surface-variant' }
 }
 
+interface NotificationPopoverProps {
+  domains: DomainListItem[]
+  totalDueReviews?: number
+  refreshSignal?: number
+  onNavigateRoadmap: (domainSlug: string) => void
+  onNavigatePlacement: (domainSlug: string) => void
+  onNavigateUrl?: (url: string) => void
+}
+
 export function NotificationPopover({
   domains,
-  totalDueReviews,
+  refreshSignal = 0,
   onNavigateRoadmap,
   onNavigatePlacement,
   onNavigateUrl,
@@ -65,7 +66,7 @@ export function NotificationPopover({
 
   useEffect(() => {
     void fetchNotifications()
-  }, [fetchNotifications])
+  }, [fetchNotifications, refreshSignal])
 
   useEffect(() => {
     if (!open) return
@@ -109,7 +110,7 @@ export function NotificationPopover({
     await apiMarkAllNotificationsRead().catch(() => {})
   }
 
-  const badgeCount = unreadCount > 0 ? unreadCount : totalDueReviews
+  const badgeCount = unreadCount
 
   return (
     <div className="relative" ref={containerRef}>

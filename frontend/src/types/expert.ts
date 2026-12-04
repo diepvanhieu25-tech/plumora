@@ -6,7 +6,6 @@ export type BackOfficeView =
   | 'admin_rl_observability'
   | 'admin_online_rl'
   | 'admin_registry'
-  | 'admin_health'
   | 'admin_users'
   | 'admin_pilot'
 
@@ -172,6 +171,7 @@ export interface ExpertUpdateGraphPayload {
     tier: number
     is_shared: boolean
     lesson_markdown?: string
+    diagram_dsl_json?: Record<string, unknown> | null
   }>
   edges: ExpertGraphEdge[]
 }

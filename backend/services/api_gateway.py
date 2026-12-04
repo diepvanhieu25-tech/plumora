@@ -218,6 +218,7 @@ def _resolve_upstream(path: str) -> str | None:
             "/api/v2/attempts",
             "/api/v2/concepts",
             "/api/v2/domains",
+            "/api/v2/learning-paths",
             "/api/v2/onboarding",
             "/api/v2/notifications",
         )

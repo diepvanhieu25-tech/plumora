@@ -1,10 +1,15 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { parseRoute } from '../core/router'
 import { BackOfficeLoginPage } from '../pages/auth/BackOfficeLoginPage'
 import { LearnerAuthPage } from '../pages/auth/LearnerAuthPage'
 import { BackOfficeAppShell } from '../shells/BackOfficeAppShell'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('Portal Separation, URL Routing & RBAC Enforcement', () => {
   it('parses canonical learner and back-office routes accurately', () => {
@@ -13,6 +18,10 @@ describe('Portal Separation, URL Routing & RBAC Enforcement', () => {
     expect(parseRoute('/backoffice/mlops/model-registry')).toMatchObject({
       portal: 'admin',
       view: 'admin_registry',
+    })
+    expect(parseRoute('/backoffice/infra/system-health')).toMatchObject({
+      portal: 'admin',
+      view: 'admin_online_rl',
     })
     expect(parseRoute('/backoffice/studio/questions')).toMatchObject({
       portal: 'expert',
@@ -27,7 +36,9 @@ describe('Portal Separation, URL Routing & RBAC Enforcement', () => {
       view: 'domain_roadmap',
       domainSlug: 'frontend',
     })
-    expect(parseRoute('/domains/frontend/concepts/fe-dom-events/depth-probe', '?mode=spaced_review')).toMatchObject({
+    expect(
+      parseRoute('/domains/frontend/concepts/fe-dom-events/depth-probe', '?mode=spaced_review'),
+    ).toMatchObject({
       portal: 'learner',
       view: 'depth_probe',
       domainSlug: 'frontend',
@@ -105,7 +116,7 @@ describe('Portal Separation, URL Routing & RBAC Enforcement', () => {
     window.history.pushState({}, '', '/')
   })
 
-  it('separates BackOfficeAppShell sidebar navigation strictly per staff role', () => {
+  it('separates BackOfficeAppShell sidebar cleanly (5 items for Admin, 2 for Expert, zero Infra/split CMS items) and mounts Alert Center', async () => {
     const noop = async () => {}
     const { rerender } = render(
       <BackOfficeAppShell
@@ -115,9 +126,15 @@ describe('Portal Separation, URL Routing & RBAC Enforcement', () => {
         onLogout={noop}
       />,
     )
-    expect(screen.getByTestId('bo-nav-online-rl')).toBeInTheDocument()
-    expect(screen.getByTestId('bo-nav-registry')).toBeInTheDocument()
-    expect(screen.getByTestId('bo-nav-health')).toBeInTheDocument()
+    expect(screen.getByTestId('bo-nav-ai-center')).toBeInTheDocument()
+    expect(screen.getByTestId('bo-nav-users')).toBeInTheDocument()
+    expect(screen.getByTestId('bo-nav-pilot')).toBeInTheDocument()
+    expect(screen.getByTestId('bo-nav-cms')).toBeInTheDocument()
+    expect(screen.getByTestId('bo-nav-cohort')).toBeInTheDocument()
+    expect(screen.getByTestId('bo-alert-bell-btn')).toBeInTheDocument()
+    expect(screen.queryByTestId('bo-nav-health')).toBeNull()
+    expect(screen.queryByTestId('bo-nav-questions')).toBeNull()
+    expect(screen.queryByTestId('bo-nav-code')).toBeNull()
 
     rerender(
       <BackOfficeAppShell
@@ -127,10 +144,32 @@ describe('Portal Separation, URL Routing & RBAC Enforcement', () => {
         onLogout={noop}
       />,
     )
-    expect(screen.getByTestId('bo-nav-domains')).toBeInTheDocument()
-    expect(screen.getByTestId('bo-nav-questions')).toBeInTheDocument()
-    expect(screen.getByTestId('bo-nav-code')).toBeInTheDocument()
-    expect(screen.queryByTestId('bo-nav-online-rl')).toBeNull()
-    expect(screen.queryByTestId('bo-nav-registry')).toBeNull()
+    await waitFor(() => {
+      expect(screen.getByTestId('bo-nav-cms')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('bo-nav-cohort')).toBeInTheDocument()
+    expect(screen.queryByTestId('bo-nav-ai-center')).toBeNull()
+    expect(screen.queryByTestId('bo-nav-health')).toBeNull()
+    expect(screen.queryByTestId('bo-nav-questions')).toBeNull()
+    expect(screen.queryByTestId('bo-nav-code')).toBeNull()
+  })
+
+  it('prevents domain context mutation when cancelling BackOffice dirty-guard navigation', () => {
+    const onNavigate = vi.fn()
+    render(
+      <BackOfficeAppShell
+        user={{ id: '3', username: 'e1', display_name: 'E1', role: 'expert', state_version: 1 }}
+        activeView="expert_cohort"
+        initialDomainSlug="backend"
+        initialConceptSlug="net-internet"
+        onNavigate={onNavigate}
+        onLogout={async () => {}}
+      />,
+    )
+    fireEvent.click(screen.getByTestId('bo-nav-cms'))
+    expect(onNavigate).toHaveBeenCalledWith('expert_domains', {
+      domainSlug: 'backend',
+      conceptSlug: 'net-internet',
+    })
   })
 })

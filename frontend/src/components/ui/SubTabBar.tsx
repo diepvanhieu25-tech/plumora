@@ -25,7 +25,7 @@ export function SubTabBar<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="border-b border-outline-variant flex items-center gap-1 overflow-x-auto"
+      className="inline-flex flex-wrap items-center gap-1 p-1.5 rounded-2xl sm:rounded-full bg-white/90 shadow-2xs border border-black/5 overflow-x-auto max-w-full"
     >
       {tabs.map((tab) => {
         const isActive = tab.id === activeTab
@@ -37,19 +37,19 @@ export function SubTabBar<T extends string>({
             aria-selected={isActive}
             data-testid={tab.testId}
             onClick={() => onChange(tab.id)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 -mb-px whitespace-nowrap cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
               isActive
-                ? 'border-primary text-primary'
-                : 'border-transparent text-on-surface-variant hover:text-on-surface hover:border-outline-variant'
+                ? 'bg-primary text-on-primary shadow-xs'
+                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
             }`}
           >
             {tab.icon}
             <span>{tab.label}</span>
             {tab.badge !== undefined && (
               <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${
                   isActive
-                    ? 'bg-primary-container text-on-primary-container'
+                    ? 'bg-white/20 text-white'
                     : 'bg-surface-container-low text-outline'
                 }`}
               >

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from fastapi import HTTPException, status
 from plumora_rl.domain import EbbinghausMemoryModel
@@ -40,6 +41,31 @@ def _load_user_snapshot(
     port = competency_port or get_competency_reader_port(db)
     snapshot = port.get_user_competency_snapshot(user_id)
     return snapshot, snapshot.by_slug()
+
+
+def _sanitize_diagram_dsl_for_learner(
+    dsl: dict[str, Any] | None,
+    *,
+    reveal_answers: bool,
+) -> dict[str, Any] | None:
+    """Strip micro_check answer keys/explanations before Playbook completion so learners cannot brute-force."""
+    if not isinstance(dsl, dict):
+        return dsl
+    checks = dsl.get("micro_checks")
+    if not isinstance(checks, list) or reveal_answers:
+        return dsl
+    sanitized_checks: list[dict[str, Any]] = []
+    for mc in checks:
+        if not isinstance(mc, dict):
+            continue
+        sanitized_checks.append(
+            {
+                k: v
+                for k, v in mc.items()
+                if k not in ("correct_key", "correct_option", "explanation")
+            }
+        )
+    return {**dsl, "micro_checks": sanitized_checks}
 
 
 def _build_roadmap_node(
@@ -86,7 +112,9 @@ def _build_roadmap_node(
         prerequisites=prereqs,
         prerequisite_titles=prereq_titles,
         lesson_markdown=n.lesson_markdown,
-        diagram_dsl_json=n.diagram_dsl_json,
+        diagram_dsl_json=_sanitize_diagram_dsl_for_learner(
+            n.diagram_dsl_json, reveal_answers=playbook_done
+        ),
         depth_level_norm=round(depth_norm, 4),
         effective_mastery=eff_mastery,
         fail_streak=int(c.fail_streak) if c is not None else 0,
@@ -118,7 +146,10 @@ def list_domains_for_user(
     all_nodes = (
         db.scalars(
             select(DomainConceptMapModel)
-            .where(DomainConceptMapModel.domain_slug.in_(domain_slugs))
+            .where(
+                DomainConceptMapModel.domain_slug.in_(domain_slugs),
+                DomainConceptMapModel.lifecycle_status == "published",
+            )
             .order_by(DomainConceptMapModel.domain_slug, DomainConceptMapModel.node_idx)
         ).all()
         if domain_slugs
@@ -287,7 +318,7 @@ def get_concept_playbook_detail(
             },
         )
     node = db.get(DomainConceptMapModel, (domain_slug, concept_slug))
-    if node is None:
+    if node is None or node.lifecycle_status != "published":
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={

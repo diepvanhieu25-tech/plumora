@@ -13,12 +13,39 @@ import type {
 
 interface CounterfactualDualInspectorProps {
   availableDomains: string[]
+  onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
+}
+
+const MODE_VN: Record<string, string> = {
+  Learn_New: 'Học bài mới',
+  Deep_Probe: 'Đào sâu 5 tầng',
+  Code_Practice: 'Thực hành Code Lab',
+  Spaced_Review: 'Ôn tập định kỳ',
+}
+
+function summarizeCheckEvidence(id: string, evidence: Record<string, unknown>, passed: boolean): string {
+  if (id === 'forgetting_monotonicity') {
+    const fresh = Number(evidence.p_review_fresh ?? 0) * 100
+    const after = Number(evidence.p_review_after_30d ?? 0) * 100
+    return `Ưu tiên nhắc ôn tập tăng từ ${fresh.toFixed(1)}% lên ${after.toFixed(1)}% sau +30 ngày.`
+  }
+  if (id === 'goal_conditioned_shift') {
+    const shift = Number(evidence.policy_l1_shift ?? 0)
+    return `Gợi ý đổi theo mục tiêu nghề nghiệp (độ dịch chuyển ${shift.toFixed(2)}).`
+  }
+  return passed
+    ? 'Không gợi ý nhảy cóc bài thực hành Code khi học viên chưa vững nền tảng (0%).'
+    : 'Phát hiện gợi ý vượt cấp khi học viên chưa đạt điều kiện.'
 }
 
 export function CounterfactualDualInspector({
   availableDomains,
+  onNotify,
 }: CounterfactualDualInspectorProps) {
-  const domains = availableDomains.length > 0 ? availableDomains : ['backend', 'frontend', 'devops', 'data_engineering', 'testing_qa']
+  const domains =
+    availableDomains.length > 0
+      ? availableDomains
+      : ['backend', 'frontend', 'devops', 'data_engineering', 'testing_qa']
   const [domainSlug, setDomainSlug] = useState(domains[0] ?? 'backend')
   const [learners, setLearners] = useState<AdminPilotLearnerCase[]>([])
   const [learnerA, setLearnerA] = useState('')
@@ -65,8 +92,11 @@ export function CounterfactualDualInspector({
       ])
       setResultA(resA)
       setResultB(resB)
+      onNotify?.('Đã chạy xong so sánh quyết định AI theo 2 kịch bản.', 'success')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lỗi chạy Thanh tra Suy luận')
+      const msg = err instanceof Error ? err.message : 'Lỗi chạy kiểm thử suy luận AI'
+      setError(msg)
+      onNotify?.(msg, 'error')
     } finally {
       setRunning(false)
     }
@@ -78,8 +108,14 @@ export function CounterfactualDualInspector({
     try {
       const res = await apiAdminRunSanityChecks({ domain_slug: domainSlug })
       setSanity(res)
+      onNotify?.(
+        `Đã kiểm tra logic sư phạm: ${res.passed_count}/${res.total_checks} tiêu chí đạt.`,
+        res.all_passed ? 'success' : 'info',
+      )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lỗi chạy Sanity Checks')
+      const msg = err instanceof Error ? err.message : 'Lỗi chạy kiểm thử logic sư phạm'
+      setError(msg)
+      onNotify?.(msg, 'error')
     } finally {
       setRunningSanity(false)
     }
@@ -92,13 +128,13 @@ export function CounterfactualDualInspector({
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/60 pb-4">
         <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-5 w-5 text-secondary" />
+          <SlidersHorizontal className="h-5 w-5 text-secondary shrink-0" />
           <div>
             <h3 className="text-base font-semibold text-on-surface">
-              Thanh tra suy luận song song &amp; 3 kiểm thử đơn điệu sư phạm
+              Kiểm thử Logic Sư phạm &amp; So sánh Giả lập (What-If)
             </h3>
             <p className="text-xs text-outline">
-              So sánh trực tiếp quyết định GNN-PPO giữa 2 học viên thật hoặc mô phỏng quên What-If (+Ngày).
+              Kiểm tra xem AI có biết nhắc ôn bài khi học viên quên theo thời gian, hoặc đổi lộ trình khi đổi học viên/mục tiêu hay không.
             </p>
           </div>
         </div>
@@ -111,7 +147,7 @@ export function CounterfactualDualInspector({
             className="inline-flex items-center gap-1.5 rounded-lg border border-secondary bg-secondary-container px-3 py-1.5 text-xs font-semibold text-secondary hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
-            {runningSanity ? 'Đang kiểm thử...' : 'Chạy 3 Sanity Checks'}
+            {runningSanity ? 'Đang kiểm thử...' : 'Kiểm tra 3 nguyên tắc sư phạm'}
           </button>
           <button
             type="button"
@@ -121,14 +157,14 @@ export function CounterfactualDualInspector({
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-dim disabled:opacity-50 cursor-pointer"
           >
             <Play className="h-3.5 w-3.5" />
-            {running ? 'Đang suy luận...' : 'So sánh Policy'}
+            {running ? 'Đang suy luận...' : 'So sánh gợi ý AI'}
           </button>
         </div>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
         <label className="text-xs font-medium text-on-surface-variant">
-          Lĩnh vực (động)
+          Chuyên ngành
           <select
             value={domainSlug}
             onChange={(e) => setDomainSlug(e.target.value)}
@@ -157,13 +193,13 @@ export function CounterfactualDualInspector({
           </select>
         </label>
         <label className="text-xs font-medium text-on-surface-variant">
-          Học viên B (hoặc What-If +30d)
+          Học viên B (hoặc giả lập +30 ngày)
           <select
             value={learnerB}
             onChange={(e) => setLearnerB(e.target.value)}
             className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs text-on-surface"
           >
-            <option value="">Cùng Học viên A ở +30 ngày</option>
+            <option value="">Cùng Học viên A sau +30 ngày</option>
             {learners.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.username} ({l.cohort_type})
@@ -172,7 +208,7 @@ export function CounterfactualDualInspector({
           </select>
         </label>
         <label className="text-xs font-medium text-on-surface-variant">
-          What-If +Ngày: <strong className="text-on-surface">+{offsetDays}d</strong>
+          Giả lập trôi thời gian: <strong className="text-on-surface">+{offsetDays} ngày</strong>
           <input
             type="range"
             min={0}
@@ -190,10 +226,13 @@ export function CounterfactualDualInspector({
       )}
 
       {sanity && (
-        <div className="mt-4 rounded-xl border border-outline-variant bg-background p-4" data-testid="admin-sanity-results">
-          <div className="mb-2 flex items-center justify-between text-xs font-semibold text-on-surface">
+        <div
+          className="mt-4 rounded-xl border border-outline-variant bg-background p-4"
+          data-testid="admin-sanity-results"
+        >
+          <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-on-surface">
             <span>
-              Kết quả 3 Bài Kiểm thử Đơn điệu ({sanity.passed_count}/{sanity.total_checks} PASS)
+              Kết quả kiểm tra nguyên tắc sư phạm ({sanity.passed_count}/{sanity.total_checks} Đạt)
             </span>
             <span className="font-mono text-[11px] text-outline">{sanity.model_version}</span>
           </div>
@@ -201,7 +240,7 @@ export function CounterfactualDualInspector({
             {sanity.checks.map((c) => (
               <div
                 key={c.id}
-                className={`rounded-lg border p-3 text-xs ${
+                className={`rounded-lg border p-3 text-xs space-y-1.5 ${
                   c.passed
                     ? 'border-primary/25 bg-primary-container/50 text-on-primary-container'
                     : 'border-ai-sunlit-border bg-ai-sunlit-bg text-ai-sunlit-text'
@@ -209,15 +248,15 @@ export function CounterfactualDualInspector({
               >
                 <div className="flex items-center gap-1.5 font-semibold">
                   {c.passed ? (
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                   ) : (
-                    <ShieldAlert className="h-4 w-4 text-tertiary" />
+                    <ShieldAlert className="h-4 w-4 text-tertiary shrink-0" />
                   )}
-                  {c.title}
+                  <span>{c.title}</span>
                 </div>
-                <pre className="mt-1.5 overflow-x-auto font-mono text-[10px] text-on-surface-variant">
-                  {JSON.stringify(c.evidence)}
-                </pre>
+                <p className="text-[11px] leading-relaxed text-on-surface-variant">
+                  {summarizeCheckEvidence(c.id, c.evidence, c.passed)}
+                </p>
               </div>
             ))}
           </div>
@@ -228,28 +267,30 @@ export function CounterfactualDualInspector({
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           {[
             { label: 'Kịch bản A', data: resultA },
-            { label: learnerB ? 'Kịch bản B' : 'Kịch bản B (What-If +30d)', data: resultB },
+            { label: learnerB ? 'Kịch bản B' : 'Kịch bản B (Sau +30 ngày)', data: resultB },
           ].map(({ label, data }) =>
             data ? (
               <div key={label} className="rounded-xl border border-outline-variant bg-background p-4 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-on-surface">
                     <Users className="h-3.5 w-3.5 text-primary" />
-                    {label} (+{data.simulated_time_offset_days}d)
+                    {label} (+{data.simulated_time_offset_days} ngày)
                   </span>
                   <span className="rounded bg-surface-bright px-2 py-0.5 font-mono text-[11px] border border-outline-variant">
-                    V(s) = {data.value_estimate_v ?? 0}
+                    Điểm kỳ vọng V(s): {Number(data.value_estimate_v ?? 0).toFixed(2)}
                   </span>
                 </div>
-                <div className="mt-2 rounded-lg bg-surface-bright p-3 border border-outline-variant">
-                  <div className="text-[11px] text-outline">Hành động được chọn</div>
-                  <div className="mt-0.5 text-sm font-semibold text-primary">
-                    {data.selected_action.concept_slug} · {data.selected_action.learning_mode}
+                <div className="mt-2 rounded-lg bg-surface-bright p-3 border border-outline-variant space-y-1">
+                  <div className="text-[11px] text-outline">Bài AI đề xuất tiếp theo</div>
+                  <div className="text-sm font-semibold text-primary">
+                    {data.selected_action.concept_slug} ·{' '}
+                    {MODE_VN[data.selected_action.learning_mode] ?? data.selected_action.learning_mode}
                   </div>
-                  <div className="mt-1 text-[11px] text-on-surface-variant">
-                    Nguồn: <strong>{data.selected_action.policy_source}</strong> · Guardrail:{' '}
-                    {data.selected_action.guardrail_applied ? 'Có can thiệp' : 'Thuần GNN-PPO'} ·
-                    Unmasked: {data.unmasked_valid ? 'Hợp lệ' : 'Cần mask'}
+                  <div className="text-[11px] text-on-surface-variant">
+                    {data.selected_action.guardrail_applied
+                      ? 'Lớp bảo vệ tiên quyết đã tự điều chỉnh'
+                      : 'AI chọn trực tiếp hợp lệ'}{' '}
+                    · Hợp lệ trước lọc: {data.unmasked_valid ? 'Có' : 'Không'}
                   </div>
                 </div>
               </div>

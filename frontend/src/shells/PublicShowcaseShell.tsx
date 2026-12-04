@@ -1,4 +1,4 @@
-import { ArrowRight, Menu, Shield, Sprout, X } from 'lucide-react'
+import { ArrowRight, Menu, Shield, X } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PublicPageKind } from '../core/router'
@@ -21,19 +21,19 @@ const NAV_ITEMS: Array<{
   { id: 'home', label: 'Trang chủ', path: '/', testId: 'pub-nav-home' },
   {
     id: 'how_it_works',
-    label: 'Cách hoạt động AI',
+    label: 'Phương pháp học',
     path: '/how-it-works',
     testId: 'pub-nav-how-it-works',
   },
   {
     id: 'curriculum',
-    label: 'Lộ trình & Lĩnh vực',
+    label: 'Lộ trình học',
     path: '/curriculum',
     testId: 'pub-nav-curriculum',
   },
   {
     id: 'about',
-    label: 'Kiến trúc & Dự án',
+    label: 'Về Plumora',
     path: '/about',
     testId: 'pub-nav-about',
   },
@@ -67,25 +67,25 @@ export function PublicShowcaseShell({
 
   return (
     <div className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-hidden w-full">
-      {/* Opaque Hairline Topbar */}
-      <header className="sticky top-0 z-40 w-full bg-background border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          {/* Brand */}
+      {/* Nested Floating Editorial Pill Navigation (frames inside Home Hero) */}
+      <header className="fixed top-5 inset-x-0 z-40 w-full px-5 sm:px-8 lg:px-12 pointer-events-none">
+        <div className="pointer-events-auto max-w-[1320px] mx-auto rounded-full bg-white/95 backdrop-blur-md shadow-[0_14px_34px_-12px_rgba(14,47,35,0.22)] border border-black/5 px-3.5 sm:px-5 h-[56px] flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => handleNavClick('/')}
-            className="flex items-center gap-2.5 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 cursor-pointer"
+            className="flex items-center gap-2.5 text-left rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 cursor-pointer pl-1"
             data-testid="pub-brand-btn"
           >
-            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-secondary-fixed-dim text-white flex items-center justify-center shrink-0">
-              <Sprout className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <span className="text-base font-bold tracking-tight text-on-surface">
+            <img
+              src="/Logo_Secondary.webp"
+              alt="Logo Plumora"
+              className="w-8 h-8 object-contain shrink-0"
+            />
+            <span className="text-[17px] font-semibold tracking-tight text-on-surface">
               Plumora
             </span>
           </button>
 
-          {/* Desktop Navigation */}
           <nav
             aria-label="Điều hướng chính"
             className="hidden md:flex items-center gap-1"
@@ -99,10 +99,10 @@ export function PublicShowcaseShell({
                   data-testid={item.testId}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleNavClick(item.path)}
-                  className={`px-3.5 py-2 rounded-full text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
                     isActive
-                      ? 'text-primary bg-primary-container'
-                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+                      ? 'bg-[#E3F7E9] text-[#0E5A2F] font-semibold'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-[#EFF6F2]'
                   }`}
                 >
                   {item.label}
@@ -111,17 +111,18 @@ export function PublicShowcaseShell({
             })}
           </nav>
 
-          {/* Desktop Actions */}
           <div className="hidden md:flex items-center gap-2.5">
             {user ? (
               <button
                 type="button"
                 data-testid="pub-nav-workspace-btn"
                 onClick={() => handleNavClick(workspacePath)}
-                className="inline-flex items-center gap-2 px-4 py-2 min-h-[42px] rounded-xl pl-btn-tactile text-sm font-semibold cursor-pointer"
+                className="inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 min-h-[40px] rounded-full bg-[#103325] hover:bg-[#174633] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 <span>{workspaceLabel}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <span className="w-7 h-7 rounded-full bg-[#4FD165] text-[#0A2518] flex items-center justify-center shrink-0">
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
               </button>
             ) : (
               <>
@@ -129,7 +130,7 @@ export function PublicShowcaseShell({
                   type="button"
                   data-testid="pub-nav-login-btn"
                   onClick={() => handleNavClick('/login')}
-                  className="px-3.5 py-2 min-h-[40px] rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-sm font-medium transition-colors duration-150 cursor-pointer"
+                  className="px-3.5 py-1.5 min-h-[38px] rounded-full text-on-surface-variant hover:text-on-surface hover:bg-[#EFF6F2] text-sm font-medium transition-colors duration-150 cursor-pointer"
                 >
                   Đăng nhập
                 </button>
@@ -137,37 +138,37 @@ export function PublicShowcaseShell({
                   type="button"
                   data-testid="pub-nav-register-btn"
                   onClick={() => handleNavClick('/register')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl pl-btn-tactile text-sm font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 min-h-[40px] rounded-full bg-[#103325] hover:bg-[#174633] text-white text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <span>Bắt đầu học</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <span className="w-7 h-7 rounded-full bg-[#4FD165] text-[#0A2518] flex items-center justify-center shrink-0">
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
                 </button>
               </>
             )}
           </div>
 
-          {/* Mobile Menu Toggle */}
           <button
             type="button"
             data-testid="pub-mobile-menu-toggle"
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg border border-outline-variant bg-surface-bright text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant bg-surface-container-low text-on-surface hover:bg-primary-container transition-colors cursor-pointer"
           >
             {mobileMenuOpen ? (
-              <X className="w-5 h-5" aria-hidden="true" />
+              <X className="w-4 h-4" aria-hidden="true" />
             ) : (
-              <Menu className="w-5 h-5" aria-hidden="true" />
+              <Menu className="w-4 h-4" aria-hidden="true" />
             )}
           </button>
         </div>
 
-        {/* Mobile Drawer Panel */}
         {mobileMenuOpen && (
           <div
             data-testid="pub-mobile-menu"
-            className="md:hidden border-t border-outline-variant bg-surface-bright px-4 py-4 space-y-2"
+            className="pointer-events-auto md:hidden max-w-[1380px] mx-auto mt-2 rounded-2xl border border-outline-variant bg-white shadow-xl px-4 py-4 space-y-2"
           >
             <nav aria-label="Điều hướng di động" className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
@@ -178,10 +179,10 @@ export function PublicShowcaseShell({
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleNavClick(item.path)}
-                    className={`w-full text-left px-3.5 py-2.5 min-h-[44px] rounded-lg text-sm font-semibold transition-colors ${
+                    className={`w-full text-left px-4 py-2.5 min-h-[44px] rounded-full text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-primary-container/60 text-on-primary-container'
-                        : 'text-on-surface-variant hover:bg-surface-container-low'
+                        ? 'bg-[#E3F7E9] text-[#0E5A2F] font-semibold'
+                        : 'text-on-surface-variant hover:bg-[#EFF6F2]'
                     }`}
                   >
                     {item.label}
@@ -195,7 +196,7 @@ export function PublicShowcaseShell({
                 <button
                   type="button"
                   onClick={() => handleNavClick(workspacePath)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-primary text-on-primary text-sm font-semibold"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full bg-[#103325] text-white text-sm font-semibold"
                 >
                   <span>{workspaceLabel}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -205,14 +206,14 @@ export function PublicShowcaseShell({
                   <button
                     type="button"
                     onClick={() => handleNavClick('/login')}
-                    className="w-full px-4 py-2.5 min-h-[44px] rounded-lg border border-outline-variant bg-surface-bright text-on-surface text-sm font-semibold"
+                    className="w-full px-4 py-2.5 min-h-[44px] rounded-full border border-outline-variant bg-white text-on-surface text-sm font-medium"
                   >
                     Đăng nhập
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavClick('/register')}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-lg bg-primary text-on-primary text-sm font-semibold"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full pl-pill-cta-sprout text-sm font-semibold"
                   >
                     <span>Bắt đầu học miễn phí</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -224,38 +225,38 @@ export function PublicShowcaseShell({
         )}
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full">{children}</main>
+      <main className={`flex-1 w-full ${activePage === 'home' ? '' : 'pt-22 sm:pt-24'}`}>
+        {children}
+      </main>
 
-      {/* Forest Obsidian Editorial Footer */}
-      <footer className="w-full bg-obsidian text-obsidian-ink border-t border-obsidian-border mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-12 gap-8">
-          <div className="md:col-span-5 space-y-3">
+      {/* Deep Cypress-Water Editorial Footer */}
+      <footer className="w-full bg-obsidian text-obsidian-ink border-t border-obsidian-border">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-12 gap-8">
+          <div className="md:col-span-6 space-y-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-lg bg-obsidian-surface border border-obsidian-border text-obsidian-accent flex items-center justify-center">
-                <Sprout className="w-4 h-4" aria-hidden="true" />
+              <span className="w-8 h-8 rounded-lg bg-surface-bright flex items-center justify-center p-1">
+                <img
+                  src="/Logo_Secondary.webp"
+                  alt="Logo Plumora"
+                  className="w-full h-full object-contain"
+                />
               </span>
-              <span className="text-base font-bold text-obsidian-ink">Plumora</span>
+              <span className="text-base font-semibold text-obsidian-ink">Plumora</span>
             </div>
             <p className="text-sm text-obsidian-muted leading-relaxed max-w-md">
-              Nền tảng gợi ý và quản lý lộ trình học tập thích ứng ứng dụng Học tăng cường đồ thị (GNN-PPO), đánh giá đào sâu 5 tầng và Code Sandbox cô lập.
-            </p>
-            <p className="text-xs font-mono text-obsidian-muted">
-              Kiến trúc v6.2 · 4 Microservices + API Gateway
+              Không gian rèn luyện tư duy Kỹ sư Phần mềm từ gốc rễ — nơi mỗi chồi kiến thức được dẫn dắt đúng nhịp, đào sâu bằng đối thoại và nuôi bền bằng thực hành.
             </p>
           </div>
 
-          <div className="md:col-span-4 space-y-3">
-            <h3 className="text-xs font-medium text-obsidian-muted">
-              Khám phá hệ thống
-            </h3>
+          <div className="md:col-span-3 space-y-3">
+            <h3 className="text-xs font-semibold text-obsidian-muted">Khám phá</h3>
             <ul className="space-y-2 text-sm text-obsidian-ink/85">
               {NAV_ITEMS.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
                     onClick={() => handleNavClick(item.path)}
-                    className="hover:text-obsidian-accent transition-colors text-left cursor-pointer"
+                    className="hover:text-[#6EE7B7] transition-colors text-left cursor-pointer"
                   >
                     {item.label}
                   </button>
@@ -265,15 +266,13 @@ export function PublicShowcaseShell({
           </div>
 
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-xs font-medium text-obsidian-muted">
-              Cổng truy cập
-            </h3>
+            <h3 className="text-xs font-semibold text-obsidian-muted">Tham gia học tập</h3>
             <ul className="space-y-2 text-sm text-obsidian-ink/85">
               <li>
                 <button
                   type="button"
                   onClick={() => handleNavClick('/login')}
-                  className="hover:text-obsidian-accent transition-colors text-left cursor-pointer"
+                  className="hover:text-[#6EE7B7] transition-colors text-left cursor-pointer"
                 >
                   Đăng nhập Học viên
                 </button>
@@ -282,9 +281,9 @@ export function PublicShowcaseShell({
                 <button
                   type="button"
                   onClick={() => handleNavClick('/register')}
-                  className="hover:text-obsidian-accent transition-colors text-left cursor-pointer"
+                  className="hover:text-[#6EE7B7] transition-colors text-left cursor-pointer"
                 >
-                  Đăng ký Tài khoản mới
+                  Tạo tài khoản mới
                 </button>
               </li>
               <li>
@@ -292,19 +291,19 @@ export function PublicShowcaseShell({
                   type="button"
                   data-testid="pub-footer-backoffice-btn"
                   onClick={() => handleNavClick('/backoffice/login')}
-                  className="inline-flex items-center gap-1.5 hover:text-obsidian-accent transition-colors text-left cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-obsidian-muted hover:text-obsidian-accent transition-colors text-left cursor-pointer"
                 >
                   <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Cổng Quản trị &amp; Chuyên gia</span>
+                  <span>Cổng Chuyên gia &amp; Quản trị</span>
                 </button>
               </li>
             </ul>
           </div>
         </div>
-        <div className="border-t border-obsidian-border py-4 px-4 sm:px-6">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-obsidian-muted">
-            <span>Plumora — Đồ án Tốt nghiệp Kỹ thuật Phần mềm &amp; Trí tuệ Nhân tạo</span>
-            <span>Ảnh bàn học: Jan Kahánek (CC0)</span>
+        <div className="border-t border-obsidian-border py-4 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-obsidian-muted">
+            <span>Plumora — Học Kỹ sư Phần mềm từ gốc rễ</span>
+            <span>Ảnh tư liệu: Unsplash (CC0) &amp; Bộ ảnh Botanical Studio</span>
           </div>
         </div>
       </footer>

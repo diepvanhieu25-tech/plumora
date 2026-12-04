@@ -167,10 +167,12 @@ export async function apiAdminPingLlmGateway(): Promise<{
 export async function apiAdminListUsers(params?: {
   role?: string
   cohort_type?: string
+  q?: string
 }): Promise<{ total: number; users: AdminUserItem[] }> {
   const qs = new URLSearchParams()
   if (params?.role) qs.set('role', params.role)
   if (params?.cohort_type) qs.set('cohort_type', params.cohort_type)
+  if (params?.q && params.q.trim()) qs.set('q', params.q.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return requestJson(`/api/v2/admin/users${suffix}`, {}, 'Không thể tải danh sách tài khoản')
 }

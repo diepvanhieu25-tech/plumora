@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ShieldAlert, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, ShieldAlert, X } from 'lucide-react'
 
 interface SafetyConfirmModalProps {
   isOpen: boolean
@@ -9,9 +9,11 @@ interface SafetyConfirmModalProps {
   cancelLabel?: string
   variant?: 'warning' | 'danger'
   requireReason?: boolean
+  defaultReason?: string
   reasonLabel?: string
   reasonPlaceholder?: string
   minReasonLength?: number
+  errorMessage?: string | null
   isSubmitting?: boolean
   onConfirm: (reason: string) => void
   onCancel: () => void
@@ -25,20 +27,24 @@ export function SafetyConfirmModal({
   cancelLabel = 'Hủy bỏ',
   variant = 'warning',
   requireReason = false,
+  defaultReason = '',
   reasonLabel = 'Lý do thực hiện (lưu vào nhật ký kiểm toán)',
   reasonPlaceholder = 'Nhập lý do ngắn gọn...',
   minReasonLength = 5,
+  errorMessage = null,
   isSubmitting = false,
   onConfirm,
   onCancel,
 }: SafetyConfirmModalProps) {
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(defaultReason)
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setReason(defaultReason)
+    } else {
       setReason('')
     }
-  }, [isOpen])
+  }, [isOpen, defaultReason])
 
   useEffect(() => {
     if (!isOpen) return
@@ -58,7 +64,7 @@ export function SafetyConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="safety-confirm-title"
@@ -100,6 +106,17 @@ export function SafetyConfirmModal({
 
         <div className="p-5 space-y-4">
           <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">{description}</p>
+
+          {errorMessage && (
+            <div
+              role="alert"
+              data-testid="safety-modal-error"
+              className="rounded-xl border border-error/35 bg-error-container/50 p-3 text-xs font-semibold text-error flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           {requireReason && (
             <div className="space-y-1.5">

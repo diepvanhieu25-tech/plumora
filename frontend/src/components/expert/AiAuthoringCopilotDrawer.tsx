@@ -1,24 +1,37 @@
 import { useEffect, useState } from 'react'
-import { Bot, X } from 'lucide-react'
+import { Bot, CheckCircle2, Plus, RefreshCw, X } from 'lucide-react'
 import { apiExpertCopilotDraftConcept } from '../../api/expertApi'
 import type { ExpertCopilotDraftResponse } from '../../types/expert'
+
+export type CopilotApplyMode = 'create_node' | 'overwrite_selected'
+
+export interface CopilotApplyOptions {
+  includeQuestionsAndLab?: boolean
+}
 
 interface AiAuthoringCopilotDrawerProps {
   open: boolean
   domainSlug: string
+  selectedConceptSlug?: string | null
   onClose: () => void
-  onApplyDraft: (draft: ExpertCopilotDraftResponse['draft']) => void
+  onApplyDraft: (
+    draft: ExpertCopilotDraftResponse['draft'],
+    mode: CopilotApplyMode,
+    options?: CopilotApplyOptions,
+  ) => void
 }
 
 export function AiAuthoringCopilotDrawer({
   open,
   domainSlug,
+  selectedConceptSlug,
   onClose,
   onApplyDraft,
 }: AiAuthoringCopilotDrawerProps) {
   const [title, setTitle] = useState('')
   const [tier, setTier] = useState(2)
   const [notes, setNotes] = useState('')
+  const [includeQuestionsAndLab, setIncludeQuestionsAndLab] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<ExpertCopilotDraftResponse | null>(null)
@@ -54,6 +67,14 @@ export function AiAuthoringCopilotDrawer({
       setLoading(false)
     }
   }
+
+  const diagramNodesCount = Array.isArray(result?.draft.diagram_dsl_json?.nodes)
+    ? result.draft.diagram_dsl_json.nodes.length
+    : 0
+  const labTitle =
+    typeof result?.draft.engineering_lab?.title === 'string'
+      ? result.draft.engineering_lab.title
+      : null
 
   return (
     <div
@@ -137,14 +158,15 @@ export function AiAuthoringCopilotDrawer({
             <button
               type="submit"
               disabled={loading || !title.trim()}
-              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-dim disabled:opacity-45 cursor-pointer"
+              data-testid="copilot-generate-btn"
+              className="w-full rounded-xl pl-btn-tactile px-4 py-2 text-sm font-bold disabled:opacity-45 cursor-pointer"
             >
               {loading ? 'Đang tạo bản nháp...' : 'Sinh bản nháp Draft'}
             </button>
           </form>
 
           {error && (
-            <div className="rounded-lg border border-error/35 bg-error-container p-3 text-xs text-error">
+            <div className="rounded-lg border border-error/35 bg-error-container p-3 text-xs font-semibold text-error">
               {error}
             </div>
           )}
@@ -159,19 +181,71 @@ export function AiAuthoringCopilotDrawer({
                   Nguồn: {result.source} ({result.latency_ms}ms)
                 </span>
               </div>
+
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-surface-bright border border-outline-variant px-2 py-0.5 font-medium text-on-surface">
+                  <CheckCircle2 className="h-3 w-3 text-secondary" />
+                  Playbook: {result.draft.lesson_markdown.length} ký tự
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-surface-bright border border-outline-variant px-2 py-0.5 font-medium text-on-surface">
+                  Sơ đồ DSL: {diagramNodesCount} nodes
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-surface-bright border border-outline-variant px-2 py-0.5 font-medium text-on-surface">
+                  Câu hỏi gợi ý: {result.draft.questions.length} câu
+                </span>
+                {labTitle && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-surface-bright border border-outline-variant px-2 py-0.5 font-medium text-on-surface truncate max-w-xs">
+                    Lab gợi ý: {labTitle}
+                  </span>
+                )}
+              </div>
+
               <pre className="max-h-56 overflow-auto rounded-lg border border-outline-variant bg-surface-bright p-3 text-xs whitespace-pre-wrap text-on-surface">
                 {result.draft.lesson_markdown}
               </pre>
-              <div className="flex justify-end gap-2">
+
+              <div className="rounded-lg border border-ai-sunlit-border/50 bg-ai-sunlit-bg px-3 py-2 text-[11px] font-medium text-ai-sunlit-text">
+                Bản nháp tạo từ AI Copilot luôn ở trạng thái <strong>Nháp (Ẩn khỏi web Learn)</strong> cho đến khi bạn kiểm duyệt đủ 5 trụ cột và bấm <strong>Kiểm duyệt &amp; Đưa lên Learn</strong>.
+              </div>
+
+              <label className="flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs text-on-surface cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeQuestionsAndLab}
+                  onChange={(e) => setIncludeQuestionsAndLab(e.target.checked)}
+                  className="mt-0.5 accent-primary"
+                />
+                <span>
+                  Tạo kèm sẵn <strong>{result.draft.questions.length} câu hỏi (Tầng 1–5 + Rubric)</strong> &amp; <strong>Engineering Lab nháp</strong> lên server (vẫn giữ trạng thái Nháp ẩn với Learn)
+                </span>
+              </label>
+
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                {selectedConceptSlug && (
+                  <button
+                    type="button"
+                    data-testid="copilot-apply-overwrite-btn"
+                    onClick={() => {
+                      onApplyDraft(result.draft, 'overwrite_selected')
+                      onClose()
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile-ghost px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Ghi đè Playbook &amp; DSL vào &ldquo;{selectedConceptSlug}&rdquo;</span>
+                  </button>
+                )}
                 <button
                   type="button"
+                  data-testid="copilot-apply-create-btn"
                   onClick={() => {
-                    onApplyDraft(result.draft)
+                    onApplyDraft(result.draft, 'create_node', { includeQuestionsAndLab })
                     onClose()
                   }}
-                  className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-dim cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile px-4 py-2 text-xs font-bold cursor-pointer"
                 >
-                  Áp dụng bản nháp vào Studio
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Tạo khái niệm Nháp từ bản nháp</span>
                 </button>
               </div>
             </div>

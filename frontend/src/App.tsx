@@ -59,7 +59,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const showToast = useCallback((message: string, type: ToastType = 'info'): void => {
     const key = `${type}:${message}`
     const now = Date.now()
-    if (now - (lastToastAtRef.current[key] ?? 0) < 3000) {
+    if (now - (lastToastAtRef.current[key] ?? 0) < 800) {
       return
     }
     lastToastAtRef.current[key] = now

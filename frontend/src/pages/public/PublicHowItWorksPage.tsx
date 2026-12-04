@@ -1,249 +1,243 @@
-import {
-  Activity,
-  AlertCircle,
-  ArrowRight,
-  RotateCcw,
-} from 'lucide-react'
-import { useRef } from 'react'
+import { ArrowRight, CheckCircle2, Compass, Droplets, MessageCircle, Sprout } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { InteractiveEbbinghausCurve } from '../../components/ui/InteractiveEbbinghausCurve'
+import { ADAPTIVE_SITUATIONS, JOURNEY_CHAPTERS } from '../../data/publicStoryData'
 import { useLandingChoreography } from '../../hooks/useMotion'
 
 interface PublicHowItWorksPageProps {
   onNavigatePath: (path: string) => void
 }
 
-const RL_PIPELINE_STAGES = [
-  {
-    index: '01',
-    title: 'Mã hóa Trạng thái Đồ thị (12 Chiều / Node)',
-    detail:
-      'Mỗi khái niệm trên DAG được biểu diễn bằng vector 12 đặc trưng: mức thông thạo lý thuyết, độ tự tin, trí nhớ Ebbinghaus R(t), trạng thái mở khóa tiên quyết, nhu cầu ôn tập, độ khó tầng, điểm Engineering Lab, đường đi mục tiêu (IS_GOAL_PATH), lõi liên ngành, chuỗi sai liên tiếp, ma sát gợi ý và cờ bài Lab.',
-  },
-  {
-    index: '02',
-    title: 'Suy luận GNN-PPO v5.0 (Zero-Torch Kernel)',
-    detail:
-      'Mạng 3-Layer Directed GNN có Residual Gating được xuất sang gói lõi plumora_rl không phụ thuộc PyTorch (khớp số học <= 1e-5), cho phép suy luận nhanh trên đồ thị kích thước bất kỳ và phóng chiếu 3 chặng học tập liên tiếp.',
-  },
-  {
-    index: '03',
-    title: 'Soft Priority Policy Guardrail & Luật Tuần tự (INV-SEQ-02)',
-    detail:
-      'Lớp Guardrail chặn mọi hành động vi phạm tiên quyết DAG, khóa cứng Engineering Lab khi depth < 0.75, ép ôn tập khi quên sâu (R < 0.45) và nhường vùng ôn chủ động (0.45..0.85) cho GNN-PPO tự tối ưu kèm giải thích sư phạm.',
-  },
-  {
-    index: '04',
-    title: 'Cập nhật Mastery & Ebbinghaus R(t)',
-    detail:
-      'Mọi lượt nộp bài 5 tầng và Code Sandbox cập nhật điểm thông thạo và kéo dài hằng số ổn định trí nhớ S. Theo thời gian dt, công thức R(t) = e^(-dt / S) giúp phát hiện sớm kiến thức có nguy cơ quên.',
-  },
-] as const
-
-const ONLINE_RL_GUARDS = [
-  {
-    title: 'TD Critic Advantage',
-    description:
-      'Ước lượng lợi thế hành động từ tập tương tác thực tế tích lũy trong micro-batch thay vì cập nhật mù quáng theo từng mẫu đơn lẻ.',
-  },
-  {
-    title: 'Trust-Region KL Guard',
-    description:
-      'Giới hạn độ lệch phân phối KL-divergence giữa chính sách mới và chính sách đang chạy để ngăn sụp đổ chính sách (policy collapse).',
-  },
-  {
-    title: 'Safety Evaluation Gate',
-    description:
-      'Mọi checkpoint ứng viên bắt buộc vượt qua bộ đánh giá định lượng trên simulator 60 bước chuẩn trước khi được phép kích hoạt.',
-  },
-  {
-    title: '1-Click Rollback',
-    description:
-      'Lưu trữ bền vững mọi phiên bản ứng viên (plumora_rl_candidates) giúp Quản trị viên quay lui về checkpoint ổn định chỉ với 1 thao tác.',
-  },
-] as const
-
 export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPageProps) {
   const pageRef = useRef<HTMLDivElement | null>(null)
+  const [situationId, setSituationId] = useState<'stuck' | 'rusty' | 'ready'>('stuck')
   useLandingChoreography(pageRef)
+
+  const activeSituation =
+    ADAPTIVE_SITUATIONS.find((s) => s.id === situationId) ?? ADAPTIVE_SITUATIONS[0]
 
   return (
     <div
       ref={pageRef}
       data-testid="pub02-how-it-works-page"
-      className="max-w-7xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-16"
+      className="w-full"
     >
-      {/* Editorial Header */}
-      <header className="max-w-3xl space-y-4">
-        <p data-anim="hero-stagger" className="text-xs font-mono font-medium text-primary">
-          Học tăng cường &amp; ràng buộc sư phạm
-        </p>
-        <h1
-          data-anim="hero-stagger"
-          className="font-editorial text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-on-surface leading-[1.12]"
-        >
-          Định tuyến lộ trình học tập minh bạch bằng GNN-PPO
-        </h1>
-        <p
-          data-anim="hero-stagger"
-          className="text-base text-on-surface-variant leading-relaxed"
-        >
-          Thay vì áp đặt một danh sách bài học cố định cho mọi người, Plumora mô hình hóa quá trình học tập như một bài toán ra quyết định tuần tự trên Đồ thị tri thức (DAG) có ràng buộc sư phạm nghiêm ngặt.
-        </p>
-      </header>
-
-      {/* Closed-loop 4-Stage Pipeline */}
-      <section className="space-y-6">
-        <div data-anim="reveal" className="space-y-1">
-          <h2 className="font-editorial text-2xl font-semibold text-on-surface">
-            Vòng lặp Thích ứng Khép kín 4 Giai đoạn
-          </h2>
-          <p className="text-sm text-on-surface-variant">
-            Từ trạng thái năng lực hiện tại đến đề xuất bài học cụ thể kèm giải thích.
-          </p>
-        </div>
-
-        <div
-          data-anim="reveal"
-          className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-outline-variant bg-surface-bright"
-        >
-          {RL_PIPELINE_STAGES.map((stage) => (
+      {/* Editorial Story Header */}
+      <section className="bg-background border-b border-outline-variant py-14 lg:py-20">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-7 space-y-5">
             <div
-              key={stage.index}
-              className="p-6 sm:p-7 border-r border-b border-outline-variant space-y-2.5"
+              data-anim="hero-stagger"
+              className="inline-flex items-center gap-2 text-xs font-medium text-secondary"
             >
-              <div className="text-xs font-mono font-semibold text-primary">
-                STAGE {stage.index}
+              <Droplets className="w-4 h-4" aria-hidden="true" />
+              <span>Phương pháp học thích ứng</span>
+            </div>
+            <h1
+              data-anim="hero-stagger"
+              className="text-3xl sm:text-5xl font-semibold tracking-tight text-on-surface leading-[1.12]"
+            >
+              Một lộ trình biết{' '}
+              <span className="font-editorial italic font-normal text-primary">
+                lắng nghe nhịp hiểu
+              </span>{' '}
+              của bạn.
+            </h1>
+            <p
+              data-anim="hero-stagger"
+              className="text-base sm:text-[17px] text-on-surface-variant leading-relaxed max-w-2xl"
+            >
+              Thay vì ép mọi người đọc chung một danh sách bài giảng từ đầu đến cuối, Plumora kết nối các khái niệm thành dòng chảy tự nhiên: phần nào đã vững sẽ mở sẵn, phần nào còn chênh vênh sẽ được bồi đắp vừa vặn trước khi đi tiếp.
+            </p>
+          </div>
+
+          {/* Minimal Animated Water-to-Sprout Flow Visual */}
+          <div data-anim="hero-stagger" className="lg:col-span-5">
+            <div className="pl-surface-card p-6 space-y-4">
+              <div className="flex items-center justify-between text-xs font-medium text-on-surface-variant">
+                <span>Dòng chảy tiếp thu tự nhiên</span>
+                <span className="text-primary font-semibold">Vững từng bước</span>
               </div>
-              <h3 className="text-base sm:text-lg font-semibold text-on-surface">
-                {stage.title}
-              </h3>
-              <p className="text-sm text-on-surface-variant leading-relaxed">
-                {stage.detail}
-              </p>
+              <svg viewBox="0 0 380 120" className="w-full h-auto block" aria-hidden="true">
+                <path
+                  d="M 48 60 C 110 60, 110 30, 175 30 C 240 30, 240 88, 332 60"
+                  stroke="#0EA5E9"
+                  strokeWidth="2.5"
+                  fill="none"
+                  data-anim="draw-path"
+                />
+                <circle cx="48" cy="60" r="10" fill="#E4F2FB" stroke="#0E6BA8" strokeWidth="2" />
+                <circle cx="175" cy="30" r="10" fill="#0E6BA8" />
+                <circle cx="255" cy="64" r="10" fill="#E5F5EC" stroke="#1B7A43" strokeWidth="2" />
+                <circle cx="332" cy="60" r="12" fill="#1B7A43" />
+
+                <text x="48" y="92" textAnchor="middle" fontSize="10.5" fill="#3A5247">Định vị</text>
+                <text x="175" y="14" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#094168">Hiểu bản chất</text>
+                <text x="255" y="92" textAnchor="middle" fontSize="10.5" fill="#3A5247">Đối thoại sâu</text>
+                <text x="332" y="92" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#114B29">Làm chủ Lab</text>
+              </svg>
             </div>
-          ))}
+          </div>
         </div>
       </section>
 
-      {/* Forest Obsidian Experimental Setup & Scientific Honesty */}
-      <section className="rounded-xl bg-obsidian text-obsidian-ink border border-obsidian-border p-6 sm:p-8 space-y-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div data-anim="reveal" className="lg:col-span-6 space-y-4">
-            <div className="inline-flex items-center gap-2 text-xs font-mono text-obsidian-accent">
-              <Activity className="w-4 h-4" aria-hidden="true" />
-              <span>Thiết kế thực nghiệm &amp; đối chứng mô hình</span>
-            </div>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-obsidian-ink leading-tight">
-              Huấn luyện Công bằng &amp; Khả năng Tổng quát hóa Zero-shot
+      {/* 4 Natural Learning Rhythms */}
+      <section className="bg-surface-bright border-b border-outline-variant py-16 lg:py-20">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div data-anim="reveal" className="max-w-2xl space-y-2">
+            <p className="text-xs font-medium text-primary">4 bước trưởng thành trọn vẹn</p>
+            <h2 className="text-2xl sm:text-3xl font-semibold text-on-surface">
+              Mỗi chủ đề đều đi qua đủ độ sâu để bạn tự tin dùng được thật
             </h2>
-            <p className="text-xs font-mono text-obsidian-muted">
-              120,000 steps / seed · Critic R² = 0.9572 · Zero-Leakage
-            </p>
           </div>
 
-          <div className="lg:col-span-6">
-            <InteractiveEbbinghausCurve theme="dark" />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 border-t border-l border-obsidian-border">
-          <div className="p-5 border-r border-b border-obsidian-border space-y-1.5">
-            <div className="text-xs font-mono font-semibold text-obsidian-accent">
-              MÔI TRƯỜNG MÔ PHỎNG
-            </div>
-            <div className="text-sm font-semibold text-obsidian-ink">
-              Student Simulator 60 bước
-            </div>
-            <p className="text-xs text-obsidian-muted leading-relaxed">
-              Mô phỏng 15 ngày học tập trung (dt = 0.25 ngày/bước, S0 = 3.0 ngày) với 30% tập khởi tạo từ trạng thái Placement / Shared-node.
-            </p>
-          </div>
-          <div className="p-5 border-r border-b border-obsidian-border space-y-1.5">
-            <div className="text-xs font-mono font-semibold text-obsidian-accent">
-              ĐỐI CHỨNG ĐA CẤP
-            </div>
-            <div className="text-sm font-semibold text-obsidian-ink">
-              So sánh 4 Nhóm Chính sách
-            </div>
-            <p className="text-xs text-obsidian-muted leading-relaxed">
-              Đánh giá GNN-PPO trên 3 hạt giống ngẫu nhiên (101, 202, 303) đối chứng cùng Heuristic DAG, Random hợp lệ và các biến thể Ablation.
-            </p>
-          </div>
-          <div className="p-5 border-r border-b border-obsidian-border space-y-1.5">
-            <div className="text-xs font-mono font-semibold text-obsidian-accent">
-              ZERO-SHOT TRANSFER
-            </div>
-            <div className="text-sm font-semibold text-obsidian-ink">
-              heldout_data_eng_graph (10 node)
-            </div>
-            <p className="text-xs text-obsidian-muted leading-relaxed">
-              Nhờ kiến trúc GNN bất biến kích thước đồ thị, mô hình suy luận trực tiếp trên đồ thị Data Engineering chưa từng xuất hiện lúc huấn luyện.
-            </p>
-          </div>
-        </div>
-
-        {/* Scientific Disclaimer per rl-evidence.md */}
-        <div className="rounded-lg bg-obsidian-surface border border-obsidian-border border-l-[3px] border-l-tertiary-fixed p-4 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-tertiary-fixed shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="text-xs sm:text-sm text-obsidian-ink/90 leading-relaxed">
-            <strong className="font-semibold text-obsidian-ink">Lưu ý minh bạch khoa học:</strong> Toàn bộ kết quả huấn luyện và đối chứng GNN-PPO được đo đạc trên môi trường mô phỏng người học (Student Simulator) có kiểm soát. Kết quả mô phỏng chứng minh tính nhất quán và an toàn của thuật toán, không thay thế bằng chứng thực nghiệm dài hạn trên quần thể người học thật.
+          <div
+            data-anim="reveal"
+            className="grid grid-cols-1 md:grid-cols-2 gap-5"
+          >
+            {JOURNEY_CHAPTERS.map((chap, idx) => (
+              <div
+                key={chap.id}
+                className="p-6 sm:p-8 rounded-[24px] bg-background space-y-3"
+              >
+                <div
+                  className={`text-xs font-mono font-semibold ${
+                    idx % 2 === 0 ? 'text-secondary' : 'text-primary'
+                  }`}
+                >
+                  {chap.step}
+                </div>
+                <h3 className="text-lg font-semibold text-on-surface">{chap.title}</h3>
+                <p className="text-sm text-on-surface-variant leading-relaxed">
+                  {chap.description}
+                </p>
+                <div className="pt-2 text-xs font-medium text-on-surface flex items-center gap-2">
+                  <Sprout className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                  <span>{chap.takeaway}</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Safe Micro-batch Online RL */}
-      <section data-anim="reveal" className="space-y-6">
-        <div className="flex items-center gap-2.5">
-          <RotateCcw className="w-5 h-5 text-primary" aria-hidden="true" />
-          <h2 className="font-editorial text-2xl font-semibold text-on-surface">
-            An toàn Vận hành với Safe Micro-batch Online RL
-          </h2>
-        </div>
+      {/* Interactive Mentor Situations */}
+      <section className="bg-obsidian text-obsidian-ink border-b border-obsidian-border py-16 lg:py-20">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div data-anim="reveal" className="max-w-2xl space-y-2">
+            <p className="text-xs font-medium text-obsidian-accent">
+              Thử cảm nhận cách đồng hành
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-semibold">
+              Plumora phản hồi ra sao trong từng tình huống thực tế của bạn?
+            </h2>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-outline-variant bg-surface-bright">
-          {ONLINE_RL_GUARDS.map((guard) => (
-            <div
-              key={guard.title}
-              className="p-5 border-r border-b border-outline-variant space-y-2"
-            >
-              <h3 className="text-sm font-semibold font-mono text-primary">{guard.title}</h3>
-              <p className="text-sm text-on-surface-variant leading-relaxed">
-                {guard.description}
+          <div data-anim="reveal" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div className="lg:col-span-5 space-y-2.5">
+              {ADAPTIVE_SITUATIONS.map((sit) => {
+                const selected = sit.id === activeSituation.id
+                return (
+                  <button
+                    key={sit.id}
+                    type="button"
+                    onClick={() => setSituationId(sit.id)}
+                    className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-obsidian-surface border-[#6EE7B7] text-obsidian-ink'
+                        : 'bg-obsidian-surface/40 border-obsidian-border text-obsidian-muted hover:text-obsidian-ink'
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">{sit.label}</div>
+                    <div className="text-xs opacity-80 mt-1">{sit.learnerSignal}</div>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="lg:col-span-7 rounded-2xl bg-obsidian-surface border border-obsidian-border p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-2 text-xs font-medium text-[#6EE7B7]">
+                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                  <span>Cách hệ thống phản hồi</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-semibold text-obsidian-ink">
+                  {activeSituation.plumoraResponse}
+                </h3>
+              </div>
+
+              <ul className="space-y-3">
+                {activeSituation.nextSteps.map((step) => (
+                  <li
+                    key={step}
+                    className="flex items-start gap-3 p-3.5 rounded-xl bg-obsidian/60 border border-obsidian-border text-sm text-obsidian-ink/90"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-obsidian-accent shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Memory Retention Story */}
+      <section className="bg-surface-bright border-b border-outline-variant py-16 lg:py-20">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div data-anim="reveal" className="lg:col-span-5 space-y-4">
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-primary">
+              <Compass className="w-4 h-4" aria-hidden="true" />
+              <span>Khoa học ghi nhớ ngắt quãng</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-semibold text-on-surface leading-tight">
+              Học ít lại nhưng nhớ lâu hơn theo đường cong Ebbinghaus
+            </h2>
+            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+              Mỗi lần bạn giải thích lại hoặc vượt qua bài thực hành đúng hạn, thời gian kiến thức lưu lại trong trí nhớ dài hạn tự động nhân lên. Thay vì học dồn rồi quên sạch, bạn giữ phong độ ổn định với chỉ vài phút ôn tập mỗi tuần.
+            </p>
+          </div>
+          <div data-anim="reveal" className="lg:col-span-7">
+            <InteractiveEbbinghausCurve theme="light" />
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="bg-background py-16">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div
+            data-anim="reveal"
+            className="pl-surface-card p-8 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5"
+          >
+            <div className="space-y-1.5">
+              <h2 className="text-2xl font-semibold text-on-surface">
+                Sẵn sàng xem bản đồ lộ trình dành riêng cho từng hướng nghề?
+              </h2>
+              <p className="text-sm text-on-surface-variant">
+                Khám phá 5 chuyên ngành từ nền tảng đến thực chiến hoặc bắt đầu ngay bài định vị đầu vào.
               </p>
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Bottom CTA */}
-      <section
-        data-anim="reveal"
-        className="rounded-xl bg-surface-bright border border-outline-variant p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-      >
-        <div className="space-y-1">
-          <h2 className="font-editorial text-2xl font-semibold text-on-surface">
-            Trải nghiệm trực tiếp vòng lặp GNN-PPO
-          </h2>
-          <p className="text-sm text-on-surface-variant">
-            Xem danh sách 33 khái niệm trên 5 cụm SE hoặc tạo tài khoản để bắt đầu đánh giá đầu vào.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigatePath('/curriculum')}
-            className="px-5 py-2.5 min-h-[44px] rounded-lg bg-surface-container-low border border-outline-variant text-on-surface text-sm font-semibold hover:bg-surface-container transition-colors cursor-pointer"
-          >
-            Xem Lộ trình &amp; Lĩnh vực
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigatePath('/register')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-primary hover:bg-primary-dim text-on-primary text-sm font-semibold transition-colors cursor-pointer"
-          >
-            <span>Thử kiểm tra đầu vào</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <div className="flex flex-wrap gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigatePath('/curriculum')}
+                className="px-5 py-2.5 min-h-[44px] rounded-full pl-btn-tactile-ghost text-sm font-medium cursor-pointer"
+              >
+                Xem lộ trình học
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigatePath('/register')}
+                className="inline-flex items-center gap-2.5 pl-5 pr-2 py-1.5 min-h-[44px] rounded-full bg-[#103325] hover:bg-[#174633] text-white text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <span>Bắt đầu ngay</span>
+                <span className="w-7 h-7 rounded-full bg-[#4FD165] text-[#0A2518] flex items-center justify-center">
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
     </div>

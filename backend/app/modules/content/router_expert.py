@@ -43,8 +43,10 @@ from app.modules.content.expert_service import (
     list_expert_questions,
     patch_expert_concept_diagram,
     patch_expert_concept_playbook,
+    publish_expert_concept,
     publish_expert_domain,
     run_shadow_topology_check,
+    unpublish_expert_concept,
     update_expert_domain_graph,
     update_expert_goal_blueprint,
     update_expert_question,
@@ -88,6 +90,28 @@ def patch_expert_domain_publish(
 ) -> dict[str, Any]:
     """Publish a draft domain if and only if Readiness Matrix == 100% and DAG is valid."""
     return publish_expert_domain(db, slug, user.id)
+
+
+@router.patch("/domains/{slug}/concepts/{concept_slug}/publish")
+def patch_expert_concept_publish(
+    slug: str,
+    concept_slug: str,
+    user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Promote a Draft concept to Published ONLY if all 5 pillars pass Readiness."""
+    return publish_expert_concept(db, slug, concept_slug, user.id)
+
+
+@router.patch("/domains/{slug}/concepts/{concept_slug}/unpublish")
+def patch_expert_concept_unpublish(
+    slug: str,
+    concept_slug: str,
+    user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Revert a Published concept back to Draft (hidden from Learn)."""
+    return unpublish_expert_concept(db, slug, concept_slug, user.id)
 
 
 @router.post("/domains/{slug}/concepts/{concept_slug}/deprecate")

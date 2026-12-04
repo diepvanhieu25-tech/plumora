@@ -172,7 +172,7 @@ export function MultiDomainRoadmapPage({
           </button>
 
           <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="font-editorial font-semibold text-2xl sm:text-3xl text-on-surface tracking-tight">
+            <h1 className="font-semibold text-2xl sm:text-3xl text-on-surface tracking-tight">
               {roadmap?.domain_title ?? domainSlug}
             </h1>
             {roadmap && (
@@ -279,17 +279,32 @@ export function MultiDomainRoadmapPage({
             />
           )}
 
-          {rec?.status === 'completed' && (
-            <div className="rounded-xl border border-primary/35 bg-primary-container/40 px-4 py-3 flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
-              <div className="text-xs sm:text-sm">
-                <strong className="text-on-primary-container">
-                  Hoàn thành Lộ trình {roadmap.domain_title}:
-                </strong>{' '}
-                <span className="text-on-surface-variant">
-                  Tất cả chủ đề đã đạt chuẩn Hiểu bản chất trở lên.
-                </span>
+          {(rec?.status === 'completed' || (learningPath && learningPath.progress_pct >= 100)) && (
+            <div
+              data-testid="roadmap-path-completed-banner"
+              className="rounded-xl border border-primary-fixed bg-primary-container/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="text-xs sm:text-sm space-y-1">
+                  <strong className="text-on-primary-container block">
+                    Chúc mừng! Bạn đã hoàn thành 100% Lộ trình {roadmap.domain_title}
+                  </strong>
+                  <p className="text-xs text-on-primary-container/90 leading-relaxed">
+                    Mục tiêu hiện tại chuyển sang giai đoạn <strong>Duy trì trí nhớ Ebbinghaus</strong>{' '}
+                    (hệ thống tự nhắc khi có khái niệm giảm độ lưu giữ). Bạn có thể ôn nhanh bất kỳ
+                    chủ đề nào bên dưới hoặc chọn một mục tiêu mới tại Trung tâm Học tập.
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={onBackToHub}
+                className="inline-flex items-center gap-1.5 rounded-lg pl-btn-tactile px-4 py-2 text-xs font-semibold shrink-0 cursor-pointer"
+              >
+                <Compass className="w-4 h-4" aria-hidden="true" />
+                <span>Chọn mục tiêu tiếp theo</span>
+              </button>
             </div>
           )}
 
@@ -417,6 +432,7 @@ export function MultiDomainRoadmapPage({
                           key={node.slug}
                           node={node}
                           isRecommended={node.slug === recommendedSlug}
+                          isInGoal={Boolean(learningPath?.goal_subgraph_slugs.includes(node.slug))}
                           onOpenPlaybook={(n) => onOpenPlaybook(domainSlug, n)}
                           onStartDepthProbe={(slug) => onStartDepthProbe(domainSlug, slug)}
                           onStartCodeSandbox={(slug) => onStartCodeSandbox(domainSlug, slug)}

@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from plumora_rl.domain import LearningMode, MultiObjectiveRewardCalculator
+from plumora_rl.domain import LearningMode
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -51,7 +51,6 @@ from app.shared.ebbinghaus import (
     INITIAL_STABILITY_DAYS,
     update_stability,
 )
-from app.shared.events.outbox import record_outbox_event_in_tx
 
 logger = logging.getLogger(__name__)
 
@@ -432,18 +431,35 @@ def submit_depth_or_review_step(
                             comp.last_practiced_at = now
                     comp.updated_at = now
 
-            from app.modules.assessment.services.notifications import (
-                emit_milestone_notification_if_needed,
+            unlocked: list[dict[str, str]] = []
+            concept_completed_now = False
+            is_mastered_practice = session.session_mode == "depth_probe" and depth_before >= 1.0
+
+            from app.modules.assessment.services.completion_helpers import (
+                emit_competency_outbox_event_in_tx,
+                finalize_learning_milestone,
             )
             from app.modules.assessment.services.telemetry_helpers import (
                 apply_implicit_dag_review,
                 update_node_behavioral_telemetry,
             )
+
             ret_now = _compute_real_retention(comp)
-            update_node_behavioral_telemetry(comp, passed=grade_out.step_passed, retention=ret_now, latency_ms=payload.latency_ms, hint_count=payload.hint_count, now=now)
-            if grade_out.step_passed and session.status in ("completed", "ceiling_reached") and comp.depth_level_norm >= 0.75:
+            if not is_mastered_practice:
+                update_node_behavioral_telemetry(
+                    comp, passed=grade_out.step_passed, retention=ret_now,
+                    latency_ms=payload.latency_ms, hint_count=payload.hint_count, now=now,
+                )
+            elif grade_out.step_passed:
+                comp.last_practiced_at = now
+            if not is_mastered_practice and grade_out.step_passed and session.status in ("completed", "ceiling_reached") and comp.depth_level_norm >= 0.75:
                 apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
-                emit_milestone_notification_if_needed(db, user_id=user.id, domain_slug=session.domain_slug, concept_slug=session.concept_slug or "", depth_before=depth_before, depth_after=float(comp.depth_level_norm), has_lab=bool(bundle and bundle.code_challenge))
+                concept_completed_now, unlocked = finalize_learning_milestone(
+                    db, user_id=user.id, domain_slug=session.domain_slug,
+                    concept_slug=concept_slug, concept_title=bundle.node.title if bundle else concept_slug,
+                    depth_before=depth_before, depth_after=float(comp.depth_level_norm),
+                    has_lab=bool(bundle and bundle.code_challenge), catalog=catalog,
+                )
 
             session.updated_at = now
             _bump_user_state_version_if_accessible(db, user.id)
@@ -451,55 +467,28 @@ def submit_depth_or_review_step(
 
             attempt_id = uuid.uuid4()
             resp_obj = AssessmentSubmitResponse(
-                attempt_id=attempt_id,
-                idempotent_replay=False,
-                step_score=grade_out.step_score,
-                step_passed=grade_out.step_passed,
-                grader_source=grade_out.grader_source,
-                session_status=session.status,
-                next_depth_tier=next_tier_val,
-                next_step_item=next_step_item,
+                attempt_id=attempt_id, idempotent_replay=False,
+                step_score=grade_out.step_score, step_passed=grade_out.step_passed,
+                grader_source=grade_out.grader_source, session_status=session.status,
+                next_depth_tier=next_tier_val, next_step_item=next_step_item,
                 updated_competency=_build_competency_out(comp, stability_before=stab_before),
-                tutor_feedback=tutor_feedback,
+                tutor_feedback=tutor_feedback, unlocked_concepts=unlocked,
+                concept_completed_now=concept_completed_now,
             )
 
-            # INV-DEPTH-01: Emit CompetencyUpdatedEvent ONLY on completed / ceiling transitions using session-start snapshot!
-            if session.status in ("completed", "ceiling_reached"):
+            # INV-DEPTH-01: Emit CompetencyUpdatedEvent ONLY on completed / ceiling transitions (skip mastered practice)!
+            if session.status in ("completed", "ceiling_reached") and not is_mastered_practice:
                 action_mode = "Spaced_Review" if session.session_mode == "spaced_review" else "Deep_Probe"
                 rl_mode = LearningMode.SPACED_REVIEW if action_mode == "Spaced_Review" else LearningMode.DEEP_PROBE
                 sess_obs_before = sess_state.get("session_obs_before") or obs_before
-                sess_depth_before = float(sess_state.get("session_depth_before", depth_before))
-                sess_ret_before = float(sess_state.get("session_ret_before", ret_before))
-                sess_code_before = float(sess_state.get("session_code_before", code_before))
-                obs_after = _build_domain_obs_snapshot(
-                    db, user.id, session.domain_slug, catalog, target_concept_slug=concept_slug
-                )
-                reward_bd = MultiObjectiveRewardCalculator.compute(
-                    depth_before=sess_depth_before,
-                    depth_after=float(comp.depth_level_norm),
-                    retention_before=sess_ret_before,
-                    retention_after=_compute_real_retention(comp),
-                    code_before=sess_code_before,
-                    code_after=float(comp.code_practice_score),
-                    mode=rl_mode,
-                    step_passed=grade_out.step_passed,
-                )
-                record_outbox_event_in_tx(
-                    db,
-                    event_type="CompetencyUpdatedEvent",
-                    stream_name="plumora:competency_events",
-                    payload={
-                        "user_id": str(user.id),
-                        "domain_slug": session.domain_slug,
-                        "concept_slug": concept_slug,
-                        "action_mode": action_mode,
-                        "action_node_idx": sess_obs_before.get("action_node_idx") if isinstance(sess_obs_before, dict) else None,
-                        "reward": reward_bd.total_reward,
-                        "depth_level_norm": round(comp.depth_level_norm, 4),
-                        "stability_s": round(comp.stability_s, 4),
-                        "obs_before": sess_obs_before,
-                        "obs_after": obs_after,
-                    },
+                emit_competency_outbox_event_in_tx(
+                    db, user_id=user.id, domain_slug=session.domain_slug,
+                    concept_slug=concept_slug, action_mode=action_mode, rl_mode=rl_mode, comp=comp,
+                    obs_before=sess_obs_before if isinstance(sess_obs_before, dict) else obs_before,
+                    depth_before=float(sess_state.get("session_depth_before", depth_before)),
+                    ret_before=float(sess_state.get("session_ret_before", ret_before)),
+                    code_before=float(sess_state.get("session_code_before", code_before)),
+                    step_passed=grade_out.step_passed, catalog=catalog,
                 )
 
             db.add(

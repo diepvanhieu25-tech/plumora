@@ -197,16 +197,24 @@ async function main() {
       await selfCheck.check();
       await page.getByTestId('complete-playbook-btn').click();
     } else {
-      // v5.1 Anti-Skip Quick Check Gate (D-53): answer all diagram micro-checks until passing
-      const microCards = page.locator('[data-testid^="diagram-micro-check-"]');
-      const mcCount = await microCards.count();
-      for (let i = 0; i < mcCount; i++) {
-        const opts = microCards.nth(i).locator('[data-testid^="micro-check-opt-"]');
-        const optCount = await opts.count();
-        for (let j = 0; j < optCount; j++) {
-          await opts.nth(j).click();
-          const cardText = await microCards.nth(i).innerText();
-          if (cardText.includes('Chính xác!')) break;
+      // v5.1/v6.0 Anti-Skip Server-Graded Quick Check Gate:
+      // 1. Assert clicking an option does NOT reveal "Chính xác!" client-side.
+      // 2. Submit real answers from seed JSON -> server grades and unlocks Depth Probe.
+      const quickPanel = page.getByTestId('playbook-quick-check-panel');
+      await quickPanel.waitFor({ state: 'visible', timeout: 10000 });
+      const mcSeedPath = path.join(__dirname, '../backend/app/seed/playbook_micro_checks.json');
+      const mcSeed = JSON.parse(fs.readFileSync(mcSeedPath, 'utf-8'));
+      const checks = (mcSeed.micro_checks_by_slug && mcSeed.micro_checks_by_slug['fe-dom-events']) || [];
+      const firstOpt = quickPanel.locator('[data-testid^="micro-check-opt-"]').first();
+      await firstOpt.click();
+      const preSubmitText = await quickPanel.innerText();
+      if (preSubmitText.includes('Chính xác!')) {
+        throw new Error('Client-side Quick Check answer leak detected before server submit!');
+      }
+      for (const mc of checks) {
+        const targetOpt = page.getByTestId(`micro-check-opt-${mc.id}-${mc.correct_key}`);
+        if ((await targetOpt.count()) > 0) {
+          await targetOpt.click();
         }
       }
       await page.getByTestId('complete-playbook-btn').click();
@@ -277,19 +285,20 @@ async function main() {
     await page.getByTestId('login-submit-btn').click();
 
     await page.getByTestId('backoffice-app-shell').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('scr18-admin-online-rl').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('admin-ai-center-page').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('experience-buffer-inspector').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('bo-online-rl-tab-policy').click();
-    await page.getByTestId('admin-policy-inspector').waitFor({ state: 'visible', timeout: 10000 });
-
-    await page.getByTestId('bo-nav-registry').click();
-    await page.getByTestId('scr19-admin-registry').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('bo-ai-tab-overview').click();
+    await page.getByTestId('admin-counterfactual-dual-inspector').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('bo-ai-tab-registry').click();
     await page.getByTestId('head-to-head-safety-scorecard').waitFor({ state: 'visible', timeout: 10000 });
 
-    await page.getByTestId('bo-nav-health').click();
-    await page.getByTestId('scr20-admin-health').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('trigger-outbox-relay-btn').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('inspect-dlq-btn').waitFor({ state: 'visible', timeout: 10000 });
+    if ((await page.getByTestId('bo-nav-health').count()) > 0) {
+      throw new Error('Infra/System Health nav item must NOT exist in streamlined Back-Office sidebar');
+    }
+    await page.getByTestId('bo-nav-users').click();
+    await page.getByTestId('admin-users-rbac-page').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('bo-nav-pilot').click();
+    await page.getByTestId('admin-pilot-study-page').waitFor({ state: 'visible', timeout: 10000 });
 
     await page.getByTestId('bo-nav-cohort').click();
     await page.getByTestId('backoffice-cohort-analytics').waitFor({ state: 'visible', timeout: 10000 });
@@ -305,13 +314,15 @@ async function main() {
     await page.getByTestId('login-submit-btn').click();
 
     await page.getByTestId('backoffice-app-shell').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('bo-alert-bell-btn').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('bo-nav-cms').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('scr15-expert-domains').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('expert-publish-dag-btn').waitFor({ state: 'visible', timeout: 10000 });
 
-    await page.getByTestId('bo-nav-questions').click();
+    await page.getByTestId('expert-subtab-questions').click();
     await page.getByTestId('scr16-expert-questions').waitFor({ state: 'visible', timeout: 10000 });
 
-    await page.getByTestId('bo-nav-code').click();
+    await page.getByTestId('expert-subtab-code').click();
     await page.getByTestId('scr17-expert-code').waitFor({ state: 'visible', timeout: 10000 });
 
     await page.getByTestId('bo-nav-cohort').click();

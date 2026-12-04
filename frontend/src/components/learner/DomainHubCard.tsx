@@ -2,12 +2,40 @@ import { ArrowRight, Clock, GitMerge } from 'lucide-react'
 import type { DomainListItem } from '../../types'
 import { DomainClusterArt } from './DomainClusterArt'
 
-const DOMAIN_META: Record<string, { code: string; accentText: string }> = {
-  backend: { code: 'BE', accentText: 'text-primary' },
-  frontend: { code: 'FE', accentText: 'text-secondary' },
-  devops: { code: 'OPS', accentText: 'text-tertiary' },
-  data_engineering: { code: 'DE', accentText: 'text-shared-text' },
-  testing_qa: { code: 'QA', accentText: 'text-error' },
+const DOMAIN_META: Record<
+  string,
+  { code: string; accentText: string; surfaceWash: string; barColor: string }
+> = {
+  backend: {
+    code: 'BE',
+    accentText: 'text-[#0D7AE0]',
+    surfaceWash: 'bg-[#F0F7FF] hover:bg-[#E6F3FF]',
+    barColor: 'bg-[#0D7AE0]',
+  },
+  frontend: {
+    code: 'FE',
+    accentText: 'text-[#1FA356]',
+    surfaceWash: 'bg-[#EEFBF3] hover:bg-[#E4F7EB]',
+    barColor: 'bg-[#1FA356]',
+  },
+  devops: {
+    code: 'OPS',
+    accentText: 'text-[#0891B2]',
+    surfaceWash: 'bg-[#ECF9FC] hover:bg-[#E1F5FA]',
+    barColor: 'bg-[#0891B2]',
+  },
+  data_engineering: {
+    code: 'DE',
+    accentText: 'text-[#168043]',
+    surfaceWash: 'bg-[#F0FAF4] hover:bg-[#E4F7EB]',
+    barColor: 'bg-[#28B857]',
+  },
+  testing_qa: {
+    code: 'QA',
+    accentText: 'text-[#C25E08]',
+    surfaceWash: 'bg-[#FEF7EC] hover:bg-[#FCEFD9]',
+    barColor: 'bg-[#D97706]',
+  },
 }
 
 export interface DomainHubCardProps {
@@ -28,31 +56,27 @@ export function DomainHubCard({
   const meta = DOMAIN_META[d.slug] ?? {
     code: d.slug.slice(0, 3).toUpperCase(),
     accentText: 'text-primary',
+    surfaceWash: 'bg-white',
+    barColor: 'bg-primary',
   }
 
-  const segmentCount = Math.min(8, Math.max(5, d.total_nodes))
-  const masterySlots =
-    d.total_nodes > 0 ? Math.round((s.mastery_count / d.total_nodes) * segmentCount) : 0
-  const activeSlots =
-    d.total_nodes > 0
-      ? Math.round(((s.deep_count + s.applied_count) / d.total_nodes) * segmentCount)
-      : 0
+  const pct = d.total_nodes > 0 ? Math.min(100, Math.round((deepAndMastery / d.total_nodes) * 100)) : 0
 
   return (
     <article
       data-stagger-card
       data-testid={`domain-card-${d.slug}`}
-      className="group pl-card-brilliant p-5 flex items-center gap-4"
+      className={`group rounded-[24px] p-5 flex items-center gap-4 border border-black/5 shadow-[0_10px_26px_-14px_rgba(14,47,35,0.12)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-16px_rgba(13,122,224,0.18)] ${meta.surfaceWash}`}
     >
       <DomainClusterArt slug={d.slug} />
 
-      <div className="min-w-0 flex-1 space-y-2">
+      <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className={`font-mono text-xs font-bold shrink-0 ${meta.accentText}`}>
               {meta.code}
             </span>
-            <h2 className="font-headline font-bold text-base text-on-surface leading-snug truncate">
+            <h2 className="font-semibold text-base text-on-surface leading-snug truncate">
               {d.title}
             </h2>
           </div>
@@ -65,29 +89,24 @@ export function DomainHubCard({
           {d.description}
         </p>
 
-        {/* Tactile Multi-Dot Progress Strip */}
-        <div className="flex items-center gap-1.5 pt-0.5" aria-hidden="true">
-          {Array.from({ length: segmentCount }, (_, idx) => {
-            const cls =
-              idx < masterySlots
-                ? 'bg-secondary-fixed-dim'
-                : idx < masterySlots + activeSlots
-                  ? 'bg-primary'
-                  : 'bg-surface-container'
-            return <span key={idx} className={`h-2 flex-1 rounded-full ${cls}`} />
-          })}
+        {/* Slender Smooth Progress Bar */}
+        <div className="w-full h-1.5 rounded-full bg-white/90 overflow-hidden" aria-hidden="true">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${meta.barColor}`}
+            style={{ width: `${Math.max(pct, learnedCount > 0 ? 8 : 0)}%` }}
+          />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
             {s.needs_review_count > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-semibold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FEF4E4] text-[#9A4706] font-semibold">
                 <Clock className="w-3 h-3" aria-hidden="true" />
                 <span>{s.needs_review_count} cần ôn</span>
               </span>
             )}
             {d.shared_nodes_count > 0 && (
-              <span className="inline-flex items-center gap-1 text-shared-text">
+              <span className="inline-flex items-center gap-1 text-[#0D7AE0]">
                 <GitMerge className="w-3 h-3" aria-hidden="true" />
                 <span>{d.shared_nodes_count} liên thông</span>
               </span>
@@ -97,8 +116,10 @@ export function DomainHubCard({
           <button
             type="button"
             onClick={() => onSelectDomainRoadmap(d.slug)}
-            className={`group/btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap ${
-              learnedCount > 0 ? 'pl-btn-tactile' : 'pl-btn-tactile-ghost'
+            className={`group/btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              learnedCount > 0
+                ? 'bg-[#1FA356] hover:bg-[#168043] text-white shadow-xs'
+                : 'bg-white hover:bg-[#E3F2FD] text-on-surface shadow-2xs'
             }`}
           >
             <span>{learnedCount > 0 ? 'Tiếp tục Lộ trình' : 'Mở Lộ trình'}</span>

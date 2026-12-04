@@ -546,3 +546,30 @@ flowchart TD
 4. **Public & Auth:** Bỏ lệch màu Warm Paper cũ, đồng bộ 100% palette Cobalt × Emerald với sơ đồ SVG 4 nút tương tác trực tiếp ngay tại Hero `PublicHomePage`.
 5. **Back-Office Analytics Studio:** Giữ Sidebar `264px` cho Admin/Expert, bổ sung SVG Donut Chart (`RlModeDonutChart`) và vòng tròn tiến độ `CircularGaugeRing` tại `AdminRlObservabilityPage` / `AdminOnlineRlPage`.
 6. **Giới hạn An toàn & Chuyển động:** `<= 550 LOC/file`, `0` emoji Unicode, giữ nguyên `Animation Strategy 6 khu vực` (Landing giàu chuyển động, Learning Workspace `< 180ms` tập trung).
+
+---
+
+## 14. Hệ thống Thiết kế `v7.1 Botanical Modern` (`Sprout Green × Water Blue` & Storytelling Public Showcase)
+
+- **Phiên bản:** **`7.1.0`** — Chuẩn hóa bản phối màu pha sắc thực vật & nước nguồn (chấm dứt bảng xám Slate mặc định), nâng cấp toàn bộ 4 trang Public sang phong cách kể chuyện kết hợp chuyển động (không lộ kiến trúc kỹ thuật nội bộ).
+
+### 14.1. Phân vai Bảng màu Botanical Modern (WCAG 2.1 AA/AAA)
+- **Nền & Bề mặt Sương Sớm:** Morning Mist `#F4F7F4`, Porcelain `#FCFDFC`, Dew-Sage Well `#EBF1EC`, Eucalyptus Hairline `#D6E2DA`, Ink 3 cấp (`#0C1F17` `16.83:1`, `#3A5247` `8.31:1`, `#566E63` `5.41:1`).
+- **Deep Cypress-Water (`--color-obsidian*`):** `#0A1F1C` (nền các chương tối Public Showcase, Footer, Code IDE & Tooltip Back-Office) — chữ `#EEF6F2` (`15.58:1`).
+- **Verdant Sprout (`#1B7A43` `5.37:1` / Hover `#145E33` / Dew Mint `#E5F5EC` / Signal `#34D399`):** Logo thương hiệu, Primary CTA ở Public Showcase & Web Learn, tiến độ hoàn thành (`Mastery`), trạng thái `Published / Safety Gate PASS`.
+- **Spring Water (`#0E6BA8` `5.70:1` / Hover `#0A5282` / Water Mist `#E4F2FB` / Signal `#0EA5E9`):** Mạch dẫn dòng chảy, gợi ý thích ứng, kiến thức liên thông và màu nhấn chủ đạo của **Back-Office** (`[data-portal="backoffice"]`).
+- **Warm Amber (`#B45309` `4.60:1` / `#FDF4E3`):** Nhắc ôn *Ebbinghaus* và cảnh báo chưa lưu.
+
+### 14.2. Storytelling Public Showcase & Không gian Cổng Làm việc
+- **Typography thống nhất:** Thuần **`Be Vietnam Pro`** (đầy đủ `vietnamese` + `latin`) + **`JetBrains Mono`** (`tabular-nums`); bỏ serif `Newsreader`.
+- **Public Showcase (`PUB-01`..`PUB-04`):** Nội dung kể chuyện hướng về người học (không hiển thị Microservices/PostgreSQL/slug kỹ thuật/Metric R²), ảnh studio Botanical (`story-sprout-water.jpg`, `story-learning-studio.jpg`), animation mạch nước SVG (`pl-water-flow`) & GSAP ScrollTrigger.
+- **Web Learn (`SCR-09`..`SCR-14`) & Back-Office (`SCR-15`..`SCR-22`):** Web Learn mở rộng `max-w-[1520px]` / `max-w-[1640px]`; Back-Office sử dụng **Slim Icon Rail (`64px`)** với tooltip hover/focus Tiếng Việt.
+
+---
+
+## 15. Hệ thống Thiết kế `v8.0 Botanical Vitality & Atmospheric Surfaces`
+
+- **Phiên bản:** **`8.0.0`** — Bứt phá khỏi bố cục hộp viền đồng loạt kiểu SaaS AI bằng hệ bề mặt không viền gắt (`.pl-surface-card` & tinted cluster surfaces), hiệu chỉnh sắc độ tươi sáng rõ nét cho **Sprout Green × Water Blue** trên từng cổng:
+  - **Public Showcase (`/`..`/about`):** Thanh điều hướng dạng **floating white pill** (`rounded-full`); Hero ảnh tràn khung (`rounded-[28px]`) với lớp phủ chuyển sắc rừng ngọc `#0E2F23` và chữ tiêu đề kết hợp **Sans (`Be Vietnam Pro`) + Editorial Italic Serif (`Newsreader`)**; CTA pill xanh mầm tươi `#4FD165`; thẻ kể chuyện dọc full-bleed ảnh nghệ thuật (`story-sprout-water.jpg`, `story-learning-studio.jpg`, `hero-canopy-graph.webp`).
+  - **Web Learn (`[data-portal="learner"]`):** Nền Water-Mist `#EEF5FC`; Hero Banner gradient Spring Water → Dew Mint kèm tác phẩm giọt nước – mầm xanh SVG tinh tế, CTA **Clear Water `#0D7AE0`**, vòng trí nhớ Ebbinghaus nét mảnh `7px` trên nền trắng tinh khiết, và 5 thẻ lộ trình không viền viền thô với icon badge rực rỡ.
+  - **Back-Office (`[data-portal="backoffice"]`):** Nền Alabaster sáng `#F2F6F3`; **Floating Deep Emerald-Pine Slim Icon Rail (`#143C29`, `68px`, `rounded-[26px]`)** với nút đang chọn xanh mầm `#30BE5B` và tooltip nổi; Banner ngữ cảnh `#143C29` + biểu đồ nét mảnh (`RlModeDonutChart` nét `9px`, `RlLearningCurveChart` `2px` hollow dots, capsule bars `by_domain`) + cột tra cứu phiên bản nền rừng ngọc tương phản.

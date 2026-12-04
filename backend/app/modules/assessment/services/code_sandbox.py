@@ -93,41 +93,34 @@ def complete_concept_playbook(
         stab_before = float(comp.stability_s)
 
         # Evaluate Quick Concept Check answers against Diagram Micro-Checks & Tier 1-2 MCQs (D-53 Anti-Skip Gate)
-        from app.modules.assessment.services.telemetry_helpers import evaluate_diagram_micro_checks
+        from app.modules.assessment.services.completion_helpers import (
+            compute_unlocked_next_concepts,
+            evaluate_quick_check_with_guidance,
+        )
 
         already_completed = depth_before >= 0.25 and comp.playbook_completed_at is not None
         target_depth = 0.25
         target_conf = 0.55
         bundle = catalog.get_concept_bundle(concept_slug)
-        dsl_checks = (
-            list(bundle.node.diagram_dsl_json.get("micro_checks", []))
-            if bundle and isinstance(bundle.node.diagram_dsl_json, dict)
-            else []
+        qc_eval = evaluate_quick_check_with_guidance(
+            bundle.node.diagram_dsl_json if bundle else None,
+            payload.quick_check_answers,
         )
-        required_dsl_ids = {
-            str(mc["id"])
-            for mc in dsl_checks
-            if isinstance(mc, dict) and mc.get("id") and mc.get("correct_key")
-        }
-        if required_dsl_ids and not already_completed:
-            d_correct, d_eval = evaluate_diagram_micro_checks(
-                bundle.node.diagram_dsl_json if bundle else None,
-                payload.quick_check_answers,
+        if qc_eval["total"] > 0 and not already_completed and not qc_eval["passed"]:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "error_code": "QUICK_CHECK_NOT_PASSED",
+                    "message": (
+                        f"Bạn trả lời đúng {qc_eval['correct']}/{qc_eval['total']} câu Kiểm tra Hiểu nhanh "
+                        "(cần đạt >= 80%). Hãy đọc kỹ lại phần gợi ý bên dưới rồi thử lại."
+                    ),
+                    "correct": qc_eval["correct"],
+                    "total": qc_eval["total"],
+                    "review_sections": qc_eval["review_sections"],
+                    "retry_after_seconds": 20,
+                },
             )
-            total_req = len(required_dsl_ids)
-            if d_eval != total_req or (d_correct / total_req) < 0.80:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    detail={
-                        "error_code": "QUICK_CHECK_NOT_PASSED",
-                        "message": (
-                            f"Bạn mới trả lời đúng {d_correct}/{total_req} câu Kiểm tra Hiểu nhanh "
-                            "(cần hoàn thành đủ và đạt >= 80%). Hãy xem lại phần giải thích và thử lại."
-                        ),
-                        "correct": d_correct,
-                        "total": total_req,
-                    },
-                )
         if payload.quick_check_answers:
             q_by_id = {str(q.id): q for q in (bundle.questions if bundle else ())}
             deduped_q: dict[str, str] = {}
@@ -196,6 +189,10 @@ def complete_concept_playbook(
             playbook_completed=True,
             idempotent_replay=False,
             updated_competency=_build_competency_out(comp, stability_before=stab_before),
+            quick_check_explanations=qc_eval["explanations"],
+            unlocked_concepts=compute_unlocked_next_concepts(
+                db, user.id, domain_slug, concept_slug, catalog
+            ),
         )
         if sub_id is not None:
             db.add(
@@ -242,6 +239,11 @@ def get_code_challenge_for_concept(
         for tc in ch.test_cases_json
         if not tc.get("is_hidden", False)
     ]
+    from app.modules.assessment.services.completion_helpers import get_last_passed_code_attempt
+
+    already_passed_db, last_code, passed_at = get_last_passed_code_attempt(
+        db, user.id, concept_slug
+    )
     comp = db.get(UserNodeCompetencyModel, (user.id, concept_slug))
     current_depth = float(comp.depth_level_norm) if comp is not None else 0.0
     is_locked = current_depth < 0.75
@@ -266,6 +268,9 @@ def get_code_challenge_for_concept(
         current_depth_norm=current_depth,
         required_depth_norm=0.75,
         lock_reason=lock_reason,
+        already_passed=already_passed_db or (comp is not None and comp.code_practice_score >= 1.0),
+        last_passed_code=last_code,
+        passed_at=passed_at,
     )
 
 
@@ -297,6 +302,7 @@ def submit_code_sandbox(
                 detail={"error_code": "SUBMISSION_ID_CONFLICT", "message": "submission_id already used."},
             )
         cached = dict(existing_fast.response_json)
+        cached.pop("submitted_code", None)
         cached["idempotent_replay"] = True
         return CodeSandboxSubmitResponse(**cached)
 
@@ -372,6 +378,7 @@ def submit_code_sandbox(
                         detail={"error_code": "SUBMISSION_ID_CONFLICT", "message": "submission_id already used."},
                     )
                 cached = dict(existing.response_json)
+                cached.pop("submitted_code", None)
                 cached["idempotent_replay"] = True
                 return CodeSandboxSubmitResponse(**cached)
 
@@ -383,6 +390,7 @@ def submit_code_sandbox(
             ret_before = _compute_real_retention(comp)
             code_before = float(comp.code_practice_score)
             stab_before = float(comp.stability_s)
+            was_already_mastered = depth_before >= 1.0 and code_before >= 1.0
 
             comp.code_practice_score = max(comp.code_practice_score, exec_res.code_score)
             now = datetime.now(UTC)
@@ -394,32 +402,52 @@ def submit_code_sandbox(
                 comp.peak_depth_level_norm = new_depth
                 comp.depth_label = depth_label_for_norm(new_depth)
                 comp.confidence = max(comp.confidence, 0.95 if new_depth >= 1.0 else 0.75)
-                # FSRS-style deeper stability boost when proving mastery via Engineering Lab
-                comp.stability_s = (
-                    update_stability(comp.stability_s, exec_res.code_score, passed=True)
-                    if comp.last_practiced_at
-                    else max(INITIAL_STABILITY_DAYS, 4.5)
-                )
+                if not was_already_mastered:
+                    comp.stability_s = (
+                        update_stability(comp.stability_s, exec_res.code_score, passed=True)
+                        if comp.last_practiced_at
+                        else max(INITIAL_STABILITY_DAYS, 4.5)
+                    )
                 comp.last_practiced_at = now
+            from app.modules.assessment.services.completion_helpers import (
+                compute_unlocked_next_concepts,
+                emit_competency_outbox_event_in_tx,
+                finalize_learning_milestone,
+            )
             from app.modules.assessment.services.telemetry_helpers import (
                 apply_implicit_dag_review,
                 update_node_behavioral_telemetry,
             )
 
-            update_node_behavioral_telemetry(
-                comp,
-                passed=passed_lab,
-                retention=_compute_real_retention(comp),
-                latency_ms=payload.latency_ms,
-                hint_count=0,
-                now=now,
-            )
-            if passed_lab:
-                apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
-                from app.modules.assessment.services.notifications import (
-                    emit_milestone_notification_if_needed,
+            if not was_already_mastered:
+                update_node_behavioral_telemetry(
+                    comp,
+                    passed=passed_lab,
+                    retention=_compute_real_retention(comp),
+                    latency_ms=payload.latency_ms,
+                    hint_count=0,
+                    now=now,
                 )
-                emit_milestone_notification_if_needed(db, user_id=user.id, domain_slug=node.domain_slug, concept_slug=concept_slug, depth_before=depth_before, depth_after=float(comp.depth_level_norm))
+            unlocked: list[dict[str, str]] = []
+            concept_completed_now = False
+            if passed_lab:
+                if was_already_mastered:
+                    unlocked = compute_unlocked_next_concepts(
+                        db, user.id, node.domain_slug, concept_slug, catalog
+                    )
+                else:
+                    apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
+                    concept_completed_now, unlocked = finalize_learning_milestone(
+                        db,
+                        user_id=user.id,
+                        domain_slug=node.domain_slug,
+                        concept_slug=concept_slug,
+                        concept_title=node.title,
+                        depth_before=depth_before,
+                        depth_after=float(comp.depth_level_norm),
+                        has_lab=True,
+                        catalog=catalog,
+                    )
             comp.updated_at = now
             _bump_user_state_version_if_accessible(db, user.id)
             db.flush()
@@ -452,38 +480,29 @@ def submit_code_sandbox(
                 memory_kb=exec_res.memory_kb,
                 test_results=sanitized_results,
                 updated_competency=_build_competency_out(comp, stability_before=stab_before),
+                unlocked_concepts=unlocked,
+                concept_completed_now=concept_completed_now,
             )
 
-            obs_after = _build_domain_obs_snapshot(
-                db, user.id, node.domain_slug, catalog, target_concept_slug=concept_slug
-            )
-            reward_bd = MultiObjectiveRewardCalculator.compute(
-                depth_before=depth_before,
-                depth_after=float(comp.depth_level_norm),
-                retention_before=ret_before,
-                retention_after=_compute_real_retention(comp),
-                code_before=code_before,
-                code_after=float(comp.code_practice_score),
-                mode=LearningMode.CODE_PRACTICE,
-                step_passed=exec_res.code_score >= 1.0,
-            )
-            record_outbox_event_in_tx(
-                db,
-                event_type="CompetencyUpdatedEvent",
-                stream_name="plumora:competency_events",
-                payload={
-                    "user_id": str(user.id),
-                    "domain_slug": node.domain_slug,
-                    "concept_slug": concept_slug,
-                    "action_mode": "Code_Practice",
-                    "action_node_idx": obs_before.get("action_node_idx"),
-                    "reward": reward_bd.total_reward,
-                    "depth_level_norm": round(comp.depth_level_norm, 4),
-                    "stability_s": round(comp.stability_s, 4),
-                    "obs_before": obs_before,
-                    "obs_after": obs_after,
-                },
-            )
+            if not was_already_mastered:
+                emit_competency_outbox_event_in_tx(
+                    db,
+                    user_id=user.id,
+                    domain_slug=node.domain_slug,
+                    concept_slug=concept_slug,
+                    action_mode="Code_Practice",
+                    rl_mode=LearningMode.CODE_PRACTICE,
+                    comp=comp,
+                    obs_before=obs_before,
+                    depth_before=depth_before,
+                    ret_before=ret_before,
+                    code_before=code_before,
+                    step_passed=exec_res.code_score >= 1.0,
+                    catalog=catalog,
+                )
+            stored_payload = resp_obj.model_dump(mode="json")
+            if passed_lab:
+                stored_payload["submitted_code"] = payload.source_code
             db.add(
                 AttemptRecordModel(
                     id=attempt_id,
@@ -498,7 +517,7 @@ def submit_code_sandbox(
                     grader_source="isolated_sandbox",
                     latency_ms=payload.latency_ms or exec_res.runtime_ms,
                     runs_to_pass=1,
-                    response_json=resp_obj.model_dump(mode="json"),
+                    response_json=stored_payload,
                 )
             )
         _invalidate_user_competency_cache(user.id)
@@ -521,5 +540,6 @@ def submit_code_sandbox(
                 detail={"error_code": "SUBMISSION_ID_CONFLICT", "message": "submission_id already used."},
             ) from exc
         cached = dict(replayed.response_json)
+        cached.pop("submitted_code", None)
         cached["idempotent_replay"] = True
         return CodeSandboxSubmitResponse(**cached)

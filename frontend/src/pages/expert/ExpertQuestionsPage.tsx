@@ -1,29 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Search } from 'lucide-react'
 import {
   apiExpertCreateQuestion,
   apiExpertDeleteQuestion,
-  apiExpertGetDomainGraph,
   apiExpertListQuestions,
   apiExpertUpdateQuestion,
-  apiGetDomains,
 } from '../../api'
 import { ExpertQuestionListSidebar } from '../../components/expert/ExpertQuestionListSidebar'
 import {
   ExpertRubricEditorPanel,
   type RubricRow,
 } from '../../components/expert/ExpertRubricEditorPanel'
-import { useOptionalBackOfficeStudio } from '../../shells/BackOfficeStudioContext'
+import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
+import { useExpertDomainConcepts } from '../../hooks/useExpertDomainConcepts'
 import type {
   BackOfficeView,
-  ExpertGraphNodeItem,
   ExpertQuestionItem,
   ExpertTaskType,
 } from '../../types/expert'
-import type { DomainListItem } from '../../types/learnerV2'
 
 export interface ExpertQuestionsPageProps {
+  embedded?: boolean
+  onDataMutated?: () => void
   onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
+  onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 const DEPTH_TIER_META: Array<{
@@ -59,26 +60,32 @@ function defaultRubricRows(): RubricRow[] {
   ]
 }
 
-export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {}) {
+export function ExpertQuestionsPage({
+  embedded = false,
+  onDataMutated,
+  onNavigate,
+  onNotify,
+}: ExpertQuestionsPageProps = {}) {
   void onNavigate
-  const studio = useOptionalBackOfficeStudio()
-  const [localDomains, setLocalDomains] = useState<DomainListItem[]>([])
-  const [localDomain, setLocalDomain] = useState('backend')
-  const [localConcept, setLocalConcept] = useState('net-internet')
-
-  const domains = studio ? studio.domains : localDomains
-  const selectedDomain = studio ? studio.selectedDomainSlug : localDomain
-  const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalDomain
-  const conceptSlug = studio ? studio.selectedConceptSlug : localConcept
-  const setConceptSlug = studio ? studio.setSelectedConceptSlug : setLocalConcept
-
-  const [concepts, setConcepts] = useState<ExpertGraphNodeItem[]>([])
+  const {
+    studio,
+    domains,
+    selectedDomain,
+    setSelectedDomain,
+    conceptSlug,
+    setConceptSlug,
+    conceptQuery,
+    setConceptQuery,
+    matchingConcepts,
+  } = useExpertDomainConcepts('net-internet')
   const [questions, setQuestions] = useState<ExpertQuestionItem[]>([])
   const [loadingQuestions, setLoadingQuestions] = useState(false)
 
   // Master-Detail Editing State (null => CREATE mode, string => EDIT mode)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deletingQuestion, setDeletingQuestion] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const [depthTier, setDepthTier] = useState<number>(studio?.selectedDepthTier ?? 3)
   const [taskType, setTaskType] = useState<ExpertTaskType>('troubleshooting')
@@ -97,52 +104,35 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (studio) return
-    void (async () => {
-      try {
-        const res = await apiGetDomains()
-        setLocalDomains(res.domains)
-        if (res.domains.length > 0) setLocalDomain(res.domains[0].slug)
-      } catch {
-        // handled cleanly
-      }
-    })()
-  }, [studio])
-
-  useEffect(() => {
-    if (!selectedDomain) return
-    void (async () => {
-      try {
-        const graph = await apiExpertGetDomainGraph(selectedDomain)
-        setConcepts(graph.nodes)
-        if (graph.nodes.length > 0 && !graph.nodes.some((n) => n.slug === conceptSlug)) {
-          setConceptSlug(graph.nodes[0].slug)
-        }
-      } catch {
-        setConcepts([])
-      }
-    })()
-  }, [selectedDomain, conceptSlug, setConceptSlug])
-
-  const loadQuestions = useCallback(async (slug: string) => {
+  const loadQuestions = useCallback(async (slug: string, silent = false) => {
     if (!slug) return
-    setLoadingQuestions(true)
-    setErrorMsg(null)
+    if (!silent) {
+      setLoadingQuestions(true)
+      setErrorMsg(null)
+    }
     try {
       const res = await apiExpertListQuestions(slug)
       setQuestions(res.questions)
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể tải ngân hàng câu hỏi')
-      setQuestions([])
+      if (!silent) {
+        setErrorMsg(err instanceof Error ? err.message : 'Không thể tải ngân hàng câu hỏi')
+        setQuestions([])
+      }
     } finally {
-      setLoadingQuestions(false)
+      if (!silent) setLoadingQuestions(false)
     }
   }, [])
 
   useEffect(() => {
-    void loadQuestions(conceptSlug)
+    void loadQuestions(conceptSlug, false)
   }, [conceptSlug, loadQuestions])
+
+  useAutoRefresh(
+    () => {
+      if (conceptSlug) void loadQuestions(conceptSlug, true)
+    },
+    { intervalMs: 45_000, enabled: Boolean(conceptSlug) && !editingId && !prompt.trim() && !submitting },
+  )
 
   function resetToNewQuestion(tier: number) {
     const meta = DEPTH_TIER_META.find((m) => m.tier === tier) ?? DEPTH_TIER_META[2]
@@ -261,15 +251,22 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
       }
       if (editingId) {
         const res = await apiExpertUpdateQuestion(editingId, payload)
-        setStatusMsg(`Đã cập nhật câu hỏi thành công (v${res.version}).`)
+        const msg = `Đã cập nhật câu hỏi thành công (v${res.version}).`
+        setStatusMsg(msg)
+        onNotify?.(msg, 'success')
       } else {
         const res = await apiExpertCreateQuestion(conceptSlug, payload)
-        setStatusMsg(`Đã tạo câu hỏi mới thành công (v${res.version}).`)
+        const msg = `Đã tạo câu hỏi mới thành công (v${res.version}).`
+        setStatusMsg(msg)
+        onNotify?.(msg, 'success')
         setEditingId(res.item_id)
       }
       await loadQuestions(conceptSlug)
+      onDataMutated?.()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu câu hỏi')
+      const msg = err instanceof Error ? err.message : 'Không thể lưu câu hỏi'
+      setErrorMsg(msg)
+      onNotify?.(msg, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -278,16 +275,23 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
   async function handleConfirmDelete(id: string) {
     setErrorMsg(null)
     setStatusMsg(null)
+    setDeleteError(null)
+    setDeletingQuestion(true)
     try {
       await apiExpertDeleteQuestion(id)
       setConfirmDeleteId(null)
       if (editingId === id) {
         resetToNewQuestion(depthTier)
       }
-      setStatusMsg('Đã xóa câu hỏi khỏi ngân hàng đề đang hoạt động.')
+      const msg = 'Đã xóa câu hỏi khỏi ngân hàng đề đang hoạt động.'
+      setStatusMsg(msg)
+      onNotify?.(msg, 'success')
       await loadQuestions(conceptSlug)
+      onDataMutated?.()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể xóa câu hỏi')
+      setDeleteError(err instanceof Error ? err.message : 'Không thể xóa câu hỏi')
+    } finally {
+      setDeletingQuestion(false)
     }
   }
 
@@ -299,56 +303,67 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
       {/* Flat Top Selection Bar */}
       <div className="pb-4 border-b border-outline-variant space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-on-surface tracking-tight">
-              Ngân hàng Câu hỏi 5 Tầng &amp; Kiểm thử Rubric
-            </h1>
-            <p className="text-xs text-on-surface-variant mt-0.5">
-              Quản lý toàn bộ câu hỏi hiện có của khái niệm, chỉnh sửa tiêu chí chấm và chạy thử bộ chấm trực tiếp.
+          {embedded ? (
+            <p className="text-xs text-on-surface-variant">
+              Soạn thảo câu hỏi 5 tầng &amp; tiêu chí chấm Rubric cho chủ đề đang chọn trong CMS ({selectedDomain}).
             </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadQuestions(conceptSlug)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-bright border border-outline-variant hover:bg-surface-container-low text-xs font-semibold cursor-pointer"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${loadingQuestions ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span>Làm mới danh sách</span>
-          </button>
+          ) : (
+            <div>
+              <h1 className="text-xl font-bold text-on-surface tracking-tight">
+                Ngân hàng Câu hỏi 5 Tầng &amp; Kiểm thử Rubric
+              </h1>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Quản lý toàn bộ câu hỏi hiện có của khái niệm, chỉnh sửa tiêu chí chấm và chạy thử bộ chấm trực tiếp.
+              </p>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-background p-3 rounded-xl border border-outline-variant">
-            <label
-              htmlFor="scr16-select-domain"
-              className="block text-xs font-medium text-outline mb-1"
-            >
-              Lĩnh vực
-            </label>
-            <select
-              id="scr16-select-domain"
-              value={selectedDomain}
-              onChange={(e) => setSelectedDomain(e.target.value)}
-              className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
-            >
-              {domains.map((d) => (
-                <option key={d.slug} value={d.slug}>
-                  {d.title} ({d.total_nodes} nodes)
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${embedded ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
+          {!embedded && (
+            <div className="bg-background p-3 rounded-xl border border-outline-variant">
+              <label
+                htmlFor="scr16-select-domain"
+                className="block text-xs font-medium text-outline mb-1"
+              >
+                Lĩnh vực
+              </label>
+              <select
+                id="scr16-select-domain"
+                value={selectedDomain}
+                onChange={(e) => setSelectedDomain(e.target.value)}
+                className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
+              >
+                {domains.map((d) => (
+                  <option key={d.slug} value={d.slug}>
+                    {d.title} ({d.total_nodes} nodes)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-          <div className="bg-background p-3 rounded-xl border border-outline-variant">
-            <label
-              htmlFor="scr16-select-concept"
-              className="block text-xs font-medium text-outline mb-1"
-            >
-              Khái niệm mục tiêu
-            </label>
+          <div className="bg-background p-3 rounded-xl border border-outline-variant space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="scr16-select-concept"
+                className="text-xs font-medium text-outline"
+              >
+                Khái niệm mục tiêu
+              </label>
+              <div className="relative w-32">
+                <Search className="w-3 h-3 text-outline absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={conceptQuery}
+                  onChange={(e) => setConceptQuery(e.target.value)}
+                  data-testid="expert-questions-concept-search"
+                  placeholder="Tìm chủ đề..."
+                  aria-label="Tìm nhanh chủ đề"
+                  className="w-full pl-6 pr-1.5 py-0.5 rounded border border-outline-variant bg-surface-bright text-[11px] focus:border-primary focus:outline-none"
+                />
+              </div>
+            </div>
             <select
               id="scr16-select-concept"
               value={conceptSlug}
@@ -358,7 +373,7 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
               }}
               className="w-full text-xs font-bold font-mono text-on-surface bg-transparent focus:outline-none cursor-pointer"
             >
-              {concepts.map((c) => (
+              {matchingConcepts.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   [T{c.tier}] {c.title} ({c.slug})
                 </option>
@@ -429,7 +444,7 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
                 }}
                 className={`p-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                   active
-                    ? 'bg-primary-container/50 border-2 border-primary'
+                    ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
                     : 'bg-surface-bright border-outline-variant hover:bg-background'
                 }`}
               >
@@ -462,7 +477,10 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
           editingId={editingId}
           onCreateNew={() => resetToNewQuestion(depthTier)}
           onSelectQuestion={loadQuestionIntoEditor}
-          onRequestDelete={setConfirmDeleteId}
+          onRequestDelete={(id) => {
+            setDeleteError(null)
+            setConfirmDeleteId(id)
+          }}
         />
 
         <ExpertRubricEditorPanel
@@ -495,39 +513,22 @@ export function ExpertQuestionsPage({ onNavigate }: ExpertQuestionsPageProps = {
         />
       </div>
 
-      {/* Delete Confirmation Modal */}
-      {confirmDeleteId && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div className="bg-surface-bright max-w-md w-full rounded-xl border border-outline-variant p-6 shadow-xl space-y-4">
-            <h3 className="text-sm font-semibold text-on-surface">
-              Xác nhận gỡ câu hỏi khỏi ngân hàng đề
-            </h3>
-            <p className="text-xs text-outline">
-              Câu hỏi sẽ được đánh dấu ngừng hoạt động (soft-delete) để không ảnh hưởng lịch sử làm bài cũ của học viên.
-            </p>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteId(null)}
-                className="px-4 py-2 rounded-lg bg-background border border-outline-variant text-xs font-semibold cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleConfirmDelete(confirmDeleteId)}
-                className="px-4 py-2 rounded-lg bg-error hover:bg-error-dim text-xs font-bold text-white cursor-pointer"
-              >
-                Xác nhận xóa
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SafetyConfirmModal
+        isOpen={Boolean(confirmDeleteId)}
+        variant="danger"
+        title="Xác nhận gỡ câu hỏi khỏi ngân hàng đề"
+        description="Câu hỏi sẽ được đánh dấu ngừng hoạt động (soft-delete) để không ảnh hưởng lịch sử làm bài cũ của học viên."
+        confirmLabel="Xác nhận xóa"
+        errorMessage={deleteError}
+        isSubmitting={deletingQuestion}
+        onCancel={() => {
+          setDeleteError(null)
+          setConfirmDeleteId(null)
+        }}
+        onConfirm={() => {
+          if (confirmDeleteId) void handleConfirmDelete(confirmDeleteId)
+        }}
+      />
     </section>
   )
 }

@@ -5,21 +5,24 @@ import {
   BarChart3,
   History,
   Layers,
-  RefreshCw,
   ShieldAlert,
   Users,
 } from 'lucide-react'
 import { apiExpertGetCohortAnalytics, apiGetDomains } from '../../api'
+import { CohortCompetencyChart } from '../../components/expert/CohortCompetencyChart'
+import { CohortConceptMatrixTable } from '../../components/expert/CohortConceptMatrixTable'
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useOptionalBackOfficeStudio } from '../../shells/BackOfficeStudioContext'
 import type { BackOfficeView, CohortAnalyticsResponse } from '../../types/expert'
 import type { DomainListItem } from '../../types/learnerV2'
 
 export interface CohortAnalyticsPageProps {
   onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
+  onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
-export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
+export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPageProps) {
   const studio = useOptionalBackOfficeStudio()
   const [localDomains, setLocalDomains] = useState<DomainListItem[]>([])
   const [localDomainSlug, setLocalDomainSlug] = useState('backend')
@@ -29,6 +32,7 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
   const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalDomainSlug
 
   const [analytics, setAnalytics] = useState<CohortAnalyticsResponse | null>(null)
+  const [conceptQuery, setConceptQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,24 +49,46 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
     })()
   }, [studio])
 
-  const loadAnalytics = useCallback(async (domainSlug: string) => {
-    setLoading(true)
-    setError(null)
+  const loadAnalytics = useCallback(async (domainSlug: string, silent = false) => {
+    if (!silent) {
+      setLoading(true)
+      setError(null)
+    }
     try {
       const data = await apiExpertGetCohortAnalytics(domainSlug)
       setAnalytics(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích đoàn hệ')
-      setAnalytics(null)
+      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích đoàn hệ'
+      if (!silent) {
+        setError(msg)
+        onNotify?.(msg, 'error')
+        setAnalytics(null)
+      }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
-  }, [])
+  }, [onNotify])
+
+  const filteredConcepts = useMemo(() => {
+    const list = analytics?.concepts ?? []
+    const q = conceptQuery.trim().toLowerCase()
+    if (!q) return list
+    return list.filter(
+      (c) => c.title.toLowerCase().includes(q) || c.concept_slug.toLowerCase().includes(q),
+    )
+  }, [analytics, conceptQuery])
 
   useEffect(() => {
     if (!selectedDomain) return
-    void loadAnalytics(selectedDomain)
+    void loadAnalytics(selectedDomain, false)
   }, [selectedDomain, loadAnalytics])
+
+  useAutoRefresh(
+    () => {
+      if (selectedDomain) void loadAnalytics(selectedDomain, true)
+    },
+    { intervalMs: 30_000, enabled: Boolean(selectedDomain) },
+  )
 
   const bottlenecks = useMemo(() => {
     if (!analytics) return []
@@ -89,23 +115,26 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
       className="w-full space-y-6 text-on-surface"
       data-testid="backoffice-cohort-analytics"
     >
-      {/* Flat Header & Domain Switcher */}
-      <div className="pb-4 border-b border-outline-variant flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-on-surface tracking-tight">
-            Phân tích Đoàn hệ Học viên &amp; Suy giảm Trí nhớ
+      {/* Deep Emerald-Pine Header Banner & Domain Switcher */}
+      <div className="rounded-[24px] bg-[#143C29] text-[#F1FAF5] px-6 py-5 shadow-[0_14px_30px_-16px_rgba(14,47,35,0.42)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-full bg-[#30BE5B]/20 text-[#4FD165] flex items-center justify-center shrink-0">
+              <BarChart3 className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <span>Phân tích Đoàn hệ Học viên &amp; Suy giảm Trí nhớ</span>
           </h1>
-          <p className="text-xs text-on-surface-variant mt-1">
+          <p className="text-xs text-[#BCE3CB]">
             Theo dõi phân bố năng lực 4 bậc, phát hiện điểm nghẽn sư phạm và cảnh báo ôn tập theo thời gian thực.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto min-w-0">
           <select
             aria-label="Chọn lĩnh vực phân tích đoàn hệ"
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
-            className="rounded-lg border border-outline-variant bg-surface-bright px-3 py-2 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto max-w-full min-w-0 rounded-full bg-white px-4 py-2 text-xs font-semibold text-on-surface shadow-2xs border border-black/5 focus:border-primary focus:outline-none cursor-pointer"
           >
             {domains.map((d) => (
               <option key={d.slug} value={d.slug}>
@@ -113,15 +142,6 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            onClick={() => void loadAnalytics(selectedDomain)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-bright border border-outline-variant hover:bg-surface-container-low text-xs font-semibold text-on-surface cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>Làm mới</span>
-          </button>
         </div>
       </div>
 
@@ -155,53 +175,65 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
         analytics && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-1">
-                <div className="flex items-center justify-between text-xs text-outline">
+              <div className="pl-surface-card p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-on-surface-variant">
                   <span className="font-semibold">Học viên đang hoạt động</span>
-                  <Users className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <span className="w-9 h-9 rounded-full bg-[#E3F2FD] text-[#158AE2] flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
                 </div>
-                <div className="text-2xl font-bold font-mono text-on-surface">
+                <div className="text-2xl font-semibold font-mono text-on-surface tabular-nums">
                   <AnimatedCounter value={analytics.total_active_learners} />
                 </div>
-                <p className="text-xs text-outline">Có dữ liệu năng lực trong lĩnh vực này</p>
+                <p className="text-[11px] text-outline">Có dữ liệu năng lực trong lĩnh vực này</p>
               </div>
 
-              <div className="bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-1">
-                <div className="flex items-center justify-between text-xs text-outline">
+              <div className="pl-surface-card p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-on-surface-variant">
                   <span className="font-semibold">Lượt đạt Hiểu bản chất / Làm chủ</span>
-                  <Layers className="w-4 h-4 text-secondary" aria-hidden="true" />
+                  <span className="w-9 h-9 rounded-full bg-[#E4F7EB] text-[#28B857] flex items-center justify-center shrink-0">
+                    <Layers className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
                 </div>
-                <div className="text-2xl font-bold font-mono text-primary">
+                <div className="text-2xl font-semibold font-mono text-[#28B857] tabular-nums">
                   <AnimatedCounter value={totalDeepOrMastery} />
                 </div>
-                <p className="text-xs text-outline">Tổng hồ sơ node đạt ngưỡng &ge; 75%</p>
+                <p className="text-[11px] text-outline">Tổng hồ sơ node đạt ngưỡng &ge; 75%</p>
               </div>
 
-              <div className="bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-1">
-                <div className="flex items-center justify-between text-xs text-outline">
+              <div className="pl-surface-card p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-on-surface-variant">
                   <span className="font-semibold">Điểm nghẽn Sư phạm</span>
-                  <ShieldAlert className="w-4 h-4 text-error" aria-hidden="true" />
+                  <span className="w-9 h-9 rounded-full bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0">
+                    <ShieldAlert className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
                 </div>
-                <div className="text-2xl font-bold font-mono text-error">
+                <div className="text-2xl font-semibold font-mono text-[#DC2626] tabular-nums">
                   <AnimatedCounter value={bottlenecks.length} />
                 </div>
-                <p className="text-xs text-outline">Khái niệm có học viên chạm trần hiểu biết</p>
+                <p className="text-[11px] text-outline">Khái niệm có học viên chạm trần hiểu biết</p>
               </div>
 
-              <div className="bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-1">
-                <div className="flex items-center justify-between text-xs text-outline">
+              <div className="pl-surface-card p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs text-on-surface-variant">
                   <span className="font-semibold">Cảnh báo Suy giảm Trí nhớ</span>
-                  <History className="w-4 h-4 text-tertiary" aria-hidden="true" />
+                  <span className="w-9 h-9 rounded-full bg-[#FEF4E4] text-[#C25E08] flex items-center justify-center shrink-0">
+                    <History className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
                 </div>
-                <div className="text-2xl font-bold font-mono text-tertiary">
+                <div className="text-2xl font-semibold font-mono text-[#C25E08] tabular-nums">
                   <AnimatedCounter value={analytics.total_needs_review_nodes} />
                 </div>
-                <p className="text-xs text-outline">Lượt node có R(t) &lt; 60% cần ôn tập</p>
+                <p className="text-[11px] text-outline">Lượt node có R(t) &lt; 60% cần ôn tập</p>
               </div>
             </div>
 
+            <div className="pl-surface-card p-6">
+              <CohortCompetencyChart concepts={filteredConcepts} />
+            </div>
+
             {/* Bottleneck Tier Detector */}
-            <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-3">
+            <div className="pl-surface-card p-6 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 text-error" aria-hidden="true" />
@@ -266,100 +298,17 @@ export function CohortAnalyticsPage({ onNavigate }: CohortAnalyticsPageProps) {
               )}
             </div>
 
-            {/* 4-Level Competency & Retention Heatmap Table */}
-            <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-primary" aria-hidden="true" />
-                  <h2 className="text-sm font-bold text-on-surface">
-                    Bản đồ Nhiệt Năng lực 4 Bậc &amp; Độ nhớ Ebbinghaus ({analytics.concepts.length} khái niệm)
-                  </h2>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse tabular-nums">
-                  <thead>
-                    <tr className="text-outline font-mono text-xs border-b border-outline-variant">
-                      <th className="py-2.5 px-3">Khái niệm</th>
-                      <th className="py-2.5 px-2 text-center">Tầng</th>
-                      <th className="py-2.5 px-2 text-center">Surface (25%)</th>
-                      <th className="py-2.5 px-2 text-center">Applied (50%)</th>
-                      <th className="py-2.5 px-2 text-center">Deep (75%)</th>
-                      <th className="py-2.5 px-2 text-center">Mastery (100%)</th>
-                      <th className="py-2.5 px-2 text-center">Cần ôn R(t)&lt;60%</th>
-                      <th className="py-2.5 px-2 text-center">Điểm nghẽn</th>
-                      <th className="py-2.5 px-3 text-right">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-outline-variant/60">
-                    {analytics.concepts.map((c) => (
-                      <tr key={c.concept_slug} className="hover:bg-background/70">
-                        <td className="py-2.5 px-3">
-                          <div className="font-bold text-on-surface">{c.title}</div>
-                          <div className="font-mono text-[11px] text-outline">{c.concept_slug}</div>
-                        </td>
-                        <td className="py-2.5 px-2 text-center font-mono">T{c.tier}</td>
-                        <td className="py-2.5 px-2 text-center font-mono">
-                          <span className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-medium">
-                            {c.surface_count}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2 text-center font-mono">
-                          <span className="px-2 py-0.5 rounded bg-secondary-container text-secondary font-medium">
-                            {c.applied_count}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2 text-center font-mono">
-                          <span className="px-2 py-0.5 rounded bg-primary-container/60 text-primary font-medium">
-                            {c.deep_count}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2 text-center font-mono">
-                          <span className="px-2 py-0.5 rounded bg-primary-container text-on-primary-container font-semibold">
-                            {c.mastery_count}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2 text-center font-mono">
-                          <span
-                            className={`px-2 py-0.5 rounded font-semibold ${
-                              c.needs_review_count > 0
-                                ? 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40'
-                                : 'text-outline'
-                            }`}
-                          >
-                            {c.needs_review_count}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2 text-center font-mono">
-                          {c.bottleneck_events > 0 ? (
-                            <span className="px-2 py-0.5 rounded bg-error-container text-error font-bold">
-                              Tầng {c.bottleneck_tier} ({c.bottleneck_events})
-                            </span>
-                          ) : (
-                            <span className="text-outline">--</span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => jumpToConceptStudio(c.concept_slug, 'expert_domains')}
-                            className="inline-flex items-center gap-1 text-primary hover:underline font-semibold cursor-pointer"
-                          >
-                            <span>Studio</span>
-                            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <CohortConceptMatrixTable
+              concepts={filteredConcepts}
+              totalDomainConcepts={analytics.concepts.length}
+              conceptQuery={conceptQuery}
+              onConceptQueryChange={setConceptQuery}
+              onJumpToConceptStudio={(slug) => jumpToConceptStudio(slug, 'expert_domains')}
+            />
 
             {analytics.failure_hotspots && analytics.failure_hotspots.length > 0 && (
               <div
-                className="bg-surface-bright rounded-xl border border-outline-variant p-5 shadow-xs space-y-3"
+                className="pl-surface-card p-6 space-y-3"
                 data-testid="cohort-failure-hotspots"
               >
                 <h2 className="text-sm font-semibold text-on-surface">

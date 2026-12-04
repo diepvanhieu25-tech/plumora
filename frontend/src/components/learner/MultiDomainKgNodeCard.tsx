@@ -16,6 +16,7 @@ import { ProgressBar } from '../ui/ProgressBar'
 interface MultiDomainKgNodeCardProps {
   node: DomainRoadmapNode
   isRecommended?: boolean
+  isInGoal?: boolean
   onOpenPlaybook?: (node: DomainRoadmapNode) => void
   onStartDepthProbe: (slug: string) => void
   onStartCodeSandbox: (slug: string) => void
@@ -37,6 +38,7 @@ function getPrimaryStep(node: DomainRoadmapNode): PrimaryStep {
 export function MultiDomainKgNodeCard({
   node,
   isRecommended = false,
+  isInGoal = false,
   onOpenPlaybook,
   onStartDepthProbe,
   onStartCodeSandbox,
@@ -95,6 +97,12 @@ export function MultiDomainKgNodeCard({
           {!isRecommended && node.needs_review && (
             <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40">
               Cần ôn tập
+            </span>
+          )}
+
+          {isInGoal && (
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-primary-container text-on-primary-container border border-primary-fixed">
+              Thuộc mục tiêu
             </span>
           )}
 
@@ -170,9 +178,9 @@ export function MultiDomainKgNodeCard({
               data-testid={primaryStep === 'playbook' ? undefined : `open-playbook-${node.slug}`}
               aria-label="Bài giảng Playbook"
               title={node.playbook_completed ? 'Xem lại Bài giảng Playbook' : 'Mở Bài giảng Playbook'}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
                 node.playbook_completed
-                  ? 'bg-secondary-container text-on-secondary-container'
+                  ? 'bg-primary-container text-on-primary-container'
                   : 'text-on-surface-variant hover:bg-surface-bright'
               }`}
             >
@@ -186,9 +194,9 @@ export function MultiDomainKgNodeCard({
             onClick={() => onStartDepthProbe(node.slug)}
             aria-label="Kiểm tra 5 tầng"
             title="Kiểm tra Đào sâu 5 tầng"
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
               node.depth_level_norm >= 0.75
-                ? 'bg-secondary-container text-on-secondary-container'
+                ? 'bg-primary-container text-on-primary-container'
                 : 'text-on-surface-variant hover:bg-surface-bright'
             }`}
           >
@@ -206,9 +214,9 @@ export function MultiDomainKgNodeCard({
                   ? 'Đạt Hiểu bản chất (75%) ở Kiểm tra 5 tầng để mở khóa Lab'
                   : 'Thực hành Engineering Lab'
               }
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
                 node.depth_level_norm >= 1.0
-                  ? 'bg-secondary-container text-on-secondary-container'
+                  ? 'bg-primary-container text-on-primary-container'
                   : 'text-on-surface-variant hover:bg-surface-bright'
               }`}
             >
@@ -266,14 +274,25 @@ export function MultiDomainKgNodeCard({
             <span>Mở Lab</span>
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={() => (onOpenPlaybook ? onOpenPlaybook(node) : onStartDepthProbe(node.slug))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
-          >
-            <span>Xem lại</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => (onOpenPlaybook ? onOpenPlaybook(node) : onStartDepthProbe(node.slug))}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
+            >
+              <span>Xem lại</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartReview(node.slug)}
+              data-testid={`quick-review-${node.slug}`}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Ôn nhanh</span>
+            </button>
+          </div>
         )}
       </div>
     </article>

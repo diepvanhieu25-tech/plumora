@@ -6,8 +6,7 @@ import { DomainHubCard } from '../components/learner/DomainHubCard'
 import { AnimatedCounter } from '../components/ui/AnimatedCounter'
 import { InteractiveEbbinghausCurve } from '../components/ui/InteractiveEbbinghausCurve'
 import { MicroservicesTopologyDiagram } from '../components/ui/MicroservicesTopologyDiagram'
-import { AdminOnlineRlPage } from '../pages/admin/AdminOnlineRlPage'
-import { AdminRlObservabilityPage } from '../pages/admin/AdminRlObservabilityPage'
+import { AdminAiCenterPage } from '../pages/admin/AdminAiCenterPage'
 import { extractErrorLineNumber, tokenizeCodeLine } from '../utils/syntaxTokenizer'
 
 afterEach(() => {
@@ -93,7 +92,7 @@ describe('Plumora v6.1 UI, Motion, Interactive Diagrams & Syntax Highlighting (D
     expect(screen.getByText(/recommendation-ai-svc/)).toBeInTheDocument()
   })
 
-  it('switches Back-Office Sub-Tabs cleanly in AdminRlObservabilityPage and AdminOnlineRlPage', async () => {
+  it('switches Back-Office Sub-Tabs cleanly across the 3-tab AdminAiCenterPage', async () => {
     vi.spyOn(api, 'apiAdminGetRlAnalytics').mockResolvedValue({
       domain_filter: null,
       total_recommendations: 12,
@@ -124,26 +123,30 @@ describe('Plumora v6.1 UI, Motion, Interactive Diagrams & Syntax Highlighting (D
     vi.spyOn(api, 'apiAdminGetOnlineRlStatus').mockResolvedValue({
       buffer_count: 42,
       kl_target_max: 0.02,
-      active_model: null,
+      active_model: {
+        model_id: 'm1',
+        version_tag: 'gnn_ppo_v5_base',
+        checkpoint_sha256: 'abc123',
+        kl_divergence: 0,
+        gate_verdict: 'PASSED',
+        is_active: true,
+        created_at: '2026-12-01T00:00:00Z',
+      },
       models: [],
     })
 
-    render(<AdminRlObservabilityPage onNavigate={() => {}} />)
+    render(<AdminAiCenterPage initialTab="overview" onNavigate={() => {}} />)
     await waitFor(() => {
-      expect(screen.getByTestId('bo-rl-obs-tab-logs')).toBeInTheDocument()
+      expect(screen.getByTestId('admin-run-sanity-checks-btn')).toBeInTheDocument()
     })
-    fireEvent.click(screen.getByTestId('bo-rl-obs-tab-logs'))
-    expect(screen.getByText(/Lịch sử Quyết định & Thích ứng RL/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('bo-rl-obs-tab-whatif'))
-    expect(screen.getByTestId('admin-run-sanity-checks-btn')).toBeInTheDocument()
-
-    cleanup()
-    render(<AdminOnlineRlPage onNavigate={() => {}} />)
+    fireEvent.click(screen.getByTestId('bo-ai-tab-training'))
     await waitFor(() => {
       expect(screen.getByTestId('experience-buffer-inspector')).toBeInTheDocument()
     })
-    fireEvent.click(screen.getByTestId('bo-online-rl-tab-policy'))
-    expect(screen.getByTestId('admin-policy-inspector')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('bo-ai-tab-registry'))
+    await waitFor(() => {
+      expect(screen.getByTestId('head-to-head-safety-scorecard')).toBeInTheDocument()
+    })
   })
 
   it('renders RlLearningCurveChart with gridlines and interactive point hover tooltip', () => {

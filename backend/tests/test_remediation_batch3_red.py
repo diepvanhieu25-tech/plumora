@@ -7,19 +7,23 @@ from typing import Any
 
 
 def test_f12_admin_model_registry_page_does_not_hardcode_benchmark_numbers() -> None:
-    """F12: AdminModelRegistryPage.tsx must bind benchmark table to real artifact data, not hardcoded 61.20/58.90."""
+    """F12: Registry tab & benchmark table must bind to real artifact data, not hardcoded 61.20/58.90."""
     repo_root = Path(__file__).resolve().parents[2]
     page_text = (
-        (repo_root / "frontend" / "src" / "pages" / "admin" / "AdminModelRegistryPage.tsx").read_text(
+        (repo_root / "frontend" / "src" / "components" / "admin" / "AiRegistryTab.tsx").read_text(
             encoding="utf-8"
         )
         + "\n"
         + (repo_root / "frontend" / "src" / "components" / "admin" / "SafetyGateScorecard.tsx").read_text(
             encoding="utf-8"
         )
+        + "\n"
+        + (repo_root / "frontend" / "src" / "components" / "admin" / "Benchmark4TierTable.tsx").read_text(
+            encoding="utf-8"
+        )
     )
     for fake_num in ("61.20", "58.90", "54.10", "52.30"):
-        assert fake_num not in page_text, f"Found hardcoded benchmark figure '{fake_num}' in AdminModelRegistryPage.tsx"
+        assert fake_num not in page_text, f"Found hardcoded benchmark figure '{fake_num}' in AI Registry components"
 
 
 def test_f12_online_rl_status_exposes_benchmark_report_from_artifact() -> None:

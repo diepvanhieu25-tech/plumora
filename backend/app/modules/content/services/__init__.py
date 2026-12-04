@@ -30,8 +30,10 @@ from app.modules.content.services.question_studio import (
 from app.modules.content.services.readiness_gate import (
     deprecate_expert_concept,
     get_domain_readiness,
+    publish_expert_concept,
     publish_expert_domain,
     run_shadow_topology_check,
+    unpublish_expert_concept,
 )
 
 __all__ = [
@@ -53,8 +55,10 @@ __all__ = [
     "list_expert_questions",
     "patch_expert_concept_diagram",
     "patch_expert_concept_playbook",
+    "publish_expert_concept",
     "publish_expert_domain",
     "run_shadow_topology_check",
+    "unpublish_expert_concept",
     "update_expert_domain_graph",
     "update_expert_goal_blueprint",
     "update_expert_question",

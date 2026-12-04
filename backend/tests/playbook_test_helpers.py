@@ -26,13 +26,22 @@ def complete_playbook_passing(
     headers: dict[str, str] | None = None,
     submission_id: str | None = None,
 ) -> dict[str, Any]:
-    """Fetch concept Playbook micro-checks and submit valid quick_check_answers to unlock Depth Probe."""
+    """Verify Learner API hides correct_key, then submit DB ground-truth quick_check_answers."""
+    from app.db.models import DomainConceptMapModel, SessionLocal
+
     detail = client.get(
         f"/api/v2/domains/{domain_slug}/concepts/{concept_slug}",
         headers=headers,
     )
     assert detail.status_code == 200, detail.text
-    dsl = detail.json().get("node", {}).get("diagram_dsl_json") or {}
+    client_dsl = detail.json().get("node", {}).get("diagram_dsl_json") or {}
+    for mc in client_dsl.get("micro_checks") or []:
+        if isinstance(mc, dict):
+            assert "correct_key" not in mc, "Learner Playbook API must NOT leak correct_key!"
+
+    with SessionLocal() as db:
+        row = db.get(DomainConceptMapModel, (domain_slug, concept_slug))
+        dsl = (row.diagram_dsl_json if row is not None else None) or {}
     checks = dsl.get("micro_checks") or []
     answers = [
         {"question_id": str(mc["id"]), "selected_option": str(mc["correct_key"])}

@@ -1,6 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { TrendingUp } from 'lucide-react'
-import { runGsapContext } from '../../utils/motion'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ComposedChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { CHART_AXIS_TICK, CHART_COLORS, CHART_GRID_PROPS } from '../ui/chartTheme'
+import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 
 interface LearningCurvePoint {
   step: number
@@ -14,6 +26,17 @@ interface RlLearningCurveChartProps {
   trainingHistory?: Record<string, unknown>
 }
 
+interface ChartCurvePoint {
+  step: number
+  stepLabel: string
+  reward: number
+  completionPct: number | null
+  completion_rate?: number
+  critic_r2?: number
+}
+
+type CurveViewMode = 'reward_completion' | 'critic_r2'
+
 export function RlLearningCurveChart({
   versionTag,
   trainingHistory,
@@ -22,46 +45,13 @@ export function RlLearningCurveChart({
     ? (trainingHistory.points as LearningCurvePoint[])
     : []
 
-  const chartRef = useRef<HTMLDivElement | null>(null)
-  const lineRef = useRef<SVGPolylineElement | null>(null)
-  const areaRef = useRef<SVGPolygonElement | null>(null)
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (rawPoints.length < 2) return
-    return runGsapContext(chartRef.current, (g) => {
-      const line = lineRef.current
-      if (line) {
-        const totalLen = typeof line.getTotalLength === 'function' ? line.getTotalLength() : 600
-        g.set(line, { strokeDasharray: totalLen, strokeDashoffset: totalLen })
-        g.to(line, {
-          strokeDashoffset: 0,
-          duration: 0.75,
-          ease: 'power2.out',
-        })
-      }
-      if (areaRef.current) {
-        g.from(areaRef.current, { opacity: 0, duration: 0.6, delay: 0.15, ease: 'power1.out' })
-      }
-      const dots = chartRef.current?.querySelectorAll<SVGCircleElement>('[data-curve-dot]')
-      if (dots && dots.length > 0) {
-        g.from(dots, {
-          opacity: 0,
-          scale: 0,
-          transformOrigin: 'center',
-          duration: 0.28,
-          stagger: Math.min(0.03, 0.45 / dots.length),
-          delay: 0.25,
-          ease: 'power2.out',
-        })
-      }
-    })
-  }, [rawPoints.length, versionTag])
+  const [viewMode, setViewMode] = useState<CurveViewMode>('reward_completion')
 
   if (rawPoints.length < 2) {
     return (
       <div
-        className="rounded-xl border border-outline-variant bg-surface-bright p-5"
+        className="pl-surface-card p-6"
         data-testid="admin-rl-learning-curve"
       >
         <div className="flex items-center gap-2">
@@ -79,158 +69,308 @@ export function RlLearningCurveChart({
     )
   }
 
-  const rewards = rawPoints.map((p) => Number(p.reward ?? 0))
-  const minR = Math.min(...rewards)
-  const maxR = Math.max(...rewards)
-  const midR = (minR + maxR) / 2
-  const span = Math.max(1e-4, maxR - minR)
-
-  const w = 560
-  const h = 180
-  const padLeft = 44
-  const padRight = 18
-  const padTop = 18
-  const padBottom = 26
-
-  const pts = rawPoints.map((p, idx) => {
-    const x = padLeft + (idx / (rawPoints.length - 1)) * (w - padLeft - padRight)
-    const y = h - padBottom - ((Number(p.reward ?? 0) - minR) / span) * (h - padTop - padBottom)
-    return { x, y, raw: p }
+  const chartData: ChartCurvePoint[] = rawPoints.map((p) => {
+    const step = Number(p.step ?? 0)
+    return {
+      step,
+      stepLabel: step >= 1000 ? `${Math.round(step / 1000)}k` : `${step}`,
+      reward: Number(p.reward ?? 0),
+      completionPct:
+        p.completion_rate !== undefined
+          ? Math.round(Number(p.completion_rate) * 1000) / 10
+          : null,
+      completion_rate: p.completion_rate,
+      critic_r2: p.critic_r2,
+    }
   })
 
-  const coords = pts.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
-  const areaCoords = `${pts[0].x.toFixed(1)},${h - padBottom} ${coords} ${pts[pts.length - 1].x.toFixed(1)},${h - padBottom}`
-  const activePt = hoveredIdx !== null ? pts[hoveredIdx] : null
+  const maxR = Math.max(...chartData.map((p) => p.reward))
+  const hasCompletion = chartData.some((p) => p.completionPct !== null)
+  const hasR2 = chartData.some((p) => p.critic_r2 !== undefined)
+  const lastCompletion = [...chartData].reverse().find((p) => p.completionPct !== null)?.completionPct
+  const lastR2 = [...chartData].reverse().find((p) => p.critic_r2 !== undefined)?.critic_r2
+  const activePt = hoveredIdx !== null ? chartData[hoveredIdx] ?? null : null
+  const activeView = viewMode === 'critic_r2' && hasR2 ? 'critic_r2' : 'reward_completion'
 
   return (
     <div
-      ref={chartRef}
-      className="rounded-xl border border-outline-variant bg-surface-bright p-5 relative"
+      className="pl-surface-card p-6 relative space-y-4"
       data-testid="admin-rl-learning-curve"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-on-surface">
-            Đường cong Huấn luyện (Learning Curve) — {versionTag}
-          </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-on-surface">
+              Đường cong Huấn luyện (Learning Curve) — {versionTag}
+            </h3>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#E3F2FD] text-[#0D62AB] font-semibold">
+              Max Reward: {maxR.toFixed(2)}
+            </span>
+            {lastCompletion != null && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E4F7EB] text-[#15803D] font-semibold">
+                Hoàn thành: {lastCompletion.toFixed(1)}%
+              </span>
+            )}
+            {lastR2 !== undefined && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#F3F8F5] text-on-surface-variant font-semibold">
+                Critic R²: {lastR2.toFixed(3)}
+              </span>
+            )}
+          </div>
         </div>
-        <span className="text-xs font-mono text-outline tabular-nums">
-          {rawPoints.length} mốc · Max Reward: {maxR.toFixed(2)}
-        </span>
-      </div>
 
-      <div className="relative">
-        <svg
-          viewBox={`0 0 ${w} ${h}`}
-          className="h-44 w-full rounded-lg bg-surface-container-low border border-outline-variant/60"
-          role="img"
-          aria-label={`Biểu đồ Learning Curve cho ${versionTag}`}
-        >
-          <defs>
-            <linearGradient id="rlCurveArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#146C43" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#146C43" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-
-          {/* Horizontal Gridlines + Y Labels */}
-          {[
-            { val: maxR, y: padTop },
-            { val: midR, y: (padTop + h - padBottom) / 2 },
-            { val: minR, y: h - padBottom },
-          ].map((tick, idx) => (
-            <g key={idx}>
-              <line
-                x1={padLeft}
-                y1={tick.y}
-                x2={w - padRight}
-                y2={tick.y}
-                stroke="#DCD8CD"
-                strokeDasharray="3 3"
-                strokeWidth="1"
-              />
-              <text
-                x={padLeft - 6}
-                y={tick.y + 3}
-                textAnchor="end"
-                className="fill-[#5C6860] text-[9px] font-mono tabular-nums"
-              >
-                {tick.val.toFixed(1)}
-              </text>
-            </g>
-          ))}
-
-          {/* X-Axis Start / End Step Labels */}
-          <text
-            x={padLeft}
-            y={h - 7}
-            textAnchor="start"
-            className="fill-[#5C6860] text-[9px] font-mono tabular-nums"
-          >
-            {rawPoints[0].step.toLocaleString()} steps
-          </text>
-          <text
-            x={w - padRight}
-            y={h - 7}
-            textAnchor="end"
-            className="fill-[#5C6860] text-[9px] font-mono tabular-nums"
-          >
-            {rawPoints[rawPoints.length - 1].step.toLocaleString()} steps
-          </text>
-
-          <polygon ref={areaRef} fill="url(#rlCurveArea)" points={areaCoords} />
-
-          <polyline
-            ref={lineRef}
-            fill="none"
-            stroke="#146C43"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            points={coords}
-          />
-
-          {pts.map((pt, idx) => (
-            <g key={pt.raw.step}>
-              <circle
-                data-curve-dot
-                cx={pt.x}
-                cy={pt.y}
-                r={hoveredIdx === idx ? 5 : 3.2}
-                fill={hoveredIdx === idx ? '#D97706' : '#146C43'}
-                stroke="#FFFFFF"
-                strokeWidth="1.5"
-              />
-              <circle
-                cx={pt.x}
-                cy={pt.y}
-                r="10"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-              />
-            </g>
-          ))}
-        </svg>
-
-        {activePt && (
+        {hasR2 && (
           <div
-            data-testid="rl-curve-tooltip"
-            className="mt-2 px-3 py-2 rounded-lg bg-obsidian text-obsidian-ink border border-obsidian-border text-xs font-mono flex flex-wrap items-center gap-4 tabular-nums"
+            className="inline-flex items-center rounded-full bg-[#F1F6F3] p-1 border border-[#E4EFE9] text-[11px] font-semibold"
+            role="group"
+            aria-label="Chọn chỉ số đường cong huấn luyện"
           >
-            <span>Step: <strong>{activePt.raw.step.toLocaleString()}</strong></span>
-            <span>Reward: <strong className="text-obsidian-accent">{Number(activePt.raw.reward ?? 0).toFixed(2)}</strong></span>
-            {activePt.raw.completion_rate !== undefined && (
-              <span>Completion: <strong>{(activePt.raw.completion_rate * 100).toFixed(1)}%</strong></span>
-            )}
-            {activePt.raw.critic_r2 !== undefined && (
-              <span>Critic R²: <strong>{activePt.raw.critic_r2.toFixed(3)}</strong></span>
-            )}
+            <button
+              type="button"
+              onClick={() => setViewMode('reward_completion')}
+              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+                activeView === 'reward_completion'
+                  ? 'bg-[#143C29] text-white shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              Reward &amp; Hoàn thành
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('critic_r2')}
+              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+                activeView === 'critic_r2'
+                  ? 'bg-[#143C29] text-white shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              Critic R²
+            </button>
           </div>
         )}
       </div>
+
+      {activeView === 'reward_completion' ? (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-on-surface-variant">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#158AE2]" />
+              <span>Reward trung bình (trục trái)</span>
+            </span>
+            {hasCompletion && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#28B857]" />
+                <span>Tỷ lệ hoàn thành % (trục phải)</span>
+              </span>
+            )}
+          </div>
+
+          <div
+            className="w-full h-[225px] rounded-2xl bg-[#F8FBF9] px-2 pt-3 pb-1"
+            role="img"
+            aria-label={`Biểu đồ Learning Curve cho ${versionTag}`}
+          >
+            <ResponsiveContainer width="100%" height={214} initialDimension={{ width: 520, height: 214 }}>
+              <ComposedChart data={chartData} margin={{ top: 10, right: hasCompletion ? 6 : 16, left: -10, bottom: 4 }}>
+                <defs>
+                  <linearGradient id="curveWaterGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={CHART_COLORS.water} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={CHART_COLORS.water} stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="curveSproutGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={CHART_COLORS.sprout} stopOpacity={0.24} />
+                    <stop offset="95%" stopColor={CHART_COLORS.sprout} stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
+
+                <CartesianGrid {...CHART_GRID_PROPS} vertical strokeOpacity={0.6} />
+                <XAxis
+                  dataKey="stepLabel"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={CHART_AXIS_TICK}
+                />
+                <YAxis
+                  yAxisId="reward"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={CHART_AXIS_TICK}
+                  tickFormatter={(v) => Number(v).toFixed(1)}
+                />
+                {hasCompletion && (
+                  <YAxis
+                    yAxisId="completion"
+                    orientation="right"
+                    domain={[0, 100]}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={CHART_AXIS_TICK}
+                    tickFormatter={(v) => `${v}%`}
+                    width={40}
+                  />
+                )}
+                <Tooltip
+                  wrapperStyle={{ zIndex: 30 }}
+                  content={
+                    <ChartTooltipCard
+                      labelFormatter={(_lbl, pl) => {
+                        const step = (pl[0]?.payload as ChartCurvePoint | undefined)?.step
+                        return step !== undefined ? `Bước ${step.toLocaleString()} steps` : ''
+                      }}
+                      valueFormatter={(val, name) => {
+                        if (name === 'completionPct' || name === 'Hoàn thành') {
+                          return [`${Number(val ?? 0).toFixed(1)}%`, 'Hoàn thành']
+                        }
+                        return [`${Number(val ?? 0).toFixed(2)}`, 'Reward']
+                      }}
+                    />
+                  }
+                />
+                {hasCompletion && (
+                  <Area
+                    yAxisId="completion"
+                    type="monotone"
+                    dataKey="completionPct"
+                    name="Hoàn thành"
+                    stroke={CHART_COLORS.sprout}
+                    strokeWidth={2.25}
+                    fill="url(#curveSproutGrad)"
+                    dot={{ r: 3.25, fill: '#FFFFFF', stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: '#FFFFFF', stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
+                    isAnimationActive={false}
+                  />
+                )}
+                <Area
+                  yAxisId="reward"
+                  type="monotone"
+                  dataKey="reward"
+                  name="Reward"
+                  stroke={CHART_COLORS.water}
+                  strokeWidth={2.35}
+                  fill="url(#curveWaterGrad)"
+                  isAnimationActive={false}
+                  dot={(dotProps) => {
+                    const { cx, cy, index } = dotProps
+                    if (typeof cx !== 'number' || typeof cy !== 'number') {
+                      return <g key={`empty-${index}`} />
+                    }
+                    const isHovered = hoveredIdx === index
+                    return (
+                      <g key={`dot-${index}`}>
+                        <circle
+                          data-curve-dot=""
+                          cx={cx}
+                          cy={cy}
+                          r={isHovered ? 5 : 3.5}
+                          fill="#FFFFFF"
+                          stroke={isHovered ? CHART_COLORS.sprout : CHART_COLORS.water}
+                          strokeWidth={2}
+                        />
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={10}
+                          fill="transparent"
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredIdx(index)}
+                          onMouseLeave={() => setHoveredIdx(null)}
+                        />
+                      </g>
+                    )
+                  }}
+                  activeDot={{
+                    r: 5,
+                    fill: '#FFFFFF',
+                    stroke: CHART_COLORS.sprout,
+                    strokeWidth: 2,
+                  }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      ) : (
+        <div
+          className="w-full h-[225px] rounded-2xl bg-[#F8FBF9] px-2 pt-3 pb-1"
+          role="img"
+          aria-label={`Biểu đồ Critic R² cho ${versionTag}`}
+        >
+          <ResponsiveContainer width="100%" height={214} initialDimension={{ width: 520, height: 214 }}>
+            <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -10, bottom: 4 }}>
+              <defs>
+                <linearGradient id="rlR2RechartsFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={CHART_COLORS.sprout} stopOpacity={0.28} />
+                  <stop offset="95%" stopColor={CHART_COLORS.sprout} stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid {...CHART_GRID_PROPS} vertical strokeOpacity={0.6} />
+              <XAxis dataKey="stepLabel" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} />
+              <YAxis
+                domain={[0, 1]}
+                axisLine={false}
+                tickLine={false}
+                tick={CHART_AXIS_TICK}
+                tickFormatter={(v) => Number(v).toFixed(2)}
+              />
+              <ReferenceLine
+                y={0.9}
+                stroke={CHART_COLORS.amber}
+                strokeDasharray="4 4"
+                strokeWidth={1.5}
+                label={{
+                  value: 'Ngưỡng 0.90',
+                  position: 'insideTopRight',
+                  fill: CHART_COLORS.amber,
+                  fontSize: 10,
+                  fontFamily: 'JetBrains Mono',
+                }}
+              />
+              <Tooltip
+                wrapperStyle={{ zIndex: 30 }}
+                content={
+                  <ChartTooltipCard
+                    labelFormatter={(_lbl, pl) => {
+                      const step = (pl[0]?.payload as ChartCurvePoint | undefined)?.step
+                      return step !== undefined ? `Bước ${step.toLocaleString()} steps` : ''
+                    }}
+                    valueFormatter={(val) => [`${Number(val ?? 0).toFixed(3)}`, 'Critic R²']}
+                  />
+                }
+              />
+              <Area
+                type="monotone"
+                dataKey="critic_r2"
+                name="Critic R²"
+                stroke={CHART_COLORS.sprout}
+                strokeWidth={2.35}
+                fill="url(#rlR2RechartsFill)"
+                dot={{ r: 3.5, fill: '#FFFFFF', stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {activePt && (
+        <div
+          data-testid="rl-curve-tooltip"
+          className="px-3.5 py-2 rounded-xl bg-obsidian text-obsidian-ink border border-obsidian-border text-xs font-mono flex flex-wrap items-center gap-4 tabular-nums"
+        >
+          <span>Step: <strong>{activePt.step.toLocaleString()}</strong></span>
+          <span>Reward: <strong className="text-obsidian-accent">{activePt.reward.toFixed(2)}</strong></span>
+          {activePt.completion_rate !== undefined && (
+            <span>Completion: <strong>{(activePt.completion_rate * 100).toFixed(1)}%</strong></span>
+          )}
+          {activePt.critic_r2 !== undefined && (
+            <span>Critic R²: <strong>{activePt.critic_r2.toFixed(3)}</strong></span>
+          )}
+        </div>
+      )}
     </div>
   )
 }
