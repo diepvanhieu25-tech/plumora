@@ -114,8 +114,8 @@ export function DepthProbeQuestionCard({
                     mcqFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                   } ${
                     isSelected
-                      ? 'border-2 border-primary bg-primary-container/25'
-                      : 'border-outline-variant hover:border-primary/50 bg-surface-container-low'
+                      ? 'border-primary bg-primary-container/60 ring-1 ring-primary/25'
+                      : 'border-outline-variant hover:border-secondary/60 bg-surface-container-low'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">

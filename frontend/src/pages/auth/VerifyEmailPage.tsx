@@ -67,7 +67,7 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
       className="min-h-screen bg-background text-on-surface flex items-center justify-center p-6"
       data-testid="verify-email-page"
     >
-      <div className="max-w-md w-full bg-surface-bright rounded-2xl border-2 border-outline-variant p-7 space-y-5">
+      <div className="max-w-md w-full bg-surface-bright rounded-xl border border-outline-variant p-7 space-y-5">
         <div className="flex items-center gap-3">
           <div
             className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${
@@ -121,7 +121,7 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
             <button
               type="submit"
               disabled={resending}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl pl-btn-tactile text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg pl-btn-tactile text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>{resending ? 'Đang gửi...' : 'Gửi lại Email xác thực'}</span>

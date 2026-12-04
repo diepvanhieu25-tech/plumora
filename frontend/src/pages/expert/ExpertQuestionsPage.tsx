@@ -444,7 +444,7 @@ export function ExpertQuestionsPage({
                 }}
                 className={`p-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                   active
-                    ? 'bg-primary-container/50 border-2 border-primary'
+                    ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
                     : 'bg-surface-bright border-outline-variant hover:bg-background'
                 }`}
               >

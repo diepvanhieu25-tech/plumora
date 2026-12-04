@@ -60,7 +60,7 @@ export function DepthProbeStepperBar({
   }
 
   return (
-    <div className="bg-surface-bright px-4 sm:px-5 py-3.5 rounded-2xl border-2 border-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="bg-surface-bright px-4 sm:px-5 py-3.5 rounded-xl border border-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       {/* Compact Connected 5-Step Trail */}
       <div className="flex items-center flex-wrap sm:flex-nowrap gap-y-2 flex-1 min-w-0">
         {[1, 2, 3, 4, 5].map((t, idx) => {
@@ -77,18 +77,18 @@ export function DepthProbeStepperBar({
             <div key={t} className={`flex items-center ${idx < 4 ? 'flex-1 min-w-0' : ''}`}>
               <div className="flex items-center gap-2 shrink-0">
                 <div
-                  className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-mono font-bold transition-colors ${
+                  className={`w-8 h-8 rounded-full border flex items-center justify-center text-xs font-mono font-semibold transition-colors ${
                     active
-                      ? 'bg-primary text-on-primary border-primary-dim ring-4 ring-primary/15'
+                      ? 'bg-secondary text-on-secondary border-secondary-dim ring-3 ring-secondary/15'
                       : passed
-                        ? 'bg-secondary-container text-on-secondary-container border-secondary-fixed-dim'
+                        ? 'bg-primary-container text-primary border-primary-fixed-dim'
                         : stoppedAtCeiling
                           ? 'bg-error-container text-error border-error'
                           : 'bg-surface-container-low text-outline border-outline-variant'
                   }`}
                 >
                   {passed ? (
-                    <Check className="w-4 h-4 text-secondary" aria-hidden="true" />
+                    <Check className="w-4 h-4 text-primary" aria-hidden="true" />
                   ) : stoppedAtCeiling ? (
                     <AlertTriangle className="w-3.5 h-3.5 text-error" aria-hidden="true" />
                   ) : !active && !passed ? (
@@ -100,11 +100,11 @@ export function DepthProbeStepperBar({
 
                 <div className="min-w-0 leading-tight">
                   <div
-                    className={`text-xs font-bold whitespace-nowrap ${
+                    className={`text-xs font-semibold whitespace-nowrap ${
                       active
-                        ? 'text-primary'
+                        ? 'text-secondary'
                         : passed
-                          ? 'text-secondary'
+                          ? 'text-primary'
                           : stoppedAtCeiling
                             ? 'text-error'
                             : 'text-outline'
@@ -121,8 +121,8 @@ export function DepthProbeStepperBar({
               {idx < 4 && (
                 <div
                   aria-hidden="true"
-                  className={`hidden sm:block h-[3px] flex-1 mx-2 rounded-full ${
-                    passed ? 'bg-secondary-fixed-dim' : 'bg-surface-container'
+                  className={`hidden sm:block h-[2px] flex-1 mx-2 ${
+                    passed ? 'bg-primary-fixed-dim' : 'bg-surface-container'
                   }`}
                 />
               )}

@@ -101,7 +101,7 @@ export function MultiDomainKgNodeCard({
           )}
 
           {isInGoal && (
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-primary-container text-on-primary-container border border-primary-fixed">
               Thuộc mục tiêu
             </span>
           )}
@@ -178,9 +178,9 @@ export function MultiDomainKgNodeCard({
               data-testid={primaryStep === 'playbook' ? undefined : `open-playbook-${node.slug}`}
               aria-label="Bài giảng Playbook"
               title={node.playbook_completed ? 'Xem lại Bài giảng Playbook' : 'Mở Bài giảng Playbook'}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
                 node.playbook_completed
-                  ? 'bg-secondary-container text-on-secondary-container'
+                  ? 'bg-primary-container text-on-primary-container'
                   : 'text-on-surface-variant hover:bg-surface-bright'
               }`}
             >
@@ -194,9 +194,9 @@ export function MultiDomainKgNodeCard({
             onClick={() => onStartDepthProbe(node.slug)}
             aria-label="Kiểm tra 5 tầng"
             title="Kiểm tra Đào sâu 5 tầng"
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
               node.depth_level_norm >= 0.75
-                ? 'bg-secondary-container text-on-secondary-container'
+                ? 'bg-primary-container text-on-primary-container'
                 : 'text-on-surface-variant hover:bg-surface-bright'
             }`}
           >
@@ -214,9 +214,9 @@ export function MultiDomainKgNodeCard({
                   ? 'Đạt Hiểu bản chất (75%) ở Kiểm tra 5 tầng để mở khóa Lab'
                   : 'Thực hành Engineering Lab'
               }
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg disabled:opacity-40 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
                 node.depth_level_norm >= 1.0
-                  ? 'bg-secondary-container text-on-secondary-container'
+                  ? 'bg-primary-container text-on-primary-container'
                   : 'text-on-surface-variant hover:bg-surface-bright'
               }`}
             >

@@ -173,7 +173,7 @@ export function RoadmapDagCanvas({
       className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
     >
       {/* Interactive SVG DAG Flowchart */}
-      <div className="lg:col-span-8 bg-surface-bright rounded-2xl border-2 border-outline-variant overflow-x-auto p-3 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px]">
+      <div className="lg:col-span-8 bg-surface-bright rounded-xl border border-outline-variant overflow-x-auto p-3 bg-[radial-gradient(#D6E2DA_1px,transparent_1px)] [background-size:18px_18px]">
         <div
           className="relative mx-auto"
           style={{ width: layout.canvasW, height: layout.canvasH }}
@@ -186,10 +186,10 @@ export function RoadmapDagCanvas({
           >
             <defs>
               <marker id="dag-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#CBD5E1" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#B8C9BE" />
               </marker>
               <marker id="dag-arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0E6BA8" />
               </marker>
             </defs>
             {layout.edges.map((e) => {
@@ -200,8 +200,8 @@ export function RoadmapDagCanvas({
                   key={`${e.from}-${e.to}`}
                   d={d}
                   fill="none"
-                  stroke={e.active ? '#2563EB' : '#CBD5E1'}
-                  strokeWidth={e.active ? 2.5 : 1.5}
+                  stroke={e.active ? '#0E6BA8' : '#B8C9BE'}
+                  strokeWidth={e.active ? 2 : 1.5}
                   strokeDasharray={e.active ? undefined : '4 4'}
                   markerEnd={e.active ? 'url(#dag-arrow-active)' : 'url(#dag-arrow)'}
                 />
@@ -220,15 +220,15 @@ export function RoadmapDagCanvas({
                 type="button"
                 onClick={() => setSelectedSlug(node.slug)}
                 style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
-                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-[0_2px_0_#e2e8f0] ${
+                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.05)] ${
                   isSelected
-                    ? 'bg-primary-container border-2 border-primary'
+                    ? 'bg-secondary-container border border-secondary ring-2 ring-secondary/20'
                     : isRec
-                      ? 'bg-ai-sunlit-bg border-2 border-ai-sunlit-border'
+                      ? 'bg-ai-sunlit-bg border border-ai-sunlit-border'
                       : node.depth_level_norm >= 0.75
-                        ? 'bg-secondary-container/70 border-2 border-secondary-fixed-dim'
+                        ? 'bg-primary-container/80 border border-primary-fixed-dim'
                         : node.is_eligible
-                          ? 'bg-white border-2 border-outline-variant hover:border-primary/60'
+                          ? 'bg-white border border-outline-variant hover:border-secondary/60'
                           : 'bg-surface-container-low border border-outline-variant/60 opacity-70'
                 } ${!inGoal ? 'opacity-45' : ''}`}
               >

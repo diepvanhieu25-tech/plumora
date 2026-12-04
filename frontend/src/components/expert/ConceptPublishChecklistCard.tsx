@@ -68,20 +68,20 @@ export function ConceptPublishChecklistCard({
 
   return (
     <div
-      className="rounded-xl border border-outline-variant bg-background p-3.5 space-y-2.5"
+      className="rounded-2xl border border-[#E4EFE9] bg-[#F4F8F6] p-4 space-y-2.5"
       data-testid="concept-publish-checklist"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold text-on-surface">
               Quy trình Đưa chủ đề lên Learn
             </span>
             <span
               data-testid="concept-lifecycle-badge"
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                 isPublished
-                  ? 'bg-secondary-container text-on-secondary-container'
+                  ? 'bg-[#E4F7EB] text-[#15803D]'
                   : 'bg-ai-sunlit-bg border border-ai-sunlit-border/50 text-ai-sunlit-text'
               }`}
             >
@@ -99,7 +99,7 @@ export function ConceptPublishChecklistCard({
             disabled={publishing}
             onClick={() => onUnpublishConcept(conceptSlug)}
             data-testid="unpublish-concept-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg pl-btn-tactile-ghost px-3 py-1.5 text-[11px] font-semibold disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE8E2] bg-white hover:bg-[#EDF5F1] px-3.5 py-1.5 text-[11px] font-semibold text-on-surface disabled:opacity-45 transition-colors cursor-pointer"
           >
             <EyeOff className="h-3.5 w-3.5" />
             <span>{publishing ? 'Đang ẩn...' : 'Chuyển về Nháp (Ẩn Learn)'}</span>
@@ -110,7 +110,7 @@ export function ConceptPublishChecklistCard({
             disabled={!isPersistedOnServer || !ready || publishing}
             onClick={() => onPublishConcept(conceptSlug)}
             data-testid="publish-concept-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg pl-btn-tactile px-3 py-1.5 text-[11px] font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#28B857] hover:bg-[#1E9645] text-white px-3.5 py-1.5 text-[11px] font-bold disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             {isPersistedOnServer && ready ? (
               <Rocket className="h-3.5 w-3.5" />
@@ -129,11 +129,11 @@ export function ConceptPublishChecklistCard({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {steps.map((s) => (
-            <div
+              <div
               key={s.label}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] ${
+              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-[11px] ${
                 s.ok
-                  ? 'border-secondary-fixed/70 bg-secondary-container/40 text-on-secondary-container'
+                  ? 'border-[#C6EED3] bg-white text-[#14532D]'
                   : 'border-ai-sunlit-border/40 bg-ai-sunlit-bg/70 text-ai-sunlit-text'
               }`}
             >

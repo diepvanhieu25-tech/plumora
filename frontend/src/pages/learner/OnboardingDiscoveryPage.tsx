@@ -194,15 +194,15 @@ export function OnboardingDiscoveryPage({
   const answeredCount = Object.keys(answers).length
 
   return (
-    <section className="w-full max-w-4xl mx-auto py-4 space-y-6" data-testid="onboarding-discovery-page">
+    <section className="w-full mx-auto py-4 space-y-6" data-testid="onboarding-discovery-page">
       {/* Top Banner + Skip Button */}
-      <div className="bg-white rounded-xl border border-outline-variant p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-medium">
-            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-secondary-container text-on-secondary-container text-xs font-medium">
+            <Compass className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
             <span>Bước 1 / 2 · Chẩn đoán năng lực &amp; Gợi ý lộ trình</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-headline font-semibold tracking-tight text-on-surface">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-on-surface">
             Khám phá điểm mạnh &amp; chọn lộ trình Kỹ sư Phần mềm phù hợp
           </h1>
         </div>
@@ -212,7 +212,7 @@ export function OnboardingDiscoveryPage({
             disabled={busy}
             onClick={() => void handleSkip()}
             data-testid="skip-discovery-btn"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer shrink-0 transition-colors duration-150"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer shrink-0 transition-colors duration-150"
           >
             <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Bỏ qua, tự chọn chuyên ngành</span>
@@ -224,9 +224,9 @@ export function OnboardingDiscoveryPage({
 
       {stage === 'readonly' && savedProfile && (
         <div key="disc-readonly" className="space-y-5" data-testid="discovery-readonly-profile">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl border border-primary-fixed bg-primary-container/70 p-4 text-xs text-on-primary-container flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <p className="font-bold text-sm">
+              <p className="font-semibold text-sm">
                 Hồ sơ Năng lực Đầu vào (Chỉ đọc — Đã hoàn thành Chẩn đoán)
               </p>
               <p>
@@ -237,21 +237,21 @@ export function OnboardingDiscoveryPage({
             <button
               type="button"
               onClick={onSkipToHub}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer"
+              className="rounded-lg pl-btn-tactile px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               Về Trung tâm Học tập
             </button>
           </div>
 
-          <div className="bg-white rounded-xl border border-outline-variant p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-            <div className="md:col-span-5">
+          <div className="bg-surface-bright rounded-xl border border-outline-variant p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-7">
               <SeCompetencyRadarChart radar={savedProfile.cluster_scores} />
             </div>
-            <div className="md:col-span-7 space-y-2.5 text-xs text-slate-700">
-              <h2 className="text-base font-bold text-slate-900">Tổng quan Năng lực 5 Cụm SE</h2>
+            <div className="lg:col-span-5 space-y-3 text-xs text-on-surface-variant">
+              <h2 className="text-base font-semibold text-on-surface">Tổng quan Năng lực 5 Cụm SE</h2>
               <p>
-                Quỹ thời gian cam kết: <strong>{savedProfile.weekly_minutes} phút/tuần</strong> · Đã
-                trả lời <strong>{savedProfile.answered_count}</strong> câu chẩn đoán gốc.
+                Quỹ thời gian cam kết: <strong className="text-on-surface">{savedProfile.weekly_minutes} phút/tuần</strong> · Đã
+                trả lời <strong className="text-on-surface">{savedProfile.answered_count}</strong> câu chẩn đoán gốc.
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 {savedProfile.recommended_blueprints.map((bp) => (
@@ -259,12 +259,12 @@ export function OnboardingDiscoveryPage({
                     key={bp.slug}
                     type="button"
                     onClick={() => onOpenRoadmap(bp.primary_domain_slug)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-teal-600 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-semibold text-on-surface hover:border-secondary cursor-pointer transition-colors"
                   >
                     <span>
                       {bp.title} ({bp.fit_score}%)
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-teal-700" />
+                    <ArrowRight className="w-3.5 h-3.5 text-secondary" />
                   </button>
                 ))}
               </div>
@@ -290,8 +290,8 @@ export function OnboardingDiscoveryPage({
                     onClick={() => toggleInterest(opt.id)}
                     className={`text-left p-3.5 rounded-xl border transition-colors duration-150 cursor-pointer space-y-1 ${
                       selected
-                        ? 'bg-primary-container/35 border-2 border-primary'
-                        : 'bg-surface-container-low border-outline-variant/50 hover:border-primary/40'
+                        ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
+                        : 'bg-surface-container-low border-outline-variant hover:border-primary/40'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">

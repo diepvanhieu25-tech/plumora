@@ -1,4 +1,4 @@
-import { Check, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { Check, CheckCircle2, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react'
 import type { ModelRegistryItem } from '../../types/admin'
 
 function translateBlockReasons(model: ModelRegistryItem, klTargetMax: number): string[] {
@@ -57,16 +57,71 @@ export function SafetyGateScorecard({
   onRequestActivate,
 }: SafetyGateScorecardProps) {
   const blockReasons = selectedCandidate ? translateBlockReasons(selectedCandidate, klMax) : []
+  const isPassed = selectedCandidate?.gate_verdict === 'PASSED'
+
+  const criteriaRows = selectedCandidate
+    ? [
+        {
+          id: 'kl',
+          label: 'Độ ổn định chính sách (KL)',
+          threshold: `<= ${klMax.toFixed(4)}`,
+          prodVal: activeModel ? activeModel.kl_divergence.toFixed(4) : '--',
+          candVal: selectedCandidate.kl_divergence.toFixed(4),
+          passed: selectedCandidate.kl_divergence <= klMax,
+        },
+        {
+          id: 'unmasked',
+          label: 'Tỷ lệ gợi ý sai tiên quyết (thô)',
+          threshold: '< 5.0%',
+          prodVal:
+            activeModel?.eval_metrics?.invalid_action_rate_unmasked != null
+              ? `${(activeModel.eval_metrics.invalid_action_rate_unmasked * 100).toFixed(2)}%`
+              : '0.00%',
+          candVal:
+            selectedCandidate.eval_metrics?.invalid_action_rate_unmasked != null
+              ? `${(selectedCandidate.eval_metrics.invalid_action_rate_unmasked * 100).toFixed(2)}%`
+              : '--',
+          passed: (selectedCandidate.eval_metrics?.invalid_action_rate_unmasked ?? 0) < 0.05,
+        },
+        {
+          id: 'masked',
+          label: 'Vi phạm sau lớp bảo vệ',
+          threshold: '0.0%',
+          prodVal:
+            activeModel?.eval_metrics?.masked_violation_rate != null
+              ? `${(activeModel.eval_metrics.masked_violation_rate * 100).toFixed(2)}%`
+              : '0.00%',
+          candVal:
+            selectedCandidate.eval_metrics?.masked_violation_rate != null
+              ? `${(selectedCandidate.eval_metrics.masked_violation_rate * 100).toFixed(2)}%`
+              : '--',
+          passed: (selectedCandidate.eval_metrics?.masked_violation_rate ?? 0) === 0,
+        },
+        {
+          id: 'reward',
+          label: 'Hiệu quả so với bản đang chạy',
+          threshold: '>= 0.980',
+          prodVal: '1.000',
+          candVal:
+            selectedCandidate.eval_metrics?.mean_reward_ratio_vs_prod != null
+              ? selectedCandidate.eval_metrics.mean_reward_ratio_vs_prod.toFixed(3)
+              : '--',
+          passed: (selectedCandidate.eval_metrics?.mean_reward_ratio_vs_prod ?? 1) >= 0.98,
+        },
+      ]
+    : []
 
   return (
     <div className="lg:col-span-7 space-y-5">
       <div
-        className="bg-surface-bright rounded-2xl border-2 border-outline-variant p-5 space-y-4"
+        className="pl-surface-card p-6 space-y-4"
         data-testid="head-to-head-safety-scorecard"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant/60">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-secondary" aria-hidden="true" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-full bg-[#E4F7EB] text-[#1FA356] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+            </span>
             <div>
               <h2 className="text-sm font-bold text-on-surface">
                 So sánh an toàn trước khi đưa vào sử dụng
@@ -80,12 +135,12 @@ export function SafetyGateScorecard({
           {selectedCandidate && (
             <span
               className={`px-3 py-1 rounded-full font-mono text-xs font-bold ${
-                selectedCandidate.gate_verdict === 'PASSED'
-                  ? 'bg-secondary text-on-secondary'
-                  : 'bg-error text-on-error'
+                isPassed
+                  ? 'bg-[#E4F7EB] text-[#15803D]'
+                  : 'bg-[#FFF1F2] text-[#BE123C]'
               }`}
             >
-              {selectedCandidate.gate_verdict === 'PASSED' ? 'ĐẠT CHUẨN AN TOÀN' : 'BỊ CHẶN'}
+              {isPassed ? 'ĐẠT CHUẨN AN TOÀN' : 'BỊ CHẶN'}
             </span>
           )}
         </div>
@@ -93,112 +148,81 @@ export function SafetyGateScorecard({
         {selectedCandidate ? (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="pl-data-table text-left text-xs tabular-nums">
                 <thead>
-                  <tr className="border-b border-outline-variant text-outline font-mono text-xs">
-                    <th className="py-2.5 px-3 min-w-[175px]">Tiêu chí an toàn</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Chuẩn yêu cầu</th>
-                    <th className="py-2.5 px-3">
+                  <tr>
+                    <th className="min-w-[205px]">Tiêu chí an toàn</th>
+                    <th className="whitespace-nowrap">
                       <span className="block">Đang chạy</span>
                       <span
-                        className="block max-w-[140px] truncate text-[11px] font-normal"
+                        className="block max-w-[130px] truncate font-mono text-[10px] font-normal text-outline"
                         title={activeModel?.version_tag ?? '--'}
                       >
                         {activeModel?.version_tag ?? '--'}
                       </span>
                     </th>
-                    <th className="py-2.5 px-3 bg-[#F0FDF4] text-[#14532D]">
+                    <th>
                       <span className="block">Đang xem</span>
                       <span
-                        className="block max-w-[155px] truncate text-[11px] font-normal"
+                        className="block max-w-[155px] truncate font-mono text-[10px] font-normal text-outline"
                         title={selectedCandidate.version_tag}
                       >
                         {selectedCandidate.version_tag}
                       </span>
                     </th>
+                    <th className="text-right whitespace-nowrap">Kết quả</th>
                   </tr>
                 </thead>
-                <tbody className="font-mono divide-y divide-[#E7EFE7]">
-                  <tr>
-                    <td className="py-2.5 px-3 font-sans font-semibold">
-                      Độ ổn định chính sách (KL)
-                    </td>
-                    <td className="py-2.5 px-3">&le; {klMax.toFixed(4)}</td>
-                    <td className="py-2.5 px-3">
-                      {activeModel ? activeModel.kl_divergence.toFixed(4) : '--'}
-                    </td>
-                    <td
-                      className={`py-2.5 px-3 font-bold ${
-                        selectedCandidate.kl_divergence <= klMax
-                          ? 'text-[#15803D]'
-                          : 'text-[#9F1239]'
-                      }`}
+                <tbody>
+                  {criteriaRows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className={row.passed ? 'pl-data-row-highlight' : 'pl-data-row-danger'}
                     >
-                      {selectedCandidate.kl_divergence.toFixed(4)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-3 font-sans font-semibold">
-                      Tỷ lệ gợi ý sai tiên quyết (thô)
-                    </td>
-                    <td className="py-2.5 px-3">&lt; 5.0%</td>
-                    <td className="py-2.5 px-3">
-                      {activeModel?.eval_metrics?.invalid_action_rate_unmasked != null
-                        ? `${(activeModel.eval_metrics.invalid_action_rate_unmasked * 100).toFixed(2)}%`
-                        : '0.00%'}
-                    </td>
-                    <td
-                      className={`py-2.5 px-3 font-bold ${
-                        (selectedCandidate.eval_metrics?.invalid_action_rate_unmasked ?? 0) < 0.05
-                          ? 'text-[#15803D]'
-                          : 'text-[#9F1239]'
-                      }`}
-                    >
-                      {selectedCandidate.eval_metrics?.invalid_action_rate_unmasked != null
-                        ? `${(selectedCandidate.eval_metrics.invalid_action_rate_unmasked * 100).toFixed(2)}%`
-                        : '--'}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-3 font-sans font-semibold">
-                      Vi phạm sau lớp bảo vệ
-                    </td>
-                    <td className="py-2.5 px-3">0.0%</td>
-                    <td className="py-2.5 px-3">
-                      {activeModel?.eval_metrics?.masked_violation_rate != null
-                        ? `${(activeModel.eval_metrics.masked_violation_rate * 100).toFixed(2)}%`
-                        : '0.00%'}
-                    </td>
-                    <td
-                      className={`py-2.5 px-3 font-bold ${
-                        (selectedCandidate.eval_metrics?.masked_violation_rate ?? 0) === 0
-                          ? 'text-[#15803D]'
-                          : 'text-[#9F1239]'
-                      }`}
-                    >
-                      {selectedCandidate.eval_metrics?.masked_violation_rate != null
-                        ? `${(selectedCandidate.eval_metrics.masked_violation_rate * 100).toFixed(2)}%`
-                        : '--'}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-3 font-sans font-semibold">
-                      Hiệu quả so với bản đang chạy
-                    </td>
-                    <td className="py-2.5 px-3">&ge; 0.980</td>
-                    <td className="py-2.5 px-3">1.000</td>
-                    <td
-                      className={`py-2.5 px-3 font-bold ${
-                        (selectedCandidate.eval_metrics?.mean_reward_ratio_vs_prod ?? 1) >= 0.98
-                          ? 'text-[#15803D]'
-                          : 'text-[#9F1239]'
-                      }`}
-                    >
-                      {selectedCandidate.eval_metrics?.mean_reward_ratio_vs_prod != null
-                        ? selectedCandidate.eval_metrics.mean_reward_ratio_vs_prod.toFixed(3)
-                        : '--'}
-                    </td>
-                  </tr>
+                      <td>
+                        <div className="flex items-start gap-2">
+                          {row.passed ? (
+                            <CheckCircle2
+                              className="w-4 h-4 text-[#1FA356] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <XCircle
+                              className="w-4 h-4 text-[#BE123C] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <div>
+                            <div className="font-semibold text-on-surface">{row.label}</div>
+                            <div className="font-mono text-[10px] text-outline">
+                              Chuẩn: {row.threshold}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="font-mono text-on-surface-variant">
+                        {row.prodVal}
+                      </td>
+                      <td
+                        className={`font-mono font-bold ${
+                          row.passed ? 'text-[#15803D]' : 'text-[#BE123C]'
+                        }`}
+                      >
+                        {row.candVal}
+                      </td>
+                      <td className="text-right">
+                        <span
+                          className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            row.passed
+                              ? 'bg-white text-[#15803D]'
+                              : 'bg-white text-[#BE123C]'
+                          }`}
+                        >
+                          {row.passed ? 'Đạt' : 'Không đạt'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -206,7 +230,7 @@ export function SafetyGateScorecard({
             {selectedCandidate.gate_verdict === 'BLOCKED' && blockReasons.length > 0 && (
               <div
                 role="alert"
-                className="p-4 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] space-y-1.5 text-xs text-[#9F1239]"
+                className="p-4 rounded-2xl bg-[#FFF1F2] border border-[#FECDD3] space-y-1.5 text-xs text-[#9F1239]"
               >
                 <div className="font-semibold flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -227,7 +251,7 @@ export function SafetyGateScorecard({
                   disabled={busyAction !== null || selectedCandidate.gate_verdict !== 'PASSED'}
                   onClick={() => onRequestActivate(selectedCandidate)}
                   data-testid="activate-candidate-btn"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl pl-btn-tactile-emerald disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#28B857] hover:bg-[#1E9645] active:scale-[0.98] text-white shadow-[0_8px_20px_-10px_rgba(40,184,87,0.5)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-all cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>

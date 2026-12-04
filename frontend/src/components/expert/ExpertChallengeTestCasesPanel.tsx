@@ -226,7 +226,7 @@ export function ExpertChallengeTestCasesPanel({
       )}
 
       {/* Publish Action Bar */}
-      <div className="bg-surface-bright rounded-2xl border-2 border-outline-variant p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-surface-bright rounded-xl border border-outline-variant p-4 flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-outline">
           Kiểm chứng kép: Solution Pass 100% &amp; Starter Code Fail &ge; 1 test.
         </span>

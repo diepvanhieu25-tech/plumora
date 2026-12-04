@@ -97,12 +97,12 @@ export function MultiDomainHubPage({
     <section className="w-full space-y-7 pb-10" data-testid="scr09-multi-domain-hub">
       {loading && (
         <div className="space-y-6">
-          <div className="h-56 rounded-2xl bg-surface-bright border-2 border-outline-variant animate-pulse" />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[0, 1, 2, 3].map((idx) => (
+          <div className="h-56 rounded-[24px] bg-white shadow-xs animate-pulse" />
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {[0, 1, 2, 3, 4].map((idx) => (
               <div
                 key={idx}
-                className="h-36 rounded-2xl bg-surface-bright border-2 border-outline-variant animate-pulse"
+                className="h-36 rounded-[24px] bg-white shadow-xs animate-pulse"
               />
             ))}
           </div>
@@ -157,7 +157,7 @@ export function MultiDomainHubPage({
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-headline text-lg sm:text-xl font-bold tracking-tight text-on-surface">
+                <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-on-surface">
                   5 Lộ trình Kỹ sư Phần mềm ({stats.totalNodes} chủ đề)
                 </h2>
                 <p className="text-xs text-on-surface-variant">
@@ -165,14 +165,14 @@ export function MultiDomainHubPage({
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs shrink-0">
+              <div className="flex items-center gap-1.5 text-xs shrink-0 p-1 rounded-full bg-white shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setFilterMode('all')}
-                  className={`px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
+                  className={`px-4 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${
                     filterMode === 'all'
-                      ? 'bg-primary text-on-primary'
-                      : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-[#0D7AE0] text-white font-semibold'
+                      : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   Tất cả ({domains.length})
@@ -180,10 +180,10 @@ export function MultiDomainHubPage({
                 <button
                   type="button"
                   onClick={() => setFilterMode('active')}
-                  className={`px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
+                  className={`px-4 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${
                     filterMode === 'active'
-                      ? 'bg-primary text-on-primary'
-                      : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-[#0D7AE0] text-white font-semibold'
+                      : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   Đang học ({stats.activeDomains})
@@ -191,10 +191,10 @@ export function MultiDomainHubPage({
                 <button
                   type="button"
                   onClick={() => setFilterMode('shared')}
-                  className={`px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
+                  className={`px-4 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${
                     filterMode === 'shared'
-                      ? 'bg-primary text-on-primary'
-                      : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-[#0D7AE0] text-white font-semibold'
+                      : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   Liên thông ({stats.sharedDomains})
@@ -203,20 +203,20 @@ export function MultiDomainHubPage({
             </div>
 
             {visibleDomains.length === 0 ? (
-              <div className="bg-surface-bright rounded-2xl p-8 border-2 border-outline-variant text-center space-y-3">
+              <div className="bg-surface-bright rounded-xl p-8 border border-outline-variant text-center space-y-3">
                 <p className="text-sm font-semibold text-on-surface">
                   Không có chuyên ngành nào phù hợp bộ lọc hiện tại.
                 </p>
                 <button
                   type="button"
                   onClick={() => setFilterMode('all')}
-                  className="px-4 py-2 rounded-xl pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
                 >
                   Hiển thị tất cả
                 </button>
               </div>
             ) : (
-              <div ref={cardsGridRef} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div ref={cardsGridRef} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {visibleDomains.map((d) => (
                   <DomainHubCard
                     key={d.slug}

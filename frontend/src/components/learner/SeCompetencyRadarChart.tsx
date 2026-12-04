@@ -60,9 +60,9 @@ export function SeCompetencyRadarChart({
     value: Math.max(0, Math.min(1, Number(val) || 0)),
   }))
 
-  const cx = 120
-  const cy = 110
-  const maxR = 72
+  const cx = 145
+  const cy = 115
+  const maxR = 68
   const n = axes.length
 
   function pointAt(idx: number, radius: number): [number, number] {
@@ -100,8 +100,8 @@ export function SeCompetencyRadarChart({
         {n >= 3 && (
           <div className="sm:col-span-6 flex justify-center">
             <svg
-              viewBox="0 0 240 220"
-              className="w-56 h-52 overflow-visible"
+              viewBox="0 0 290 230"
+              className="w-full max-w-[260px] h-auto"
               role="img"
               aria-label={title}
             >
@@ -115,22 +115,22 @@ export function SeCompetencyRadarChart({
                     })
                     .join(' ')}
                   fill="none"
-                  stroke="#DCD8CD"
+                  stroke="#D6E2DA"
                   strokeWidth="1"
                 />
               ))}
               {axes.map((a, idx) => {
                 const [x, y] = pointAt(idx, maxR)
-                const [lx, ly] = pointAt(idx, maxR + 20)
+                const [lx, ly] = pointAt(idx, maxR + 22)
                 return (
                   <g key={a.key}>
-                    <line x1={cx} y1={cy} x2={x} y2={y} stroke="#DCD8CD" strokeWidth="1" />
+                    <line x1={cx} y1={cy} x2={x} y2={y} stroke="#D6E2DA" strokeWidth="1" />
                     <text
                       x={lx}
                       y={ly}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      className="fill-[#434E47] text-[10px] font-semibold"
+                      className="fill-[#3A5247] text-[10.5px] font-semibold"
                     >
                       {a.label}
                     </text>
@@ -140,13 +140,13 @@ export function SeCompetencyRadarChart({
               <polygon
                 ref={polyRef}
                 points={polygonPoints}
-                fill="rgba(20, 108, 67, 0.18)"
-                stroke="#146C43"
+                fill="rgba(27, 122, 67, 0.16)"
+                stroke="#1B7A43"
                 strokeWidth="2"
               />
               {axes.map((a, idx) => {
                 const [x, y] = pointAt(idx, Math.max(0.08, a.value) * maxR)
-                return <circle data-radar-dot key={a.key} cx={x} cy={y} r="3.5" fill="#146C43" />
+                return <circle data-radar-dot key={a.key} cx={x} cy={y} r="3.5" fill="#1B7A43" />
               })}
             </svg>
           </div>

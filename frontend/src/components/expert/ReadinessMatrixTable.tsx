@@ -13,12 +13,12 @@ interface ReadinessMatrixTableProps {
 
 function StatusCell({ ok, label }: { ok: boolean; label?: string }) {
   return ok ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2 py-0.5 text-xs font-medium text-on-primary-container">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[#E4F7EB] px-2.5 py-0.5 text-xs font-medium text-[#15803D]">
       <CheckCircle2 className="h-3.5 w-3.5" />
       {label ?? 'Đủ'}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full bg-ai-sunlit-bg px-2 py-0.5 text-xs font-medium text-ai-sunlit-text">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF4E4] px-2.5 py-0.5 text-xs font-medium text-[#9A5B13]">
       <XCircle className="h-3.5 w-3.5" />
       {label ?? 'Thiếu'}
     </span>
@@ -36,7 +36,7 @@ export function ReadinessMatrixTable({
 }: ReadinessMatrixTableProps) {
   if (loading && !readiness) {
     return (
-      <div className="rounded-xl border border-outline-variant bg-surface-bright p-5 text-sm text-outline">
+      <div className="pl-surface-card p-6 text-sm text-outline">
         Đang kiểm duyệt Readiness Matrix 5 cột...
       </div>
     )
@@ -48,27 +48,29 @@ export function ReadinessMatrixTable({
 
   return (
     <section
-      className="rounded-xl border border-outline-variant bg-surface-bright p-5"
+      className="pl-surface-card p-6 space-y-4"
       data-testid="expert-readiness-matrix"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/60 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E4EFE9]">
         <div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-primary" />
-            <h3 className="text-base font-semibold text-on-surface">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="w-8 h-8 rounded-full bg-[#E4F7EB] text-[#28B857] flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h3 className="text-base font-bold text-on-surface">
               Cổng kiểm duyệt xuất bản (Readiness Matrix)
             </h3>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 readiness.is_published
-                  ? 'bg-primary-container text-on-primary-container'
-                  : 'bg-ai-sunlit-bg text-ai-sunlit-text'
+                  ? 'bg-[#E4F7EB] text-[#15803D]'
+                  : 'bg-[#FEF4E4] text-[#9A5B13]'
               }`}
             >
               {readiness.is_published ? 'Published' : 'Draft'}
             </span>
           </div>
-          <p className="mt-1 text-xs text-on-surface-variant">
+          <p className="mt-1.5 text-xs text-on-surface-variant">
             Sẵn sàng: <strong>{readiness.ready_nodes_count}/{readiness.total_active_nodes}</strong> nút (
             <strong>{readiness.readiness_pct}%</strong>) · DAG:{' '}
             <strong>{readiness.dag_valid ? 'Sạch chu trình' : 'Có chu trình'}</strong> · Graph v
@@ -81,7 +83,7 @@ export function ReadinessMatrixTable({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-medium text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50 cursor-pointer"
+            className="rounded-full border border-[#E4EFE9] bg-[#F4F8F6] hover:bg-[#EDF5F1] px-4 py-1.5 text-xs font-semibold text-on-surface-variant disabled:opacity-50 transition-colors cursor-pointer"
           >
             Kiểm tra lại
           </button>
@@ -90,9 +92,9 @@ export function ReadinessMatrixTable({
             onClick={onPublish}
             disabled={!readiness.can_publish || publishing}
             data-testid="expert-publish-domain-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-dim disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#28B857] hover:bg-[#1E9645] px-4 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45 transition-colors cursor-pointer"
           >
-            <Rocket className="h-3.5 w-3.5" />
+            <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
             {publishing
               ? 'Đang xuất bản...'
               : readiness.is_published
@@ -103,9 +105,9 @@ export function ReadinessMatrixTable({
       </div>
 
       {!readiness.can_publish && readiness.missing_items.length > 0 && (
-        <div className="mt-3 rounded-lg border border-ai-sunlit-border bg-ai-sunlit-bg p-3 text-xs text-ai-sunlit-text">
+        <div className="rounded-2xl border border-ai-sunlit-border/60 bg-ai-sunlit-bg p-3.5 text-xs text-ai-sunlit-text">
           <div className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle className="h-4 w-4 text-tertiary" />
+            <AlertTriangle className="h-4 w-4 text-tertiary" aria-hidden="true" />
             Còn thiếu học liệu trước khi mở cổng Xuất bản (422 DOMAIN_NOT_READY):
           </div>
           <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
@@ -116,65 +118,72 @@ export function ReadinessMatrixTable({
         </div>
       )}
 
-      <div className="mt-4 w-full max-w-full overflow-x-auto">
-        <table className="w-full min-w-[680px] border-collapse text-left text-xs tabular-nums">
+      <div className="w-full max-w-full overflow-x-auto">
+        <table className="pl-data-table min-w-[700px] text-left text-xs tabular-nums">
           <thead>
-            <tr className="border-b border-outline-variant text-outline">
-              <th className="py-2 pr-3 font-medium">Chủ đề</th>
-              <th className="px-2 py-2 font-medium">Playbook</th>
-              <th className="px-2 py-2 font-medium">Sơ đồ DSL</th>
-              <th className="px-2 py-2 font-medium">Câu hỏi</th>
-              <th className="px-2 py-2 font-medium">Rubric</th>
-              <th className="px-2 py-2 font-medium">Eng. Lab</th>
-              <th className="pl-2 py-2 text-right font-medium">Trạng thái</th>
+            <tr>
+              <th>Chủ đề</th>
+              <th>Playbook</th>
+              <th>Sơ đồ DSL</th>
+              <th>Câu hỏi</th>
+              <th>Rubric</th>
+              <th>Eng. Lab</th>
+              <th className="text-right">Trạng thái</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-outline-variant/60">
+          <tbody>
             {readiness.matrix.map((row) => (
-              <tr key={row.concept_slug} className="hover:bg-background/70">
-                <td className="py-2.5 pr-3">
+              <tr
+                key={row.concept_slug}
+                className={!row.is_ready ? 'pl-data-row-danger' : ''}
+              >
+                <td>
                   <button
                     type="button"
                     onClick={() => onSelectConcept?.(row.concept_slug)}
-                    className="text-left font-medium text-on-surface hover:text-primary cursor-pointer"
+                    className="text-left font-bold text-on-surface hover:text-[#158AE2] cursor-pointer"
                   >
                     {row.title}
                   </button>
                   <div className="font-mono text-[11px] text-outline">{row.concept_slug}</div>
                 </td>
-                <td className="px-2 py-2.5">
+                <td>
                   <StatusCell ok={row.has_playbook} />
                 </td>
-                <td className="px-2 py-2.5">
+                <td>
                   <StatusCell ok={row.has_diagram_dsl} label={row.has_diagram_dsl ? 'Có' : 'Chưa'} />
                 </td>
-                <td className="px-2 py-2.5">
+                <td>
                   <StatusCell ok={row.has_questions} label={`${row.question_tiers_count} tầng`} />
                 </td>
-                <td className="px-2 py-2.5">
+                <td>
                   <StatusCell ok={row.has_rubrics} />
                 </td>
-                <td className="px-2 py-2.5">
+                <td>
                   <StatusCell ok={row.has_engineering_lab} label={row.has_engineering_lab ? 'Có Lab' : 'Thiếu'} />
                 </td>
-                <td className="pl-2 py-2.5 text-right">
+                <td className="text-right">
                   {row.lifecycle_status === 'published' ? (
-                    <span className="font-semibold text-secondary">Đang mở (Learn)</span>
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#EBF9F0] text-[#15803D] font-semibold">
+                      Đang mở (Learn)
+                    </span>
                   ) : row.is_ready ? (
                     <div className="inline-flex items-center gap-2 justify-end">
-                      <span className="font-semibold text-primary">Đạt chuẩn (Nháp)</span>
+                      <span className="font-semibold text-[#158AE2]">Đạt chuẩn (Nháp)</span>
                       {onPublishConcept && (
                         <button
                           type="button"
                           onClick={() => onPublishConcept(row.concept_slug)}
-                          className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary hover:bg-primary-dim cursor-pointer"
+                          className="rounded-full bg-[#28B857] hover:bg-[#1E9645] px-2.5 py-0.5 text-[10px] font-bold text-white cursor-pointer"
                         >
                           Đưa lên Learn
                         </button>
                       )}
                     </div>
                   ) : (
-                    <span className="font-semibold text-tertiary">Thiếu nội dung (Nháp)</span>
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full bg-white text-[#9A5B13] font-semibold">
+                      Thiếu nội dung (Nháp)
+                    </span>
                   )}
                 </td>
               </tr>

@@ -245,7 +245,7 @@ export function LessonPlaybookPage({
                   ~{estReadMinutes} phút đọc
                 </span>
               </div>
-              <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">
                 {node.title}
               </h1>
               <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
@@ -256,7 +256,7 @@ export function LessonPlaybookPage({
             {node.depth_level_norm >= 0.75 && (
               <div
                 data-testid="playbook-reread-banner"
-                className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs leading-relaxed text-teal-950"
+                className="rounded-xl border border-primary-fixed bg-primary-container/70 px-4 py-3 text-xs leading-relaxed text-on-primary-container"
               >
                 <strong>Chế độ Xem lại Playbook (Mastery {Math.round(node.depth_level_norm * 100)}%):</strong>{' '}
                 Đọc lại lý thuyết không làm thay đổi hay trừ điểm Mastery đã đạt. Khi muốn làm mới

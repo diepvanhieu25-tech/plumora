@@ -19,16 +19,16 @@ export function PlacementLockedCard({
   return (
     <div
       data-testid="placement-locked-card"
-      className="p-6 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-4"
+      className="p-6 rounded-xl bg-primary-container/70 border border-primary-fixed space-y-4"
     >
       <div className="flex items-start gap-3">
-        <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0 mt-0.5" />
+        <CheckCircle2 className="w-6 h-6 text-primary shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-semibold text-on-surface">
             Đã hoàn thành Định vị Năng lực Chuyên ngành
           </h2>
-          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{lockMessage}</p>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">{lockMessage}</p>
+          <p className="text-xs text-outline">
             Mỗi chuyên ngành chỉ thực hiện định vị một lần để giữ nguyên tính nhất quán của hồ sơ
             năng lực. Hãy tiếp tục học và làm Kiểm tra 5 tầng ngay trên lộ trình.
           </p>
@@ -39,7 +39,7 @@ export function PlacementLockedCard({
           type="button"
           onClick={() => onFinished(domainSlug)}
           data-testid="placement-locked-roadmap-btn"
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg pl-btn-tactile text-xs font-semibold cursor-pointer"
         >
           <span>Mở Lộ trình học tập</span>
           <ArrowRight className="w-4 h-4" />
@@ -47,7 +47,7 @@ export function PlacementLockedCard({
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+          className="px-4 py-2.5 rounded-lg pl-btn-tactile-ghost text-xs font-medium cursor-pointer"
         >
           Về Trung tâm Học tập
         </button>

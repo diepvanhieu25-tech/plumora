@@ -13,7 +13,7 @@ vi.mock('../api', async (importOriginal) => {
   }
 })
 
-describe('Public Showcase Pages (PUB-01..PUB-04 — D-42)', () => {
+describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
   afterEach(() => {
     window.history.pushState({}, '', '/')
   })
@@ -34,7 +34,7 @@ describe('Public Showcase Pages (PUB-01..PUB-04 — D-42)', () => {
     expect(parseRoute('/backoffice/login').publicPage).toBeUndefined()
   })
 
-  it('renders PUB-01 Home Page on / with zero emoji, zero demo credentials, and navigates to /login', () => {
+  it('renders PUB-01 storytelling Home Page on / with zero emoji, zero demo credentials, and navigates to /login', () => {
     window.history.pushState({}, '', '/')
     render(<App />)
 
@@ -43,18 +43,17 @@ describe('Public Showcase Pages (PUB-01..PUB-04 — D-42)', () => {
     expect(EMOJI_REGEX.test(home.textContent || '')).toBe(false)
     expect(home.textContent).not.toContain('PlumoraDemo#2026')
     expect(home.textContent).not.toContain('learner_new')
-    expect(home.textContent).toContain('GNN-PPO')
+    expect(home.textContent).not.toContain('Critic R²')
+    expect(home.textContent).toContain('Học lập trình từ gốc rễ')
 
-    // Click Header login button -> transitions to LearnerAuthPage
     fireEvent.click(screen.getByTestId('pub-nav-login-btn'))
     expect(screen.getByTestId('learner-auth-page')).toBeInTheDocument()
 
-    // Click "Quay về Trang chủ" -> returns to PUB-01 Home Page
     fireEvent.click(screen.getByTestId('auth-back-home-btn'))
     expect(screen.getByTestId('pub01-home-page')).toBeInTheDocument()
   })
 
-  it('navigates across PUB-02 (/how-it-works), PUB-03 (/curriculum), and PUB-04 (/about)', () => {
+  it('navigates across storytelling PUB-02 (/how-it-works), PUB-03 (/curriculum), and PUB-04 (/about) without internal system jargon', () => {
     window.history.pushState({}, '', '/')
     render(<App />)
 
@@ -63,25 +62,27 @@ describe('Public Showcase Pages (PUB-01..PUB-04 — D-42)', () => {
     expect(howItWorks).toBeInTheDocument()
     expect(EMOJI_REGEX.test(howItWorks.textContent || '')).toBe(false)
     expect(howItWorks.textContent).toContain('Ebbinghaus')
-    expect(howItWorks.textContent).toContain('Policy Guardrail')
+    expect(howItWorks.textContent).not.toContain('Zero-Torch')
 
     fireEvent.click(screen.getByTestId('pub-nav-curriculum'))
     const curriculum = screen.getByTestId('pub03-curriculum-page')
     expect(curriculum).toBeInTheDocument()
     expect(EMOJI_REGEX.test(curriculum.textContent || '')).toBe(false)
-    // Interactive domain tab switching
-    expect(curriculum.textContent).toContain('net-internet')
+    expect(curriculum.textContent).not.toContain('net-internet')
+    expect(curriculum.textContent).toContain('Giao thức Web HTTP & HTTPS')
     fireEvent.click(screen.getByTestId('pub-curriculum-tab-frontend'))
-    expect(curriculum.textContent).toContain('fe-dom-events')
+    expect(curriculum.textContent).toContain('Cây giao diện DOM & Cơ chế Sự kiện')
     fireEvent.click(screen.getByTestId('pub-curriculum-tab-devops'))
-    expect(curriculum.textContent).toContain('docker-containers')
+    expect(curriculum.textContent).toContain('Đóng gói Ứng dụng với Container')
 
     fireEvent.click(screen.getByTestId('pub-nav-about'))
     const about = screen.getByTestId('pub04-about-page')
     expect(about).toBeInTheDocument()
     expect(EMOJI_REGEX.test(about.textContent || '')).toBe(false)
-    expect(about.textContent).toContain('API Gateway')
-    expect(about.textContent).toContain('Microservices')
+    expect(about.textContent).toContain('Plumule')
+    expect(about.textContent).not.toContain('API Gateway')
+    expect(about.textContent).not.toContain('Microservices')
+    expect(about.textContent).not.toContain('PostgreSQL')
   })
 
   it('toggles mobile navigation menu cleanly', () => {

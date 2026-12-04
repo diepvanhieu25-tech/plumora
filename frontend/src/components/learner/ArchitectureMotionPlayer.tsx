@@ -145,8 +145,8 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
                 className={`rounded-xl p-3.5 border transition-colors duration-150 flex flex-col justify-between gap-2.5 ${
                   isActive
                     ? failureMode
-                      ? 'bg-error-container/35 border-2 border-error'
-                      : 'bg-white border-2 border-primary'
+                      ? 'bg-error-container/35 border-error ring-1 ring-error/25'
+                      : 'bg-white border-secondary ring-1 ring-secondary/25'
                     : 'bg-white border-outline-variant'
                 }`}
               >

@@ -298,12 +298,12 @@ export function AdaptivePlacementPage({
                     return (
                       <label
                         key={key}
-                        className={`relative flex items-start gap-3.5 p-4 rounded-xl transition-colors duration-150 ${
+                        className={`relative flex items-start gap-3.5 p-4 rounded-xl border transition-colors duration-150 ${
                           lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                         } ${
                           isSelected
-                            ? 'bg-primary-container/30 border-2 border-primary shadow-xs'
-                            : 'bg-surface-container-low hover:bg-surface-container border-2 border-transparent'
+                            ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
+                            : 'bg-surface-container-low hover:bg-surface-container border-transparent'
                         }`}
                       >
                         <input
@@ -325,12 +325,12 @@ export function AdaptivePlacementPage({
                     )
                   })}
                   <label
-                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl transition-colors duration-150 ${
+                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl border transition-colors duration-150 ${
                       lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                     } ${
                       selectedOpt === 'UNSURE'
-                        ? 'bg-ai-sunlit-bg border-2 border-tertiary'
-                        : 'bg-surface-container-low/70 hover:bg-surface-container border-2 border-dashed border-outline-variant/60'
+                        ? 'bg-ai-sunlit-bg border-tertiary ring-1 ring-tertiary/20'
+                        : 'bg-surface-container-low/70 hover:bg-surface-container border-dashed border-outline-variant'
                     }`}
                   >
                     <input

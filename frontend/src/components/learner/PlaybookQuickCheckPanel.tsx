@@ -39,23 +39,23 @@ export function PlaybookQuickCheckPanel({
   return (
     <section
       data-testid="playbook-quick-check-panel"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+      className="rounded-xl border border-outline-variant bg-surface-bright p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant pb-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-teal-800">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary-container border border-secondary-fixed px-2.5 py-1 text-xs font-medium text-on-secondary-container">
+            <ShieldCheck className="h-3.5 w-3.5 text-secondary" />
             Kiểm tra nhanh cuối bài ({microChecks.length} câu · chấm điểm phía máy chủ)
           </span>
-          <h3 className="mt-2 text-lg font-bold text-slate-900">
+          <h3 className="mt-2 text-lg font-semibold text-on-surface">
             Xác nhận hiểu đúng bản chất trước khi mở Kiểm tra 5 Tầng
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+          <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
             Chọn phương án đúng nhất cho từng tình huống rồi nhấn nút Xác nhận bên dưới. Đáp án
             chỉ được chấm và giải thích sau khi bạn nộp bài.
           </p>
         </div>
-        <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
+        <span className="rounded-md bg-surface-container-low border border-outline-variant px-3 py-1.5 text-xs font-mono font-semibold text-on-surface tabular-nums">
           Đã chọn {answeredCount}/{microChecks.length}
         </span>
       </div>
@@ -93,13 +93,13 @@ export function PlaybookQuickCheckPanel({
                       disabled={isPlaybookCompleted}
                       onClick={() => onSelectAnswer(mc.id, key)}
                       data-testid={`micro-check-opt-${mc.id}-${key}`}
-                      className={`rounded-xl border px-3.5 py-2.5 text-left text-xs leading-relaxed transition ${
+                      className={`rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed transition ${
                         active
-                          ? 'border-teal-700 bg-teal-50 font-semibold text-teal-950 ring-2 ring-teal-500/20'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                          ? 'border-primary bg-primary-container font-semibold text-on-primary-container ring-1 ring-primary/25'
+                          : 'border-outline-variant bg-white text-on-surface-variant hover:border-secondary/60'
                       } disabled:cursor-default`}
                     >
-                      <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-md bg-slate-100 font-bold text-slate-800">
+                      <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded bg-surface-container-low font-semibold text-on-surface">
                         {key}
                       </span>
                       {label}
@@ -109,8 +109,8 @@ export function PlaybookQuickCheckPanel({
               </div>
 
               {isPlaybookCompleted && explanationText && (
-                <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                <div className="mt-3 flex items-start gap-2 rounded-lg border border-primary-fixed bg-primary-container px-3 py-2 text-xs text-on-primary-container">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                   <span>{explanationText}</span>
                 </div>
               )}
@@ -174,7 +174,7 @@ export function PlaybookQuickCheckPanel({
             disabled={!allAnswered || submitting || cooldownSeconds > 0}
             onClick={onSubmit}
             data-testid="complete-playbook-btn"
-            className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg pl-btn-tactile px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" />
             {submitting

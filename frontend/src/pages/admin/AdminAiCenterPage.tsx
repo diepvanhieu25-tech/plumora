@@ -81,20 +81,25 @@ export function AdminAiCenterPage({
       className="w-full space-y-5 text-on-surface"
       data-testid="admin-ai-center-page"
     >
-      <div className="pb-4 border-b border-outline-variant flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-on-surface tracking-tight flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+      <div className="rounded-[24px] bg-[#143C29] text-[#F1FAF5] px-6 py-5 shadow-[0_14px_30px_-16px_rgba(14,47,35,0.42)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-full bg-[#30BE5B]/20 text-[#4FD165] flex items-center justify-center shrink-0">
+              <Cpu className="w-4 h-4" aria-hidden="true" />
+            </span>
             <span>Trung tâm AI Khuyến nghị</span>
           </h1>
-          <p className="text-xs text-on-surface-variant mt-1">
+          <p className="text-xs text-[#BCE3CB]">
             Theo dõi hiệu quả gợi ý lộ trình, cập nhật mô hình từ dữ liệu học thật và kiểm duyệt an toàn trước khi kích hoạt.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <span className="px-3 py-1.5 rounded-full bg-[#30BE5B] text-[#082414] font-semibold">
+            An toàn · Đã kiểm duyệt
+          </span>
           {activeModel && (
-            <div className="px-3 py-1.5 rounded-lg bg-primary-container border border-primary/25 font-mono text-on-primary-container tabular-nums">
+            <div className="px-3.5 py-1.5 rounded-full bg-[#158AE2] text-white font-mono tabular-nums shadow-xs">
               Đang chạy: <strong>{activeModel.version_tag}</strong>
             </div>
           )}

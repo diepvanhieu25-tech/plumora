@@ -5,6 +5,7 @@ import type { ModelRegistryItem, OnlineRlStatusResponse } from '../../types/admi
 import { SafetyConfirmModal } from '../ui/SafetyConfirmModal'
 import { Benchmark4TierTable } from './Benchmark4TierTable'
 import { RlLearningCurveChart } from './RlLearningCurveChart'
+import { SafetyAnalyticsCharts } from './SafetyAnalyticsCharts'
 import { SafetyGateScorecard } from './SafetyGateScorecard'
 
 const PAGE_SIZE = 6
@@ -104,7 +105,7 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
             })
           }}
           data-testid="open-rollback-modal-btn"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl pl-btn-tactile-amber disabled:opacity-45 text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full pl-btn-tactile-amber disabled:opacity-45 text-xs font-bold cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>1-Click Rollback</span>
@@ -127,18 +128,18 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
           }}
         />
 
-        <div className="lg:col-span-5 bg-surface-bright rounded-2xl border-2 border-outline-variant p-5 space-y-4">
+        <div className="lg:col-span-5 rounded-[24px] bg-[#143C29] text-[#F1FAF5] p-5 space-y-4 shadow-[0_18px_38px_-18px_rgba(14,47,35,0.42)]">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-on-surface flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-secondary" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-[#4FD165]" aria-hidden="true" />
               <span>Kho phiên bản AI ({filteredModels.length})</span>
             </h2>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="relative">
               <Search
-                className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
+                className="w-4 h-4 text-[#9AC7AE] absolute left-3.5 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
               />
               <input
@@ -150,11 +151,11 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
                 }}
                 placeholder="Tìm tên phiên bản AI..."
                 aria-label="Tìm phiên bản AI"
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-outline-variant bg-background text-xs font-mono focus:bg-surface-bright focus:border-primary focus:outline-none"
+                className="w-full pl-9 pr-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-mono text-white placeholder:text-[#9AC7AE] focus:bg-white/15 focus:border-[#4FD165] focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-background text-xs">
+            <div className="flex items-center gap-1 p-1 rounded-full bg-white/10 text-xs">
               {(
                 [
                   { key: 'ALL', label: 'Tất cả' },
@@ -169,10 +170,10 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
                     setVerdictFilter(f.key)
                     setPage(1)
                   }}
-                  className={`flex-1 py-1.5 rounded font-semibold cursor-pointer ${
+                  className={`flex-1 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                     verdictFilter === f.key
-                      ? 'bg-surface-bright text-on-surface shadow-2xs'
-                      : 'text-outline'
+                      ? 'bg-[#30BE5B] text-[#082414]'
+                      : 'text-[#BCE3CB] hover:text-white'
                   }`}
                 >
                   {f.label}
@@ -183,7 +184,7 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
 
           <div className="space-y-2">
             {pagedModels.length === 0 ? (
-              <p className="py-4 text-center text-xs text-outline">Không tìm thấy phiên bản nào khớp bộ lọc.</p>
+              <p className="py-4 text-center text-xs text-[#BCE3CB]">Không tìm thấy phiên bản nào khớp bộ lọc.</p>
             ) : (
               pagedModels.map((m) => {
                 const isSelected = selectedCandidate?.model_id === m.model_id
@@ -192,34 +193,34 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
                     key={m.model_id}
                     type="button"
                     onClick={() => setSelectedCandidateId(m.model_id)}
-                    className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer space-y-1 ${
+                    className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
                       isSelected
-                        ? 'border-2 border-primary bg-primary-container/35'
-                        : 'border-outline-variant bg-background hover:bg-surface-bright'
+                        ? 'border-[#4FD165] bg-white/14 ring-1 ring-[#4FD165]/40'
+                        : 'border-white/10 bg-white/6 hover:bg-white/10'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-on-surface truncate">
+                      <span className="font-mono text-xs font-bold text-white truncate">
                         {m.version_tag}
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         {m.is_active && (
-                          <span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-[#158AE2] text-white text-[10px] font-bold">
                             Đang chạy
                           </span>
                         )}
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             m.gate_verdict === 'PASSED'
-                              ? 'bg-primary-container text-on-primary-container'
-                              : 'bg-error-container text-error'
+                              ? 'bg-[#30BE5B] text-[#082414]'
+                              : 'bg-[#FFE4E8] text-[#9F1239]'
                           }`}
                         >
                           {m.gate_verdict === 'PASSED' ? 'Đạt chuẩn' : 'Bị chặn'}
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] font-mono text-outline">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#A4C9B8]">
                       <span>KL: {m.kl_divergence.toFixed(4)}</span>
                       <span>
                         {m.activated_at
@@ -234,12 +235,12 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 text-xs font-mono text-outline">
+            <div className="flex items-center justify-between pt-2 text-xs font-mono text-[#A4C9B8]">
               <button
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-background disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 text-white disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 Trước
@@ -251,7 +252,7 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-background disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 text-white disabled:opacity-40 cursor-pointer"
               >
                 Sau
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -261,9 +262,15 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
         </div>
       </div>
 
+      <SafetyAnalyticsCharts
+        models={modelsList}
+        selectedCandidate={selectedCandidate}
+        klMax={klMax}
+      />
+
       {/* Collapsible Thesis Scientific Benchmark Section */}
       {status && (
-        <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden">
+        <div className="pl-surface-card overflow-hidden">
           <button
             type="button"
             onClick={() => setShowBenchmarks((v) => !v)}

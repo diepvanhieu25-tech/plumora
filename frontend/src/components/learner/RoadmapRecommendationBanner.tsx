@@ -45,20 +45,20 @@ export function RoadmapRecommendationBanner({
       role="region"
       aria-live="polite"
       aria-label="Gợi ý bước học tiếp theo"
-      className="rounded-2xl p-4 sm:p-5 bg-surface-bright border-2 border-primary/25 space-y-4"
+      className="rounded-xl p-4 sm:p-5 bg-surface-bright border border-secondary-fixed space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
       data-testid="gnn-ppo-banner"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-bold text-primary">
-              <Compass className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-secondary">
+              <Compass className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
               <span>Bước tiếp theo AI Gợi ý</span>
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-semibold">
+            <span className="px-2.5 py-0.5 rounded-md bg-secondary-container text-on-secondary-container font-semibold">
               {recModeMeta.title}
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-mono font-bold">
+            <span className="px-2.5 py-0.5 rounded-md bg-primary-container text-on-primary-container font-mono font-semibold">
               Tầng {rec.recommended_action.tier}
             </span>
             {recommendedNode && recommendedNode.depth_level_norm >= 0.5 && (
@@ -98,7 +98,7 @@ export function RoadmapRecommendationBanner({
           <button
             type="button"
             onClick={onCtaRecommended}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl pl-btn-tactile font-bold text-xs sm:text-sm cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg pl-btn-tactile font-semibold text-xs sm:text-sm cursor-pointer"
           >
             <span>{recModeMeta.ctaLabel}</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -108,7 +108,7 @@ export function RoadmapRecommendationBanner({
             <button
               type="button"
               onClick={() => onOpenPlaybook(domainSlug, recommendedNode)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl pl-btn-tactile-ghost font-semibold text-xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg pl-btn-tactile-ghost font-medium text-xs cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Xem lại Bài giảng</span>

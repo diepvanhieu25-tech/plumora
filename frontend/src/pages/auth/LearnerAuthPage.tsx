@@ -9,7 +9,6 @@ import {
   MailCheck,
   RefreshCw,
   ShieldCheck,
-  Sprout,
 } from 'lucide-react'
 import { apiGetAuthProviders, apiResendVerification } from '../../api'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
@@ -127,9 +126,11 @@ export function LearnerAuthPage({
             )}
 
             <div className="flex items-center gap-2.5 mb-6">
-              <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
-                <Sprout className="w-4 h-4" aria-hidden="true" />
-              </div>
+              <img
+                src="/Logo_Secondary.webp"
+                alt="Logo Plumora"
+                className="w-8 h-8 object-contain shrink-0"
+              />
               <span className="text-sm font-semibold text-on-surface">
                 Plumora Learning
               </span>
@@ -145,7 +146,7 @@ export function LearnerAuthPage({
                     <MailCheck className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <h1 className="font-editorial text-xl font-semibold text-on-surface">
+                    <h1 className="text-xl font-semibold text-on-surface">
                       Kiểm tra hộp thư Email của bạn
                     </h1>
                     <p className="text-xs text-on-surface-variant">
@@ -186,7 +187,7 @@ export function LearnerAuthPage({
               </div>
             ) : (
               <>
-                <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">
                   {authMode === 'login' ? 'Đăng nhập vào Plumora' : 'Tạo tài khoản học viên'}
                 </h1>
                 <p className="text-sm text-on-surface-variant mt-1.5 leading-relaxed">
@@ -389,7 +390,7 @@ export function LearnerAuthPage({
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full mt-2 pl-btn-tactile disabled:opacity-50 font-semibold h-11 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full mt-2 pl-btn-tactile disabled:opacity-50 font-semibold h-11 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
                     data-testid="login-submit-btn"
                   >
                     <span>
@@ -427,7 +428,7 @@ export function LearnerAuthPage({
             <p className="text-xs font-mono text-obsidian-accent">
               5 cụm chuyên ngành · 33 khái niệm
             </p>
-            <h2 className="font-editorial text-2xl font-semibold text-obsidian-ink leading-snug">
+            <h2 className="text-2xl font-semibold text-obsidian-ink leading-snug">
               Học đúng nhịp độ, kiểm chứng bằng thực hành thật
             </h2>
             <p className="text-xs sm:text-sm text-obsidian-ink/85 leading-relaxed">

@@ -197,13 +197,13 @@ export function CodeSandboxPage({
           {challenge.already_passed && (
             <div
               data-testid="sandbox-already-passed-banner"
-              className="rounded-xl border border-emerald-200 bg-emerald-50/75 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950"
+              className="rounded-xl border border-primary-fixed bg-primary-container/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-on-primary-container"
             >
               <div className="space-y-0.5">
-                <p className="font-bold">
+                <p className="font-semibold">
                   Đã vượt qua Engineering Lab (Mastery 100% — bài nộp gần nhất đã được nạp sẵn)
                 </p>
-                <p className="text-emerald-800">
+                <p className="text-on-primary-container/85">
                   Mọi lần chạy lại hoặc nộp lại trong chế độ Tự luyện đều giữ nguyên Mastery đã đạt
                   {challenge.passed_at
                     ? ` · Đạt ngày ${new Date(challenge.passed_at).toLocaleDateString('vi-VN')}`
@@ -218,7 +218,7 @@ export function CodeSandboxPage({
                   setResult(null)
                   setCode(challenge.buggy_starter_code)
                 }}
-                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                className="rounded-lg border border-primary-fixed bg-white px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-container cursor-pointer"
               >
                 Làm lại từ đầu (Tự luyện)
               </button>
@@ -249,7 +249,7 @@ export function CodeSandboxPage({
           )}
 
           {/* Unified IDE Split-Pane Workspace */}
-          <div className="rounded-2xl border-2 border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12">
             {/* LEFT PANE (5 cols): Tabbed Lab Spec & Public Test Cases */}
             <aside className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
               <div className="flex border-b border-outline-variant bg-surface-container-low px-3 pt-2 gap-1">
