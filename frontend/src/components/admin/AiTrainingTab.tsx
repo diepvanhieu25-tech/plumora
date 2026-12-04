@@ -177,12 +177,18 @@ export function AiTrainingTab({
               </div>
               <span
                 className={`px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold tabular-nums ${
-                  !insufficientBuffer
-                    ? 'bg-[#E4F7EB] text-[#15803D]'
-                    : 'bg-[#FEF4E4] text-[#9A5B13]'
+                  !validBatchSize || !validKlTarget
+                    ? 'bg-[#FFF1F2] text-[#BE123C]'
+                    : !insufficientBuffer
+                      ? 'bg-[#E4F7EB] text-[#15803D]'
+                      : 'bg-[#FEF4E4] text-[#9A5B13]'
                 }`}
               >
-                {batchDelta >= 0 ? `Đủ điều kiện (+${batchDelta} mẫu)` : `Thiếu ${Math.abs(batchDelta)} mẫu`}
+                {!validBatchSize || !validKlTarget
+                  ? 'Tham số không hợp lệ'
+                  : batchDelta >= 0
+                    ? `Đủ điều kiện (+${batchDelta} mẫu)`
+                    : `Thiếu ${Math.abs(batchDelta)} mẫu`}
               </span>
             </div>
 

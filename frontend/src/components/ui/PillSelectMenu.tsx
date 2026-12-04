@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
 
 export interface PillSelectOption {
@@ -16,6 +17,13 @@ interface PillSelectMenuProps {
   onChange: (value: string) => void
 }
 
+interface MenuCoords {
+  top: number
+  left: number
+  minWidth: number
+  openUpward: boolean
+}
+
 export function PillSelectMenu({
   value,
   options,
@@ -24,37 +32,102 @@ export function PillSelectMenu({
   onChange,
 }: PillSelectMenuProps) {
   const [open, setOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement | null>(null)
+  const [coords, setCoords] = useState<MenuCoords | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const activeOpt = options.find((o) => o.value === value) ?? options[0]
+
+  const updateCoords = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const estimatedHeight = options.length * 36 + 14
+    const spaceBelow = window.innerHeight - rect.bottom
+    const openUpward = spaceBelow < estimatedHeight && rect.top > estimatedHeight
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - 168))
+    setCoords({
+      top: openUpward ? Math.max(8, rect.top - estimatedHeight - 6) : rect.bottom + 6,
+      left,
+      minWidth: Math.max(152, rect.width),
+      openUpward,
+    })
+  }, [options.length])
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setCoords(null)
+      return
+    }
+    updateCoords()
+  }, [open, updateCoords])
 
   useEffect(() => {
     if (!open) return
     const handlePointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false)
+      const target = e.target as Node
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return
       }
+      setOpen(false)
     }
+    const handleClose = () => setOpen(false)
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
     }
     document.addEventListener('mousedown', handlePointerDown)
     document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('scroll', handleClose, true)
+    window.addEventListener('resize', handleClose)
     return () => {
       document.removeEventListener('mousedown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('scroll', handleClose, true)
+      window.removeEventListener('resize', handleClose)
     }
   }, [open])
 
+  useEffect(() => {
+    if (!open || !coords) return
+    const selectedIdx = Math.max(
+      0,
+      options.findIndex((o) => o.value === value),
+    )
+    optionRefs.current[selectedIdx]?.focus()
+  }, [open, coords, options, value])
+
+  function handleOptionKeyDown(idx: number, e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (options.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      optionRefs.current[(idx + 1) % options.length]?.focus()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      optionRefs.current[(idx - 1 + options.length) % options.length]?.focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      optionRefs.current[0]?.focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      optionRefs.current[options.length - 1]?.focus()
+    }
+  }
+
   return (
-    <div ref={containerRef} className="relative inline-block">
+    <div className="relative inline-block">
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`rounded-full px-3 py-1 text-xs font-semibold inline-flex items-center gap-1.5 border border-black/5 shadow-2xs transition-all cursor-pointer disabled:opacity-50 ${
+        className={`rounded-full px-3 py-1 text-xs font-semibold inline-flex items-center gap-1.5 border border-black/5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 ${
           activeOpt?.pillClass ?? 'bg-[#F4F8F6] text-on-surface'
         }`}
       >
@@ -66,43 +139,56 @@ export function PillSelectMenu({
         <ChevronDown className="w-3 h-3 opacity-70" aria-hidden="true" />
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          aria-label={ariaLabel}
-          className="absolute left-0 mt-1.5 min-w-[144px] rounded-2xl bg-white border border-[#DCE8E2] shadow-[0_18px_38px_-12px_rgba(14,47,35,0.28)] py-1.5 z-40"
-        >
-          {options.map((opt) => {
-            const selected = opt.value === value
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                onClick={() => {
-                  setOpen(false)
-                  if (opt.value !== value) onChange(opt.value)
-                }}
-                className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                  selected
-                    ? 'bg-[#EBF9F0] font-bold text-[#143C29]'
-                    : 'text-on-surface hover:bg-[#F4F8F6]'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: opt.dotColor }}
-                  />
-                  <span>{opt.label}</span>
-                </span>
-                {selected && <Check className="w-3.5 h-3.5 text-[#28B857]" aria-hidden="true" />}
-              </button>
-            )
-          })}
-        </div>
-      )}
+      {open &&
+        coords &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-label={ariaLabel}
+            style={{ top: coords.top, left: coords.left, minWidth: coords.minWidth }}
+            className={`fixed z-50 rounded-2xl bg-white border border-[#DCE8E2] shadow-[0_18px_38px_-12px_rgba(14,47,35,0.28)] py-1.5 ${
+              coords.openUpward ? 'origin-bottom' : 'origin-top'
+            }`}
+          >
+            {options.map((opt, idx) => {
+              const selected = opt.value === value
+              return (
+                <button
+                  key={opt.value}
+                  ref={(el) => {
+                    optionRefs.current[idx] = el
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onKeyDown={(e) => handleOptionKeyDown(idx, e)}
+                  onClick={() => {
+                    setOpen(false)
+                    if (opt.value !== value) onChange(opt.value)
+                    triggerRef.current?.focus()
+                  }}
+                  className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer focus:outline-none focus:bg-[#EBF9F0] ${
+                    selected
+                      ? 'bg-[#EBF9F0] font-bold text-[#143C29]'
+                      : 'text-on-surface hover:bg-[#F4F8F6]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: opt.dotColor }}
+                    />
+                    <span>{opt.label}</span>
+                  </span>
+                  {selected && <Check className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

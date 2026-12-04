@@ -14,12 +14,12 @@ interface ReadinessMatrixTableProps {
 function StatusCell({ ok, label }: { ok: boolean; label?: string }) {
   return ok ? (
     <span className="inline-flex items-center gap-1 rounded-full bg-[#E4F7EB] px-2.5 py-0.5 text-xs font-medium text-[#15803D]">
-      <CheckCircle2 className="h-3.5 w-3.5" />
+      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
       {label ?? 'Đủ'}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF4E4] px-2.5 py-0.5 text-xs font-medium text-[#9A5B13]">
-      <XCircle className="h-3.5 w-3.5" />
+      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
       {label ?? 'Thiếu'}
     </span>
   )
@@ -92,7 +92,7 @@ export function ReadinessMatrixTable({
             onClick={onPublish}
             disabled={!readiness.can_publish || publishing}
             data-testid="expert-publish-domain-btn"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#28B857] hover:bg-[#1E9645] px-4 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] hover:bg-[#116832] px-4 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45 transition-colors cursor-pointer"
           >
             <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
             {publishing
@@ -174,7 +174,7 @@ export function ReadinessMatrixTable({
                         <button
                           type="button"
                           onClick={() => onPublishConcept(row.concept_slug)}
-                          className="rounded-full bg-[#28B857] hover:bg-[#1E9645] px-2.5 py-0.5 text-[10px] font-bold text-white cursor-pointer"
+                          className="rounded-full bg-[#15803D] hover:bg-[#116832] px-2.5 py-0.5 text-[10px] font-bold text-white cursor-pointer"
                         >
                           Đưa lên Learn
                         </button>

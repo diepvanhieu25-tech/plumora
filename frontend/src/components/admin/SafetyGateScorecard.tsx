@@ -251,7 +251,7 @@ export function SafetyGateScorecard({
                   disabled={busyAction !== null || selectedCandidate.gate_verdict !== 'PASSED'}
                   onClick={() => onRequestActivate(selectedCandidate)}
                   data-testid="activate-candidate-btn"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#28B857] hover:bg-[#1E9645] active:scale-[0.98] text-white shadow-[0_8px_20px_-10px_rgba(40,184,87,0.5)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#15803D] hover:bg-[#116832] active:scale-[0.98] text-white shadow-[0_8px_20px_-10px_rgba(21,128,61,0.45)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-all cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>

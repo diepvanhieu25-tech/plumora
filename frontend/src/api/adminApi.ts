@@ -1,10 +1,8 @@
 import type {
-  AdminLlmMonitorResponse,
   AdminPilotLearnerCase,
   AdminPilotSummaryResponse,
   AdminRlAnalyticsResponse,
   AdminUserItem,
-  ManualOutboxRelayResponse,
   MicroBatchTrainResponse,
   ModelSwitchResponse,
   OnlineRlBufferSummaryResponse,
@@ -12,8 +10,6 @@ import type {
   PolicyInspectRequestPayload,
   PolicyInspectResponse,
   PolicySanityChecksResponse,
-  StreamsDlqResponse,
-  SystemHealthResponse,
 } from '../types/admin'
 import { requestJson } from './httpClient'
 
@@ -89,31 +85,6 @@ export async function apiAdminRollbackModel(
   )
 }
 
-export async function apiAdminTriggerOutboxRelay(): Promise<ManualOutboxRelayResponse> {
-  return requestJson<ManualOutboxRelayResponse>(
-    '/api/v2/admin/outbox/relay',
-    { method: 'POST' },
-    'Không thể kích hoạt đồng bộ hàng đợi Outbox',
-  )
-}
-
-export async function apiAdminGetStreamsDlq(limit: number = 50): Promise<StreamsDlqResponse> {
-  return requestJson<StreamsDlqResponse>(
-    `/api/v2/admin/streams/dlq?limit=${limit}`,
-    {},
-    'Không thể tải hàng đợi lỗi Dead-Letter Queue',
-  )
-}
-
-export async function apiAdminGetSystemHealth(): Promise<SystemHealthResponse> {
-  return requestJson<SystemHealthResponse>(
-    '/api/v2/admin/system-health',
-    {},
-    'Không thể tải sức khỏe cụm dịch vụ',
-  )
-}
-
-
 export async function apiAdminGetRlAnalytics(params?: {
   domainSlug?: string
   userId?: string
@@ -139,28 +110,6 @@ export async function apiAdminRunSanityChecks(payload?: {
     '/api/v2/admin/policy-inspector/sanity-checks',
     { method: 'POST', body: JSON.stringify(payload ?? { domain_slug: 'backend' }) },
     'Không thể chạy 3 bài kiểm thử đơn điệu sư phạm',
-  )
-}
-
-export async function apiAdminGetLlmMonitor(): Promise<AdminLlmMonitorResponse> {
-  return requestJson<AdminLlmMonitorResponse>(
-    '/api/v2/admin/llm-monitor',
-    {},
-    'Không thể tải trạng thái LLM Gateway Monitor',
-  )
-}
-
-export async function apiAdminPingLlmGateway(): Promise<{
-  ok: boolean
-  status: string
-  model_name: string
-  latency_ms: number
-  message: string
-}> {
-  return requestJson(
-    '/api/v2/admin/llm-monitor/ping',
-    { method: 'POST' },
-    'Lỗi kiểm tra kết nối LLM Gateway',
   )
 }
 
