@@ -8,9 +8,11 @@
 | [Intent](intent.md) | Tổng hợp mục tiêu, ranh giới kiến trúc chuẩn **`v5.0`** (`D-43`..`D-49`) + KPI định lượng; **Gate 1 Baseline (`v5.0` — APPROVED)** |
 | [Spec](spec.md) | Tiêu chí hành vi & bất biến hệ thống `v5.0` (Đồ thị SE 5 cụm 33 khái niệm, `INV-SEQ-01..04`, 5-Depth Probing, Engineering Lab, Expert Studio Governance, Safe Online RL & Pilot Study) |
 | [System Design](design.md) | Kiến trúc chạy thật thống nhất **4 Microservices + API Gateway** (`v5.0`), C4/ERD (Alembic `0001`–`0002`), Sequence, Security (`app/shared/rl_checkpoint.py`), `Redis Streams` (`k8s/` giữ ở mức *Experimental Production Blueprint*) |
-| [UI Design System](ui-design-system.md) | Hệ thống thiết kế giao diện Chồi Cây Non (`#15803D` / `#D97706` / `#0D9488`), 100% SVG icons `lucide-react` (0 emoji), Public Showcase (`PUB-01`–`PUB-04`) + 2 cổng `Web Client` & `Back-Office Console` (`SCR-01`–`SCR-22`) |
-| [Quyết định](decisions.md) | Sổ quyết định (`D-01`–`D-49`) và biên bản phê duyệt Gate 1 (`v1.0.0`, `v2.0.0`, `v3.1`, `v4.0`–`v4.2`, **`v5.0`**) |
+| [UI Design System](ui-design-system.md) | Hệ thống thiết kế giao diện `v8.0 Botanical Vitality`, 100% SVG icons `lucide-react` (0 emoji), Public Showcase (`PUB-01`–`PUB-04`) + 2 cổng `Web Client` & `Back-Office Console`, `Recharts` và bảng Floating Row-Card `.pl-data-table` |
+| [Quyết định](decisions.md) | Sổ quyết định (`D-01`–`D-59`) và biên bản phê duyệt Gate 1 (`v1.0.0`, `v2.0.0`, `v3.1`, `v4.0`–`v4.2`, **`v5.0`**, UI/UX & Overhaul `v6.x`–`v8.0`) |
 | [Kế hoạch](plan.md) | Lộ trình 4 Chặng `v5.0` (`P5-SLICE-1`..`P5-SLICE-4`) kèm Ma trận Luận điểm Bảo vệ |
+| [Kế hoạch Nâng cấp Back-Office](BACKOFFICE_OVERHAUL_PLAN.md) | Hợp nhất CMS 5 tab, Trung tâm AI 3 tab (`AdminAiCenterPage`), gỡ `System Health` UI, Alert Center & auto-refresh nền |
+| [Kế hoạch Nâng cấp Luồng Học viên](LEARNER_FLOW_OVERHAUL_PLAN.md) | Khóa Diagnostic/Placement sau hoàn thành, 1 Active Goal (`ActiveMissionHero`), server-graded Playbook Quick Check & Re-entry Safety |
 | [Kế hoạch RL](research/RL_PLAN.md) | Hợp đồng `UnifiedSEStudentSimulatorEnv` **12 chiều/node**, **Soft Priority Guardrail**, CleanRL Maskable `GNN-PPO` 3 lớp (Residual Gating, Zero-Leakage 3 seeds × `120k` steps), đối sánh 4 cấp + *Zero-shot Transfer* (`heldout_data_eng_graph` 10 node) & `Safe Micro-batch Online RL` |
 | [Workflow](engineering/WORKFLOW.md) | Quy tắc kỹ thuật và mẫu bằng chứng |
 | [Kiểm thử thủ công](verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | Kịch bản kiểm thử hệ thống thực tế `v5.0` theo vai trò (`learner`, `expert`, `admin`) |

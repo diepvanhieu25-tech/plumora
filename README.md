@@ -27,10 +27,10 @@ Tên gọi **Plumora** bắt nguồn từ *Plumule* (chồi cây non) — biểu
 - **Động cơ Thích ứng `GNN-PPO v5.0` (12-dim, Zero-Leakage) & Đường cong Trí nhớ *Ebbinghaus*:**
   - Dùng chung lõi Toán/RL không phụ thuộc PyTorch (`rl/src/plumora_rl/domain/` và `inference/`): `GraphObservationBuilder` (12 đặc trưng/nút + chuẩn hóa bậc hàng $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$), **Soft Priority Guardrail** (ép cứng ôn tập khi `depth >= 0.50 & R(t) < 0.45`, mở vùng ôn chủ động `0.45 <= R(t) < 0.85` cho `GNN-PPO`), `EbbinghausMemoryModel` ($R(t) = e^{-\Delta t/S}$), `MultiObjectiveRewardCalculator` v5.0 và `NumpyGnnPredictor` có *Residual Gating*.
   - Hỗ trợ *Cold-Start Goal Wizard*, *Cross-SDLC Diagnostic*, *Path Replan Diff*, *Quick ZPD Feedback (1-click)* và giải thích khuyến nghị sư phạm động.
-- **Public Showcase + Tách biệt Rạch ròi 2 Cổng Ứng dụng (`Web Client` vs `Back-Office Console`):**
-  - **Public Showcase (`/`, `/how-it-works`, `/curriculum`, `/about`):** Trang giới thiệu trực quan kiến trúc `GNN-PPO`, chương trình học 5 cụm và 4 Microservices.
-  - **Web Client (`/login`, `/register`, `/domains/*`):** Không gian học tập cá nhân gọn sạch theo phong cách *Chồi Cây Non*, 0 emoji, 0 nút demo.
-  - **Back-Office Console (`/backoffice/login`, `/backoffice/*`):** Bàn điều khiển cho `expert` & `admin` gồm *Content Studio* (Readiness Matrix, Publish Gate, Goal Blueprints, Architecture DSL Editor, AI Authoring Copilot, Shadow Topology Check), *Cohort Analytics*, *MLOps Console* (Learning Curve 3 seeds, Bảng đối sánh 4 cấp, Counterfactual Dual Inspector + 3 Behavioral Sanity Checks, Safe Online RL & 1-Click Rollback), *Users/RBAC (`SCR-21`)*, *Pilot Study Export (`SCR-22`)* và *System Health*.
+- **Public Showcase + Tách biệt Rạch ròi 2 Cổng Ứng dụng (`Web Client` vs `Back-Office Console`, Giao diện `v8.0 Botanical Vitality`):**
+  - **Public Showcase (`/`, `/how-it-works`, `/curriculum`, `/about`):** Trang kể chuyện theo phương pháp học trực quan kèm đường cong *Ebbinghaus* tương tác (`InteractiveEbbinghausCurve` dùng `Recharts`), chương trình học 5 cụm và tổng quan 4 Microservices.
+  - **Web Client (`/login`, `/register`, `/domains/*`):** Không gian học tập nền *Water-Mist* (`#EEF5FC`), 0 emoji, 0 nút demo; khóa `Diagnostic` & `Placement` sau khi hoàn thành (`Hồ sơ năng lực`), giữ 1 mục tiêu đang học duy nhất (`ActiveMissionHero`) và chấm `Quick Concept Check` ở server (`INV-SEQ-01`).
+  - **Back-Office Console (`/backoffice/login`, `/backoffice/*`):** Bàn điều khiển cho `expert` & `admin` với trang đăng nhập 2 cột `Deep Emerald-Pine` (`#143C29`), thanh điều hướng gọn **5 mục Admin / 2 mục Expert** cùng **Alert Center** và tự động đồng bộ nền (`useAutoRefresh`): **Trung tâm AI Khuyến nghị** (3 tab: *Hiệu quả & Kiểm thử*, *Cập nhật AI (Online RL)*, *Kiểm duyệt & Phiên bản*), **Quản lý Học liệu (CMS)** (5 tab: *Đồ thị & Bài giảng*, *Sơ đồ Động (DSL)*, *Câu hỏi 5 Tầng*, *Bài tập Code Lab*, *Kiểm duyệt & Blueprints* kèm modal tạo mới & `AI Authoring Copilot`), **Phân tích Lớp học (Cohort)**, **Tài khoản & Phân quyền** (`SCR-21`), và **Thực nghiệm Người dùng (Pilot)** (`SCR-22`). (Đã gỡ trang UI `System Health`; `/api/v1/health` và `/api/v2/admin/system-health` vẫn phục vụ giám sát Docker/API/CLI).
 
 ---
 
@@ -63,24 +63,26 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    Login(["Back-Office: /backoffice/login"]) --> Studio
-
-    subgraph Studio["Content Studio — Expert & Admin"]
-        S1["Đồ thị DAG & Playbook Editor\n/backoffice/studio/domains"] -->|"Kahn/DFS Live Cycle Check"| S2["Master-Detail CRUD Đề 5 Tầng\n+ Live Rubric Dry-Run"]
-        S2 --> S3["Master-Detail CRUD Code Sandbox\n+ Dual Sandbox Verification"]
-    end
-
-    subgraph Cohort["Giám sát Học viên — Expert & Admin"]
-        C1["Cohort Analytics Heatmap\n/backoffice/cohort\nBottleneck Tier & Độ nhớ R(t)"]
-    end
-
-    subgraph MLOps["MLOps & Hạ tầng — Admin Only"]
-        M1["Online RL Console\nExperience Buffer & Policy Inspector\n+ What-If Time Clock"] --> M2["Model Registry & Safety Gate\nHead-to-Head Scorecard\n+ Audited Activate / Rollback"]
-        M2 --> M3["System Health & Outbox\n4-Schema Probe, Relay & DLQ"]
-    end
-
+    Login(["Back-Office: /backoffice/login"]) --> CMS
     Login --> Cohort
-    Login --> MLOps
+    Login --> AICenter
+    Login --> Gov
+
+    subgraph CMS["Quản lý Học liệu (CMS — 5 tab) — Expert & Admin"]
+        S1["/backoffice/studio/domains\nDAG • DSL • Đề 5 Tầng • Code Lab • Readiness"]
+    end
+
+    subgraph Cohort["Phân tích Lớp học (Cohort) — Expert & Admin"]
+        C1["/backoffice/cohort\nHeatmap 4 bậc • Điểm nghẽn • Ebbinghaus"]
+    end
+
+    subgraph AICenter["Trung tâm AI Khuyến nghị (3 tab) — Admin Only"]
+        M1["/backoffice/mlops/online-rl\nHiệu quả & What-If • Online RL • Kiểm duyệt & Rollback"]
+    end
+
+    subgraph Gov["Quản trị & Thực nghiệm — Admin Only"]
+        G1["/backoffice/admin/users • /backoffice/admin/pilot\nPhân quyền RBAC • ZPD Tri-Zone & Xuất Pilot CSV/JSON"]
+    end
 ```
 
 ---
@@ -95,7 +97,7 @@ flowchart TB
 
     subgraph Frontend_SPA["React 19 + TypeScript + Tailwind v4 @theme"]
         WC["Web Client: LearnerAppShell\n/login • /register • /domains/*"]
-        BO["Back-Office: BackOfficeAppShell\n/backoffice/login • /studio/* • /cohort • /mlops/* • /infra/*"]
+        BO["Back-Office: BackOfficeAppShell\n/backoffice/login • /mlops/* • /studio/* • /cohort • /admin/*"]
     end
 
     Nginx -->|"Static SPA + Proxy /api"| GW["API Gateway :8000"]
@@ -169,7 +171,7 @@ Giao diện đăng nhập đã loại bỏ toàn bộ nút điền nhanh demo. �
 | **Học viên** | `/login` | `learner_foundation` | Đã hoàn thành nền tảng (`4/12` Backend) |
 | **Học viên** | `/login` | `learner_api_stage` | Học viên nâng cao (`7/12` Backend) |
 | **Chuyên gia** | `/backoffice/login` | `expert_demo` | Content Studio (DAG, Playbook, 5-Depth CRUD, Code Sandbox) & Cohort Analytics |
-| **Quản trị** | `/backoffice/login` | `admin_demo` | Toàn quyền Content Studio, Cohort Analytics, MLOps & System Health |
+| **Quản trị** | `/backoffice/login` | `admin_demo` | Toàn quyền Trung tâm AI Khuyến nghị, Quản lý Học liệu (CMS), Phân tích Lớp học, Tài khoản/RBAC & Pilot Study |
 
 ---
 
@@ -196,5 +198,5 @@ Checkpoint cơ sở `rl/artifacts/gnn_ppo_v5_base.zip` (`selected_seed = 202`, `
 ./scripts/ci_check.sh
 ```
 
-- **Bộ kiểm thử hiện có:** `17` RL tests (parity PyTorch $\leftrightarrow$ NumPy `<= 1e-5`, zero-Torch import & `unmasked invalid < 5%`), `127` Backend tests (gồm `17` Architectural Fitness Functions, `<= 550` LOC/file, Alembic `0001`–`0002`, 4-schema isolation & Safe Online RL), `30` Frontend Vitest unit tests, Ruff SAST (`S`) + `npm audit`, cùng Live Fullstack Integration & Real Chromium E2E trên cụm 4 Runtime Services sống.
-- **Tài liệu dự án:** [Intent](docs/intent.md) | [Spec](docs/spec.md) | [Design](docs/design.md) | [UI Design System](docs/ui-design-system.md) | [Decisions](docs/decisions.md) | [RL Plan](docs/research/RL_PLAN.md) | [RL Experimental Report](docs/defense/RL_EXPERIMENTAL_REPORT.md) | [Demo Runbook](docs/defense/DEMO_RUNBOOK.md) | [Manual Testing Script](docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | [Archive v1](docs/archive/v1/)
+- **Bộ kiểm thử hiện có:** `17` RL tests (parity PyTorch $\leftrightarrow$ NumPy `<= 1e-5`, zero-Torch import & `unmasked invalid < 5%`), `133` Backend tests (gồm `17` Architectural Fitness Functions, `<= 550` LOC/file, Alembic `0001`–`0002`, 4-schema isolation & Safe Online RL), `57` Frontend Vitest unit tests (`15` files) + `1` Live Fullstack Integration test (`58` tổng), Ruff SAST (`S`) + `npm audit`, cùng Real Chromium E2E trên cụm 4 Runtime Services sống.
+- **Tài liệu dự án:** [Intent](docs/intent.md) | [Spec](docs/spec.md) | [Design](docs/design.md) | [UI Design System](docs/ui-design-system.md) | [Decisions](docs/decisions.md) | [Back-Office Overhaul Plan](docs/BACKOFFICE_OVERHAUL_PLAN.md) | [Learner Flow Overhaul Plan](docs/LEARNER_FLOW_OVERHAUL_PLAN.md) | [RL Plan](docs/research/RL_PLAN.md) | [RL Experimental Report](docs/defense/RL_EXPERIMENTAL_REPORT.md) | [Demo Runbook](docs/defense/DEMO_RUNBOOK.md) | [Manual Testing Script](docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | [Archive v1](docs/archive/v1/)
