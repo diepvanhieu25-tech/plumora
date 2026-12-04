@@ -17,9 +17,10 @@ import { AdminPilotStudyPage } from '../pages/admin/AdminPilotStudyPage'
 import { AdminUsersRbacPage } from '../pages/admin/AdminUsersRbacPage'
 import { CohortAnalyticsPage } from '../pages/expert/CohortAnalyticsPage'
 import { ExpertDomainsPage } from '../pages/expert/ExpertDomainsPage'
+import { useBackOfficeStudio } from '../hooks/useBackOfficeStudio'
 import type { LearnerUser } from '../types/auth'
 import type { BackOfficeView } from '../types/expert'
-import { BackOfficeStudioProvider, useBackOfficeStudio } from './BackOfficeStudioContext'
+import { BackOfficeStudioProvider } from './BackOfficeStudioContext'
 
 export interface BackOfficeAppShellProps {
   user: LearnerUser

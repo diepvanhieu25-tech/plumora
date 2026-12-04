@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import type { DomainRoadmapNode } from '../../types'
-import { getDepthMeta } from '../ui/DepthBadge'
+import { getDepthMeta } from '../../utils/learningUiFormatters'
 import { ProgressBar } from '../ui/ProgressBar'
 
 interface MultiDomainKgNodeCardProps {

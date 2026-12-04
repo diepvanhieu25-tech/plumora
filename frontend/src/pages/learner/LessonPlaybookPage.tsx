@@ -17,11 +17,12 @@ import {
   type QuickCheckErrorFeedback,
 } from '../../components/learner/PlaybookQuickCheckPanel'
 import { DepthBadge } from '../../components/ui/DepthBadge'
-import { cleanMathText, MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
+import { MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { RetentionMeter } from '../../components/ui/RetentionMeter'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import type { DomainRoadmapNode } from '../../types'
+import { cleanMathText } from '../../utils/learningUiFormatters'
 import { generateSubmissionId } from '../../utils/submission'
 
 interface LessonPlaybookPageProps {

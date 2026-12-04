@@ -1,26 +1,6 @@
 import { Clock, History } from 'lucide-react'
+import { formatNextReviewCountdown } from '../../utils/learningUiFormatters'
 import { ProgressBar } from './ProgressBar'
-
-export function formatNextReviewCountdown(
-  nextReviewDueAt?: string | null,
-  needsReview: boolean = false,
-): string {
-  if (needsReview) return 'Đến hạn ôn tập ngay'
-  if (!nextReviewDueAt) return 'Chưa có lịch ôn tập'
-
-  const dueMs = new Date(nextReviewDueAt).getTime()
-  if (Number.isNaN(dueMs)) return 'Chưa có lịch ôn tập'
-
-  const diffMs = dueMs - Date.now()
-  if (diffMs <= 0) return 'Đến hạn ôn tập ngay'
-
-  const diffHours = Math.ceil(diffMs / (1000 * 60 * 60))
-  if (diffHours < 24) {
-    return `Ôn lại sau ~${diffHours} giờ`
-  }
-  const diffDays = Math.ceil(diffHours / 24)
-  return `Ôn lại sau ${diffDays} ngày`
-}
 
 interface RetentionMeterProps {
   retention: number

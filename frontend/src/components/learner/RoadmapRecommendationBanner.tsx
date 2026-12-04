@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Check, Compass } from 'lucide-react'
 import type { DomainRoadmapNode, V2RecommendationResponse } from '../../types'
-import { formatNextReviewCountdown } from '../ui/RetentionMeter'
+import { formatNextReviewCountdown } from '../../utils/learningUiFormatters'
 
 const MODE_META: Record<string, { title: string; ctaLabel: string }> = {
   Learn_New: {

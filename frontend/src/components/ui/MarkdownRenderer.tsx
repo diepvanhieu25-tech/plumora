@@ -1,40 +1,6 @@
 import { useState } from 'react'
 import { AlertTriangle, Check, Copy, Info, Lightbulb } from 'lucide-react'
-
-const LATEX_REPLACEMENTS: Array<[RegExp, string]> = [
-  [/\\rightarrow|\\to\b/g, '→'],
-  [/\\leftarrow/g, '←'],
-  [/\\leftrightarrow/g, '↔'],
-  [/\\ge\b|\\geq\b/g, '≥'],
-  [/\\le\b|\\leq\b/g, '≤'],
-  [/\\neq\b/g, '≠'],
-  [/\\approx\b/g, '≈'],
-  [/\\times\b/g, '×'],
-  [/\\cdot\b/g, '·'],
-  [/\\Delta\b/g, 'Δ'],
-  [/\\alpha\b/g, 'α'],
-  [/\\gamma\b/g, 'γ'],
-  [/\\phi\b/g, 'φ'],
-  [/\\delta\b/g, 'δ'],
-  [/\\log\b/g, 'log'],
-  [/\\textunderscore/g, '_'],
-  [/\\text\{([^}]+)\}/g, '$1'],
-  [/S_0/g, 'S₀'],
-  [/S_\{new\}/g, 'S_new'],
-  [/S_\{old\}/g, 'S_old'],
-  [/\\_/g, '_'],
-]
-
-export function cleanMathText(raw: string): string {
-  // Replace inline $...$ blocks with clean readable mathematical typography
-  return raw.replace(/\$([^$]+)\$/g, (_match, inner: string) => {
-    let cleaned = inner
-    for (const [pat, rep] of LATEX_REPLACEMENTS) {
-      cleaned = cleaned.replace(pat, rep)
-    }
-    return cleaned.replace(/[{}]/g, '').trim()
-  })
-}
+import { cleanMathText } from '../../utils/learningUiFormatters'
 
 function renderInlineMarkdown(rawText: string): React.ReactNode[] {
   const text = cleanMathText(rawText)

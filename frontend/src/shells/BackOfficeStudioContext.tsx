@@ -1,29 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiExpertListDomains } from '../api/expertApi'
 import { apiGetDomains } from '../api/learnerV2Api'
+import {
+  BackOfficeStudioContext,
+  type BackOfficeStudioContextValue,
+} from '../hooks/useBackOfficeStudio'
 import type { DomainListItem } from '../types/learnerV2'
-
-export interface BackOfficeStudioContextValue {
-  domains: DomainListItem[]
-  loadingDomains: boolean
-  refreshDomains: () => Promise<DomainListItem[]>
-  selectedDomainSlug: string
-  setSelectedDomainSlug: (slug: string) => void
-  selectedConceptSlug: string
-  setSelectedConceptSlug: (slug: string) => void
-  selectedDepthTier: number
-  setSelectedDepthTier: (tier: number) => void
-  isDirty: boolean
-  setIsDirty: (dirty: boolean) => void
-  requestGuardedAction: (action: () => void) => void
-  pendingNavigationPrompt: {
-    open: boolean
-    confirmDiscard: () => void
-    cancel: () => void
-  }
-}
-
-const BackOfficeStudioContext = createContext<BackOfficeStudioContextValue | null>(null)
 
 export function BackOfficeStudioProvider({
   initialDomainSlug = 'backend',
@@ -153,17 +135,4 @@ export function BackOfficeStudioProvider({
       {children}
     </BackOfficeStudioContext.Provider>
   )
-}
-
-export function useBackOfficeStudio(): BackOfficeStudioContextValue {
-  const ctx = useContext(BackOfficeStudioContext)
-  if (!ctx) {
-    throw new Error('useBackOfficeStudio must be used inside BackOfficeStudioProvider')
-  }
-  return ctx
-}
-
-/** Optional variant for pages rendered standalone in unit tests without BackOfficeStudioProvider. */
-export function useOptionalBackOfficeStudio(): BackOfficeStudioContextValue | null {
-  return useContext(BackOfficeStudioContext)
 }

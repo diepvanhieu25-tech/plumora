@@ -167,39 +167,6 @@ export interface PolicySanityChecksResponse {
   checks: PolicySanityCheckItem[]
 }
 
-export interface AdminLlmMonitorResponse {
-  runtime: {
-    configured: boolean
-    model_name: string
-    timeout_s: number
-    circuit_open: boolean
-    consecutive_failures: number
-    daily_requests_used: number
-    daily_tokens_used: number
-    daily_request_limit: number
-    daily_token_limit: number
-  }
-  telemetry: {
-    total_calls: number
-    llm_ok_count: number
-    fallback_count: number
-    timeout_count: number
-    llm_success_rate: number
-    fallback_rate: number
-    p95_latency_ms: number
-    tokens_logged: number
-  }
-  recent_logs: Array<{
-    id: string
-    caller_feature: string
-    model_name: string
-    status: string
-    latency_ms: number
-    tokens_total: number
-    created_at: string
-  }>
-}
-
 export interface AdminUserItem {
   id: string
   username: string
@@ -236,51 +203,6 @@ export interface AdminPilotSummaryResponse {
   pilot_zpd_feedback: { just_right: number; too_hard: number; too_easy: number }
   case_studies: AdminPilotLearnerCase[]
 }
-
-export interface ManualOutboxRelayResponse {
-  status: string
-  relayed: number
-  consumed: number
-  acked: number
-  reclaimed: number
-  dlq: number
-  transient_errors: number
-}
-
-export interface StreamDlqEntry {
-  stream: string
-  msg_id: string
-  fields: Record<string, string>
-}
-
-export interface StreamsDlqResponse {
-  redis_connected: boolean
-  dlq_count: number
-  entries: StreamDlqEntry[]
-}
-
-export interface SystemHealthResponse {
-  mode?: string
-  db_dialect?: string
-  services: Record<string, string>
-  postgres_connected?: boolean
-  rl_checkpoint_verified?: boolean
-  schemas_isolated: boolean
-  outbox_pending_count: number
-  outbox_pending_by_event_type?: Record<string, number>
-  stream_lengths_by_event_type?: Record<string, number>
-  dlq_count?: number
-  redis_connected: boolean
-  redis_stream_lag_ms: number
-  redis_stream_pending_age_ms?: number | null
-  outbox_commit_to_consume_last_ms?: number | null
-  outbox_commit_to_consume_p95_ms?: number | null
-  outbox_commit_to_consume_samples?: number
-  consumer_group_active?: boolean
-  redis_stream_pending?: number
-  graph_cache_hit_rate: number
-}
-
 
 export interface AdminRlAnalyticsDecisionItem {
   id: string

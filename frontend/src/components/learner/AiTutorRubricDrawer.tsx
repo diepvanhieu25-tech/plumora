@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { TutorFeedbackOut, UpdatedCompetencyOut } from '../../types'
-import { formatNextReviewCountdown } from '../ui/RetentionMeter'
+import { formatNextReviewCountdown } from '../../utils/learningUiFormatters'
 
 interface AiTutorRubricDrawerProps {
   isOpen: boolean

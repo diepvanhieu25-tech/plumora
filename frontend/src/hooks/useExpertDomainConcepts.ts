@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { apiExpertGetDomainGraph, apiGetDomains } from '../api'
-import { useOptionalBackOfficeStudio } from '../shells/BackOfficeStudioContext'
+import { useOptionalBackOfficeStudio } from './useBackOfficeStudio'
 import type { ExpertGraphNodeItem } from '../types/expert'
 import type { DomainListItem } from '../types/learnerV2'
 

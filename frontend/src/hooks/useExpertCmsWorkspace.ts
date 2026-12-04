@@ -11,7 +11,7 @@ import {
 } from '../api'
 import type { CopilotApplyMode, CopilotApplyOptions } from '../components/expert/AiAuthoringCopilotDrawer'
 import type { CrossDomainConceptOption } from '../components/expert/GoalBlueprintEditor'
-import { useOptionalBackOfficeStudio } from '../shells/BackOfficeStudioContext'
+import { useOptionalBackOfficeStudio } from './useBackOfficeStudio'
 import type {
   BackOfficeView,
   ExpertCopilotDraftResponse,

@@ -13,7 +13,7 @@ import { CohortCompetencyChart } from '../../components/expert/CohortCompetencyC
 import { CohortConceptMatrixTable } from '../../components/expert/CohortConceptMatrixTable'
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
-import { useOptionalBackOfficeStudio } from '../../shells/BackOfficeStudioContext'
+import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import type { BackOfficeView, CohortAnalyticsResponse } from '../../types/expert'
 import type { DomainListItem } from '../../types/learnerV2'
 
