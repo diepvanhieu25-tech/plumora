@@ -283,7 +283,7 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
     })
     expect(screen.getByTestId('summary-open-tutor-btn')).toBeInTheDocument()
     // Drawer stays closed until user clicks "Xem chi tiết nhận xét Gia sư AI"
-    expect(screen.queryByTestId('ai-tutor-rubric-drawer')).toBeNull()
+    expect(screen.queryByTestId('scr14-ai-tutor-drawer')).toBeNull()
   })
 
   it('CodeSandboxPage shows Expected vs Actual diff on FAIL and opens LabCompletionModal immediately on 100% PASS', async () => {

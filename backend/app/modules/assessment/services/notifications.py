@@ -16,6 +16,7 @@ from app.db.models import (
     UserNodeCompetencyModel,
     UserNotificationModel,
 )
+from app.db.uow import SqlAlchemyUnitOfWork
 from app.modules.assessment.services.competency_helpers import _compute_real_retention
 from app.shared.contracts.adapters import get_content_catalog_port
 
@@ -105,7 +106,7 @@ def _resolve_domain_title(db: Session, domain_slug: str) -> str:
     return domain_slug
 
 
-def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None:
+def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> str | None:
     """Maintain a single rolling Ebbinghaus review reminder scoped to active goal domain."""
     active_lp = db.scalar(
         select(UserLearningPathModel)
@@ -127,12 +128,13 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
     due_rows = [(r, _compute_real_retention(r)) for r in rows]
     due_rows = [(r, ret) for r, ret in due_rows if ret < 0.60]
 
-    # Hướng A (D-60): When a single active goal is committed, only remind concepts inside that goal domain.
+    # Cache single domain topology lookup for both active-domain filtering & Vietnamese titles
+    title_by_slug: dict[str, str] = {}
     if pref_domain is not None and due_rows:
         topo = get_content_catalog_port(db).get_domain_topology(pref_domain)
         if topo is not None:
-            active_slugs = {n.concept_slug for n in topo.nodes}
-            due_rows = [(r, ret) for r, ret in due_rows if r.concept_slug in active_slugs]
+            title_by_slug = {n.concept_slug: n.title for n in topo.nodes}
+            due_rows = [(r, ret) for r, ret in due_rows if r.concept_slug in title_by_slug]
 
     if not due_rows:
         db.execute(
@@ -144,13 +146,19 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
             )
             .values(is_read=True)
         )
-        return
+        return pref_domain
 
     due_rows.sort(key=lambda item: item[1])
     first_slug = due_rows[0][0].concept_slug
-    first_title, first_domain = _resolve_concept_meta(db, first_slug, preferred_domain=pref_domain)
+    if pref_domain is not None and first_slug in title_by_slug:
+        first_domain = pref_domain
+        first_title = title_by_slug[first_slug]
+    else:
+        first_title, first_domain = _resolve_concept_meta(db, first_slug, preferred_domain=pref_domain)
     preview_titles = [
-        _resolve_concept_meta(db, r.concept_slug, preferred_domain=pref_domain)[0]
+        title_by_slug[r.concept_slug]
+        if (pref_domain is not None and r.concept_slug in title_by_slug)
+        else _resolve_concept_meta(db, r.concept_slug, preferred_domain=pref_domain)[0]
         for r, _ in due_rows[:2]
     ]
     title = f"{len(due_rows)} chủ đề đến hạn củng cố trí nhớ"
@@ -190,7 +198,7 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
             existing.action_url = action_url[:256]
             existing.is_read = False
             existing.created_at = datetime.now(UTC)
-        return
+        return pref_domain
 
     _ = first_title
     emit_user_notification(
@@ -204,6 +212,7 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
         dedupe_key=dedupe_key,
         cooldown_hours=0,
     )
+    return pref_domain
 
 
 def list_user_notifications(
@@ -213,19 +222,10 @@ def list_user_notifications(
     limit: int = 25,
 ) -> dict[str, Any]:
     """Return latest persistent notifications + unread count for the authenticated learner."""
-    _sync_ebbinghaus_coalesced_reminder(db, user.id)
-    db.commit()
+    with SqlAlchemyUnitOfWork(db).atomic_user_mutation(user.id):
+        pref_domain = _sync_ebbinghaus_coalesced_reminder(db, user.id)
 
-    active_lp = db.scalar(
-        select(UserLearningPathModel)
-        .where(
-            UserLearningPathModel.user_id == user.id,
-            UserLearningPathModel.status == "active",
-        )
-        .order_by(desc(UserLearningPathModel.updated_at))
-        .limit(1)
-    )
-    active_prefix = f"/domains/{active_lp.domain_slug}/" if active_lp is not None else None
+    active_prefix = f"/domains/{pref_domain}/" if pref_domain is not None else None
 
     raw_items = db.scalars(
         select(UserNotificationModel)

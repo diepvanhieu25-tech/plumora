@@ -59,13 +59,13 @@ export function MultiDomainKgNodeCard({
       : node.prerequisites.map((slug) => ({ slug, title: slug }))
 
   const badges: Array<{ key: string; label: string; cls: string }> = []
-  if (isRecommended) {
+  if (!isGoalLocked && isRecommended) {
     badges.push({
       key: 'rec',
       label: 'AI đề xuất',
       cls: 'bg-[#111e19] text-[#86efac] font-semibold',
     })
-  } else if (node.needs_review) {
+  } else if (!isGoalLocked && node.needs_review) {
     badges.push({
       key: 'rev',
       label: 'Cần ôn tập',

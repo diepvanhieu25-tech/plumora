@@ -12,6 +12,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.db.models import UserLearningPathModel, UserModel
+from app.db.uow import SqlAlchemyUnitOfWork
 from app.modules.assessment.schemas_v2 import V2RecommendationResponse, V2RecommendedAction
 from app.shared.contracts.adapters import get_competency_reader_port, get_content_catalog_port
 from app.shared.contracts.dtos import DomainTopologyDTO
@@ -136,43 +137,43 @@ def upsert_user_learning_path(
         resolved_targets = []
 
     now = datetime.now(UTC)
-    existing_paths = db.scalars(
-        select(UserLearningPathModel).where(UserLearningPathModel.user_id == user_id)
-    ).all()
-    row: UserLearningPathModel | None = None
-    for p in existing_paths:
-        if p.domain_slug == domain_slug:
-            row = p
-        elif p.status == "active":
-            p.status = "paused"
-            p.updated_at = now
-
-    if row is None:
-        row = UserLearningPathModel(
-            user_id=user_id,
-            domain_slug=domain_slug,
-            goal_blueprint_slug=goal_blueprint_slug,
-            goal_type=goal_type,
-            target_concept_slugs_json=resolved_targets,
-            weekly_minutes=max(30, min(1200, int(weekly_minutes))),
-            active_graph_version=topology.graph_version,
-            status="active",
-            created_at=now,
-            updated_at=now,
-        )
-        db.add(row)
-    else:
-        row.goal_blueprint_slug = goal_blueprint_slug
-        row.goal_type = goal_type
-        row.target_concept_slugs_json = resolved_targets
-        row.weekly_minutes = max(30, min(1200, int(weekly_minutes)))
-        row.active_graph_version = topology.graph_version
-        row.status = "active"
-        row.updated_at = now
     from app.modules.assessment.services.notifications import _sync_ebbinghaus_coalesced_reminder
 
-    _sync_ebbinghaus_coalesced_reminder(db, user_id)
-    db.commit()
+    with SqlAlchemyUnitOfWork(db).atomic_user_mutation(user_id):
+        existing_paths = db.scalars(
+            select(UserLearningPathModel).where(UserLearningPathModel.user_id == user_id)
+        ).all()
+        row: UserLearningPathModel | None = None
+        for p in existing_paths:
+            if p.domain_slug == domain_slug:
+                row = p
+            elif p.status == "active":
+                p.status = "paused"
+                p.updated_at = now
+
+        if row is None:
+            row = UserLearningPathModel(
+                user_id=user_id,
+                domain_slug=domain_slug,
+                goal_blueprint_slug=goal_blueprint_slug,
+                goal_type=goal_type,
+                target_concept_slugs_json=resolved_targets,
+                weekly_minutes=max(30, min(1200, int(weekly_minutes))),
+                active_graph_version=topology.graph_version,
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(row)
+        else:
+            row.goal_blueprint_slug = goal_blueprint_slug
+            row.goal_type = goal_type
+            row.target_concept_slugs_json = resolved_targets
+            row.weekly_minutes = max(30, min(1200, int(weekly_minutes)))
+            row.active_graph_version = topology.graph_version
+            row.status = "active"
+            row.updated_at = now
+        _sync_ebbinghaus_coalesced_reminder(db, user_id)
     from app.modules.assessment.services.competency_helpers import _invalidate_user_competency_cache
 
     _invalidate_user_competency_cache(user_id)

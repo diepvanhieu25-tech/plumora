@@ -39,6 +39,18 @@ from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.contracts.ports import ContentCatalogPort
 
 
+def _assert_replay_matches(
+    record: AttemptRecordModel,
+    concept_slug: str,
+    challenge_id: uuid.UUID,
+) -> None:
+    if record.concept_slug != concept_slug or record.question_or_challenge_id != challenge_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error_code": "SUBMISSION_ID_CONFLICT", "message": "submission_id already used."},
+        )
+
+
 def _f1_score_sets(selected: set[Any], expected: set[Any]) -> float:
     if not expected:
         return 1.0
@@ -70,14 +82,7 @@ def submit_engineering_lab_review(
         )
     ).first()
     if existing_fast is not None:
-        if (
-            existing_fast.concept_slug != concept_slug
-            or existing_fast.question_or_challenge_id != payload.challenge_id
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={"error_code": "SUBMISSION_ID_CONFLICT", "message": "submission_id already used."},
-            )
+        _assert_replay_matches(existing_fast, concept_slug, payload.challenge_id)
         cached = dict(existing_fast.response_json)
         cached["idempotent_replay"] = True
         return EngineeringLabReviewSubmitResponse(**cached)
@@ -116,6 +121,14 @@ def submit_engineering_lab_review(
         )
 
     cfg = dict(ch.lab_config_json or {})
+    if ch.lab_type not in ("pr_review", "incident_triage") or not cfg.get("buggy_lines"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "REVIEW_LAB_NOT_SUPPORTED",
+                "message": "Chủ đề này sử dụng Engineering Code/SQL Sandbox, không hỗ trợ nộp bài dạng PR Review.",
+            },
+        )
     expected_lines = {int(x) for x in (cfg.get("buggy_lines") or [])}
     selected_lines = {int(x) for x in payload.selected_lines}
     line_score = _f1_score_sets(selected_lines, expected_lines)
@@ -183,6 +196,7 @@ def submit_engineering_lab_review(
                 )
             ).first()
             if existing is not None:
+                _assert_replay_matches(existing, concept_slug, payload.challenge_id)
                 cached = dict(existing.response_json)
                 cached["idempotent_replay"] = True
                 return EngineeringLabReviewSubmitResponse(**cached)
@@ -277,6 +291,7 @@ def submit_engineering_lab_review(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={"error_code": "SUBMISSION_CONFLICT", "message": "Concurrent submission conflict."},
             ) from exc
+        _assert_replay_matches(replayed, concept_slug, payload.challenge_id)
         cached = dict(replayed.response_json)
         cached["idempotent_replay"] = True
         return EngineeringLabReviewSubmitResponse(**cached)

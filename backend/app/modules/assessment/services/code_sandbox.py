@@ -350,6 +350,17 @@ def submit_code_sandbox(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "CODE_CHALLENGE_NOT_FOUND", "message": "Challenge not found."},
         )
+    ch_cfg = dict(ch.lab_config_json or {})
+    if ch.lab_type in ("pr_review", "incident_triage") and not bool(
+        ch_cfg.get("allow_code_sandbox_fallback", False)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "CODE_SANDBOX_FALLBACK_DISABLED",
+                "message": "Chủ đề này được cấu hình chỉ chấm bằng PR Review / Incident Triage Lab.",
+            },
+        )
 
     # Phase 2: Execute isolated sandbox worker OUTSIDE any DB lock
     try:

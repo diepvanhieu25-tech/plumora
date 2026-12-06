@@ -45,6 +45,15 @@ export function GoalChangeModal({
     setError(null)
   }, [open, initialDomainSlug, currentBlueprintSlug, currentWeeklyMinutes, blueprints])
 
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, saving, onClose])
+
   if (!open) return null
 
   const activeBlueprint = blueprints.find((b) => b.slug === selectedSlug) ?? blueprints[0] ?? null
@@ -79,6 +88,9 @@ export function GoalChangeModal({
       role="dialog"
       aria-modal="true"
       data-testid="goal-change-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose()
+      }}
     >
       <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-outline-variant pb-4">

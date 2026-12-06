@@ -69,6 +69,7 @@ export function CodeSandboxPage({
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false)
   const [leftTab, setLeftTab] = useState<'spec' | 'tests'>('spec')
   const [preferCodeMode, setPreferCodeMode] = useState(false)
+  const [reviewResetKey, setReviewResetKey] = useState(0)
   const [completionState, setCompletionState] = useState<LabCompletionState | null>(null)
   const [isCompletionModalOpen, setIsCompletionModalOpen] = useState(false)
 
@@ -79,6 +80,7 @@ export function CodeSandboxPage({
 
   useEffect(() => {
     setPreferCodeMode(false)
+    setReviewResetKey(0)
     setResult(null)
     setRunCount(0)
     setRunError(null)
@@ -257,7 +259,10 @@ export function CodeSandboxPage({
             >
               <div className="space-y-0.5">
                 <p className="font-semibold">
-                  Đã vượt qua Engineering Lab (Mastery 100% — bài nộp gần nhất đã được nạp sẵn)
+                  Đã vượt qua Engineering Lab (Mastery 100%
+                  {!useInteractiveReview && challenge.last_passed_code
+                    ? ' — bài nộp gần nhất đã được nạp sẵn'
+                    : ''})
                 </p>
                 <p className="text-on-primary-container/85">
                   Mọi lần chạy lại hoặc nộp lại trong chế độ Tự luyện đều giữ nguyên Mastery đã đạt
@@ -273,6 +278,7 @@ export function CodeSandboxPage({
                   clearCodeDraft()
                   setResult(null)
                   setCode(challenge.buggy_starter_code)
+                  setReviewResetKey((k) => k + 1)
                 }}
                 className="rounded-lg border border-primary-fixed bg-white px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-container cursor-pointer"
               >
@@ -383,6 +389,7 @@ export function CodeSandboxPage({
             <div className="lg:col-span-7 flex flex-col bg-surface-bright">
               {useInteractiveReview ? (
                 <InteractiveReviewLabPanel
+                  key={`${challenge.challenge_id}-${reviewResetKey}`}
                   domainSlug={domainSlug}
                   conceptSlug={conceptSlug}
                   challenge={challenge}

@@ -173,7 +173,11 @@ export function ExpertReviewLabConfigPanel({
         </div>
         <div className="space-y-1.5">
           <span className="block text-xs font-bold text-on-surface">
-            Bấm số dòng để đánh dấu dòng lỗi (`buggy_lines`: {buggyLines.join(', ') || 'chưa chọn'})
+            Bấm số dòng để đánh dấu dòng lỗi (
+            <code className="px-1 py-0.5 rounded bg-surface-container font-mono text-[11px]">
+              buggy_lines
+            </code>
+            : {buggyLines.join(', ') || 'chưa chọn'})
           </span>
           <div className="max-h-52 overflow-y-auto rounded-xl border border-outline-variant bg-obsidian text-obsidian-ink font-mono text-[11px] divide-y divide-white/10">
             {artifactLines.map((ln, idx) => {

@@ -866,3 +866,94 @@ def test_v9_tier5_gate_and_unified_rubric_anti_copy_protection() -> None:
     ):
         protected_score, _, _, _ = llm.grade("Prompt WAP", ref_exp, criteria, ref_exp)
     assert protected_score >= 0.75
+
+
+def test_v9_g3_remediation_lab_mode_enforcement_and_idempotency() -> None:
+    """G3 P1 & P2 fixes: block review-submit on code_fix, block code-sandbox on review-only lab, enforce idempotency conflict."""
+    with TestClient(app) as client:
+        uid_str, headers = _register_learner(client, "g3lab")
+        uid = uuid.UUID(uid_str)
+        _set_active_goal(client, headers, "backend")
+
+        with SessionLocal() as db:
+            from app.db.models import DomainConceptMapModel
+
+            backend_slugs = list(
+                db.scalars(
+                    select(DomainConceptMapModel.concept_slug).where(
+                        DomainConceptMapModel.domain_slug == "backend"
+                    )
+                ).all()
+            )
+            _seed_completed_concepts(db, uid, backend_slugs, depth=0.75)
+            db.commit()
+
+        # 1. P1 Fix: code_fix lab (`db-relational`) rejects `/engineering-lab/review-submit` with 409
+        sql_ch = client.get("/api/v2/concepts/db-relational/code-challenge?domain_slug=backend", headers=headers)
+        assert sql_ch.status_code == 200
+        sql_ch_id = sql_ch.json()["challenge_id"]
+        bypass_try = client.post(
+            "/api/v2/concepts/db-relational/engineering-lab/review-submit?domain_slug=backend",
+            json={
+                "submission_id": str(uuid.uuid4()),
+                "challenge_id": sql_ch_id,
+                "selected_lines": [1],
+                "selected_causes": ["any"],
+                "review_explanation": "Cố tình bỏ qua code sandbox với từ khóa lỗi sửa nguyên nhân kiểm tra đầy đủ.",
+                "latency_ms": 1200,
+            },
+            headers=headers,
+        )
+        assert bypass_try.status_code == 409
+        assert bypass_try.json()["detail"]["error_code"] == "REVIEW_LAB_NOT_SUPPORTED"
+
+        # 2. P2 Fix: review-only lab (`sec-authn`, allow_code_sandbox_fallback=False) rejects `/code-sandbox/submit`
+        auth_ch = client.get("/api/v2/concepts/sec-authn/code-challenge?domain_slug=backend", headers=headers)
+        assert auth_ch.status_code == 200
+        auth_ch_id = auth_ch.json()["challenge_id"]
+        fallback_try = client.post(
+            "/api/v2/concepts/sec-authn/code-sandbox/submit?domain_slug=backend",
+            json={
+                "submission_id": str(uuid.uuid4()),
+                "challenge_id": auth_ch_id,
+                "language": "python",
+                "source_code": "def verify_bearer_token(*args, **kwargs): return {}",
+                "latency_ms": 1000,
+            },
+            headers=headers,
+        )
+        assert fallback_try.status_code == 409
+        assert fallback_try.json()["detail"]["error_code"] == "CODE_SANDBOX_FALLBACK_DISABLED"
+
+        # 3. P2 Fix: reusing same submission_id across another review lab triggers 409 SUBMISSION_ID_CONFLICT
+        shared_sub_id = str(uuid.uuid4())
+        valid_review = client.post(
+            "/api/v2/concepts/sec-authn/engineering-lab/review-submit?domain_slug=backend",
+            json={
+                "submission_id": shared_sub_id,
+                "challenge_id": auth_ch_id,
+                "selected_lines": [8, 10],
+                "selected_causes": ["alg_none", "no_exp_revoked"],
+                "review_explanation": "Middleware tin cậy header alg=none từ token chưa xác thực và bỏ qua verify_exp cùng blocklist revoked_jtis khi kiểm tra JWT.",
+                "latency_ms": 2000,
+            },
+            headers=headers,
+        )
+        assert valid_review.status_code == 200
+
+        sec_api_ch = client.get("/api/v2/concepts/sec-api/code-challenge?domain_slug=backend", headers=headers)
+        assert sec_api_ch.status_code == 200
+        conflict_review = client.post(
+            "/api/v2/concepts/sec-api/engineering-lab/review-submit?domain_slug=backend",
+            json={
+                "submission_id": shared_sub_id,
+                "challenge_id": sec_api_ch.json()["challenge_id"],
+                "selected_lines": [2],
+                "selected_causes": ["sqli"],
+                "review_explanation": "Lặp lại submission_id trên khái niệm khác phải bị từ chối bằng mã lỗi 409.",
+                "latency_ms": 1000,
+            },
+            headers=headers,
+        )
+        assert conflict_review.status_code == 409
+        assert conflict_review.json()["detail"]["error_code"] == "SUBMISSION_ID_CONFLICT"

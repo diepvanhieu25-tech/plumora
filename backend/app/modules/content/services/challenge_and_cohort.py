@@ -260,16 +260,17 @@ def create_expert_code_challenge(
         .limit(1)
     ).first()
 
+    inherit_prev = prev_active is not None and (not is_review or allow_fallback)
     starter_to_store = payload.buggy_starter_code.strip() or (
-        prev_active.buggy_starter_code if prev_active is not None else "# PR Review Lab"
+        prev_active.buggy_starter_code if inherit_prev and prev_active is not None else "# PR Review Lab"
     )
     solution_to_store = payload.solution_code.strip() or (
-        prev_active.solution_code if prev_active is not None else "# PR Review Lab"
+        prev_active.solution_code if inherit_prev and prev_active is not None else "# PR Review Lab"
     )
     tests_to_store = (
         payload.test_cases
         if payload.test_cases
-        else (list(prev_active.test_cases_json or []) if prev_active is not None else [])
+        else (list(prev_active.test_cases_json or []) if inherit_prev and prev_active is not None else [])
     )
 
     max_ver = int(
