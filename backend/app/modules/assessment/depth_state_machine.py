@@ -71,12 +71,19 @@ def map_depth_to_competency(
             confidence=0.75,
             is_mastered_for_dag=False,
         )
-    if highest_passed_tier in (3, 4):
+    if highest_passed_tier == 3:
         return CompetencyMappingResult(
-            depth_level_norm=0.75,
-            depth_label="Deep Understanding",
-            confidence=0.85,
-            is_mastered_for_dag=True,
+            depth_level_norm=0.60,
+            depth_label="Applied",
+            confidence=0.80,
+            is_mastered_for_dag=False,
+        )
+    if highest_passed_tier == 4:
+        return CompetencyMappingResult(
+            depth_level_norm=0.65,
+            depth_label="Applied",
+            confidence=0.82,
+            is_mastered_for_dag=False,
         )
 
     # Tier 5 passed (D-34 / INV-SEQ-02):

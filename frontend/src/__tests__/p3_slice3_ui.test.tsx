@@ -34,7 +34,7 @@ describe('Back-Office Consolidated Studio & Admin AI Center (SCR-15..SCR-18)', (
     })
 
     const { AdminAiCenterPage } = await import('../pages/admin/AdminAiCenterPage')
-    render(<AdminAiCenterPage initialTab="training" onNavigate={() => {}} />)
+    render(<AdminAiCenterPage initialTab="training" />)
 
     await waitFor(() => {
       expect(screen.getByText(/22 \/ 128 mẫu/i)).toBeTruthy()

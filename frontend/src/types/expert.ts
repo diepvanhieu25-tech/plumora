@@ -18,6 +18,13 @@ export type ExpertTaskType =
 
 export type CodeLanguage = 'python' | 'sql' | 'javascript'
 
+export type EngineeringLabType =
+  | 'code_fix'
+  | 'pr_audit'
+  | 'pr_review'
+  | 'incident_triage'
+  | 'architecture_debug'
+
 export interface ExpertDomainCreatePayload {
   slug: string
   title: string
@@ -273,6 +280,8 @@ export interface ExpertCodeChallengeItem {
   concept_slug: string
   title: string
   language: CodeLanguage
+  lab_type?: EngineeringLabType
+  lab_config?: Record<string, unknown>
   prompt: string
   buggy_starter_code: string
   solution_code: string
@@ -292,6 +301,8 @@ export interface ExpertCodeChallengesListResponse {
 export interface ExpertCodeChallengeWritePayload {
   title: string
   language: CodeLanguage
+  lab_type?: EngineeringLabType
+  lab_config?: Record<string, unknown>
   prompt: string
   buggy_starter_code: string
   solution_code: string

@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 import redis
-from sqlalchemy import func, select, text
+from sqlalchemy import desc, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,7 @@ from app.db.models import (
     DomainConceptMapModel,
     DomainModel,
     GradingRubricModel,
+    UserLearningPathModel,
     UserModel,
     UserNodeCompetencyModel,
 )
@@ -118,6 +119,17 @@ def _domain_dto_from_bundle(bundle: dict[str, Any]) -> DomainTopologyDTO:
     )
 
 
+def _question_dto_from_model(q: DepthQuestionModel, rubric_by_q: dict[uuid.UUID, GradingRubricModel]) -> DepthQuestionDTO:
+    rub = rubric_by_q.get(q.id)
+    return DepthQuestionDTO(
+        id=q.id, concept_slug=q.concept_slug, depth_tier=q.depth_tier, task_type=q.task_type,
+        question_role=q.question_role, prompt=q.prompt, options_json=q.options_json,
+        correct_option_key=q.correct_option_key, is_placement_eligible=q.is_placement_eligible,
+        is_active=q.is_active, version=q.version, display_order=q.display_order,
+        rubric=GradingRubricDTO(question_id=q.id, criteria_json=list(rub.criteria_json), reference_explanation=rub.reference_explanation) if rub is not None else None,
+    )
+
+
 class SqlContentCatalogAdapter:
     """In-process SQLAlchemy adapter for ContentCatalogPort (Monolith & content-kg-service)."""
 
@@ -130,7 +142,10 @@ class SqlContentCatalogAdapter:
             return None
         db_nodes = self._db.scalars(
             select(DomainConceptMapModel)
-            .where(DomainConceptMapModel.domain_slug == domain_slug)
+            .where(
+                DomainConceptMapModel.domain_slug == domain_slug,
+                DomainConceptMapModel.lifecycle_status == "published",
+            )
             .order_by(DomainConceptMapModel.node_idx)
         ).all()
         slugs = [n.concept_slug for n in db_nodes]
@@ -175,31 +190,7 @@ class SqlContentCatalogAdapter:
         for q in db_qs:
             if q.is_active:
                 tiers_by_slug.setdefault(q.concept_slug, set()).add(q.depth_tier)
-            rub = rubric_by_q.get(q.id)
-            question_dtos.append(
-                DepthQuestionDTO(
-                    id=q.id,
-                    concept_slug=q.concept_slug,
-                    depth_tier=q.depth_tier,
-                    task_type=q.task_type,
-                    prompt=q.prompt,
-                    options_json=q.options_json,
-                    correct_option_key=q.correct_option_key,
-                    is_placement_eligible=q.is_placement_eligible,
-                    is_active=q.is_active,
-                    version=q.version,
-                    display_order=q.display_order,
-                    rubric=(
-                        GradingRubricDTO(
-                            question_id=q.id,
-                            criteria_json=list(rub.criteria_json),
-                            reference_explanation=rub.reference_explanation,
-                        )
-                        if rub is not None
-                        else None
-                    ),
-                )
-            )
+            question_dtos.append(_question_dto_from_model(q, rubric_by_q))
 
         node_dtos = tuple(
             ConceptNodeDTO(
@@ -261,31 +252,7 @@ class SqlContentCatalogAdapter:
             .order_by(CodeChallengeModel.version.desc(), CodeChallengeModel.display_order)
         ).first()
 
-        q_dtos = tuple(
-            DepthQuestionDTO(
-                id=q.id,
-                concept_slug=q.concept_slug,
-                depth_tier=q.depth_tier,
-                task_type=q.task_type,
-                prompt=q.prompt,
-                options_json=q.options_json,
-                correct_option_key=q.correct_option_key,
-                is_placement_eligible=q.is_placement_eligible,
-                is_active=q.is_active,
-                version=q.version,
-                display_order=q.display_order,
-                rubric=(
-                    GradingRubricDTO(
-                        question_id=q.id,
-                        criteria_json=list(rubric_by_q[q.id].criteria_json),
-                        reference_explanation=rubric_by_q[q.id].reference_explanation,
-                    )
-                    if q.id in rubric_by_q
-                    else None
-                ),
-            )
-            for q in db_qs
-        )
+        q_dtos = tuple(_question_dto_from_model(q, rubric_by_q) for q in db_qs)
         tiers_avail = tuple(sorted({q.depth_tier for q in db_qs if q.is_active}))
         ch_dto = (
             CodeChallengeDTO(
@@ -372,6 +339,8 @@ class CachedHttpContentCatalogAdapter:
                 concept_slug=str(ch_d["concept_slug"]),
                 title=str(ch_d["title"]),
                 language=str(ch_d["language"]),
+                lab_type=str(ch_d.get("lab_type", "pr_audit")),
+                lab_config_json=dict(ch_d.get("lab_config_json") or {}),
                 prompt=str(ch_d["prompt"]),
                 buggy_starter_code=str(ch_d["buggy_starter_code"]),
                 test_cases_json=list(ch_d["test_cases_json"]),
@@ -487,11 +456,30 @@ class SqlCompetencyReaderAdapter:
             for r in rows
         }
 
+        active_goal_dom: str | None = None
+        goal_targets: dict[str, tuple[str, ...]] = {}
+        try:
+            with self._db.begin_nested():
+                lp_rows = self._db.scalars(
+                    select(UserLearningPathModel)
+                    .where(UserLearningPathModel.user_id == user_id)
+                    .order_by(desc(UserLearningPathModel.updated_at))
+                ).all()
+                for lp in lp_rows:
+                    if lp.status == "active" and active_goal_dom is None:
+                        active_goal_dom = lp.domain_slug
+                    if lp.goal_type == "target_concept" and lp.target_concept_slugs_json:
+                        goal_targets[lp.domain_slug] = tuple(str(s) for s in lp.target_concept_slugs_json)
+        except SQLAlchemyError:
+            pass
+
         return UserCompetencySnapshotDTO(
             user_id=user_id,
             state_version=state_version,
             completed_placement_domains=completed_placements,
             competencies=tuple(merged.values()),
+            active_goal_domain_slug=active_goal_dom,
+            goal_targets_by_domain=goal_targets,
         )
 
 
@@ -524,6 +512,12 @@ class HttpCompetencyReaderAdapter:
                     code_practice_score=float(it.get("code_practice_score", 0.0)),
                 )
             )
+        raw_targets = payload.get("goal_targets_by_domain") or {}
+        goal_targets = {
+            str(k): tuple(str(s) for s in v)
+            for k, v in raw_targets.items()
+            if isinstance(v, list)
+        }
         return UserCompetencySnapshotDTO(
             user_id=user_id,
             state_version=int(payload.get("state_version", 1)),
@@ -531,6 +525,12 @@ class HttpCompetencyReaderAdapter:
                 str(d) for d in payload.get("completed_placement_domains", [])
             ),
             competencies=tuple(comp_dtos),
+            active_goal_domain_slug=(
+                str(payload["active_goal_domain_slug"])
+                if payload.get("active_goal_domain_slug")
+                else None
+            ),
+            goal_targets_by_domain=goal_targets,
         )
 
 

@@ -236,30 +236,30 @@ export function LessonPlaybookPage({
               />
             )}
 
-            <header className="pb-5 border-b border-surface-container space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-container/60 text-on-primary-container text-xs font-bold">
-                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Bước 1 • Playbook 5 Phần &amp; Mô hình Tư duy</span>
-                </div>
-                <span className="text-xs font-mono font-semibold text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded-full">
-                  ~{estReadMinutes} phút đọc
-                </span>
+            <header className="pb-5 border-b border-outline-variant space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-outline">
+                <span>Bước 1 · Lý thuyết &amp; Mô hình Tư duy</span>
+                <span>·</span>
+                <span className="tabular-nums">~{estReadMinutes} phút đọc</span>
+                <span>·</span>
+                <span>Tầng {node.tier}</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">
+              <h1 className="text-2xl sm:text-[28px] font-semibold text-on-surface tracking-tight leading-snug">
                 {node.title}
               </h1>
-              <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                Mục tiêu chặng này: nắm chắc mô hình tư duy, cơ chế tầng sâu và các đánh đổi kiến trúc để tự tin bước vào luyện tập thích ứng 5 cấp độ &amp; Code Sandbox.
+              <p className="text-sm text-on-surface-variant leading-relaxed">
+                Mục tiêu chặng này: nắm chắc mô hình tư duy, cơ chế tầng sâu và các đánh đổi kiến trúc để tự tin bước vào luyện tập thích ứng 5 cấp độ &amp; Engineering Lab.
               </p>
             </header>
 
             {node.depth_level_norm >= 0.75 && (
               <div
                 data-testid="playbook-reread-banner"
-                className="rounded-xl border border-primary-fixed bg-primary-container/70 px-4 py-3 text-xs leading-relaxed text-on-primary-container"
+                className="rounded-lg border border-outline-variant border-l-[3px] border-l-primary bg-surface-container-low px-4 py-3 text-xs leading-relaxed text-on-surface-variant"
               >
-                <strong>Chế độ Xem lại Playbook (Mastery {Math.round(node.depth_level_norm * 100)}%):</strong>{' '}
+                <strong className="text-on-surface">
+                  Chế độ Xem lại Playbook (Mastery {Math.round(node.depth_level_norm * 100)}%):
+                </strong>{' '}
                 Đọc lại lý thuyết không làm thay đổi hay trừ điểm Mastery đã đạt. Khi muốn làm mới
                 chu kỳ ghi nhớ Ebbinghaus, hãy chọn Kiểm tra Đào sâu / Ôn tập.
               </div>
@@ -273,11 +273,11 @@ export function LessonPlaybookPage({
 
             {/* Interactive Section 5 Reflection Cards (D-38) */}
             {reflectionQuestions.length > 0 && (
-              <div className="mt-6 pt-5 border-t border-surface-container space-y-3">
+              <div className="mt-6 pt-5 border-t border-outline-variant space-y-3">
                 <h2 className="text-sm font-headline font-semibold text-on-surface">
                   Tự kiểm chứng nhanh trước khi sang bước luyện tập
                 </h2>
-                <div className="space-y-2.5">
+                <div className="divide-y divide-outline-variant border-t border-b border-outline-variant">
                   {reflectionQuestions.map((q, idx) => {
                     const reflectionKey = `${conceptSlug}:${idx}`
                     const checked = Boolean(checkedReflections[reflectionKey])
@@ -285,15 +285,13 @@ export function LessonPlaybookPage({
                       <div
                         key={reflectionKey}
                         data-testid="playbook-reflection-card"
-                        className={`p-3.5 rounded-xl border transition-colors ${
-                          checked
-                            ? 'bg-primary-container/25 border-primary/40'
-                            : 'bg-surface-container-low border-outline-variant/40'
+                        className={`py-3 px-2 transition-colors ${
+                          checked ? 'bg-primary-container/25' : ''
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <p className="text-xs sm:text-sm text-on-surface font-medium leading-relaxed">
-                            <span className="font-mono font-bold text-primary mr-1.5">
+                            <span className="font-mono font-semibold text-outline mr-1.5 tabular-nums">
                               Q{idx + 1}.
                             </span>
                             {cleanMathText(q)}
@@ -306,10 +304,10 @@ export function LessonPlaybookPage({
                                 [reflectionKey]: !prev[reflectionKey],
                               }))
                             }
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer transition-colors ${
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
                               checked
-                                ? 'bg-primary text-on-primary'
-                                : 'bg-white border border-outline-variant text-on-surface-variant hover:border-primary'
+                                ? 'bg-[#111c17] text-white'
+                                : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:border-[#111c17]'
                             }`}
                           >
                             {checked ? 'Đã suy ngẫm' : 'Đánh dấu'}
@@ -457,10 +455,10 @@ export function LessonPlaybookPage({
                 </h2>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-surface-container-low space-y-3">
+              <div className="py-3 border-y border-outline-variant space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-on-surface-variant font-medium">Mức độ nắm vững</span>
-                  <span className="font-mono font-bold text-primary">
+                  <span className="font-mono font-semibold text-on-surface tabular-nums">
                     {Math.round(node.depth_level_norm * 100)}%
                   </span>
                 </div>

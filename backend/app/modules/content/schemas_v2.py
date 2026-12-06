@@ -30,14 +30,26 @@ class DomainListItem(BaseModel):
     user_summary: DomainUserSummary
 
 
+class DueReviewItemOut(BaseModel):
+    """Urgent Ebbinghaus due-review item for Hub companion card."""
+
+    domain_slug: str
+    concept_slug: str
+    title: str
+    retention_ebbinghaus: float
+
+
 class DomainsListResponse(BaseModel):
     """Response for GET /api/v2/domains with deduplicated cross-domain unique concept counts."""
 
     domains: list[DomainListItem]
     unique_concepts_total: int = 0
     unique_learned_total: int = 0
+    unique_proficient_total: int = 0
     unique_mastery_total: int = 0
     unique_needs_review_total: int = 0
+    avg_retention_ebbinghaus: float | None = None
+    due_review_items: list[DueReviewItemOut] = Field(default_factory=list)
 
 
 class SeGoalBlueprintItem(BaseModel):

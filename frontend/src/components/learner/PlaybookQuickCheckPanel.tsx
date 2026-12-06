@@ -1,5 +1,6 @@
 import { AlertCircle, BookOpen, CheckCircle2, Clock, ShieldCheck } from 'lucide-react'
 import type { DiagramMicroCheck } from '../../types'
+import { InlineMarkdownText } from './../ui/MarkdownRenderer'
 
 export interface QuickCheckErrorFeedback {
   message: string
@@ -43,11 +44,11 @@ export function PlaybookQuickCheckPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant pb-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary-container border border-secondary-fixed px-2.5 py-1 text-xs font-medium text-on-secondary-container">
-            <ShieldCheck className="h-3.5 w-3.5 text-secondary" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-outline">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             Kiểm tra nhanh cuối bài ({microChecks.length} câu · chấm điểm phía máy chủ)
           </span>
-          <h3 className="mt-2 text-lg font-semibold text-on-surface">
+          <h3 className="mt-1.5 text-lg font-semibold text-on-surface">
             Xác nhận hiểu đúng bản chất trước khi mở Kiểm tra 5 Tầng
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
@@ -70,14 +71,14 @@ export function PlaybookQuickCheckPanel({
             <div
               key={mc.id}
               data-testid={`micro-check-${mc.id}`}
-              className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+              className="rounded-xl border border-outline-variant bg-surface-container-low/50 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-900">
-                  Câu {idx + 1}: {promptText}
+                <p className="text-sm font-semibold text-on-surface">
+                  Câu {idx + 1}: <InlineMarkdownText text={promptText} />
                 </p>
-                {mc.review_section && (
-                  <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">
+                {isPlaybookCompleted && mc.review_section && (
+                  <span className="rounded bg-surface-bright px-2 py-0.5 text-[11px] font-medium text-on-surface-variant ring-1 ring-outline-variant">
                     Liên quan: {mc.review_section}
                   </span>
                 )}
@@ -93,16 +94,24 @@ export function PlaybookQuickCheckPanel({
                       disabled={isPlaybookCompleted}
                       onClick={() => onSelectAnswer(mc.id, key)}
                       data-testid={`micro-check-opt-${mc.id}-${key}`}
-                      className={`rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed transition ${
+                      className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed transition-colors ${
                         active
-                          ? 'border-primary bg-primary-container font-semibold text-on-primary-container ring-1 ring-primary/25'
-                          : 'border-outline-variant bg-white text-on-surface-variant hover:border-secondary/60'
-                      } disabled:cursor-default`}
+                          ? 'border-[#111c17] bg-[#111c17]/[0.04] font-medium text-on-surface ring-1 ring-[#111c17]/15'
+                          : 'border-outline-variant bg-surface-bright text-on-surface-variant hover:border-[#111c17]/40'
+                      } disabled:cursor-default cursor-pointer`}
                     >
-                      <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded bg-surface-container-low font-semibold text-on-surface">
+                      <span
+                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-semibold ${
+                          active
+                            ? 'bg-[#111c17] text-white'
+                            : 'bg-surface-container-low text-on-surface-variant border border-outline-variant'
+                        }`}
+                      >
                         {key}
                       </span>
-                      {label}
+                      <span>
+                        <InlineMarkdownText text={label} />
+                      </span>
                     </button>
                   )
                 })}
@@ -111,7 +120,9 @@ export function PlaybookQuickCheckPanel({
               {isPlaybookCompleted && explanationText && (
                 <div className="mt-3 flex items-start gap-2 rounded-lg border border-primary-fixed bg-primary-container px-3 py-2 text-xs text-on-primary-container">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                  <span>{explanationText}</span>
+                  <span>
+                    <InlineMarkdownText text={explanationText} />
+                  </span>
                 </div>
               )}
             </div>

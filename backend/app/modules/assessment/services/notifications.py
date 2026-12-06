@@ -10,7 +10,12 @@ from typing import Any
 from sqlalchemy import desc, select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import UserModel, UserNodeCompetencyModel, UserNotificationModel
+from app.db.models import (
+    UserLearningPathModel,
+    UserModel,
+    UserNodeCompetencyModel,
+    UserNotificationModel,
+)
 from app.modules.assessment.services.competency_helpers import _compute_real_retention
 from app.shared.contracts.adapters import get_content_catalog_port
 
@@ -67,19 +72,52 @@ def emit_user_notification(
     return item
 
 
-def _resolve_concept_meta(db: Session, concept_slug: str) -> tuple[str, str]:
-    """Resolve Vietnamese title and primary domain_slug for a concept via ContentCatalogPort."""
+def _resolve_concept_meta(
+    db: Session,
+    concept_slug: str,
+    preferred_domain: str | None = None,
+) -> tuple[str, str]:
+    """Resolve Vietnamese title and domain_slug (preferring active goal domain) via ContentCatalogPort."""
     try:
-        bundle = get_content_catalog_port(db).get_concept_bundle(concept_slug)
+        catalog = get_content_catalog_port(db)
+        if preferred_domain:
+            topo = catalog.get_domain_topology(preferred_domain)
+            if topo is not None:
+                for n in topo.nodes:
+                    if n.concept_slug == concept_slug:
+                        return n.title, preferred_domain
+        bundle = catalog.get_concept_bundle(concept_slug)
         if bundle is not None:
             return bundle.node.title, bundle.node.domain_slug
     except Exception as exc:
         logger.debug("Concept metadata lookup fallback for '%s': %s", concept_slug, exc)
-    return concept_slug, "backend"
+    return concept_slug, preferred_domain or "backend"
+
+
+def _resolve_domain_title(db: Session, domain_slug: str) -> str:
+    """Resolve Vietnamese domain title via ContentCatalogPort."""
+    try:
+        topo = get_content_catalog_port(db).get_domain_topology(domain_slug)
+        if topo is not None and topo.title:
+            return topo.title
+    except Exception as exc:
+        logger.debug("Domain title lookup fallback for '%s': %s", domain_slug, exc)
+    return domain_slug
 
 
 def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None:
-    """Sync dynamic Ebbinghaus review reminder: clear when 0 due, or deep-link directly to most urgent node."""
+    """Maintain a single rolling Ebbinghaus review reminder scoped to active goal domain."""
+    active_lp = db.scalar(
+        select(UserLearningPathModel)
+        .where(
+            UserLearningPathModel.user_id == user_id,
+            UserLearningPathModel.status == "active",
+        )
+        .order_by(desc(UserLearningPathModel.updated_at))
+        .limit(1)
+    )
+    pref_domain = active_lp.domain_slug if active_lp is not None else None
+
     rows = db.scalars(
         select(UserNodeCompetencyModel).where(
             UserNodeCompetencyModel.user_id == user_id,
@@ -88,6 +126,14 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
     ).all()
     due_rows = [(r, _compute_real_retention(r)) for r in rows]
     due_rows = [(r, ret) for r, ret in due_rows if ret < 0.60]
+
+    # Hướng A (D-60): When a single active goal is committed, only remind concepts inside that goal domain.
+    if pref_domain is not None and due_rows:
+        topo = get_content_catalog_port(db).get_domain_topology(pref_domain)
+        if topo is not None:
+            active_slugs = {n.concept_slug for n in topo.nodes}
+            due_rows = [(r, ret) for r, ret in due_rows if r.concept_slug in active_slugs]
+
     if not due_rows:
         db.execute(
             update(UserNotificationModel)
@@ -102,16 +148,30 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
 
     due_rows.sort(key=lambda item: item[1])
     first_slug = due_rows[0][0].concept_slug
-    first_title, first_domain = _resolve_concept_meta(db, first_slug)
-    preview_titles = [_resolve_concept_meta(db, r.concept_slug)[0] for r, _ in due_rows[:2]]
+    first_title, first_domain = _resolve_concept_meta(db, first_slug, preferred_domain=pref_domain)
+    preview_titles = [
+        _resolve_concept_meta(db, r.concept_slug, preferred_domain=pref_domain)[0]
+        for r, _ in due_rows[:2]
+    ]
     title = f"{len(due_rows)} chủ đề đến hạn củng cố trí nhớ"
     body = (
         f"Độ bền ghi nhớ Ebbinghaus đã giảm dưới 60% ở {len(due_rows)} chủ đề "
         f"(ưu tiên: {', '.join(preview_titles)}). Ôn tập nhanh 3 phút để kéo dài chu kỳ nhớ."
     )
     action_url = f"/domains/{first_domain}/concepts/{first_slug}/depth-probe?mode=spaced_review"
-    day_key = datetime.now(UTC).strftime("%Y-%m-%d")
-    dedupe_key = f"ebbinghaus_daily:{day_key}"
+    dedupe_key = "ebbinghaus_active"
+
+    # Close out any legacy daily spaced_review rows so there is only 1 active reminder
+    db.execute(
+        update(UserNotificationModel)
+        .where(
+            UserNotificationModel.user_id == user_id,
+            UserNotificationModel.category == "spaced_review",
+            UserNotificationModel.is_read.is_(False),
+            UserNotificationModel.dedupe_key != dedupe_key,
+        )
+        .values(is_read=True)
+    )
 
     existing = db.scalar(
         select(UserNotificationModel)
@@ -123,10 +183,13 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
         .limit(1)
     )
     if existing is not None:
-        if existing.title != title or existing.action_url != action_url or existing.body != body:
+        changed = existing.title != title or existing.action_url != action_url or existing.body != body
+        if changed:
             existing.title = title[:160]
             existing.body = body[:1024]
             existing.action_url = action_url[:256]
+            existing.is_read = False
+            existing.created_at = datetime.now(UTC)
         return
 
     _ = first_title
@@ -139,7 +202,7 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> None
         body=body,
         action_url=action_url,
         dedupe_key=dedupe_key,
-        cooldown_hours=24,
+        cooldown_hours=0,
     )
 
 
@@ -153,12 +216,35 @@ def list_user_notifications(
     _sync_ebbinghaus_coalesced_reminder(db, user.id)
     db.commit()
 
-    items = db.scalars(
+    active_lp = db.scalar(
+        select(UserLearningPathModel)
+        .where(
+            UserLearningPathModel.user_id == user.id,
+            UserLearningPathModel.status == "active",
+        )
+        .order_by(desc(UserLearningPathModel.updated_at))
+        .limit(1)
+    )
+    active_prefix = f"/domains/{active_lp.domain_slug}/" if active_lp is not None else None
+
+    raw_items = db.scalars(
         select(UserNotificationModel)
         .where(UserNotificationModel.user_id == user.id)
         .order_by(desc(UserNotificationModel.created_at))
-        .limit(max(1, min(limit, 50)))
+        .limit(50)
     ).all()
+    filtered_items = [
+        it
+        for it in raw_items
+        if not (
+            active_prefix is not None
+            and it.category == "spaced_review"
+            and it.action_url
+            and it.action_url.startswith("/domains/")
+            and not it.action_url.startswith(active_prefix)
+        )
+    ]
+    items = filtered_items[: max(1, min(limit, 50))]
     unread_count = sum(1 for it in items if not it.is_read)
     return {
         "unread_count": unread_count,
@@ -251,12 +337,13 @@ def emit_milestone_notification_if_needed(
         )
 
     if domain_completed:
+        domain_title = _resolve_domain_title(db, domain_slug)
         emit_user_notification(
             db,
             user_id=user_id,
             category="mastery_milestone",
             severity="success",
-            title=f"Hoàn thành 100% lộ trình ({domain_slug})",
+            title=f"Hoàn thành 100% lộ trình: {domain_title}",
             body="Bạn đã làm chủ toàn bộ chủ đề trong mục tiêu này. Hãy duy trì ôn tập định kỳ Ebbinghaus hoặc chọn mục tiêu SE tiếp theo.",
             action_url=f"/domains/{domain_slug}/roadmap",
             dedupe_key=f"domain_complete:{domain_slug}",

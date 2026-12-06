@@ -65,13 +65,13 @@ export function ConceptJourneyStepper({
                   type="button"
                   disabled={!clickable}
                   onClick={() => clickable && onSelectStep?.(step.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                     isCurrent
-                      ? 'bg-primary text-on-primary'
+                      ? 'bg-[#111c17] text-white font-semibold'
                       : step.done
-                        ? 'bg-primary-container text-on-primary-container hover:opacity-90'
-                        : 'bg-surface-container-low text-outline opacity-75'
-                  } ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
+                        ? 'bg-surface-container-low text-primary border border-primary/25 font-semibold'
+                        : 'bg-transparent text-outline'
+                  } ${clickable ? 'cursor-pointer hover:text-on-surface' : 'cursor-default'}`}
                 >
                   <span className="font-mono text-[11px]">
                     {step.done && !isCurrent ? (

@@ -16,12 +16,12 @@ interface CodeSyntaxEditorProps {
 }
 
 const TOKEN_COLOR_CLASS: Record<SyntaxTokenType, string> = {
-  keyword: 'text-[#67E8F9] font-semibold',
-  string: 'text-[#86EFAC]',
-  number: 'text-[#FDBA74]',
-  comment: 'text-[#6B7D74] italic',
-  function: 'text-[#FCD34D]',
-  operator: 'text-[#A7F3D0]',
+  keyword: 'text-[#79c0ff] font-semibold',
+  string: 'text-[#a5d6ff]',
+  number: 'text-[#f2cc60]',
+  comment: 'text-[#7d8590] italic',
+  function: 'text-[#d2a8ff]',
+  operator: 'text-[#7ee787]',
   plain: 'text-obsidian-ink',
 }
 
@@ -134,7 +134,7 @@ export function CodeSyntaxEditor({
             type="button"
             disabled={isLocked || !value.trim() || running}
             onClick={onRun}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl pl-btn-tactile-emerald disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#052010] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
             data-testid="run-code-sandbox-btn"
           >
             <Play className="w-3.5 h-3.5" aria-hidden="true" />

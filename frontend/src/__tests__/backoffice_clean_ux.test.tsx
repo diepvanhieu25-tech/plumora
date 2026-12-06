@@ -197,7 +197,7 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
       new Error('Không tìm thấy phiên bản an toàn trước đó'),
     )
 
-    render(<AdminAiCenterPage initialTab="registry" onNavigate={vi.fn()} />)
+    render(<AdminAiCenterPage initialTab="registry" />)
     await waitFor(() => {
       expect(screen.getByTestId('open-rollback-modal-btn')).not.toBeDisabled()
     })

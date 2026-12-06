@@ -5,7 +5,6 @@ import { RlLearningCurveChart } from '../components/admin/RlLearningCurveChart'
 import { DomainHubCard } from '../components/learner/DomainHubCard'
 import { AnimatedCounter } from '../components/ui/AnimatedCounter'
 import { InteractiveEbbinghausCurve } from '../components/ui/InteractiveEbbinghausCurve'
-import { MicroservicesTopologyDiagram } from '../components/ui/MicroservicesTopologyDiagram'
 import { AdminAiCenterPage } from '../pages/admin/AdminAiCenterPage'
 import { extractErrorLineNumber, tokenizeCodeLine } from '../utils/syntaxTokenizer'
 
@@ -65,31 +64,24 @@ describe('Plumora v6.1 UI, Motion, Interactive Diagrams & Syntax Highlighting (D
           },
         }}
         onSelectDomainRoadmap={onSelect}
+        isActiveGoal
       />,
     )
 
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.getByText('Kỹ thuật Backend')).toBeInTheDocument()
     expect(screen.getByText('BE')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục Lộ trình/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục Mục tiêu/i }))
     expect(onSelect).toHaveBeenCalledWith('backend')
   })
 
-  it('renders InteractiveEbbinghausCurve & MicroservicesTopologyDiagram and updates on controls', () => {
-    render(
-      <>
-        <InteractiveEbbinghausCurve theme="dark" />
-        <MicroservicesTopologyDiagram />
-      </>,
-    )
+  it('renders InteractiveEbbinghausCurve and updates on controls', () => {
+    render(<InteractiveEbbinghausCurve theme="dark" />)
 
     expect(screen.getByTestId('interactive-ebbinghaus-curve')).toBeInTheDocument()
     const slider = screen.getByLabelText('Ngày kiểm tra trí nhớ') as HTMLInputElement
     fireEvent.change(slider, { target: { value: '18' } })
     expect(screen.getByText(/Ngày 18:/)).toBeInTheDocument()
-
-    expect(screen.getByTestId('microservices-topology-diagram')).toBeInTheDocument()
-    expect(screen.getByText(/recommendation-ai-svc/)).toBeInTheDocument()
   })
 
   it('switches Back-Office Sub-Tabs cleanly across the 3-tab AdminAiCenterPage', async () => {
@@ -135,7 +127,7 @@ describe('Plumora v6.1 UI, Motion, Interactive Diagrams & Syntax Highlighting (D
       models: [],
     })
 
-    render(<AdminAiCenterPage initialTab="overview" onNavigate={() => {}} />)
+    render(<AdminAiCenterPage initialTab="overview" />)
     await waitFor(() => {
       expect(screen.getByTestId('admin-run-sanity-checks-btn')).toBeInTheDocument()
     })

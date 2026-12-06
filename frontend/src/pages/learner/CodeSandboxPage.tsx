@@ -1,29 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowRight,
-  BookOpen,
-  Check,
-  CheckCircle2,
-  Clock,
-  Cpu,
-  ShieldCheck,
-  XCircle,
-} from 'lucide-react'
+import { ArrowRight, BookOpen, Clock } from 'lucide-react'
 import { apiGetCodeChallenge, apiSubmitCodeSandbox } from '../../api'
+import { CodeExecutionConsole } from '../../components/assessment/CodeExecutionConsole'
+import { formatTestInputCall, formatTestValue } from '../../utils/labFormatting'
 import { CodeSyntaxEditor } from '../../components/assessment/CodeSyntaxEditor'
 import { EngineeringLabWorkspace } from '../../components/assessment/EngineeringLabWorkspace'
-import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
+import { InteractiveReviewLabPanel } from '../../components/assessment/InteractiveReviewLabPanel'
+import { LabCompletionModal } from '../../components/assessment/LabCompletionModal'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
-import { QuickZpdFeedbackBar } from '../../components/learner/QuickZpdFeedbackBar'
-import { TopicCompletionCard } from '../../components/learner/TopicCompletionCard'
-import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
 import { useStaggerGrid } from '../../hooks/useMotion'
-import type { CodeSandboxSubmitResponse } from '../../types'
+import type {
+  CodeSandboxSubmitResponse,
+  ToastType,
+  UnlockedConceptRef,
+  UpdatedCompetencyOut,
+} from '../../types'
 import { generateSubmissionId } from '../../utils/submission'
 import { extractErrorLineNumber } from '../../utils/syntaxTokenizer'
 
@@ -36,6 +31,13 @@ interface CodeSandboxPageProps {
   onStartDepthProbe?: (conceptSlug: string) => void
   onNavigateNextStep?: (slug: string, mode: string) => void
   onProgressMutated?: () => void
+  onNotify?: (message: string, type?: ToastType) => void
+}
+
+interface LabCompletionState {
+  attemptId: string
+  competency: UpdatedCompetencyOut
+  unlockedConcepts: UnlockedConceptRef[]
 }
 
 export function CodeSandboxPage({
@@ -47,6 +49,7 @@ export function CodeSandboxPage({
   onStartDepthProbe,
   onNavigateNextStep,
   onProgressMutated,
+  onNotify,
 }: CodeSandboxPageProps) {
   const { data: challenge, loading, errorMessage: loadError, refetch } = useAsyncQuery(
     (signal) => apiGetCodeChallenge(conceptSlug, domainSlug, signal),
@@ -61,13 +64,29 @@ export function CodeSandboxPage({
 
   const [result, setResult] = useState<CodeSandboxSubmitResponse | null>(null)
   const [running, setRunning] = useState(false)
+  const [runCount, setRunCount] = useState(0)
   const [runError, setRunError] = useState<string | null>(null)
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false)
   const [leftTab, setLeftTab] = useState<'spec' | 'tests'>('spec')
+  const [preferCodeMode, setPreferCodeMode] = useState(false)
+  const [completionState, setCompletionState] = useState<LabCompletionState | null>(null)
+  const [isCompletionModalOpen, setIsCompletionModalOpen] = useState(false)
 
   const openedAtRef = useRef<number>(Date.now())
   const preloadedPassedRef = useRef<string | null>(null)
   const testRowsRef = useRef<HTMLDivElement | null>(null)
+  const consoleRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    setPreferCodeMode(false)
+    setResult(null)
+    setRunCount(0)
+    setRunError(null)
+    setLeftTab('spec')
+    setCompletionState(null)
+    setIsCompletionModalOpen(false)
+    openedAtRef.current = Date.now()
+  }, [conceptSlug, domainSlug])
 
   useEffect(() => {
     if (!challenge) return
@@ -86,6 +105,15 @@ export function CodeSandboxPage({
   }, [challenge, code, setCode])
 
   useStaggerGrid(testRowsRef, '[data-test-result-row]', [result?.attempt_id])
+
+  const hasInteractiveArtifact = Boolean(
+    challenge &&
+      (challenge.lab_type === 'pr_review' || challenge.lab_type === 'incident_triage') &&
+      Array.isArray(challenge.lab_config?.artifact_lines) &&
+      challenge.lab_config.artifact_lines.length > 0,
+  )
+  const allowCodeFallback = challenge?.lab_config?.allow_code_sandbox_fallback === true
+  const useInteractiveReview = hasInteractiveArtifact && !(allowCodeFallback && preferCodeMode)
 
   const firstErrorLine = useMemo(() => {
     if (!result) return null
@@ -110,11 +138,34 @@ export function CodeSandboxPage({
         domainSlug,
       )
       setResult(res)
+      setRunCount((c) => c + 1)
+
       if (res.code_score >= 1.0) {
         onProgressMutated?.()
+        setCompletionState({
+          attemptId: res.attempt_id,
+          competency: res.updated_competency,
+          unlockedConcepts: res.unlocked_concepts ?? [],
+        })
+        setIsCompletionModalOpen(true)
+        onNotify?.(
+          `Vượt qua ${res.passed_tests}/${res.total_tests} bài kiểm thử! Đã hoàn thành Engineering Lab.`,
+          'success',
+        )
+      } else {
+        const failedCount = Math.max(0, res.total_tests - res.passed_tests)
+        onNotify?.(
+          `Đạt ${res.passed_tests}/${res.total_tests} kiểm thử (${failedCount} test chưa đạt). Kiểm tra chi tiết Thực tế vs Kỳ vọng bên dưới.`,
+          'warning',
+        )
+        window.setTimeout(() => {
+          consoleRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+        }, 60)
       }
     } catch (err) {
-      setRunError(err instanceof Error ? err.message : 'Lỗi thực thi mã nguồn')
+      const msg = err instanceof Error ? err.message : 'Lỗi thực thi mã nguồn'
+      setRunError(msg)
+      onNotify?.(msg, 'error')
     } finally {
       setRunning(false)
     }
@@ -139,7 +190,12 @@ export function CodeSandboxPage({
         conceptLabel={challenge?.title ?? conceptSlug}
         currentStep="engineering_lab"
         playbookCompleted
-        depthNorm={result?.updated_competency.depth_level_norm ?? challenge?.current_depth_norm ?? 0}
+        depthNorm={
+          completionState?.competency.depth_level_norm ??
+          result?.updated_competency.depth_level_norm ??
+          challenge?.current_depth_norm ??
+          0
+        }
         hasCodeChallenge
         showStepper={Boolean(!loading && challenge)}
         onSelectStep={(step) => {
@@ -157,7 +213,7 @@ export function CodeSandboxPage({
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Lý thuyết</span>
             </button>
-            {challenge && (
+            {challenge && !useInteractiveReview && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-bright border border-outline-variant text-xs text-on-surface-variant font-mono tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
                 &le; {challenge.timeout_ms}ms · {challenge.memory_limit_mb}MB
@@ -177,7 +233,7 @@ export function CodeSandboxPage({
       {!loading && !challenge && loadError && (
         <StatusAlertBanner
           variant="warning"
-          title="Chưa có bài tập lập trình khả dụng"
+          title="Chưa có bài tập thực hành khả dụng"
           message={loadError}
           onRetry={refetch}
           actionSlot={
@@ -224,6 +280,7 @@ export function CodeSandboxPage({
               </button>
             </div>
           )}
+
           {challenge.is_locked && (
             <StatusAlertBanner
               variant="warning"
@@ -252,32 +309,34 @@ export function CodeSandboxPage({
           <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12">
             {/* LEFT PANE (5 cols): Tabbed Lab Spec & Public Test Cases */}
             <aside className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
-              <div className="flex border-b border-outline-variant bg-surface-container-low px-3 pt-2 gap-1">
+              <div className="flex border-b border-outline-variant bg-surface-container-low/70 px-3 pt-2 gap-1">
                 <button
                   type="button"
                   onClick={() => setLeftTab('spec')}
-                  className={`px-3.5 py-2 text-xs font-bold rounded-t-xl border-b-2 transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
                     leftTab === 'spec'
-                      ? 'bg-surface-bright text-primary border-primary'
+                      ? 'bg-surface-bright text-on-surface border-[#111c17]'
                       : 'text-on-surface-variant border-transparent hover:text-on-surface'
                   }`}
                 >
                   Đề bài &amp; Bối cảnh
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setLeftTab('tests')}
-                  className={`px-3.5 py-2 text-xs font-bold rounded-t-xl border-b-2 transition-colors cursor-pointer ${
-                    leftTab === 'tests'
-                      ? 'bg-surface-bright text-primary border-primary'
-                      : 'text-on-surface-variant border-transparent hover:text-on-surface'
-                  }`}
-                >
-                  Test Cases ({challenge.public_test_cases.length})
-                </button>
+                {!useInteractiveReview && (
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('tests')}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
+                      leftTab === 'tests'
+                        ? 'bg-surface-bright text-on-surface border-[#111c17]'
+                        : 'text-on-surface-variant border-transparent hover:text-on-surface'
+                    }`}
+                  >
+                    Test Cases ({challenge.public_test_cases.length})
+                  </button>
+                )}
               </div>
 
-              {leftTab === 'spec' ? (
+              {leftTab === 'spec' || useInteractiveReview ? (
                 <EngineeringLabWorkspace challenge={challenge} embedded />
               ) : (
                 <div className="p-5 space-y-3 flex-1 bg-surface-bright">
@@ -285,7 +344,7 @@ export function CodeSandboxPage({
                     <h2 className="text-xs font-mono font-semibold text-on-surface-variant">
                       Bộ kiểm thử công khai ({challenge.public_test_cases.length})
                     </h2>
-                    <span className="text-xs text-secondary font-semibold">
+                    <span className="text-xs text-outline font-medium">
                       + Kiểm thử biên tự động
                     </span>
                   </div>
@@ -293,22 +352,22 @@ export function CodeSandboxPage({
                   <div className="divide-y divide-outline-variant border-t border-outline-variant">
                     {challenge.public_test_cases.map((tc, idx) => (
                       <div key={`${tc.name}-${idx}`} className="py-3 flex items-start gap-2.5">
-                        <span className="w-5 h-5 rounded-md bg-primary text-on-primary flex items-center justify-center text-xs font-mono font-semibold shrink-0 mt-0.5">
-                          {idx + 1}
+                        <span className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 mt-0.5 tabular-nums">
+                          {String(idx + 1).padStart(2, '0')}
                         </span>
-                        <div className="text-xs min-w-0 flex-1 space-y-1">
+                        <div className="text-xs min-w-0 flex-1 space-y-1.5">
                           <p className="font-semibold text-on-surface">{tc.name}</p>
                           <div className="font-mono text-[11px] text-on-surface-variant space-y-1">
                             <div>
                               <span className="text-outline">Đầu vào: </span>
-                              <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-primary font-semibold border border-outline-variant break-words">
-                                {tc.call}
+                              <code className="bg-[#eef2f0] px-1.5 py-0.5 rounded text-on-surface font-medium border border-[#dce3df] break-words">
+                                {formatTestInputCall(tc.call, challenge.language) ?? tc.call}
                               </code>
                             </div>
                             <div>
                               <span className="text-outline">Kỳ vọng: </span>
-                              <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-secondary font-semibold border border-outline-variant break-words">
-                                {JSON.stringify(tc.expected)}
+                              <code className="bg-[#eef2f0] px-1.5 py-0.5 rounded text-primary font-medium border border-[#dce3df] break-words">
+                                {formatTestValue(tc.expected)}
                               </code>
                             </div>
                           </div>
@@ -320,210 +379,98 @@ export function CodeSandboxPage({
               )}
             </aside>
 
-            {/* RIGHT PANE (7 cols): Joined Obsidian Code Editor + Execution Console */}
+            {/* RIGHT PANE (7 cols): Interactive Review Lab OR Obsidian Code Editor + Execution Console */}
             <div className="lg:col-span-7 flex flex-col bg-surface-bright">
-              <CodeSyntaxEditor
-                filename={`${conceptSlug}.${ext}`}
-                language={challenge.language}
-                value={code}
-                onChange={setCode}
-                onReset={() => {
-                  clearCodeDraft()
-                  setCode(challenge.buggy_starter_code)
-                }}
-                onRun={() => void handleRunSandbox()}
-                isLocked={Boolean(challenge.is_locked)}
-                running={running}
-                errorLine={firstErrorLine}
-                embedded
-              />
-
-              {/* Attached Execution Console */}
-              <div className="border-t border-outline-variant flex-1 flex flex-col">
-                <div className="px-4 py-2.5 bg-surface-container-low border-b border-outline-variant flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xs font-mono font-medium text-on-surface flex items-center gap-1.5">
-                    <Cpu className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                    <span>Kết quả kiểm thử</span>
-                  </h2>
-                  {result && (
-                    <span className="font-mono text-xs font-semibold text-on-surface-variant tabular-nums">
-                      <strong className="text-primary">
-                        <AnimatedCounter value={result.runtime_ms} duration={0.35} suffix="ms" />
-                      </strong>{' '}
-                      / {challenge.timeout_ms}ms ·{' '}
-                      <strong className="text-primary">{result.memory_kb} KB</strong>
-                    </span>
-                  )}
-                </div>
-
-                <div className="p-4 space-y-3" role="status" aria-live="polite">
-                  {running && (
-                    <div className="p-3.5 rounded-lg bg-obsidian text-obsidian-ink text-xs font-mono">
-                      Đang thực thi trong sandbox cô lập và đối chiếu các bộ kiểm thử...
+              {useInteractiveReview ? (
+                <InteractiveReviewLabPanel
+                  domainSlug={domainSlug}
+                  conceptSlug={conceptSlug}
+                  challenge={challenge}
+                  isLocked={Boolean(challenge.is_locked)}
+                  openedAtMs={openedAtRef.current}
+                  onNotify={onNotify}
+                  onSwitchToCodeMode={allowCodeFallback ? () => setPreferCodeMode(true) : undefined}
+                  onSubmitted={(res) => {
+                    if (res.passed) {
+                      onProgressMutated?.()
+                      setCompletionState({
+                        attemptId: res.attempt_id,
+                        competency: res.updated_competency,
+                        unlockedConcepts: res.unlocked_concepts ?? [],
+                      })
+                      setIsCompletionModalOpen(true)
+                    }
+                  }}
+                />
+              ) : (
+                <>
+                  {hasInteractiveArtifact && (
+                    <div className="px-4 py-2 bg-surface-container-low border-b border-outline-variant flex items-center justify-between text-xs">
+                      <span className="text-on-surface-variant">
+                        Đang ở chế độ Code Sandbox nâng cao
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreferCodeMode(false)
+                          setLeftTab('spec')
+                        }}
+                        className="font-semibold text-primary hover:underline cursor-pointer"
+                      >
+                        Quay lại PR Review / Incident Triage
+                      </button>
                     </div>
                   )}
 
-                  {!running && !result && !runError && (
-                    <p className="text-xs text-on-surface-variant">
-                      Nhấn &ldquo;Chạy Kiểm thử &amp; Nộp bài&rdquo; (hoặc{' '}
-                      <kbd className="px-1.5 py-0.5 rounded bg-surface-container border border-outline-variant font-mono text-xs">
-                        Ctrl+Enter
-                      </kbd>
-                      ) để chấm bài trên máy chủ.
-                    </p>
-                  )}
+                  <CodeSyntaxEditor
+                    filename={`${conceptSlug}.${ext}`}
+                    language={challenge.language}
+                    value={code}
+                    onChange={setCode}
+                    onReset={() => {
+                      clearCodeDraft()
+                      setCode(challenge.buggy_starter_code)
+                    }}
+                    onRun={() => void handleRunSandbox()}
+                    isLocked={Boolean(challenge.is_locked)}
+                    running={running}
+                    errorLine={firstErrorLine}
+                    embedded
+                  />
 
-                  {runError && <StatusAlertBanner variant="error" message={runError} />}
-
-                  {result && !running && (
-                    <div
-                      key={result.attempt_id}
-                      className={`space-y-3 rounded-lg ${
-                        result.code_score >= 1.0 ? 'pl-flash-pass' : 'pl-flash-fail'
-                      }`}
-                    >
-                      <div
-                        className={`p-3 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${
-                          result.code_score >= 1.0
-                            ? 'bg-primary-container/50 border-primary/35'
-                            : 'bg-ai-sunlit-bg border-outline-variant border-l-[3px] border-l-ai-sunlit-border'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          {result.code_score >= 1.0 ? (
-                            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                          ) : (
-                            <AlertTriangle className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
-                          )}
-                          <div>
-                            <h3 className="text-xs font-semibold text-on-surface tabular-nums">
-                              Vượt qua {result.passed_tests} / {result.total_tests} bài kiểm thử (
-                              {Math.round(result.code_score * 100)}%)
-                            </h3>
-                            {result.code_score < 1.0 && (
-                              <p className="text-xs text-ai-sunlit-text">
-                                Cần đạt 100% kiểm thử để hoàn thiện kỹ năng thực hành chủ đề này.
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <span
-                          className={`px-2 py-0.5 rounded text-xs font-semibold font-mono ${
-                            result.code_score >= 1.0
-                              ? 'bg-primary text-on-primary'
-                              : 'bg-tertiary text-on-tertiary'
-                          }`}
-                        >
-                          {result.code_score >= 1.0 ? 'PASSED (100%)' : 'CHƯA ĐẠT'}
-                        </span>
-                      </div>
-
-                      <div
-                        ref={testRowsRef}
-                        className="divide-y divide-outline-variant border border-outline-variant rounded-lg overflow-hidden"
-                      >
-                        {result.test_results.map((tr, idx) => (
-                          <div
-                            key={`${tr.name}-${idx}`}
-                            data-test-result-row
-                            className="px-3 py-2.5 bg-surface-bright flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                          >
-                            <div className="flex items-start gap-2 min-w-0">
-                              {tr.passed ? (
-                                <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                              ) : (
-                                <XCircle className="w-4 h-4 text-error shrink-0 mt-0.5" aria-hidden="true" />
-                              )}
-                              <div className="min-w-0">
-                                <span className="font-mono text-xs font-semibold text-on-surface">
-                                  {tr.name}
-                                </span>
-                                {tr.error && (
-                                  <p className="font-mono text-xs text-error mt-1 break-words">
-                                    {tr.error}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <span
-                              className={`font-mono text-xs font-semibold shrink-0 ${
-                                tr.passed ? 'text-primary' : 'text-error'
-                              }`}
-                            >
-                              {tr.passed ? 'PASS' : 'FAIL'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {result.code_score >= 1.0 && (
-                        <div className="space-y-3">
-                          <div className="p-3.5 rounded-lg bg-primary-container/40 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="flex items-center gap-2 text-xs font-semibold text-on-primary-container">
-                              <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                              <span>
-                                {result.updated_competency.depth_level_norm >= 1.0
-                                  ? 'Hoàn thành bài thực hành. Bạn đã đạt Làm chủ (100% Mastery).'
-                                  : `Vượt qua 100% Code Lab (${result.updated_competency.depth_label}). Hoàn thành Đào sâu 5 tầng để đạt 100%.`}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap gap-2 shrink-0">
-                              {result.updated_competency.depth_level_norm < 1.0 && onStartDepthProbe && (
-                                <button
-                                  type="button"
-                                  onClick={() => onStartDepthProbe(conceptSlug)}
-                                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-on-secondary text-xs font-semibold cursor-pointer"
-                                >
-                                  <span>Vào Đào sâu 5 tầng</span>
-                                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={onBackToRoadmap}
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary text-xs font-semibold cursor-pointer"
-                              >
-                                <span>Về Lộ trình</span>
-                                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </div>
-                          <TopicCompletionCard
-                            conceptTitle={challenge.title}
-                            masteryNorm={result.updated_competency.depth_level_norm}
-                            stabilityDays={result.updated_competency.stability_s}
-                            nextReviewDueAt={result.updated_competency.next_review_due_at}
-                            unlockedConcepts={result.unlocked_concepts ?? []}
-                            onOpenConcept={onOpenConceptPlaybook}
-                            onBackToRoadmap={onBackToRoadmap}
-                            onOpenHub={onOpenHub}
-                          />
-                          <QuickZpdFeedbackBar attemptId={result.attempt_id} />
-                          <AdaptiveNextStepCard
-                            domainSlug={domainSlug}
-                            onAction={(slug, mode) => {
-                              if (onNavigateNextStep) {
-                                onNavigateNextStep(slug, mode)
-                              } else {
-                                onBackToRoadmap()
-                              }
-                            }}
-                          />
-                        </div>
-                      )}
-
-                      {result.code_score < 1.0 && (
-                        <div className="pt-1">
-                          <QuickZpdFeedbackBar attemptId={result.attempt_id} />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+                  <CodeExecutionConsole
+                    language={challenge.language}
+                    timeoutMs={challenge.timeout_ms}
+                    running={running}
+                    runCount={runCount}
+                    runError={runError}
+                    result={result}
+                    hasCompletionState={Boolean(completionState)}
+                    onOpenCompletionModal={() => setIsCompletionModalOpen(true)}
+                    consoleRef={consoleRef}
+                    testRowsRef={testRowsRef}
+                  />
+                </>
+              )}
             </div>
           </div>
         </>
+      )}
+
+      {completionState && challenge && (
+        <LabCompletionModal
+          isOpen={isCompletionModalOpen}
+          onClose={() => setIsCompletionModalOpen(false)}
+          domainSlug={domainSlug}
+          conceptTitle={challenge.title}
+          attemptId={completionState.attemptId}
+          competency={completionState.competency}
+          unlockedConcepts={completionState.unlockedConcepts}
+          onOpenConcept={onOpenConceptPlaybook}
+          onBackToRoadmap={onBackToRoadmap}
+          onOpenHub={onOpenHub}
+          onNavigateNextStep={onNavigateNextStep}
+        />
       )}
 
       <PlaybookQuickDrawer

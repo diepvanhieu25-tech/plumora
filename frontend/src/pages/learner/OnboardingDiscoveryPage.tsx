@@ -517,6 +517,7 @@ export function OnboardingDiscoveryPage({
                     type="button"
                     disabled={applyingSlug !== null}
                     onClick={() => void handleChooseBlueprint(bp, 'placement')}
+                    data-testid={`discovery-choose-placement-${bp.slug}`}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
                   >
                     <span>
@@ -530,9 +531,9 @@ export function OnboardingDiscoveryPage({
                     type="button"
                     disabled={applyingSlug !== null}
                     onClick={() => void handleChooseBlueprint(bp, 'roadmap')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container text-xs font-medium cursor-pointer disabled:opacity-50"
                   >
-                    <span>Vào thẳng Bản đồ Lộ trình</span>
+                    <span>Bỏ qua Định vị, vào thẳng Lộ trình</span>
                   </button>
                 </div>
               </article>

@@ -21,6 +21,8 @@ from app.modules.assessment.schemas_v2 import (
     CodeChallengeOut,
     CodeSandboxSubmitRequest,
     CodeSandboxSubmitResponse,
+    EngineeringLabReviewSubmitRequest,
+    EngineeringLabReviewSubmitResponse,
     LearningPathUpsertRequest,
     PlacementAnswerRequest,
     PlacementAnswerResponse,
@@ -37,6 +39,7 @@ from app.modules.assessment.services import (
     start_placement_session,
     submit_code_sandbox,
     submit_depth_or_review_step,
+    submit_engineering_lab_review,
     submit_placement_answer,
 )
 from app.modules.assessment.services.learning_path import (
@@ -183,6 +186,21 @@ def post_code_sandbox_submit(
     return submit_code_sandbox(db, user, slug, payload, domain_slug=domain_slug)
 
 
+@router.post(
+    "/concepts/{slug}/engineering-lab/review-submit",
+    response_model=EngineeringLabReviewSubmitResponse,
+)
+def post_engineering_lab_review_submit(
+    slug: str,
+    payload: EngineeringLabReviewSubmitRequest,
+    user: CurrentUser,
+    db: DbSession,
+    domain_slug: str | None = Query(default=None),
+) -> EngineeringLabReviewSubmitResponse:
+    """Grade Interactive PR Review or Incident Triage Engineering Lab (Hướng 1)."""
+    return submit_engineering_lab_review(db, user, slug, payload, domain_slug=domain_slug)
+
+
 @router.get("/learning-paths/active")
 def get_active_learning_path(user: CurrentUser, db: DbSession) -> dict[str, Any]:
     """Return the learner's single most recently committed SE goal path across domains."""
@@ -224,7 +242,9 @@ def post_attempt_zpd_feedback(
     """Record 1-click Pilot ZPD micro-feedback (too_easy | just_right | too_hard) on an attempt (D-45)."""
     from fastapi import HTTPException
 
-    from app.modules.assessment.models import AttemptRecordModel
+    from app.modules.assessment.models import AttemptRecordModel, UserNodeCompetencyModel
+    from app.modules.assessment.services.competency_helpers import _invalidate_user_competency_cache
+    from app.modules.assessment.services.telemetry_helpers import apply_zpd_feedback_telemetry
 
     attempt = db.get(AttemptRecordModel, attempt_id)
     if attempt is None or attempt.user_id != user.id:
@@ -233,21 +253,44 @@ def post_attempt_zpd_feedback(
             detail={"error_code": "ATTEMPT_NOT_FOUND", "message": "Attempt record not found."},
         )
     attempt.zpd_feedback = payload.zpd_feedback
+    comp = db.get(UserNodeCompetencyModel, (user.id, attempt.concept_slug))
+    if comp is not None:
+        apply_zpd_feedback_telemetry(comp, payload.zpd_feedback)
     db.commit()
+    _invalidate_user_competency_cache(user.id)
     return {"attempt_id": str(attempt.id), "zpd_feedback": attempt.zpd_feedback}
 
 
 @router.get("/internal/users/{user_id}/competencies", dependencies=[Depends(require_internal_service)])
 def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[str, Any]:
-    """Internal endpoint returning user competencies, monotonic state_version & completed placements."""
+    """Internal endpoint returning user competencies, monotonic state_version, placements & goal targets."""
+    from sqlalchemy import desc, select
+
+    from app.modules.assessment.models import UserLearningPathModel
+
     repo = AssessmentRepository(db)
     rows = repo.list_user_competencies(user_id)
     completed_placements = repo.list_completed_placement_domains(user_id)
     state_ver = compute_authoritative_state_version(db, user_id, rows)
+    lp_rows = db.scalars(
+        select(UserLearningPathModel)
+        .where(UserLearningPathModel.user_id == user_id)
+        .order_by(desc(UserLearningPathModel.updated_at))
+    ).all()
+    active_goal_domain: str | None = None
+    goal_targets_by_domain: dict[str, list[str]] = {}
+    for lp in lp_rows:
+        if lp.status == "active" and active_goal_domain is None:
+            active_goal_domain = lp.domain_slug
+        if lp.goal_type == "target_concept" and lp.target_concept_slugs_json:
+            goal_targets_by_domain[lp.domain_slug] = [str(s) for s in lp.target_concept_slugs_json]
+
     return {
         "user_id": str(user_id),
         "state_version": state_ver,
         "completed_placement_domains": completed_placements,
+        "active_goal_domain_slug": active_goal_domain,
+        "goal_targets_by_domain": goal_targets_by_domain,
         "competencies": [
             {
                 "concept_slug": r.concept_slug,

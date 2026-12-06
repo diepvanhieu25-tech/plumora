@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { apiGetActiveLearningPath, apiGetDomains, apiGetGoalBlueprints } from '../../api'
+import { apiGetActiveLearningPath, apiGetDomains, apiGetGoalBlueprints, apiPutLearningPath } from '../../api'
 import { ActiveMissionHero } from '../../components/learner/ActiveMissionHero'
 import { ColdStartGoalWizard } from '../../components/learner/ColdStartGoalWizard'
 import { DomainHubCard } from '../../components/learner/DomainHubCard'
@@ -14,21 +14,26 @@ interface MultiDomainHubPageProps {
   onSelectDomainRoadmap: (domainSlug: string) => void
   onStartPlacement: (domainSlug: string) => void
   onStartDiscovery?: () => void
+  onStartReview?: (domainSlug: string, conceptSlug: string) => void
+  onNavigateNextStep?: (domainSlug: string, conceptSlug: string, learningMode: string) => void
   onProgressMutated?: () => void
 }
 
-type DomainFilter = 'all' | 'active' | 'shared'
+type DomainFilter = 'all' | 'active_goal' | 'other'
 
 export function MultiDomainHubPage({
   discoveryCompleted = false,
   onSelectDomainRoadmap,
   onStartPlacement,
   onStartDiscovery,
+  onStartReview,
+  onNavigateNextStep,
   onProgressMutated,
 }: MultiDomainHubPageProps) {
   const [filterMode, setFilterMode] = useState<DomainFilter>('all')
   const [wizardOpen, setWizardOpen] = useState(false)
   const [goalModalOpen, setGoalModalOpen] = useState(false)
+  const [switchTargetDomain, setSwitchTargetDomain] = useState<string | null>(null)
   const cardsGridRef = useRef<HTMLDivElement | null>(null)
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
@@ -56,40 +61,73 @@ export function MultiDomainHubPage({
   )
 
   const stats = useMemo(() => {
-    let totalNodes = 0
-    let learnedSum = 0
+    let totalMappings = 0
+    let sharedMappings = 0
+    let proficientSum = 0
     let needsReview = 0
-    let activeDomains = 0
-    let sharedDomains = 0
 
     for (const d of domains) {
       const s = d.user_summary
-      totalNodes += d.total_nodes
-      const learned = s.surface_count + s.applied_count + s.deep_count + s.mastery_count
-      learnedSum += learned
+      totalMappings += d.total_nodes
+      sharedMappings += d.shared_nodes_count
+      proficientSum += s.deep_count + s.mastery_count
       needsReview += s.needs_review_count
-      if (learned > 0) activeDomains += 1
-      if (d.shared_nodes_count > 0) sharedDomains += 1
     }
+
+    const activeGoalCount =
+      hasActiveGoal && activePath?.domain_slug
+        ? domains.filter((d) => d.slug === activePath.domain_slug).length
+        : 0
+    const otherDomainsCount = domains.length - activeGoalCount
 
     return {
-      totalNodes: domainsData?.unique_concepts_total ?? totalNodes,
-      totalLearned: domainsData?.unique_learned_total ?? learnedSum,
+      totalNodes: domainsData?.unique_concepts_total ?? totalMappings,
+      totalMappings,
+      sharedMappings,
+      totalProficient: domainsData?.unique_proficient_total ?? proficientSum,
       needsReview: domainsData?.unique_needs_review_total ?? needsReview,
-      activeDomains,
-      sharedDomains,
+      avgRetention: domainsData?.avg_retention_ebbinghaus ?? null,
+      dueReviewItems: domainsData?.due_review_items ?? [],
+      activeGoalCount,
+      otherDomainsCount,
     }
-  }, [domains, domainsData])
+  }, [domains, domainsData, hasActiveGoal, activePath?.domain_slug])
 
   const visibleDomains = useMemo(() => {
-    return domains.filter((d) => {
-      const s = d.user_summary
-      const learned = s.surface_count + s.applied_count + s.deep_count + s.mastery_count
-      if (filterMode === 'active' && learned === 0) return false
-      if (filterMode === 'shared' && d.shared_nodes_count === 0) return false
+    const filtered = domains.filter((d) => {
+      if (filterMode === 'active_goal') {
+        return Boolean(hasActiveGoal && activePath?.domain_slug === d.slug)
+      }
+      if (filterMode === 'other') {
+        return !hasActiveGoal || activePath?.domain_slug !== d.slug
+      }
       return true
     })
-  }, [domains, filterMode])
+    if (!activePath?.domain_slug) return filtered
+    return [...filtered].sort((a, b) => {
+      if (a.slug === activePath.domain_slug) return -1
+      if (b.slug === activePath.domain_slug) return 1
+      return 0
+    })
+  }, [domains, filterMode, hasActiveGoal, activePath?.domain_slug])
+
+  async function handleSelectUncommittedDomain(domainSlug: string) {
+    if (!hasActiveGoal) {
+      const matchingBp = blueprints.find((b) => b.primary_domain_slug === domainSlug)
+      try {
+        await apiPutLearningPath(domainSlug, {
+          goal_type: matchingBp ? 'target_concept' : 'full_domain',
+          goal_blueprint_slug: matchingBp?.slug ?? null,
+          target_concept_slugs: matchingBp?.goal_nodes ?? [],
+          weekly_minutes: matchingBp?.default_weekly_minutes ?? 180,
+        })
+        onProgressMutated?.()
+      } catch {
+        // Navigate cleanly even if initial goal upsert fails transiently
+      }
+    }
+    onSelectDomainRoadmap(domainSlug)
+  }
 
   useStaggerGrid(cardsGridRef, '[data-stagger-card]', [loading, filterMode, visibleDomains.length])
 
@@ -117,16 +155,24 @@ export function MultiDomainHubPage({
         <>
           <ActiveMissionHero
             domains={domains}
-            totalLearned={stats.totalLearned}
+            totalProficient={stats.totalProficient}
             totalNodes={stats.totalNodes}
             needsReview={stats.needsReview}
+            avgRetention={stats.avgRetention}
+            dueReviewItems={stats.dueReviewItems}
             activePath={activePath}
             activeBlueprint={activeBlueprint}
             discoveryCompleted={discoveryCompleted}
             onSelectDomainRoadmap={onSelectDomainRoadmap}
+            onStartPlacement={onStartPlacement}
             onStartDiscovery={onStartDiscovery}
+            onStartReview={onStartReview}
+            onNavigateNextStep={onNavigateNextStep}
             onToggleGoals={() => setWizardOpen((v) => !v)}
-            onOpenGoalChange={() => setGoalModalOpen(true)}
+            onOpenGoalChange={() => {
+              setSwitchTargetDomain(null)
+              setGoalModalOpen(true)
+            }}
             goalsOpen={wizardOpen}
             goalCount={blueprints.length}
           />
@@ -145,11 +191,18 @@ export function MultiDomainHubPage({
               blueprints={blueprints}
               currentDomainSlug={activePath?.domain_slug}
               currentBlueprintSlug={activePath?.goal_blueprint_slug}
+              initialDomainSlug={switchTargetDomain}
               currentWeeklyMinutes={activePath?.weekly_minutes}
-              onClose={() => setGoalModalOpen(false)}
-              onSaved={() => {
+              onClose={() => {
+                setGoalModalOpen(false)
+                setSwitchTargetDomain(null)
+              }}
+              onSaved={(savedPath) => {
                 void refetch()
                 onProgressMutated?.()
+                if (switchTargetDomain && savedPath.domain_slug) {
+                  onSelectDomainRoadmap(savedPath.domain_slug)
+                }
               }}
             />
           )}
@@ -158,20 +211,24 @@ export function MultiDomainHubPage({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-on-surface">
-                  5 Lộ trình Kỹ sư Phần mềm ({stats.totalNodes} chủ đề)
+                  {domains.length} Chuyên ngành SE · {stats.totalNodes} chủ đề cốt lõi
                 </h2>
                 <p className="text-xs text-on-surface-variant">
-                  Các khái niệm nền tảng tự động liên thông khi bạn chuyển giữa các chuyên ngành.
+                  Gồm {stats.totalMappings} lượt bài học trên {domains.length} chuyên ngành ({stats.sharedMappings} bài liên thông giữa các cụm).{' '}
+                  {hasActiveGoal
+                    ? 'Để tránh học lan man, bạn chỉ học tập trung trong 1 mục tiêu đang chọn tại một thời điểm.'
+                    : 'Chọn 1 chuyên ngành bên dưới để thiết lập mục tiêu cá nhân của bạn.'}
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs shrink-0 p-1 rounded-full bg-white shadow-2xs">
+              <div className="inline-flex flex-wrap items-center gap-1 text-xs shrink-0 p-1 rounded-lg bg-surface-container-low border border-outline-variant">
                 <button
                   type="button"
+                  data-testid="filter-domains-all"
                   onClick={() => setFilterMode('all')}
-                  className={`px-4 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                     filterMode === 'all'
-                      ? 'bg-[#0D7AE0] text-white font-semibold'
+                      ? 'bg-[#111c17] text-white font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
@@ -179,25 +236,27 @@ export function MultiDomainHubPage({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFilterMode('active')}
-                  className={`px-4 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${
-                    filterMode === 'active'
-                      ? 'bg-[#0D7AE0] text-white font-semibold'
+                  data-testid="filter-domains-active"
+                  onClick={() => setFilterMode('active_goal')}
+                  className={`px-3.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                    filterMode === 'active_goal'
+                      ? 'bg-[#111c17] text-white font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  Đang học ({stats.activeDomains})
+                  Mục tiêu đang theo ({stats.activeGoalCount})
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFilterMode('shared')}
-                  className={`px-4 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${
-                    filterMode === 'shared'
-                      ? 'bg-[#0D7AE0] text-white font-semibold'
+                  data-testid="filter-domains-other"
+                  onClick={() => setFilterMode('other')}
+                  className={`px-3.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                    filterMode === 'other'
+                      ? 'bg-[#111c17] text-white font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  Liên thông ({stats.sharedDomains})
+                  Chuyên ngành khác ({stats.otherDomainsCount})
                 </button>
               </div>
             </div>
@@ -217,14 +276,23 @@ export function MultiDomainHubPage({
               </div>
             ) : (
               <div ref={cardsGridRef} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {visibleDomains.map((d) => (
-                  <DomainHubCard
-                    key={d.slug}
-                    domain={d}
-                    onSelectDomainRoadmap={onSelectDomainRoadmap}
-                    onStartPlacement={onStartPlacement}
-                  />
-                ))}
+                {visibleDomains.map((d) => {
+                  const isCurrentGoal = hasActiveGoal && activePath?.domain_slug === d.slug
+                  const isLockedByGoal = hasActiveGoal && activePath?.domain_slug !== d.slug
+                  return (
+                    <DomainHubCard
+                      key={d.slug}
+                      domain={d}
+                      isActiveGoal={isCurrentGoal}
+                      isLockedByGoal={isLockedByGoal}
+                      onSelectDomainRoadmap={(slug) => void handleSelectUncommittedDomain(slug)}
+                      onRequestSwitchGoal={(slug) => {
+                        setSwitchTargetDomain(slug)
+                        setGoalModalOpen(true)
+                      }}
+                    />
+                  )
+                })}
               </div>
             )}
           </div>

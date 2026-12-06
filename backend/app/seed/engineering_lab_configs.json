@@ -1,0 +1,838 @@
+{
+  "labs": {
+    "sec-authn": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #108 thêm middleware xác thực JWT cho cổng API học tập. Hãy rà soát 12 dòng code bên dưới để chỉ ra các lỗ hổng kiểm tra chữ ký, hết hạn (`exp`) và thu hồi token (`jti`).",
+        "artifact_filename": "auth_middleware.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "def verify_bearer_token(token: str, public_key: str, revoked_jtis: set[str]):",
+          "    if not token.startswith('Bearer '):",
+          "        raise AuthError('Missing bearer prefix')",
+          "    raw_jwt = token.split(' ', 1)[1].strip()",
+          "    header = jwt.get_unverified_header(raw_jwt)",
+          "    # Bug 1: tin cậy thuật toán từ header thay vì khóa cứng RS256/HS256",
+          "    alg = header.get('alg', 'none')",
+          "    payload = jwt.decode(raw_jwt, public_key, algorithms=[alg], options={'verify_exp': False})",
+          "    user_id = payload.get('sub')",
+          "    # Bug 2: không kiểm tra payload['jti'] trong revoked_jtis sau khi logout",
+          "    if not user_id:",
+          "        raise AuthError('Invalid subject claim')",
+          "    return {'user_id': user_id, 'role': payload.get('role', 'learner')}"
+        ],
+        "buggy_lines": [7, 8, 10],
+        "root_cause_options": [
+          {"id": "alg_none_bypass", "label": "Tin cậy `header['alg']` dẫn tới tấn công hạ cấp `alg=none` / key confusion"},
+          {"id": "skip_exp_and_jti", "label": "Tắt `verify_exp` và bỏ qua kiểm tra `revoked_jtis` khiến token hết hạn/đã logout vẫn hợp lệ"},
+          {"id": "bearer_prefix_bug", "label": "Kiểm tra tiền tố `Bearer ` quá nghiêm ngặt"},
+          {"id": "default_role_learner", "label": "Gán vai trò mặc định `'learner'` khi thiếu claim `role`"}
+        ],
+        "correct_causes": ["alg_none_bypass", "skip_exp_and_jti"],
+        "review_focus": [
+          "Kiểm tra danh sách thuật toán cho phép (allowlist cố định) khi gọi `jwt.decode`",
+          "Xác minh cờ kiểm tra thời hạn `exp` / `nbf` có bị tắt hay không",
+          "Kiểm tra trạng thái thu hồi token (`jti` blocklist) trước khi cấp quyền"
+        ],
+        "rubric_criteria": [
+          {"name": "Phát hiện lỗ hổng thuật toán & verify_exp", "weight": 0.5, "required_keywords": ["alg", "none", "verify_exp", "hết hạn", "chữ ký"], "socratic_hint": "Nếu attacker gửi JWT có header `alg: none` và `verify_exp: False`, điều gì xảy ra ở dòng `jwt.decode`?"},
+          {"name": "Kiểm tra thu hồi phiên (JTI Blocklist)", "weight": 0.5, "required_keywords": ["jti", "revoked", "logout", "thu hồi", "blocklist"], "socratic_hint": "Khi học viên bấm đăng xuất trước khi token hết hạn, làm sao chặn token cũ không dùng lại được?"}
+        ],
+        "reference_explanation": "Cần khóa cứng `algorithms=['RS256']` (không lấy `alg` từ header chưa xác thực), bật `verify_exp=True`, và từ chối nếu `payload.get('jti') in revoked_jtis`."
+      }
+    },
+    "sec-api": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #114 triển khai API tìm kiếm học viên và giới hạn tần suất (Rate Limiting) trước cổng Gateway. Hãy tìm các lỗi bảo mật SQL Injection & Rate Limit Bypass.",
+        "artifact_filename": "api_security_handler.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "@router.get('/users/search')",
+          "def search_users(q: str, request: Request, db: Session):",
+          "    client_ip = request.headers.get('X-Forwarded-For', request.client.host)",
+          "    if is_rate_limited(client_ip, limit=30, window_s=60):",
+          "        raise HTTPException(429, 'Too many requests')",
+          "    # Bug: nối chuỗi trực tiếp tham số q vào câu SQL",
+          "    sql = f\"SELECT id, username FROM users WHERE username LIKE '%{q}%'\"",
+          "    rows = db.execute(text(sql)).fetchall()",
+          "    return {'items': [dict(r._mapping) for r in rows]}"
+        ],
+        "buggy_lines": [3, 7, 8],
+        "root_cause_options": [
+          {"id": "sqli_string_interp", "label": "Nối chuỗi f-string vào `text(sql)` gây lỗ hổng SQL Injection"},
+          {"id": "xff_spoofing", "label": "Tin cậy trực tiếp header `X-Forwarded-For` cho phép attacker giả mạo IP để lách Rate Limit"},
+          {"id": "http_429_wrong", "label": "Mã HTTP 429 không phù hợp cho Rate Limit"},
+          {"id": "select_id_username", "label": "Trả về trường `id` và `username` bị lộ mật khẩu"}
+        ],
+        "correct_causes": ["sqli_string_interp", "xff_spoofing"],
+        "review_focus": [
+          "Truy vấn SQL phải dùng bind parameter (`:q`) hoặc ORM `ilike()`",
+          "Chỉ lấy `X-Forwarded-For` từ Reverse Proxy tin cậy hoặc dùng `request.client.host` / user_id",
+          "Đảm bảo ngoại lệ và dữ liệu trả về không rò rỉ thông tin nhạy cảm"
+        ],
+        "rubric_criteria": [
+          {"name": "Nhận diện và vá SQL Injection bằng Parameterized Query", "weight": 0.55, "required_keywords": ["parameter", "bind", "sql injection", "sqli", "f-string", ":q"], "socratic_hint": "Khi người dùng truyền `' OR '1'='1` vào `q`, f-string trên dòng 7 sẽ tạo ra câu lệnh gì?"},
+          {"name": "Chống giả mạo X-Forwarded-For trong Rate Limiter", "weight": 0.45, "required_keywords": ["x-forwarded-for", "ip", "giả mạo", "spoof", "proxy"], "socratic_hint": "Attacker có thể đổi liên tục giá trị header `X-Forwarded-For` trên mỗi request không?"}
+        ],
+        "reference_explanation": "Thay f-string bằng parameterized query `text('SELECT id, username FROM users WHERE username LIKE :pat')` với `{'pat': f'%{q}%'}`, và chỉ đọc `X-Forwarded-For` từ trusted proxy hoặc giới hạn theo `user_id` + `client.host`."
+      }
+    },
+    "fe-xss-csrf": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #209 thêm thẻ hiển thị hồ sơ và link website cá nhân do học viên tự nhập. Hãy kiểm toán lỗ hổng DOM-XSS và CSRF.",
+        "artifact_filename": "ProfileBioCard.tsx",
+        "artifact_language": "javascript",
+        "artifact_lines": [
+          "export function ProfileBioCard({ bioHtml, websiteUrl, onDeleteAccount }) {",
+          "  const safeUrl = websiteUrl.trim();",
+          "  return (",
+          "    <div className='card'>",
+          "      <div dangerouslySetInnerHTML={{ __html: bioHtml }} />",
+          "      <a href={safeUrl} target='_blank' rel='noopener'>Trang cá nhân</a>",
+          "      <img src={`/api/v1/account/delete?confirm=1`} alt='' />",
+          "    </div>",
+          "  );",
+          "}"
+        ],
+        "buggy_lines": [5, 6, 7],
+        "root_cause_options": [
+          {"id": "unsanitized_inner_html", "label": "Dùng `dangerouslySetInnerHTML` trực tiếp không qua DOMPurify gây Stored/DOM XSS"},
+          {"id": "javascript_uri_xss", "label": "Không kiểm tra protocol `http:/https:` cho `<a href={safeUrl}>` cho phép `javascript:alert(1)`"},
+          {"id": "state_change_get", "label": "Thực hiện hành động nhạy cảm qua GET endpoint dễ bị CSRF qua thẻ `<img>`"},
+          {"id": "missing_alt_text", "label": "Thiếu thuộc tính `alt` mô tả trên ảnh"}
+        ],
+        "correct_causes": ["unsanitized_inner_html", "javascript_uri_xss", "state_change_get"],
+        "review_focus": [
+          "Loại bỏ `dangerouslySetInnerHTML` hoặc sanitize nghiêm ngặt + áp dụng CSP",
+          "Validate `new URL(safeUrl).protocol` chỉ cho phép `http:` hoặc `https:`",
+          "Thao tác thay đổi trạng thái (xóa tài khoản) phải dùng POST/DELETE kèm CSRF token / SameSite"
+        ],
+        "rubric_criteria": [
+          {"name": "Chặn DOM-XSS ở HTML và URL `javascript:`", "weight": 0.6, "required_keywords": ["xss", "dangerouslysetinnerhtml", "sanitize", "javascript:", "https"], "socratic_hint": "Điều gì xảy ra nếu học viên nhập `websiteUrl = 'javascript:fetch(...)'` hoặc chèn `<img onerror=...>` vào `bioHtml`?"},
+          {"name": "Nguyên tắc phòng chống CSRF cho thao tác thay đổi trạng thái", "weight": 0.4, "required_keywords": ["csrf", "get", "post", "samesite", "token"], "socratic_hint": "Tại sao không bao giờ được dùng HTTP GET để thực hiện thao tác xóa/cập nhật dữ liệu?"}
+        ],
+        "reference_explanation": "Render plain text (hoặc sanitize qua DOMPurify), chỉ chấp nhận URL `https://`/`http://`, và đổi endpoint xóa tài khoản sang `POST`/`DELETE` có CSRF protection."
+      }
+    },
+    "docker-containers": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #304 đóng gói dịch vụ `assessment-grader-service` bằng Docker. Hãy kiểm toán các lỗi bảo mật và tối ưu layer cache trong `Dockerfile`.",
+        "artifact_filename": "Dockerfile",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "FROM python:latest",
+          "WORKDIR /app",
+          "ENV API_SECRET_KEY=plumora_prod_secret_123",
+          "COPY . /app",
+          "RUN pip install --no-cache-dir -r requirements.txt",
+          "EXPOSE 8000",
+          "CMD [\"uvicorn\", \"app.main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]"
+        ],
+        "buggy_lines": [1, 3, 4, 7],
+        "root_cause_options": [
+          {"id": "mutable_tag_root", "label": "Dùng tag `:latest` không cố định phiên bản và chạy container bằng quyền `root` (thiếu `USER`)"},
+          {"id": "hardcoded_secret_env", "label": "Nhúng cứng bí mật `API_SECRET_KEY` vào `ENV` trong image layer"},
+          {"id": "bad_layer_order", "label": "Copy toàn bộ mã nguồn `COPY .` trước khi `pip install` làm hỏng Docker build cache"},
+          {"id": "uvicorn_host_all", "label": "Lắng nghe trên `--host 0.0.0.0` làm sai cổng nội bộ"}
+        ],
+        "correct_causes": ["mutable_tag_root", "hardcoded_secret_env", "bad_layer_order"],
+        "review_focus": [
+          "Khóa version base image (`python:3.12-slim`) và tạo non-root user (`USER appuser`)",
+          "Không hardcode secret trong Dockerfile; truyền qua runtime environment / secret manager",
+          "Copy `requirements.txt` và cài thư viện trước `COPY . /app` để tận dụng cache"
+        ],
+        "rubric_criteria": [
+          {"name": "Bảo mật Image (Non-root user & Không nhúng Secret)", "weight": 0.6, "required_keywords": ["root", "user", "secret", "env", "latest"], "socratic_hint": "Ai cũng có thể chạy `docker history` để xem các biến `ENV`, và tiến trình trong container đang chạy với UID nào?"},
+          {"name": "Tối ưu Layer Cache & Tái lập Build", "weight": 0.4, "required_keywords": ["cache", "requirements", "copy", "layer", "slim"], "socratic_hint": "Nếu sửa 1 dòng code Python mà `COPY .` nằm trước `RUN pip install`, Docker có dùng lại cache bước cài thư viện không?"}
+        ],
+        "reference_explanation": "Pin base image `python:3.12-slim`, xóa `ENV API_SECRET_KEY`, tách `COPY requirements.txt` -> `RUN pip install` trước `COPY .`, và chuyển sang `USER nonroot` trước `CMD`."
+      }
+    },
+    "ci-cd-pipelines": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #312 cấu hình GitHub Actions CI/CD tự động deploy lên Production khi có code mới. Hãy phát hiện các lỗi mất an toàn đường ống.",
+        "artifact_filename": "deploy.yml",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "on: [push, pull_request]",
+          "jobs:",
+          "  deploy:",
+          "    runs-on: ubuntu-latest",
+          "    steps:",
+          "      - uses: actions/checkout@v4",
+          "      - run: pytest || true",
+          "      - run: echo \"Deploying with token ${{ secrets.PROD_KEY }}\"",
+          "      - run: ./scripts/deploy.sh --env prod"
+        ],
+        "buggy_lines": [1, 7, 8],
+        "root_cause_options": [
+          {"id": "deploy_on_pr", "label": "Chạy job `deploy` cả trên sự kiện `pull_request` (code chưa duyệt vẫn deploy ra prod)"},
+          {"id": "swallow_test_fail", "label": "Dùng `pytest || true` nuốt lỗi kiểm thử khiến code hỏng vẫn lọt qua cổng CI"},
+          {"id": "secret_leak_or_missing_gate", "label": "In biến bí mật ra log hoặc thiếu bước gate kiểm định trước deploy"},
+          {"id": "ubuntu_latest_runner", "label": "Sử dụng runner `ubuntu-latest` không chạy được Python"}
+        ],
+        "correct_causes": ["deploy_on_pr", "swallow_test_fail", "secret_leak_or_missing_gate"],
+        "review_focus": [
+          "Tách riêng `ci` (chạy trên PR/push) và `deploy` (chỉ chạy trên `main` sau khi CI pass + có Environment approval)",
+          "Tuyệt đối không dùng `|| true` ở bước test/lint/security gate",
+          "Không echo/in secret ra stdout log và ghim phiên bản action an toàn"
+        ],
+        "rubric_criteria": [
+          {"name": "Cổng kiểm định CI bắt buộc (Fail-Fast Gate)", "weight": 0.55, "required_keywords": ["true", "pytest", "pull_request", "main", "gate"], "socratic_hint": "Với `pytest || true` và `on: [push, pull_request]`, điều gì xảy ra khi có PR lỗi test mở lên repo?"},
+          {"name": "Bảo vệ Secrets & Kiểm soát môi trường Production", "weight": 0.45, "required_keywords": ["secret", "token", "deploy", "approval", "environment"], "socratic_hint": "Làm thế nào tách bước chạy test khỏi bước deploy và bảo vệ khóa Production?"}
+        ],
+        "reference_explanation": "Gỡ `|| true` để fail ngay khi test rớt, giới hạn job deploy chỉ chạy khi `github.ref == 'refs/heads/main'` và `needs: test`, đồng thời không bao giờ in secret ra log."
+      }
+    },
+    "de-data-quality": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #431 thêm cổng Write-Audit-Publish (WAP) trước khi cập nhật bảng báo cáo doanh thu `mart_daily_revenue`. Hãy kiểm toán các lỗi bỏ sót dữ liệu bẩn.",
+        "artifact_filename": "wap_quality_gate.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "def publish_daily_mart(staging_rows: list[dict], prod_table):",
+          "    if len(staging_rows) == 0:",
+          "        return prod_table.swap_with(staging_rows)  # Bug 1: xóa sạch bảng prod nếu upstream rỗng",
+          "    seen_ids = set()",
+          "    for row in staging_rows:",
+          "        seen_ids.add(row.get('event_id'))",
+          "    # Bug 2: không đếm null user_id và không chặn trùng event_id trước khi swap",
+          "    return prod_table.swap_with(staging_rows)"
+        ],
+        "buggy_lines": [2, 3, 7],
+        "root_cause_options": [
+          {"id": "swap_empty_table", "label": "Vẫn `swap_with` khi `staging_rows` rỗng làm mất toàn bộ dữ liệu Production"},
+          {"id": "no_dup_null_block", "label": "Thu thập `seen_ids` nhưng không kiểm tra trùng lặp hay tỷ lệ `null` để chặn Publish"},
+          {"id": "set_memory_leak", "label": "Kiểu `set()` không hỗ trợ chuỗi `event_id`"},
+          {"id": "missing_sort", "label": "Chưa sắp xếp `staging_rows` theo bảng chữ cái"}
+        ],
+        "correct_causes": ["swap_empty_table", "no_dup_null_block"],
+        "review_focus": [
+          "Chặn ngay nếu volume = 0 hoặc sụt giảm bất thường (row-count assertion)",
+          "Kiểm tra `duplicate_count == 0` và `null_rate <= ngưỡng Data Contract` trước khi `swap_with`",
+          "Giữ nguyên bảng Production cũ và phát cảnh báo khi Audit thất bại"
+        ],
+        "rubric_criteria": [
+          {"name": "Chặn xuất bản khi dữ liệu rỗng / vi phạm ngưỡng", "weight": 0.5, "required_keywords": ["rỗng", "empty", "swap", "chặn", "audit"], "socratic_hint": "Nếu nguồn upstream gặp sự cố trả về 0 dòng, dòng 3 sẽ làm gì với bảng Production?"},
+          {"name": "Kiểm định Duplicate & Null Rate theo Data Contract", "weight": 0.5, "required_keywords": ["trùng", "duplicate", "null", "contract", "event_id"], "socratic_hint": "Tại sao phải so sánh `len(seen_ids)` với `len(staging_rows)` và kiểm tra trường bắt buộc trước khi publish?"}
+        ],
+        "reference_explanation": "Nếu `len(staging_rows) == 0`, phát lỗi và không swap; kiểm tra `duplicate_count == 0` (`len(seen_ids) == len(staging_rows)`) và `null_rate <= 0.05` rồi mới thực hiện atomic swap."
+      }
+    },
+    "qa-test-pyramid": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #502 viết Unit Test cho quy tắc mở khóa Engineering Lab `INV-SEQ-02` (`depth >= 0.75 && has_lab && prereqs_met`). Hãy chỉ ra vì sao bộ test vẫn xanh dù logic sản phẩm bị lỗi.",
+        "artifact_filename": "test_seq_gate.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "def can_open_lab(depth_norm: float, has_lab: bool, prereqs_met: bool) -> bool:",
+          "    return depth_norm >= 0.25  # Bug ẩn: quên kiểm tra 0.75, has_lab, prereqs_met",
+          "",
+          "def test_open_lab_happy_path():",
+          "    # Test chỉ kiểm tra 1 trường hợp đẹp nhất (depth=1.0) nên không phát hiện lỗi",
+          "    res = can_open_lab(1.0, True, True)",
+          "    assert res is not None",
+          "    # Thiếu negative tests & boundary test tại 0.74 vs 0.75"
+        ],
+        "buggy_lines": [2, 6, 7],
+        "root_cause_options": [
+          {"id": "weak_assertion", "label": "Assertion `assert res is not None` quá yếu (tautology) — `False` vẫn pass!"},
+          {"id": "missing_boundary_negative", "label": "Thiếu kiểm thử biên (`0.74` vs `0.75`) và trường hợp âm (`has_lab=False`, `prereqs_met=False`)"},
+          {"id": "wrong_threshold_025", "label": "Ngưỡng `0.25` vi phạm bất biến `INV-SEQ-02` (`>= 0.75`)"},
+          {"id": "float_type_hint", "label": "Kiểu `float` không hỗ trợ so sánh `>=`"}
+        ],
+        "correct_causes": ["weak_assertion", "missing_boundary_negative", "wrong_threshold_025"],
+        "review_focus": [
+          "Không bao giờ dùng `assert res is not None` cho hàm trả về `bool`",
+          "Bổ sung Boundary Value Analysis (`0.74 -> False`, `0.75 -> True`) để diệt Mutant",
+          "Kiểm tra đủ các nhánh âm (`prereqs_met=False`, `has_lab=False`)"
+        ],
+        "rubric_criteria": [
+          {"name": "Phát hiện Tautology Assertion & Thiếu Negative Test", "weight": 0.55, "required_keywords": ["not none", "biên", "boundary", "negative", "0.74", "0.75"], "socratic_hint": "Nếu `can_open_lab` trả về `False` ở happy path hoặc `True` ở `depth=0.25`, câu lệnh `assert res is not None` có bắt được lỗi không?"},
+          {"name": "Áp dụng Mutation / Boundary Testing cho bất biến INV-SEQ-02", "weight": 0.45, "required_keywords": ["0.75", "has_lab", "prereq", "mutant", "true", "false"], "socratic_hint": "Cần thêm những test case nào để đảm bảo mọi biến điều kiện (`depth`, `has_lab`, `prereqs_met`) đều thực sự được kiểm chứng?"}
+        ],
+        "reference_explanation": "Sửa `can_open_lab` thành `prereqs_met and has_lab and depth_norm >= 0.75`; sửa test dùng `assert res is True` và bổ sung test biên `0.74 -> False`, `0.75 -> True`, `has_lab=False -> False`, `prereqs_met=False -> False`."
+      }
+    },
+    "qa-contract-testing": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #509 thêm kiểm tra hợp đồng API giữa `content-kg-service` và `assessment-grader-service`. Hãy tìm lỗi làm vỡ tính tương thích ngược (Breaking Change).",
+        "artifact_filename": "contract_verifier.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "def verify_consumer_contract(payload: dict, required_fields: dict[str, type]):",
+          "    # Bug 1: ép tập key phải bằng khít nhau -> từ chối trường mới mở rộng (vi phạm Postel)",
+          "    if set(payload.keys()) != set(required_fields.keys()):",
+          "        return {'compatible': False, 'reason': 'Schema mismatch'}",
+          "    for field, expected_type in required_fields.items():",
+          "        # Bug 2: không kiểm tra isinstance(payload[field], expected_type)",
+          "        if payload.get(field) is None:",
+          "            return {'compatible': False, 'reason': f'Missing {field}'}",
+          "    return {'compatible': True}"
+        ],
+        "buggy_lines": [3, 6, 7],
+        "root_cause_options": [
+          {"id": "strict_key_equality", "label": "Dùng `set(payload.keys()) != set(required_fields.keys())` làm gãy consumer khi provider thêm field mới"},
+          {"id": "missing_type_check", "label": "Không kiểm tra kiểu dữ liệu thực tế (`isinstance`) mà chỉ check `is None`"},
+          {"id": "bool_dict_return", "label": "Trả về dict thay vì ném HTTPException"},
+          {"id": "for_loop_slow", "label": "Vòng lặp `for` quá chậm cho 10 field"}
+        ],
+        "correct_causes": ["strict_key_equality", "missing_type_check"],
+        "review_focus": [
+          "Tuân thủ Postel Principle (Tolerant Reader): chấp nhận field mới chưa biết từ Provider",
+          "Chỉ báo lỗi khi thiếu field bắt buộc trong `required_fields` hoặc sai kiểu dữ liệu",
+          "Lưu ý trong Python `isinstance(True, int)` là `True` nên cần tách kiểm tra `bool` trước `int`"
+        ],
+        "rubric_criteria": [
+          {"name": "Nguyên tắc Tolerant Reader / Postel Principle", "weight": 0.5, "required_keywords": ["postel", "tolerant", "thừa", "tương thích", "field mới", "key"], "socratic_hint": "Nếu Provider bổ sung 1 trường mới không phá vỡ cấu trúc cũ, tại sao Consumer lại từ chối?"},
+          {"name": "Kiểm chứng kiểu dữ liệu chặt chẽ (Type Safety)", "weight": 0.5, "required_keywords": ["kiểu", "type", "isinstance", "bool", "int", "mismatch"], "socratic_hint": "Nếu `tier` bị trả thành chuỗi `'1'` thay vì số `1`, hàm hiện tại có phát hiện ra không?"}
+        ],
+        "reference_explanation": "Thay `!=` bằng kiểm tra `field not in payload` cho các trường bắt buộc (cho phép field mới thừa theo Postel Principle), và kiểm tra đúng kiểu dữ liệu từng trường."
+      }
+    },
+    "qa-integration-containers": {
+      "lab_type": "pr_review",
+      "lab_config": {
+        "pr_summary": "PR #515 viết bài kiểm thử tích hợp E2E cho luồng đăng ký và tạo lộ trình. Hãy phát hiện nguyên nhân gây Flaky Test và False Positive.",
+        "artifact_filename": "test_e2e_integration.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "def test_register_and_roadmap():",
+          "    # Bug 1: dùng username cố định khiến chạy lần 2 bị 409 Conflict",
+          "    res = client.post('/api/v1/auth/register', json={'username': 'test_user_1', 'password': '123'})",
+          "    time.sleep(2)  # Bug 2: hard sleep gây chậm và flaky khi CI tải cao",
+          "    # Bug 3: bỏ qua negative control và không kiểm tra status_code thực tế",
+          "    domains = client.get('/api/v2/domains')",
+          "    assert domains is not None"
+        ],
+        "buggy_lines": [3, 4, 7],
+        "root_cause_options": [
+          {"id": "shared_static_state", "label": "Dùng username tĩnh `'test_user_1'` gây đụng dữ liệu giữa các lần chạy (state pollution)"},
+          {"id": "sleep_and_weak_assert", "label": "Dùng `time.sleep(2)` tùy tiện và `assert domains is not None` không kiểm tra status code / body"},
+          {"id": "no_negative_control", "label": "Không kiểm tra trường hợp bị từ chối (401/403/409) để chống test giả xanh"},
+          {"id": "get_domains_wrong_url", "label": "Endpoint `/api/v2/domains` không tồn tại"}
+        ],
+        "correct_causes": ["shared_static_state", "sleep_and_weak_assert", "no_negative_control"],
+        "review_focus": [
+          "Cô lập dữ liệu mỗi test bằng UUID/timestamp ngẫu nhiên và dọn sạch sau test",
+          "Thay `time.sleep()` bằng polling có timeout/retry hoặc chờ điều kiện thực",
+          "Assert rõ `status_code`, schema dữ liệu và kèm Negative Control"
+        ],
+        "rubric_criteria": [
+          {"name": "Cô lập trạng thái dữ liệu & Loại bỏ hard-sleep flaky", "weight": 0.55, "required_keywords": ["cô lập", "uuid", "trùng", "sleep", "flaky", "polling"], "socratic_hint": "Chuyện gì xảy ra ở lần chạy pytest thứ 2 hoặc khi CI chạy chậm hơn 2 giây?"},
+          {"name": "Assertion chặt chẽ & Negative Control", "weight": 0.45, "required_keywords": ["status_code", "200", "401", "403", "negative", "assert"], "socratic_hint": "Nếu API `/api/v2/domains` trả về HTTP 500, dòng `assert domains is not None` có phát hiện ra lỗi không?"}
+        ],
+        "reference_explanation": "Sinh username ngẫu nhiên bằng `uuid4()`, bỏ `time.sleep`, assert rõ `res.status_code == 201` và `domains.status_code == 200`, đồng thời bổ sung negative control (401/403)."
+      }
+    },
+    "os-basics": {
+      "lab_type": "incident_triage",
+      "lab_config": {
+        "incident_log": "10:14:02 ERROR uvicorn.worker: [Errno 24] Too many open files (ulimit -n = 1024)\n10:14:03 WARN  db.pool: Active sockets=1018, idle_unclosed=742, rejected_requests=184",
+        "artifact_filename": "system-incident.log",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "10:14:00 INFO  gateway: Incoming RPS=420, worker_pid=48",
+          "10:14:01 WARN  http_client: Created new httpx.Client() without context manager on /internal/bundle",
+          "10:14:02 ERROR uvicorn.worker: [Errno 24] Too many open files (soft ulimit -n = 1024)",
+          "10:14:03 WARN  socket_stat: open_fds=1024 (ESTABLISHED=282, CLOSE_WAIT=742)",
+          "10:14:04 CRIT  api-gateway: Downstream 502 Bad Gateway rate = 38%"
+        ],
+        "buggy_lines": [2, 3, 4],
+        "root_cause_options": [
+          {"id": "fd_leak_close_wait", "label": "Rò rỉ File Descriptor (`CLOSE_WAIT=742`) do tạo HTTP client không đóng socket kết hợp giới hạn `ulimit -n=1024` thấp"},
+          {"id": "cpu_overload", "label": "CPU đạt 100% do tính toán ma trận GNN"},
+          {"id": "disk_full", "label": "Ổ đĩa chứa log bị đầy 100%"},
+          {"id": "dns_nxdomain", "label": "Tên miền nội bộ không phân giải được"}
+        ],
+        "correct_causes": ["fd_leak_close_wait"],
+        "review_focus": [
+          "Xác định ý nghĩa của `Errno 24 Too many open files` và trạng thái `CLOSE_WAIT`",
+          "Giải thích cách tái sử dụng Connection Pool / đóng socket bằng `with` context manager",
+          "Nêu giải pháp hạ tầng (`ulimit -n` / `nofile` limit) đi kèm sửa rò rỉ trong code"
+        ],
+        "rubric_criteria": [
+          {"name": "Chẩn đoán đúng rò rỉ FD (`CLOSE_WAIT`) & giới hạn `ulimit -n`", "weight": 0.55, "required_keywords": ["file descriptor", "fd", "close_wait", "ulimit", "socket", "rò rỉ"], "socratic_hint": "742 socket ở trạng thái `CLOSE_WAIT` kết hợp log tạo `httpx.Client()` không context manager nói lên điều gì?"},
+          {"name": "Đề xuất khắc phục triệt để (Connection Pool + ulimit)", "weight": 0.45, "required_keywords": ["pool", "đóng", "close", "context", "tăng", "nofile"], "socratic_hint": "Nếu chỉ tăng `ulimit -n` lên 65535 mà không đóng/tái sử dụng HTTP client, sự cố có tái diễn không?"}
+        ],
+        "reference_explanation": "Nguyên nhân gốc là rò rỉ socket/FD (`CLOSE_WAIT=742`) vì khởi tạo `httpx.Client()` mới liên tục mà không đóng, chạm trần `ulimit -n=1024`. Cần dùng singleton shared connection pool (hoặc `with` block) và nâng giới hạn `nofile`."
+      }
+    },
+    "reverse-proxy-caching": {
+      "lab_type": "incident_triage",
+      "lab_config": {
+        "incident_log": "14:22:10 ERROR nginx: upstream timed out (110: Connection timed out) while reading response header\n14:22:11 WARN  nginx: user B saw Cache-Control private response cached at edge for /api/v2/domains",
+        "artifact_filename": "nginx-gateway.conf",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "upstream backend_pool {",
+          "    server app-1:8000;",
+          "    server app-2:8000; # down from 14:20 but still receiving 50% traffic",
+          "}",
+          "location /api/ {",
+          "    proxy_pass http://backend_pool;",
+          "    proxy_cache edge_cache;",
+          "    proxy_ignore_headers Cache-Control Set-Cookie;",
+          "    proxy_cache_valid 200 10m;",
+          "}"
+        ],
+        "buggy_lines": [3, 8, 9],
+        "root_cause_options": [
+          {"id": "cache_private_auth_data", "label": "`proxy_ignore_headers Cache-Control Set-Cookie` + `proxy_cache_valid 200` làm rò rỉ dữ liệu cá nhân của user này sang user khác"},
+          {"id": "missing_passive_healthcheck", "label": "Thiếu `max_fails` / `fail_timeout` hoặc `proxy_next_upstream` khiến Nginx vẫn gửi request vào `app-2` đang chết"},
+          {"id": "proxy_pass_port", "label": "Cổng `8000` không hợp lệ trong Nginx"},
+          {"id": "upstream_name", "label": "Tên khối `backend_pool` chứa dấu gạch ngang"}
+        ],
+        "correct_causes": ["cache_private_auth_data", "missing_passive_healthcheck"],
+        "review_focus": [
+          "Tuyệt đối không bật `proxy_cache` kèm `proxy_ignore_headers` trên API `/api/` có Bearer token / dữ liệu cá nhân",
+          "Cấu hình passive health check (`max_fails=3 fail_timeout=15s`) và `proxy_next_upstream`",
+          "Phân biệt cache tài nguyên tĩnh công khai (`/assets/`) với API động (`/api/`)"
+        ],
+        "rubric_criteria": [
+          {"name": "Phát hiện lỗi Cache Poisoning / Lộ dữ liệu cá nhân trên Edge Cache", "weight": 0.55, "required_keywords": ["cache-control", "ignore", "cookie", "cá nhân", "rò rỉ", "private"], "socratic_hint": "Khi Nginx bỏ qua `Cache-Control` và `Set-Cookie` trên `/api/`, người dùng B gọi cùng URL sẽ nhận kết quả của ai?"},
+          {"name": "Khắc phục cô lập node chết bằng Health Check", "weight": 0.45, "required_keywords": ["max_fails", "fail_timeout", "health", "app-2", "upstream"], "socratic_hint": "Làm thế nào Nginx tự loại tạm thời `app-2` khỏi vòng quay Load Balancing khi node này lỗi liên tiếp?"}
+        ],
+        "reference_explanation": "Gỡ `proxy_cache` và `proxy_ignore_headers` khỏi `location /api/` (chỉ cache static assets hoặc thêm `Vary: Authorization` nếu public), đồng thời thêm `max_fails=3 fail_timeout=15s` cho các server trong `upstream`."
+      }
+    },
+    "k8s-orchestration": {
+      "lab_type": "incident_triage",
+      "lab_config": {
+        "incident_log": "kubectl describe pod assessment-grader-7f8b: State: Terminated, Reason: OOMKilled (Exit Code 137), Restarts: 9\nHPA status: unable to read CPU utilization (missing resources.requests.cpu)",
+        "artifact_filename": "k8s-deployment.yaml",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "apiVersion: apps/v1",
+          "kind: Deployment",
+          "spec:",
+          "  replicas: 1",
+          "  template:",
+          "    spec:",
+          "      containers:",
+          "      - name: assessment-grader",
+          "        image: plumora/backend:5.0",
+          "        # Bug 1: thiếu resources.requests/limits -> HPA hỏng & cgroup không kiểm soát RAM",
+          "        # Bug 2: thiếu readinessProbe -> Pod vừa khởi động chưa load xong đã nhận traffic 502",
+          "        ports: [{containerPort: 8000}]"
+        ],
+        "buggy_lines": [4, 10, 11],
+        "root_cause_options": [
+          {"id": "missing_resources_hpa", "label": "Thiếu `resources.requests/limits` khiến HPA không tính được % CPU và Pod dễ bị OOMKill"},
+          {"id": "missing_readiness_and_ha", "label": "Chỉ có `replicas: 1` và thiếu `readinessProbe` gây downtime / 502 khi rolling restart"},
+          {"id": "wrong_api_version", "label": "Sai `apiVersion: apps/v1` cho Deployment"},
+          {"id": "container_port_8000", "label": "ContainerPort 8000 bị Kubernetes cấm"}
+        ],
+        "correct_causes": ["missing_resources_hpa", "missing_readiness_and_ha"],
+        "review_focus": [
+          "Khai báo đầy đủ `resources.requests` và `resources.limits` (CPU & Memory) để HPA hoạt động",
+          "Bổ sung `readinessProbe` (`/api/v1/health`) và `livenessProbe`",
+          "Đảm bảo `replicas >= 2` hoặc PodDisruptionBudget cho Zero-Downtime"
+        ],
+        "rubric_criteria": [
+          {"name": "Giải quyết OOMKill & Lỗi HPA thiếu `resources.requests`", "weight": 0.55, "required_keywords": ["requests", "limits", "memory", "oomkill", "hpa", "cpu"], "socratic_hint": "Tại sao HPA báo không tính được CPU utilization và Pod bị `Exit Code 137`?"},
+          {"name": "Chống 502 khi khởi động/restart bằng `readinessProbe` & Replicas", "weight": 0.45, "required_keywords": ["readinessprobe", "livenessprobe", "replicas", "502", "traffic"], "socratic_hint": "Làm sao Service biết container đã sẵn sàng nhận request trước khi điều hướng traffic vào?"}
+        ],
+        "reference_explanation": "Thêm `resources.requests` và `limits` (để HPA tính tỷ lệ sử dụng và giới hạn RAM), cấu hình `readinessProbe` trỏ `/api/v1/health` (chặn traffic khi chưa sẵn sàng), và tăng `replicas >= 2`."
+      }
+    },
+    "fe-perf-caching": {
+      "lab_type": "incident_triage",
+      "lab_config": {
+        "incident_log": "Web Vitals Alert: INP (Interaction to Next Paint) = 680ms (Poor > 500ms), CLS = 0.28\nReact Profiler: <RoadmapList /> re-rendered 450 nodes synchronously on every search keystroke",
+        "artifact_filename": "CatalogBrowser.tsx",
+        "artifact_language": "javascript",
+        "artifact_lines": [
+          "export function CatalogBrowser({ items }: { items: Item[] }) {",
+          "  const [query, setQuery] = useState('');",
+          "  // Bug 1: lọc & render đồng bộ toàn bộ 2000 DOM nodes mỗi lần gõ phím",
+          "  const filtered = items.filter((it) => expensiveScore(it, query) > 0);",
+          "  return (",
+          "    <div>",
+          "      <input value={query} onChange={(e) => setQuery(e.target.value)} />",
+          "      <img src='/banner.jpg' /> {/* Bug 2: thiếu width/height gây Layout Shift (CLS) */}",
+          "      {filtered.map((it) => <HeavyCard key={Math.random()} item={it} />)}",
+          "    </div>",
+          "  );",
+          "}"
+        ],
+        "buggy_lines": [4, 8, 9],
+        "root_cause_options": [
+          {"id": "sync_heavy_rerender", "label": "Tính `expensiveScore` + render tất cả DOM nodes không dùng `useMemo`/`useDeferredValue` hoặc List Virtualization làm nghẽn Main Thread (INP cao)"},
+          {"id": "random_key_and_cls", "label": "Dùng `key={Math.random()}` ép React hủy/tạo lại toàn bộ DOM và ảnh thiếu `width/height` gây CLS"},
+          {"id": "controlled_input", "label": "Dùng `useState` cho ô `<input>` làm chậm trình duyệt"},
+          {"id": "arrow_function_filter", "label": "Hàm `.filter()` không chạy được trên TypeScript"}
+        ],
+        "correct_causes": ["sync_heavy_rerender", "random_key_and_cls"],
+        "review_focus": [
+          "Dùng `key={it.id}` ổn định thay vì `Math.random()`",
+          "Dùng `useMemo` + `useDeferredValue` (hoặc debounce) + Virtualization cho danh sách lớn để hạ INP < 200ms",
+          "Khai báo `width`/`height` (hoặc `aspect-ratio`) cho ảnh để CLS < 0.1"
+        ],
+        "rubric_criteria": [
+          {"name": "Xử lý INP cao (Key ổn định, Memoization, Virtualization)", "weight": 0.6, "required_keywords": ["inp", "key", "random", "usememo", "virtual", "debounce", "deferred"], "socratic_hint": "`key={Math.random()}` kết hợp lọc mảng nặng ngay trong render làm React phải làm gì mỗi lần bạn gõ 1 chữ?"},
+          {"name": "Xử lý CLS (Dự trữ kích thước ảnh/khung)", "weight": 0.4, "required_keywords": ["cls", "width", "height", "aspect", "layout shift"], "socratic_hint": "Tại sao trình duyệt bị giật bố cục khi ảnh `/banner.jpg` tải xong?"}
+        ],
+        "reference_explanation": "Thay `key={Math.random()}` bằng `key={it.id}`, bọc lọc mảng trong `useMemo` kết hợp `useDeferredValue` / List Virtualization để giữ Main Thread mượt (< 200ms INP), và gắn `width`/`height` cố định cho `<img>` để triệt tiêu CLS."
+      }
+    },
+    "de-distributed-processing": {
+      "lab_type": "incident_triage",
+      "lab_config": {
+        "incident_log": "Spark Stage 4: 199/200 tasks finished in 18s; Task #142 stuck 24m -> ExecutorLostFailure (OOMKill)\nSkew key analysis: country_code='US' accounts for 89% of 420M shuffle rows",
+        "artifact_filename": "spark_agg_job.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "events_df = spark.read.parquet('s3://lake/events/2026-12-04')",
+          "countries_df = spark.read.parquet('s3://lake/dim_countries')  # 250 rows (small dim)",
+          "# Bug 1: Shuffle Join bảng lớn với bảng 250 dòng thay vì Broadcast Join",
+          "joined = events_df.join(countries_df, on='country_code')",
+          "# Bug 2: groupBy trực tiếp theo khóa lệch nặng (Data Skew) gây OOM 1 executor",
+          "result = joined.groupBy('country_code').agg(sum('revenue'))",
+          "result.write.mode('overwrite').parquet('s3://lake/mart/revenue')"
+        ],
+        "buggy_lines": [4, 6],
+        "root_cause_options": [
+          {"id": "skew_single_partition_oom", "label": "Data Skew dồn 89% dữ liệu (`country_code='US'`) vào 1 partition duy nhất sau Shuffle gây OOM executor"},
+          {"id": "missing_broadcast_join", "label": "Dùng Shuffle Join cho bảng dimension nhỏ 250 dòng thay vì `broadcast(countries_df)`"},
+          {"id": "parquet_format_slow", "label": "Định dạng Parquet không hỗ trợ `groupBy`"},
+          {"id": "overwrite_mode_bug", "label": "Chế độ `mode('overwrite')` gây rò rỉ RAM"}
+        ],
+        "correct_causes": ["skew_single_partition_oom", "missing_broadcast_join"],
+        "review_focus": [
+          "Áp dụng Broadcast Hash Join (`broadcast(countries_df)`) để triệt tiêu Shuffle ở bước JOIN",
+          "Áp dụng 2-Phase Key Salting (`(country_code, rand_salt)`) khi aggregate trên khóa bị skew nặng",
+          "Theo dõi Skew Metrics / Adaptive Query Execution (AQE)"
+        ],
+        "rubric_criteria": [
+          {"name": "Xử lý Data Skew bằng Key Salting 2 pha", "weight": 0.55, "required_keywords": ["skew", "salt", "partition", "2 pha", "oom", "shuffle"], "socratic_hint": "Khi 89% dòng đều có chung khóa `'US'`, làm sao chia nhỏ phần việc của khóa `'US'` ra nhiều executor cùng tính?"},
+          {"name": "Loại bỏ Shuffle Join bằng Broadcast Join", "weight": 0.45, "required_keywords": ["broadcast", "dimension", "nhỏ", "join", "shuffle"], "socratic_hint": "Bảng `dim_countries` chỉ có 250 dòng — có cần shuffle 420 triệu dòng để JOIN với nó không?"}
+        ],
+        "reference_explanation": "Dùng `broadcast(countries_df)` khi JOIN để tránh shuffle bảng 420M dòng, và áp dụng Key Salting 2 pha (gắn salt ngẫu nhiên 0..K -> groupBy `(country_code, salt)` -> groupBy lại theo `country_code`) để phân tán tải khóa `'US'`."
+      }
+    },
+    "qa-load-chaos-testing": {
+      "lab_type": "incident_triage",
+      "lab_config": {
+        "incident_log": "k6 Load Test (100 VUs): avg=110ms (Pass!), p95=1,840ms (SLA < 400ms FAILED), p99=2,950ms\nChaos Injection (Redis latency +300ms): api-gateway worker pool 100% blocked -> Cascading 504",
+        "artifact_filename": "load_and_resilience.py",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "def call_recommendation_service(payload: dict):",
+          "    # Bug 1: không đặt timeout khi gọi upstream -> treo toàn bộ worker thread",
+          "    resp = httpx.post('http://recommendation-ai:8004/recommend', json=payload)",
+          "    # Bug 2: đánh giá SLA theo trung bình cộng (avg) che giấu tail latency p95/p99",
+          "    return resp.json()",
+          "",
+          "# Load test assertion: assert mean_latency_ms < 400"
+        ],
+        "buggy_lines": [3, 7],
+        "root_cause_options": [
+          {"id": "missing_timeout_fallback", "label": "Gọi HTTP không đặt `timeout` và thiếu Circuit Breaker/Fallback gây cạn kiệt worker khi Redis/upstream chậm"},
+          {"id": "mean_hides_tail_latency", "label": "Đo SLA bằng giá trị trung bình (`mean`) che giấu hoàn toàn độ trễ đuôi `p95`/`p99`"},
+          {"id": "http_post_slow", "label": "Phương thức `POST` luôn chậm hơn `GET` 10 lần"},
+          {"id": "100_vus_too_high", "label": "100 người dùng đồng thời vượt giới hạn TCP"}
+        ],
+        "correct_causes": ["missing_timeout_fallback", "mean_hides_tail_latency"],
+        "review_focus": [
+          "Luôn cấu hình connect/read timeout chặt chẽ + Circuit Breaker + Fallback rule khi upstream chậm",
+          "Đo nghiệm thu SLA theo phân vị đuôi (`p95`, `p99`) và error rate thay vì `mean`",
+          "Kiểm tra khả năng chịu lỗi dây chuyền (Fault Injection / Chaos Test)"
+        ],
+        "rubric_criteria": [
+          {"name": "Phát hiện bẫy Mean vs Tail Latency (p95/p99)", "weight": 0.45, "required_keywords": ["p95", "p99", "trung bình", "mean", "tail", "sla"], "socratic_hint": "Vì sao `avg = 110ms` vẫn xanh trong khi người dùng thực tế ở mức p95 phải chờ gần 2 giây?"},
+          {"name": "Ngăn Cascading Failure bằng Timeout, Circuit Breaker & Fallback", "weight": 0.55, "required_keywords": ["timeout", "circuit breaker", "fallback", "worker", "cascading", "treo"], "socratic_hint": "Khi Redis trễ 300ms hoặc upstream treo mà `httpx.post` không có timeout, điều gì xảy ra với các worker còn lại?"}
+        ],
+        "reference_explanation": "Đặt `timeout` chặt (ví dụ 2.0s) kèm Circuit Breaker + fallback rule (`fallback_rule`) để tránh nghẽn toàn bộ worker pool, và chuyển tiêu chuẩn nghiệm thu SLA sang `p95 < 400ms` & `p99`."
+      }
+    },
+    "qa-observability-slo": {
+      "lab_type": "incident_triage",
+      "lab_config": {
+        "incident_log": "Monthly SLO = 99.9% (Error Budget = 0.1%). Current 1h window: total=100,000 reqs, 5xx=400 reqs (error_rate=0.4%, Burn Rate = 4.0x)\nOn-call Alert: NOT TRIGGERED because alert threshold was set to error_rate > 5.0%",
+        "artifact_filename": "slo_alerts.yaml",
+        "artifact_language": "python",
+        "artifact_lines": [
+          "slo_target: 0.999  # Error budget = 0.1% / 30 days",
+          "alerts:",
+          "  - name: HighErrorRate",
+          "    expr: rate(http_5xx_total[5m]) / rate(http_total[5m]) > 0.05",
+          "    for: 30m",
+          "logs:",
+          "  - format: plain_text  # Bug: thiếu trace_id/request_id nên không lần theo request liên service"
+        ],
+        "buggy_lines": [4, 5, 7],
+        "root_cause_options": [
+          {"id": "alert_threshold_too_high", "label": "Ngưỡng cảnh báo `> 5%` cao gấp 50 lần ngân sách lỗi (0.1%) — cháy sạch Error Budget mà không báo on-call"},
+          {"id": "missing_correlation_id", "label": "Log plain text thiếu `X-Request-ID` / `trace_id` làm đứt mạch quan sát giữa 4 Microservices"},
+          {"id": "slo_999_impossible", "label": "Mục tiêu SLO 99.9% không thể đo được bằng Prometheus"},
+          {"id": "window_5m_too_short", "label": "Cửa sổ 5 phút quá ngắn"}
+        ],
+        "correct_causes": ["alert_threshold_too_high", "missing_correlation_id"],
+        "review_focus": [
+          "Cảnh báo dựa trên tốc độ đốt Error Budget (Multi-window Burn Rate, ví dụ burn rate >= 2x/6x)",
+          "Chuẩn hóa Structured JSON Logs gắn `X-Request-ID` / OpenTelemetry `trace_id` xuyên suốt các service",
+          "Phân biệt 3 trụ cột Observability: Logs, Metrics, Traces và bộ SLI/SLO"
+        ],
+        "rubric_criteria": [
+          {"name": "Cảnh báo theo Error Budget Burn Rate thay vì ngưỡng tĩnh 5%", "weight": 0.55, "required_keywords": ["burn rate", "error budget", "0.1%", "5%", "slo", "sli"], "socratic_hint": "Với SLO 99.9%, ngân sách lỗi cho cả tháng chỉ là 0.1%. Nếu đợi lỗi vượt 5% mới báo thì chuyện gì đã xảy ra?"},
+          {"name": "Truy vết phân tán với Structured Logs & Trace/Request ID", "weight": 0.45, "required_keywords": ["request_id", "trace", "log", "json", "correlation", "microservices"], "socratic_hint": "Khi 1 request đi qua API Gateway -> Assessment -> Content -> Recommendation bị lỗi, làm sao gom toàn bộ log của đúng request đó?"}
+        ],
+        "reference_explanation": "Đổi rule cảnh báo sang Multi-window Burn Rate (ví dụ burn_rate = error_rate / (1 - 0.999) >= 2.0), và chuyển sang Structured JSON Logging kèm `X-Request-ID` / `trace_id` xuyên suốt 4 Microservices."
+      }
+    },
+    "net-internet": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm `parse_host_port(url)` hiện luôn gán port `80` và giữ nguyên phần `:port` dính vào `host`.",
+        "requirements": [
+          "Tách sạch `host` và `port` dạng số nguyên (`int`) trả về `(host, port)`.",
+          "Nếu URL không ghi port tường minh: dùng `443` cho `https://` và `80` cho `http://`.",
+          "Nếu URL có port tường minh (ví dụ `http://127.0.0.1:8000/api`) thì tách riêng `('127.0.0.1', 8000)`."
+        ],
+        "review_focus": [
+          "Kiểm tra scheme `https://` trước khi bỏ tiền tố giao thức",
+          "Xử lý đúng cả URL có path phía sau port (ví dụ `:8000/api/v2`)"
+        ]
+      }
+    },
+    "web-http": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm `is_allowed_origin(origin, allowlist)` dùng `.startswith()` khiến domain giả mạo `https://plumora.dev.evil.com` lọt qua kiểm tra CORS.",
+        "requirements": [
+          "Chuẩn hóa bỏ dấu `/` thừa ở cuối của cả `origin` và từng phần tử trong `allowlist`.",
+          "Chỉ trả `True` khi khớp chính xác hoàn toàn cả scheme (`https`) lẫn `host[:port]` (không dùng `startswith`)."
+        ],
+        "review_focus": [
+          "Chống tấn công suffix domain giả mạo (`plumora.dev.evil.com`)",
+          "Chặn hạ cấp giao thức (`http://` khi allowlist chỉ cho `https://`)"
+        ]
+      }
+    },
+    "db-relational": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Viết câu truy vấn SQL tìm các chủ đề đã mở ngưỡng ghi nhớ Ebbinghaus (`depth_level_norm >= 0.5`) cần ưu tiên ôn theo độ bền `stability_s` thấp nhất.",
+        "schema_summary": "Bảng `competencies(concept_slug TEXT, depth_level_norm REAL, stability_s REAL)`",
+        "requirements": [
+          "Chọn đúng 2 cột `concept_slug, stability_s` từ bảng `competencies`.",
+          "Lọc điều kiện `WHERE depth_level_norm >= 0.5`.",
+          "Sắp xếp tăng dần theo `stability_s ASC`, nếu bằng nhau sắp theo `concept_slug ASC`."
+        ],
+        "review_focus": [
+          "Thứ tự cột SELECT phải là `concept_slug, stability_s`",
+          "Nhớ thêm `concept_slug ASC` để kết quả ổn định khi `stability_s` bằng nhau"
+        ]
+      }
+    },
+    "db-transactions": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Truy vấn tổng hợp doanh thu giao dịch theo tài khoản trong bảng `ledger_tx`, chỉ tính các giao dịch đã COMMIT.",
+        "schema_summary": "Bảng `ledger_tx(account_id TEXT, status TEXT, amount INT)`",
+        "requirements": [
+          "Chỉ lấy các dòng có `status = 'COMMITTED'` (loại bỏ `ROLLED_BACK` / `PENDING`).",
+          "Gom nhóm theo `account_id`, tính `SUM(amount)` và chỉ giữ tài khoản có tổng `>= 100` (`HAVING`).",
+          "Sắp xếp kết quả theo `account_id ASC`."
+        ],
+        "review_focus": [
+          "Phân biệt điều kiện lọc dòng `WHERE status = 'COMMITTED'` với lọc nhóm `HAVING SUM(amount) >= 100`",
+          "Chú ý giao dịch hoàn tiền âm (`amount < 0`) làm tổng ròng giảm xuống dưới 100"
+        ]
+      }
+    },
+    "db-nosql": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm `route_partition(keys, num_shards)` dùng `len(k)` và ghi đè `shards[key] = [k]` làm mất các khóa rơi vào cùng shard.",
+        "requirements": [
+          "Tính chỉ số shard theo đúng công thức `idx = sum(ord(ch) for ch in k) % num_shards` (hoặc `sum(k.encode()) % num_shards`).",
+          "Gom tất cả các khóa cùng `f'shard-{idx}'` vào một danh sách (không ghi đè).",
+          "Sắp xếp danh sách khóa trong mỗi shard theo thứ tự tăng dần."
+        ],
+        "review_focus": [
+          "Chỉ trả về các shard có ít nhất 1 khóa",
+          "Kiểm tra thứ tự sắp xếp khóa trong từng shard"
+        ]
+      }
+    },
+    "api-rest": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm `compute_backoff_ms(attempt, base_ms, max_ms)` hiện tăng tuyến tính thay vì Exponential Backoff có chặn trần.",
+        "requirements": [
+          "Tính thời gian chờ theo cấp số nhân `base_ms * (2 ** max(0, attempt - 1))` (lần 1 = `base_ms`, lần 2 = `2 * base_ms`, ...).",
+          "Chặn trần không vượt quá `max_ms`."
+        ],
+        "review_focus": [
+          "Xử lý an toàn khi `attempt <= 1`",
+          "Đảm bảo không vượt `max_ms` khi `attempt` lớn"
+        ]
+      }
+    },
+    "api-validation": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm `sanitize_profile_update(payload, allowed_fields)` đang trả nguyên dict đầu vào, tạo lỗ hổng Mass Assignment (`role='admin'`).",
+        "requirements": [
+          "Chỉ giữ các khóa nằm trong `allowed_fields` (allowlist).",
+          "Nếu giá trị là chuỗi (`str`), gọi `.strip()` và bỏ qua nếu kết quả rỗng `''`."
+        ],
+        "review_focus": [
+          "Loại bỏ triệt để các trường nhạy cảm như `role`, `is_admin`",
+          "Giữ nguyên các kiểu dữ liệu hợp lệ khác chuỗi (như `int`, `bool`)"
+        ]
+      }
+    },
+    "api-data": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm `attach_scores_batch(concepts, rows)` đang ghi đè bằng giá trị cuối cùng trong `rows` thay vì lấy điểm cao nhất (`max_score`).",
+        "requirements": [
+          "Gom nhóm `rows` gồm `(slug, score)` để lấy `max(score)` cho mỗi `slug`.",
+          "Trả về danh sách `{'slug': s, 'best_score': max_score}` theo đúng thứ tự của `concepts` (mặc định `0.0` nếu chưa có lượt nộp)."
+        ],
+        "review_focus": [
+          "Duyệt `rows` đúng 1 lần `O(N)` để tránh N+1",
+          "Không ghi đè điểm cao cũ bằng điểm thấp mới"
+        ]
+      }
+    },
+    "cache-redis": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm đọc Cache-Aside không kiểm tra `ttl_remaining` và `state_version`, dễ trả về dữ liệu cũ (stale cache) khi DB vừa cập nhật.",
+        "requirements": [
+          "Chỉ coi là Cache Hit khi `cached` khác `None`, `cached['ttl_remaining'] > 0` và `cached['state_version'] == current_state_version`.",
+          "Trả về dữ liệu hợp lệ nếu Hit; ngược lại trả kết quả đọc mới từ DB (Fallback)."
+        ],
+        "review_focus": [
+          "Kiểm tra đồng thời cả TTL còn lại và phiên bản `state_version`",
+          "Không làm sập luồng khi `cached` là `None`"
+        ]
+      }
+    },
+    "fe-dom-events": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm Event Delegation đang kiểm tra trực tiếp `target.tagName` thay vì tìm phần tử cha gần nhất khớp selector/attribute.",
+        "requirements": [
+          "Mô phỏng tìm phần tử khớp `data-action` từ `target` đi ngược lên chuỗi `ancestors` (giống `Element.closest()`).",
+          "Trả về giá trị `action` đầu tiên tìm thấy, hoặc `null` nếu không khớp."
+        ],
+        "review_focus": [
+          "Xử lý trường hợp người dùng click vào icon/span con nằm bên trong `<button data-action='...'>`",
+          "Trả `null` an toàn khi click ra ngoài"
+        ]
+      }
+    },
+    "fe-js-async": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm mô phỏng Event Loop chưa ưu tiên xả hết Microtask Queue (`Promise.then`) trước khi lấy Macrotask (`setTimeout`).",
+        "requirements": [
+          "Thực thi theo đúng thứ tự: toàn bộ `sync` tasks -> toàn bộ `microtasks` -> toàn bộ `macrotasks`.",
+          "Trả về mảng tên các task theo đúng thứ tự thực thi."
+        ],
+        "review_focus": [
+          "Microtask luôn chạy ngay sau Call Stack rỗng trước bất kỳ Macrotask nào",
+          "Không làm thay đổi mảng đầu vào gốc"
+        ]
+      }
+    },
+    "fe-component-state": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Reducer cập nhật trạng thái thành thạo đang ghi đè trực tiếp và cho phép điểm mới thấp hơn tụt lùi mất mốc cao nhất (High-Water Mark).",
+        "requirements": [
+          "Trả về state object mới (bất biến — không mutate trực tiếp `state` cũ).",
+          "Cập nhật `depth` theo quy tắc High-Water Mark: `Math.max(prevDepth, incomingDepth)`."
+        ],
+        "review_focus": [
+          "Bảo toàn các chủ đề khác trong state",
+          "Đảm bảo tính bất biến (immutability) để React phát hiện thay đổi"
+        ]
+      }
+    },
+    "fe-data-fetching": {
+      "lab_type": "code_fix",
+      "lab_config": {
+        "pr_summary": "Hàm quyết định chiến lược Stale-While-Revalidate (SWR) chưa phân biệt vùng `fresh`, `stale` (trả cache + revalidate nền) và `expired` (phải fetch mới).",
+        "requirements": [
+          "Nếu `ageSec <= maxAgeSec`: trả `{'serveCache': true, 'revalidate': false}`.",
+          "Nếu `ageSec <= maxAgeSec + swrWindowSec`: trả `{'serveCache': true, 'revalidate': true}`.",
+          "Quá hạn hoàn toàn: trả `{'serveCache': false, 'revalidate': true}`."
+        ],
+        "review_focus": [
+          "Kiểm tra đúng các mốc biên `<= maxAgeSec` và `<= maxAgeSec + swrWindowSec`",
+          "Xử lý trường hợp không có dữ liệu cache"
+        ]
+      }
+    },
+    "de-data-modeling": {
+      "lab_type": "pr_audit",
+      "lab_config": {
+        "pr_summary": "PR #412 do AI Coding Agent sinh để gộp bảng `orders` và `items`, nhưng cộng lặp `order['total']` cho từng dòng item gây lỗi Fan-out nhân bản doanh thu.",
+        "requirements": [
+          "Tính doanh thu mỗi đơn hàng đúng 1 lần theo tổng `it['price'] * it['qty']` của các item thuộc `o['id']` (hoặc dùng đúng `order['total']` duy nhất 1 lần/đơn).",
+          "Cộng dồn doanh thu theo từng hạng thành viên `o['tier']`."
+        ],
+        "review_focus": [
+          "Tránh cộng lặp cột ở bảng Grain cha (`orders`) khi JOIN bảng Grain con (`items`)",
+          "Xử lý đơn hàng chưa có item nào"
+        ]
+      }
+    },
+    "de-batch-etl": {
+      "lab_type": "pr_audit",
+      "lab_config": {
+        "pr_summary": "PR #418 dùng `.extend()` nối thêm dữ liệu mỗi lần chạy ETL khiến khi Retry hoặc Backfill cùng `run_date` bị nhân đôi bản ghi.",
+        "requirements": [
+          "Thực hiện Atomic Partition Overwrite: loại bỏ toàn bộ dòng cũ có `dt == run_date`, giữ nguyên các ngày khác.",
+          "Khử trùng `new_rows` theo `id` (giữ bản ghi mới nhất), gộp lại và sắp xếp theo `(dt, id)`."
+        ],
+        "review_focus": [
+          "Chạy lại cùng `run_date` nhiều lần phải cho kết quả y hệt (Idempotency)",
+          "Không xóa nhầm phân vùng của các ngày khác"
+        ]
+      }
+    },
+    "de-stream-events": {
+      "lab_type": "pr_audit",
+      "lab_config": {
+        "pr_summary": "PR #425 tiêu thụ sự kiện thanh toán nhưng cộng trùng khi broker gửi lại `event_id` và crash khi bản tin thiếu `amount`.",
+        "requirements": [
+          "Đưa các bản tin thiếu `event_id` hoặc thiếu/`amount <= 0` vào danh sách Dead-Letter Queue (`dlq`).",
+          "Bỏ qua `event_id` đã xử lý trước đó (Idempotent Consumer).",
+          "Trả về `{'processed_total': sum_amount, 'processed_ids': sorted_ids, 'dlq_count': len(dlq)}`."
+        ],
+        "review_focus": [
+          "Không làm crash luồng xử lý khi gặp poison message",
+          "Đảm bảo chính xác `processed_ids` không chứa ID trùng lặp"
+        ]
+      }
+    },
+    "de-data-warehouse": {
+      "lab_type": "pr_audit",
+      "lab_config": {
+        "pr_summary": "Hàm lập kế hoạch cắt tỉa phân vùng (Partition Pruning) đang trả nguyên toàn bộ danh sách phân vùng, khiến truy vấn OLAP quét thừa dữ liệu.",
+        "requirements": [
+          "Chỉ giữ lại các chuỗi ngày nằm trong đoạn đóng `[start_date, end_date]` (`start_date <= p <= end_date`).",
+          "Loại bỏ phân vùng trùng lặp và sắp xếp tăng dần."
+        ],
+        "review_focus": [
+          "Giữ lại đúng cả 2 mốc biên `start_date` và `end_date`",
+          "Loại bỏ phần tử trùng lặp"
+        ]
+      }
+    }
+  }
+}

@@ -105,17 +105,68 @@ class ExpertRubricDryRunResponse(BaseModel):
 
 
 class ExpertCodeChallengeRequest(BaseModel):
-    """Create or update & Dual-Sandbox-validate a Code Sandbox challenge."""
+    """Create or update & validate a Code Sandbox or PR Review / Incident Triage Engineering Lab."""
 
     title: str = Field(min_length=3, max_length=128)
     language: str = Field(pattern="^(python|sql|javascript)$")
+    lab_type: str = Field(
+        default="code_fix",
+        pattern="^(code_fix|pr_audit|pr_review|incident_triage|architecture_debug)$",
+    )
+    lab_config: dict[str, Any] = Field(default_factory=dict)
     prompt: str = Field(min_length=5)
-    buggy_starter_code: str = Field(min_length=1)
-    solution_code: str = Field(min_length=1)
-    test_cases: list[dict[str, Any]] = Field(min_length=1)
+    buggy_starter_code: str = ""
+    solution_code: str = ""
+    test_cases: list[dict[str, Any]] = Field(default_factory=list)
     timeout_ms: int = Field(default=3000, ge=200, le=3000)
     memory_limit_mb: int = Field(default=128, ge=32, le=128)
     setup_sql: str | None = None
+
+    @model_validator(mode="after")
+    def validate_lab_mode_fields(self) -> ExpertCodeChallengeRequest:
+        cfg = dict(self.lab_config or {})
+        is_review_lab = self.lab_type in ("pr_review", "incident_triage")
+        is_review_only = is_review_lab and not bool(cfg.get("allow_code_sandbox_fallback", False))
+
+        if is_review_lab:
+            lines = cfg.get("artifact_lines")
+            if not isinstance(lines, list) or not [ln for ln in lines if isinstance(ln, str) and ln.strip()]:
+                raise ValueError("PR Review / Incident Triage lab requires non-empty lab_config.artifact_lines.")
+            bug_lines = cfg.get("buggy_lines")
+            if not isinstance(bug_lines, list) or not bug_lines or not all(
+                isinstance(n, int) and 1 <= n <= len(lines) for n in bug_lines
+            ):
+                raise ValueError("lab_config.buggy_lines must contain valid 1-based line numbers within artifact_lines.")
+            opts = cfg.get("root_cause_options")
+            opt_ids = {
+                str(o["id"])
+                for o in (opts if isinstance(opts, list) else [])
+                if isinstance(o, dict) and o.get("id") and o.get("label")
+            }
+            if len(opt_ids) < 2:
+                raise ValueError("lab_config.root_cause_options requires at least 2 options with id and label.")
+            causes = cfg.get("correct_causes")
+            if not isinstance(causes, list) or not causes or not all(str(c) in opt_ids for c in causes):
+                raise ValueError("lab_config.correct_causes must be a non-empty subset of root_cause_options ids.")
+            crit = cfg.get("rubric_criteria")
+            if not isinstance(crit, list) or not crit:
+                raise ValueError("lab_config.rubric_criteria requires at least 1 rubric criterion.")
+            total_w = 0.0
+            for c in crit:
+                if not isinstance(c, dict) or not c.get("name") or not c.get("required_keywords"):
+                    raise ValueError("Each rubric_criteria item requires name and non-empty required_keywords.")
+                total_w += float(c.get("weight", 0.0))
+            if not (0.98 <= total_w <= 1.02):
+                raise ValueError(f"Sum of lab_config.rubric_criteria weights must equal 1.0 (got {total_w:.2f}).")
+
+        if not is_review_only:
+            if not self.buggy_starter_code.strip():
+                raise ValueError("Code Sandbox lab requires non-empty buggy_starter_code.")
+            if not self.solution_code.strip():
+                raise ValueError("Code Sandbox lab requires non-empty solution_code.")
+            if not self.test_cases:
+                raise ValueError("Code Sandbox lab requires at least 1 test case.")
+        return self
 
 
 class ExpertPlaybookPatchRequest(BaseModel):

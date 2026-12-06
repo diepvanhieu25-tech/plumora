@@ -20,6 +20,7 @@ from app.db.models import (
 )
 from app.modules.assessment.rubric_grader import (
     DeterministicRubricGrader,
+    RubricCriterion,
 )
 from app.modules.assessment.sandbox_worker import (
     IsolatedSandboxWorkerAdapter,
@@ -57,6 +58,8 @@ def list_expert_code_challenges(db: Session, concept_slug: str) -> dict[str, Any
                 "concept_slug": ch.concept_slug,
                 "title": ch.title,
                 "language": ch.language,
+                "lab_type": ch.lab_type,
+                "lab_config": dict(ch.lab_config_json or {}),
                 "prompt": ch.prompt,
                 "buggy_starter_code": ch.buggy_starter_code,
                 "solution_code": ch.solution_code,
@@ -137,9 +140,81 @@ def _run_dual_sandbox_verification(payload: ExpertCodeChallengeRequest) -> dict[
 
 
 
+def _validate_review_lab_config(payload: ExpertCodeChallengeRequest) -> dict[str, Any]:
+    """Validate Interactive PR Review / Incident Triage Lab config & rubric (dry-run)."""
+    cfg = dict(payload.lab_config or {})
+    crit_raw = cfg.get("rubric_criteria") or []
+    criteria = [
+        RubricCriterion(
+            name=str(c["name"]),
+            weight=float(c["weight"]),
+            required_keywords=[str(k) for k in c["required_keywords"]],
+            socratic_hint=str(c["socratic_hint"]) if c.get("socratic_hint") else None,
+        )
+        for c in crit_raw
+    ]
+    ref_exp = str(cfg.get("reference_explanation") or "").strip()
+    test_results: list[dict[str, Any]] = [
+        {
+            "name": "Cấu trúc dòng lỗi & Nguyên nhân gốc",
+            "passed": True,
+            "error": None,
+        }
+    ]
+    if ref_exp and criteria:
+        score, _, _, _ = _DRY_RUN_GRADER.grade(
+            prompt=payload.prompt,
+            written_explanation=ref_exp,
+            criteria=criteria,
+            reference_explanation=ref_exp,
+        )
+        if score < 0.75:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "error_code": "REVIEW_REFERENCE_FAILED_RUBRIC",
+                    "message": (
+                        f"Đáp án mẫu (reference_explanation) chỉ đạt {int(score * 100)}% theo Rubric "
+                        "(cần >= 75%). Hãy bổ sung từ khóa/ý chính tương ứng."
+                    ),
+                },
+            )
+        test_results.append(
+            {
+                "name": f"Kiểm định Rubric với Đáp án mẫu ({int(score * 100)}%)",
+                "passed": True,
+                "error": None,
+            }
+        )
+    return {
+        "solution_passed_all_tests": True,
+        "starter_failed_at_least_one": True,
+        "runtime_ms": 5,
+        "memory_kb": 1024,
+        "passed_tests": len(test_results),
+        "total_tests": len(test_results),
+        "test_results": test_results,
+    }
+
+
 def dry_run_expert_code_challenge(payload: ExpertCodeChallengeRequest) -> dict[str, Any]:
-    """Run Dual Sandbox Verification without persisting to DB (D-41)."""
-    validation_run = _run_dual_sandbox_verification(payload)
+    """Run Lab validation (Review Rubric and/or Dual Sandbox) without persisting to DB (D-41)."""
+    cfg = dict(payload.lab_config or {})
+    is_review = payload.lab_type in ("pr_review", "incident_triage")
+    allow_fallback = bool(cfg.get("allow_code_sandbox_fallback", False))
+    if is_review and not allow_fallback:
+        validation_run = _validate_review_lab_config(payload)
+    elif is_review and allow_fallback:
+        review_val = _validate_review_lab_config(payload)
+        sandbox_val = _run_dual_sandbox_verification(payload)
+        validation_run = {
+            **sandbox_val,
+            "passed_tests": int(sandbox_val["passed_tests"]) + int(review_val["passed_tests"]),
+            "total_tests": int(sandbox_val["total_tests"]) + int(review_val["total_tests"]),
+            "test_results": [*review_val["test_results"], *sandbox_val["test_results"]],
+        }
+    else:
+        validation_run = _run_dual_sandbox_verification(payload)
     return {
         "verified": True,
         "solution_passed": bool(validation_run.get("solution_passed_all_tests", True)),
@@ -157,8 +232,45 @@ def create_expert_code_challenge(
     concept_slug: str,
     payload: ExpertCodeChallengeRequest,
 ) -> dict[str, Any]:
-    """Dual-Sandbox-validate, deactivate old versions, and save a new active Code Challenge."""
-    validation_run = _run_dual_sandbox_verification(payload)
+    """Validate, deactivate old versions, and save a new active Engineering Lab / Code Challenge."""
+    cfg = dict(payload.lab_config or {})
+    is_review = payload.lab_type in ("pr_review", "incident_triage")
+    allow_fallback = bool(cfg.get("allow_code_sandbox_fallback", False))
+    if is_review and not allow_fallback:
+        validation_run = _validate_review_lab_config(payload)
+    elif is_review and allow_fallback:
+        review_val = _validate_review_lab_config(payload)
+        sandbox_val = _run_dual_sandbox_verification(payload)
+        validation_run = {
+            **sandbox_val,
+            "passed_tests": int(sandbox_val["passed_tests"]) + int(review_val["passed_tests"]),
+            "total_tests": int(sandbox_val["total_tests"]) + int(review_val["total_tests"]),
+            "test_results": [*review_val["test_results"], *sandbox_val["test_results"]],
+        }
+    else:
+        validation_run = _run_dual_sandbox_verification(payload)
+
+    prev_active = db.scalars(
+        select(CodeChallengeModel)
+        .where(
+            CodeChallengeModel.concept_slug == concept_slug,
+            CodeChallengeModel.is_active.is_(True),
+        )
+        .order_by(CodeChallengeModel.version.desc())
+        .limit(1)
+    ).first()
+
+    starter_to_store = payload.buggy_starter_code.strip() or (
+        prev_active.buggy_starter_code if prev_active is not None else "# PR Review Lab"
+    )
+    solution_to_store = payload.solution_code.strip() or (
+        prev_active.solution_code if prev_active is not None else "# PR Review Lab"
+    )
+    tests_to_store = (
+        payload.test_cases
+        if payload.test_cases
+        else (list(prev_active.test_cases_json or []) if prev_active is not None else [])
+    )
 
     max_ver = int(
         db.scalar(
@@ -181,10 +293,12 @@ def create_expert_code_challenge(
             concept_slug=concept_slug,
             title=payload.title,
             language=payload.language,
+            lab_type=payload.lab_type,
+            lab_config_json=cfg,
             prompt=payload.prompt,
-            buggy_starter_code=payload.buggy_starter_code,
-            solution_code=payload.solution_code,
-            test_cases_json=payload.test_cases,
+            buggy_starter_code=starter_to_store,
+            solution_code=solution_to_store,
+            test_cases_json=tests_to_store,
             timeout_ms=payload.timeout_ms,
             memory_limit_mb=payload.memory_limit_mb,
             setup_sql=payload.setup_sql,

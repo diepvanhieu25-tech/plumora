@@ -437,7 +437,7 @@
           {"name": "Truy ngược từ báo cáo về bảng nguồn & job biến đổi gây lỗi", "weight": 0.5, "required_keywords": ["truy ngược", "nguồn", "gốc", "job", "upstream"], "socratic_hint": "Lineage giúp rút ngắn thời gian tìm nguyên nhân gốc (MTTR) như thế nào?"},
           {"name": "Đánh giá phạm vi ảnh hưởng xuôi dòng (Impact Analysis) trước khi đổi schema", "weight": 0.5, "required_keywords": ["ảnh hưởng", "downstream", "impact", "schema", "báo cáo"], "socratic_hint": "Trước khi sửa 1 cột ở bảng gốc, Lineage cho ta biết những dashboard/model nào sẽ bị ảnh hưởng?"}
         ],
-        "reference_explanation": "Data Lineage vừa cho phép truy ngược nhanh nguyên nhân gốc khi sự cố xảy ra, vừa hỗ trợ phân tích tác động xuôi dòng trước khi thay đổi cấu trúc dữ liệu."
+        "reference_explanation": "Data Lineage vừa cho phép truy ngược nhanh nguyên nhân gốc về bảng nguồn/job upstream khi sự cố xảy ra, vừa hỗ trợ phân tích phạm vi ảnh hưởng downstream (impact analysis) lên báo cáo trước khi thay đổi schema."
       }
     },
     {

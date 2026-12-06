@@ -15,22 +15,18 @@ import type {
   OnlineRlBufferSummaryResponse,
   OnlineRlStatusResponse,
 } from '../../types/admin'
-import type { BackOfficeView } from '../../types/expert'
 
 export type AiCenterTab = 'overview' | 'training' | 'registry'
 
 export interface AdminAiCenterPageProps {
   initialTab?: AiCenterTab
-  onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 export function AdminAiCenterPage({
   initialTab = 'overview',
-  onNavigate,
   onNotify,
 }: AdminAiCenterPageProps) {
-  void onNavigate
   const [activeTab, setActiveTab] = useState<AiCenterTab>(initialTab)
   const [domainFilter, setDomainFilter] = useState('')
   const [analytics, setAnalytics] = useState<AdminRlAnalyticsResponse | null>(null)

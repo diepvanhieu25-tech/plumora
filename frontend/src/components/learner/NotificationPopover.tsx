@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   Bell,
   CheckCheck,
   CheckCircle2,
   Code2,
+  Compass,
   History,
   Info,
 } from 'lucide-react'
@@ -14,7 +15,6 @@ import {
   apiMarkNotificationRead,
   type UserNotificationItem,
 } from '../../api'
-import type { DomainListItem } from '../../types'
 
 function resolveNotificationStyle(category: string, severity: string) {
   if (category === 'spaced_review' || severity === 'warning') {
@@ -29,25 +29,34 @@ function resolveNotificationStyle(category: string, severity: string) {
   return { icon: Info, bg: 'bg-surface-container text-on-surface-variant' }
 }
 
+function formatRelativeTimeVi(isoString: string): string {
+  const ts = new Date(isoString).getTime()
+  if (!Number.isFinite(ts)) return ''
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000))
+  if (diffMin < 1) return 'Vừa xong'
+  if (diffMin < 60) return `${diffMin} phút trước`
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return `${diffHours} giờ trước`
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays < 30) return `${diffDays} ngày trước`
+  return new Date(isoString).toLocaleDateString('vi-VN')
+}
+
 interface NotificationPopoverProps {
-  domains: DomainListItem[]
-  totalDueReviews?: number
+  hasLearnedAny?: boolean
   refreshSignal?: number
   onNavigateRoadmap: (domainSlug: string) => void
-  onNavigatePlacement: (domainSlug: string) => void
   onNavigateUrl?: (url: string) => void
 }
 
 export function NotificationPopover({
-  domains,
+  hasLearnedAny = false,
   refreshSignal = 0,
   onNavigateRoadmap,
-  onNavigatePlacement,
   onNavigateUrl,
 }: NotificationPopoverProps) {
-  void domains
-  void onNavigatePlacement
   const [open, setOpen] = useState(false)
+  const [filterTab, setFilterTab] = useState<'all' | 'unread'>('all')
   const [items, setItems] = useState<UserNotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loaded, setLoaded] = useState(false)
@@ -110,7 +119,10 @@ export function NotificationPopover({
     await apiMarkAllNotificationsRead().catch(() => {})
   }
 
-  const badgeCount = unreadCount
+  const visibleItems = useMemo(
+    () => (filterTab === 'unread' ? items.filter((it) => !it.is_read) : items),
+    [items, filterTab],
+  )
 
   return (
     <div className="relative" ref={containerRef}>
@@ -123,9 +135,9 @@ export function NotificationPopover({
         className="relative inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl bg-surface-container-low hover:bg-primary-container/50 border border-outline-variant/60 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
       >
         <Bell className="w-4 h-4" aria-hidden="true" />
-        {badgeCount > 0 && (
+        {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-tertiary text-on-tertiary text-[10px] font-mono font-bold flex items-center justify-center">
-            {badgeCount > 9 ? '9+' : badgeCount}
+            {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
@@ -160,9 +172,35 @@ export function NotificationPopover({
             )}
           </div>
 
+          <div className="px-4 py-2 border-b border-surface-container bg-surface-container-low/50 flex items-center gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setFilterTab('all')}
+              className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                filterTab === 'all'
+                  ? 'bg-white text-primary shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              Tất cả ({items.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterTab('unread')}
+              className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                filterTab === 'unread'
+                  ? 'bg-white text-primary shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              Chưa đọc ({unreadCount})
+            </button>
+          </div>
+
           <div className="max-h-80 overflow-y-auto divide-y divide-surface-container">
-            {items.map((item) => {
+            {visibleItems.map((item) => {
               const { icon: Icon, bg } = resolveNotificationStyle(item.category, item.severity)
+              const relTime = formatRelativeTimeVi(item.created_at)
               return (
                 <button
                   key={item.id}
@@ -178,11 +216,18 @@ export function NotificationPopover({
                     <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                   </div>
                   <div className="flex-1 min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5">
-                      {!item.is_read && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {!item.is_read && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                        )}
+                        <p className="text-xs font-bold text-on-surface truncate">{item.title}</p>
+                      </div>
+                      {relTime && (
+                        <span className="text-[10px] font-mono text-outline shrink-0">
+                          {relTime}
+                        </span>
                       )}
-                      <p className="text-xs font-bold text-on-surface truncate">{item.title}</p>
                     </div>
                     <p className="text-[11px] text-on-surface-variant leading-relaxed line-clamp-2">
                       {item.body}
@@ -195,15 +240,31 @@ export function NotificationPopover({
               )
             })}
 
-            {loaded && items.length === 0 && (
+            {loaded && visibleItems.length === 0 && (
               <div className="px-4 py-7 text-center space-y-1.5">
-                <CheckCircle2 className="w-5 h-5 text-primary mx-auto" aria-hidden="true" />
-                <p className="text-xs font-semibold text-on-surface">
-                  Mọi chủ đề đang trong vùng nhớ ổn định
-                </p>
-                <p className="text-[11px] text-on-surface-variant">
-                  Hệ thống sẽ thông báo khi bạn mở khóa Engineering Lab, đạt mốc Mastery 100% hoặc đến hạn ôn tập Ebbinghaus.
-                </p>
+                {hasLearnedAny ? (
+                  <>
+                    <CheckCircle2 className="w-5 h-5 text-primary mx-auto" aria-hidden="true" />
+                    <p className="text-xs font-semibold text-on-surface">
+                      {filterTab === 'unread'
+                        ? 'Bạn đã đọc hết mọi thông báo'
+                        : 'Mọi chủ đề đã học đang trong vùng nhớ ổn định'}
+                    </p>
+                    <p className="text-[11px] text-on-surface-variant">
+                      Hệ thống sẽ nhắc ngay khi có chủ đề đến hạn ôn tập hoặc mở khóa Engineering Lab mới.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Compass className="w-5 h-5 text-secondary mx-auto" aria-hidden="true" />
+                    <p className="text-xs font-semibold text-on-surface">
+                      Chưa có thông báo học tập mới
+                    </p>
+                    <p className="text-[11px] text-on-surface-variant">
+                      Hãy chọn một mục tiêu và bắt đầu chặng học đầu tiên — thông báo mở khóa Lab, Mastery 100% và lịch ôn Ebbinghaus sẽ xuất hiện tại đây.
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </div>

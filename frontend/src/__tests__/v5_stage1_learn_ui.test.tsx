@@ -161,12 +161,7 @@ describe('Plumora v5 Stage 1 Learn UI Components', () => {
 
     render(
       <>
-        <NotificationPopover
-          domains={[]}
-          totalDueReviews={0}
-          onNavigateRoadmap={vi.fn()}
-          onNavigatePlacement={vi.fn()}
-        />
+        <NotificationPopover onNavigateRoadmap={vi.fn()} />
         <ConceptJourneyStepper currentStep="playbook" playbookCompleted={false} depthNorm={0} />
         <RoadmapDagCanvas
           nodes={sampleNodes}

@@ -205,6 +205,8 @@ def get_concept_bundle_internal(
                 "concept_slug": ch.concept_slug,
                 "title": ch.title,
                 "language": ch.language,
+                "lab_type": ch.lab_type,
+                "lab_config_json": dict(ch.lab_config_json or {}),
                 "prompt": ch.prompt,
                 "buggy_starter_code": ch.buggy_starter_code,
                 "test_cases_json": ch.test_cases_json,

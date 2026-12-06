@@ -47,10 +47,6 @@ from app.modules.assessment.services.competency_helpers import (
 )
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.contracts.ports import ContentCatalogPort
-from app.shared.ebbinghaus import (
-    INITIAL_STABILITY_DAYS,
-    update_stability,
-)
 from app.shared.events.outbox import record_outbox_event_in_tx
 
 logger = logging.getLogger(__name__)
@@ -65,6 +61,9 @@ def complete_concept_playbook(
     catalog_port: ContentCatalogPort | None = None,
 ) -> PlaybookCompleteResponse:
     """Mark Playbook completed (INV-SEQ-01): elevates 0.0 -> 0.25 (Surface) or 0.50 with Quick Check."""
+    from app.modules.assessment.services.learning_path import enforce_active_goal_domain
+
+    enforce_active_goal_domain(db, user.id, domain_slug)
     catalog = catalog_port or get_content_catalog_port(db)
     _check_concept_eligible(db, user.id, domain_slug, concept_slug, catalog)
 
@@ -239,7 +238,10 @@ def get_code_challenge_for_concept(
         for tc in ch.test_cases_json
         if not tc.get("is_hidden", False)
     ]
-    from app.modules.assessment.services.completion_helpers import get_last_passed_code_attempt
+    from app.modules.assessment.services.completion_helpers import (
+        get_last_passed_code_attempt,
+        sanitize_lab_config_for_learner,
+    )
 
     already_passed_db, last_code, passed_at = get_last_passed_code_attempt(
         db, user.id, concept_slug
@@ -252,18 +254,27 @@ def get_code_challenge_for_concept(
         if is_locked
         else None
     )
+    resolved_setup_sql = ch.setup_sql or next(
+        (
+            str(tc["setup_sql"])
+            for tc in ch.test_cases_json
+            if isinstance(tc, dict) and tc.get("setup_sql")
+        ),
+        None,
+    )
     return CodeChallengeOut(
         challenge_id=ch.id,
         concept_slug=ch.concept_slug,
         title=ch.title,
         language=ch.language,
         lab_type=ch.lab_type,
-        lab_config=dict(ch.lab_config_json or {}),
+        lab_config=sanitize_lab_config_for_learner(ch.lab_config_json),
         prompt=ch.prompt,
         buggy_starter_code=ch.buggy_starter_code,
         public_test_cases=public_cases,
         timeout_ms=ch.timeout_ms,
         memory_limit_mb=ch.memory_limit_mb,
+        setup_sql=resolved_setup_sql,
         is_locked=is_locked,
         current_depth_norm=current_depth,
         required_depth_norm=0.75,
@@ -307,6 +318,9 @@ def submit_code_sandbox(
         return CodeSandboxSubmitResponse(**cached)
 
     node = _check_concept_eligible(db, user.id, domain_slug, concept_slug, catalog)
+    from app.modules.assessment.services.learning_path import enforce_active_goal_domain
+
+    enforce_active_goal_domain(db, user.id, domain_slug or node.domain_slug)
 
     comp_preview = db.get(UserNodeCompetencyModel, (user.id, concept_slug))
     playbook_done = comp_preview is not None and (
@@ -386,69 +400,28 @@ def submit_code_sandbox(
                 db, user.id, node.domain_slug, catalog, target_concept_slug=concept_slug
             )
             comp = _get_or_create_competency(db, user.id, concept_slug)
-            depth_before = float(comp.depth_level_norm)
             ret_before = _compute_real_retention(comp)
-            code_before = float(comp.code_practice_score)
             stab_before = float(comp.stability_s)
-            was_already_mastered = depth_before >= 1.0 and code_before >= 1.0
-
-            comp.code_practice_score = max(comp.code_practice_score, exec_res.code_score)
-            now = datetime.now(UTC)
             passed_lab = exec_res.code_score >= 1.0
-            if passed_lab:
-                new_depth = 1.00 if comp.depth_level_norm >= 0.75 else max(comp.depth_level_norm, 0.50)
-                new_depth = max(comp.peak_depth_level_norm, new_depth)
-                comp.depth_level_norm = new_depth
-                comp.peak_depth_level_norm = new_depth
-                comp.depth_label = depth_label_for_norm(new_depth)
-                comp.confidence = max(comp.confidence, 0.95 if new_depth >= 1.0 else 0.75)
-                if not was_already_mastered:
-                    comp.stability_s = (
-                        update_stability(comp.stability_s, exec_res.code_score, passed=True)
-                        if comp.last_practiced_at
-                        else max(INITIAL_STABILITY_DAYS, 4.5)
-                    )
-                comp.last_practiced_at = now
             from app.modules.assessment.services.completion_helpers import (
-                compute_unlocked_next_concepts,
+                apply_lab_completion_in_tx,
                 emit_competency_outbox_event_in_tx,
-                finalize_learning_milestone,
-            )
-            from app.modules.assessment.services.telemetry_helpers import (
-                apply_implicit_dag_review,
-                update_node_behavioral_telemetry,
             )
 
-            if not was_already_mastered:
-                update_node_behavioral_telemetry(
-                    comp,
-                    passed=passed_lab,
-                    retention=_compute_real_retention(comp),
-                    latency_ms=payload.latency_ms,
-                    hint_count=0,
-                    now=now,
-                )
-            unlocked: list[dict[str, str]] = []
-            concept_completed_now = False
-            if passed_lab:
-                if was_already_mastered:
-                    unlocked = compute_unlocked_next_concepts(
-                        db, user.id, node.domain_slug, concept_slug, catalog
-                    )
-                else:
-                    apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
-                    concept_completed_now, unlocked = finalize_learning_milestone(
-                        db,
-                        user_id=user.id,
-                        domain_slug=node.domain_slug,
-                        concept_slug=concept_slug,
-                        concept_title=node.title,
-                        depth_before=depth_before,
-                        depth_after=float(comp.depth_level_norm),
-                        has_lab=True,
-                        catalog=catalog,
-                    )
-            comp.updated_at = now
+            was_already_mastered = float(comp.depth_level_norm) >= 1.0 and float(comp.code_practice_score) >= 1.0
+            concept_completed_now, unlocked, depth_before, code_before = apply_lab_completion_in_tx(
+                db,
+                user_id=user.id,
+                domain_slug=node.domain_slug,
+                concept_slug=concept_slug,
+                concept_title=node.title,
+                concept_node=bundle.node if bundle else None,
+                comp=comp,
+                lab_score=exec_res.code_score,
+                passed_lab=passed_lab,
+                latency_ms=payload.latency_ms,
+                catalog=catalog,
+            )
             _bump_user_state_version_if_accessible(db, user.id)
             db.flush()
 

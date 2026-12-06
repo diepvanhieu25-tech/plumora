@@ -341,7 +341,6 @@ function BackOfficeShellInner({
           {isAdmin && isAiCenterView && (
             <AdminAiCenterPage
               initialTab={resolveAiCenterTab(currentView)}
-              onNavigate={handleGuardedNavigate}
               onNotify={handleNotify}
             />
           )}

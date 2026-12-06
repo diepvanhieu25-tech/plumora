@@ -17,12 +17,22 @@ export interface DomainListItem {
   user_summary: DomainUserSummary
 }
 
+export interface DueReviewItem {
+  domain_slug: string
+  concept_slug: string
+  title: string
+  retention_ebbinghaus: number
+}
+
 export interface DomainsListResponse {
   domains: DomainListItem[]
   unique_concepts_total?: number
   unique_learned_total?: number
+  unique_proficient_total?: number
   unique_mastery_total?: number
   unique_needs_review_total?: number
+  avg_retention_ebbinghaus?: number | null
+  due_review_items?: DueReviewItem[]
 }
 
 export interface SeGoalBlueprint {
@@ -204,7 +214,12 @@ export interface AssessmentStartResponse {
   concept_slug: string
   session_mode: 'depth_probe' | 'spaced_review'
   current_depth_tier: number
-  step_item: DepthStepItem
+  step_item: DepthStepItem | null
+  session_status?: string
+  already_completed?: boolean
+  attempts_used_at_tier?: number
+  max_attempts_at_tier?: number
+  updated_competency?: UpdatedCompetencyOut | null
 }
 
 export interface UpdatedCompetencyOut {
@@ -256,6 +271,8 @@ export interface AssessmentSubmitResponse {
   tutor_feedback: TutorFeedbackOut | null
   unlocked_concepts?: UnlockedConceptRef[]
   concept_completed_now?: boolean
+  attempts_used_at_tier?: number
+  max_attempts_at_tier?: number
 }
 
 export interface AssessmentAbandonResponse {
@@ -264,18 +281,34 @@ export interface AssessmentAbandonResponse {
   updated_competency: UpdatedCompetencyOut
 }
 
+export interface EngineeringLabConfig {
+  pr_summary?: string
+  ai_pr_context?: string
+  incident_log?: string
+  allow_code_sandbox_fallback?: boolean
+  artifact_filename?: string
+  artifact_language?: string
+  artifact_lines?: string[]
+  root_cause_options?: Array<{ id: string; label: string }>
+  review_focus?: string[]
+  requirements?: string[]
+  schema_summary?: string
+  [key: string]: unknown
+}
+
 export interface CodeChallengeOut {
   challenge_id: string
   concept_slug: string
   title: string
   language: 'python' | 'sql' | 'javascript'
-  lab_type?: 'pr_audit' | 'incident_triage' | 'architecture_debug' | 'code_fix' | string
-  lab_config?: Record<string, unknown>
+  lab_type?: 'pr_review' | 'incident_triage' | 'pr_audit' | 'architecture_debug' | 'code_fix' | string
+  lab_config?: EngineeringLabConfig
   prompt: string
   buggy_starter_code: string
   public_test_cases: Array<{ name: string; call: string; expected: unknown }>
   timeout_ms: number
   memory_limit_mb: number
+  setup_sql?: string | null
   is_locked?: boolean
   current_depth_norm?: number
   required_depth_norm?: number
@@ -297,13 +330,36 @@ export interface CodeSandboxSubmitResponse {
     name: string
     passed: boolean
     is_hidden?: boolean
+    call?: string
     actual?: unknown
     expected?: unknown
+    stdout?: string
     error?: string
   }>
   updated_competency: UpdatedCompetencyOut
   unlocked_concepts?: UnlockedConceptRef[]
   concept_completed_now?: boolean
+  attempts_used_at_tier?: number
+  max_attempts_at_tier?: number
+}
+
+export interface EngineeringLabReviewSubmitResponse {
+  attempt_id: string
+  idempotent_replay: boolean
+  passed: boolean
+  total_score: number
+  line_score: number
+  cause_score: number
+  rubric_score: number
+  grader_source: string
+  line_feedback: { matched: number[]; missed: number[]; extra: number[] }
+  cause_feedback: { matched: string[]; missed: string[]; extra: string[] }
+  tutor_feedback: TutorFeedbackOut
+  updated_competency: UpdatedCompetencyOut
+  unlocked_concepts?: UnlockedConceptRef[]
+  concept_completed_now?: boolean
+  attempts_used_at_tier?: number
+  max_attempts_at_tier?: number
 }
 
 export interface V2PlannedStep {

@@ -20,7 +20,6 @@ from app.db.models import (
 )
 from app.db.uow import SqlAlchemyUnitOfWork
 from app.modules.assessment.depth_state_machine import (
-    advance_depth_state,
     depth_label_for_norm,
     map_depth_to_competency,
 )
@@ -30,7 +29,6 @@ from app.modules.assessment.schemas_v2 import (
     AssessmentStartResponse,
     AssessmentSubmitRequest,
     AssessmentSubmitResponse,
-    DepthStepItem,
     TutorFeedbackOut,
 )
 from app.modules.assessment.services.competency_helpers import (
@@ -44,13 +42,11 @@ from app.modules.assessment.services.competency_helpers import (
     _get_or_create_competency,
     _invalidate_user_competency_cache,
     _select_question_for_tier,
+    resume_active_or_resolve_start_tier,
 )
+from app.modules.assessment.services.completion_helpers import resolve_step_transition
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.contracts.ports import ContentCatalogPort
-from app.shared.ebbinghaus import (
-    INITIAL_STABILITY_DAYS,
-    update_stability,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +59,9 @@ def start_depth_or_review_session(
 ) -> AssessmentStartResponse:
     """Start a 5-Depth Probing or Spaced Review session enforcing INV-DAG-01 & INV-SEQ-01."""
     catalog = catalog_port or get_content_catalog_port(db)
+    from app.modules.assessment.services.learning_path import enforce_active_goal_domain
+
+    enforce_active_goal_domain(db, user.id, payload.domain_slug)
     _check_concept_eligible(db, user.id, payload.domain_slug, payload.concept_slug, catalog)
 
     comp = db.get(UserNodeCompetencyModel, (user.id, payload.concept_slug))
@@ -79,16 +78,21 @@ def start_depth_or_review_session(
                 },
             )
 
-    start_tier = 1
-    if (
-        payload.session_mode == "depth_probe"
-        and comp is not None
-        and comp.depth_level_norm >= 0.50
-    ) or payload.session_mode == "spaced_review":
-        start_tier = 3
-
     bundle = catalog.get_concept_bundle(payload.concept_slug)
     concept_qs = bundle.questions if bundle is not None else ()
+
+    resumed_resp, start_tier = resume_active_or_resolve_start_tier(
+        db,
+        user_id=user.id,
+        domain_slug=payload.domain_slug,
+        concept_slug=payload.concept_slug,
+        session_mode=payload.session_mode,
+        concept_qs=concept_qs,
+        comp=comp,
+        force_restart=payload.force_restart,
+    )
+    if resumed_resp is not None:
+        return resumed_resp
 
     # Rotate away from recently attempted questions for Spaced Review
     prev_q_ids = db.scalars(
@@ -112,7 +116,7 @@ def start_depth_or_review_session(
             detail={"error_code": "NO_QUESTIONS", "message": "No depth questions for concept."},
         )
 
-    initial_highest = max(0, q.depth_tier - 1) if (comp is not None and comp.depth_level_norm >= 0.50) else 0
+    initial_highest = max(0, q.depth_tier - 1) if q.depth_tier > 1 else 0
     # Snapshot session-start observation & metrics so completion computes true session delta (not 0.0!)
     start_obs = _build_domain_obs_snapshot(
         db, user.id, payload.domain_slug, catalog, target_concept_slug=payload.concept_slug
@@ -149,6 +153,10 @@ def start_depth_or_review_session(
         session_mode=payload.session_mode,
         current_depth_tier=q.depth_tier,
         step_item=_build_step_item(q),
+        session_status="active",
+        already_completed=False,
+        attempts_used_at_tier=0,
+        max_attempts_at_tier=2,
     )
 
 
@@ -305,7 +313,7 @@ def submit_depth_or_review_step(
 
     # Phase 2: Execute Rubric/LLM grading OUTSIDE any DB transaction lock
     is_first_miss_hint_mode = (
-        session_preview.session_mode == "depth_probe"
+        session_preview.session_mode in ("depth_probe", "spaced_review")
         and session_preview.consecutive_fails_at_tier == 0
     )
     grader = _GRADER_REGISTRY.get(q.task_type)
@@ -365,71 +373,22 @@ def submit_depth_or_review_step(
             stab_before = float(comp.stability_s)
 
             session.steps_completed += 1
-            next_step_item: DepthStepItem | None = None
             sess_state = dict(session.state_json or {})
             seen_ids: set[str] = set(sess_state.get("seen_question_ids", []))
             seen_ids.add(str(q.id))
             now = datetime.now(UTC)
-
-            if session.session_mode == "spaced_review":
-                session.status = "completed"
-                comp.stability_s = update_stability(comp.stability_s, grade_out.step_score, passed=grade_out.step_passed)
-                if grade_out.step_passed:
-                    comp.last_practiced_at = now
-                comp.updated_at = now
-                next_tier_val: int | None = None
-            else:
-                trans = advance_depth_state(
-                    current_tier=session.current_depth_tier,
-                    consecutive_fails=session.consecutive_fails_at_tier,
-                    highest_passed_tier=session.highest_passed_tier,
-                    step_score=grade_out.step_score,
-                )
-                session.status = trans.next_status
-                session.consecutive_fails_at_tier = trans.consecutive_fails_at_tier
-                session.highest_passed_tier = trans.highest_passed_tier
-                next_tier_val = trans.next_depth_tier
-                if trans.next_depth_tier is not None:
-                    session.current_depth_tier = trans.next_depth_tier
-                    nxt_q = _select_question_for_tier(concept_qs, trans.next_depth_tier, seen_ids)
-                    if nxt_q is not None:
-                        next_step_item = _build_step_item(nxt_q)
-                        seen_ids.add(str(nxt_q.id))
-                    else:
-                        session.status = "completed"
-                        next_tier_val = None
-                session.state_json = {
-                    **sess_state,
-                    "current_question_id": str(next_step_item.question_id) if next_step_item else None,
-                    "seen_question_ids": sorted(seen_ids),
-                }
-
-                passed_code = comp.code_practice_score >= 1.0
-                has_code = bundle is not None and bundle.code_challenge is not None
-                mapped = map_depth_to_competency(
-                    highest_passed_tier=session.highest_passed_tier,
-                    passed_code_sandbox=passed_code,
-                    rubric_score=grade_out.rubric_score,
-                    abandoned=False,
-                    steps_completed=session.steps_completed,
-                    existing_depth=comp.depth_level_norm,
-                    has_code_challenge=has_code,
-                )
-                if session.status in ("ceiling_reached", "completed") or mapped.depth_level_norm > comp.depth_level_norm:
-                    new_depth = max(comp.peak_depth_level_norm, mapped.depth_level_norm)
-                    comp.depth_level_norm = new_depth
-                    comp.peak_depth_level_norm = new_depth
-                    comp.depth_label = depth_label_for_norm(new_depth)
-                    comp.confidence = max(comp.confidence, mapped.confidence)
-                    if new_depth >= 0.50:
-                        comp.stability_s = (
-                            update_stability(comp.stability_s, grade_out.step_score, passed=grade_out.step_passed)
-                            if comp.last_practiced_at
-                            else INITIAL_STABILITY_DAYS
-                        )
-                        if grade_out.step_passed:
-                            comp.last_practiced_at = now
-                    comp.updated_at = now
+            has_code = bundle is not None and bundle.code_challenge is not None
+            next_tier_val, next_step_item = resolve_step_transition(
+                session=session,
+                comp=comp,
+                q=q,
+                concept_qs=concept_qs,
+                grade_out=grade_out,
+                has_code=has_code,
+                sess_state=sess_state,
+                seen_ids=seen_ids,
+                now=now,
+            )
 
             unlocked: list[dict[str, str]] = []
             concept_completed_now = False
@@ -474,6 +433,8 @@ def submit_depth_or_review_step(
                 updated_competency=_build_competency_out(comp, stability_before=stab_before),
                 tutor_feedback=tutor_feedback, unlocked_concepts=unlocked,
                 concept_completed_now=concept_completed_now,
+                attempts_used_at_tier=int(session.consecutive_fails_at_tier),
+                max_attempts_at_tier=2,
             )
 
             # INV-DEPTH-01: Emit CompetencyUpdatedEvent ONLY on completed / ceiling transitions (skip mastered practice)!

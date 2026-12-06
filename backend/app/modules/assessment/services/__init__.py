@@ -16,6 +16,7 @@ from app.modules.assessment.services.depth_probe import (
     start_depth_or_review_session,
     submit_depth_or_review_step,
 )
+from app.modules.assessment.services.engineering_lab_review import submit_engineering_lab_review
 from app.modules.assessment.services.learning_path import recommend_v2_next_step
 from app.modules.assessment.services.placement import (
     start_placement_session,
@@ -35,5 +36,6 @@ __all__ = [
     "start_placement_session",
     "submit_code_sandbox",
     "submit_depth_or_review_step",
+    "submit_engineering_lab_review",
     "submit_placement_answer",
 ]

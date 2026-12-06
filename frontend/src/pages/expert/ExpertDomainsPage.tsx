@@ -63,7 +63,6 @@ export function ExpertDomainsPage({
         nodesCount={nodes.length}
         edgesCount={allEdges.length}
         sharedNodesCount={cms.sharedNodesCount}
-        loadingGraph={cms.loadingGraph}
         submitting={cms.submitting}
         isDirty={isDirty}
         cycleAnalysis={cycleAnalysis}
@@ -217,7 +216,6 @@ export function ExpertDomainsPage({
       {cms.activeSubTab === 'questions' && (
         <ExpertQuestionsPage
           embedded
-          onNavigate={cms.handleCmsNavigate}
           onNotify={onNotify}
           onDataMutated={cms.notifyMutated}
         />
@@ -226,7 +224,6 @@ export function ExpertDomainsPage({
       {cms.activeSubTab === 'code' && (
         <ExpertCodeChallengesPage
           embedded
-          onNavigate={cms.handleCmsNavigate}
           onNotify={onNotify}
           onDataMutated={cms.notifyMutated}
         />

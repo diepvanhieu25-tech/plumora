@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.db.models import (
     ConsumedEventModel,
     OutboxEventModel,
+    RecommendationLogModel,
     RlExperienceBufferModel,
 )
 from app.db.redis_pool import get_redis_client
@@ -155,6 +156,30 @@ def consume_competency_event_idempotent(
                 obs_after_json=payload.get("obs_after", {}),
             )
         )
+        try:
+            with db.begin_nested():
+                uid_val = uuid.UUID(str(payload["user_id"]))
+                dom_val = str(payload["domain_slug"])
+                c_val = str(payload["concept_slug"])
+                mode_val = str(payload["action_mode"])
+                pending_rec = db.scalars(
+                    select(RecommendationLogModel)
+                    .where(
+                        RecommendationLogModel.user_id == uid_val,
+                        RecommendationLogModel.domain_slug == dom_val,
+                        RecommendationLogModel.outcome_status == "pending",
+                    )
+                    .order_by(RecommendationLogModel.created_at.desc())
+                    .limit(1)
+                ).first()
+                if pending_rec is not None:
+                    matched = (
+                        pending_rec.recommended_concept_slug == c_val
+                        and pending_rec.recommended_mode == mode_val
+                    )
+                    pending_rec.outcome_status = "followed" if matched else "overridden"
+        except SQLAlchemyError:
+            pass
         db.commit()
         return True
     except IntegrityError:

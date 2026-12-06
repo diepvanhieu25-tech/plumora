@@ -160,3 +160,16 @@ def test_pl3_assess_01_insufficient_evidence_preserves_existing_competency() -> 
     assert mapped.depth_label == "insufficient_evidence"
     assert mapped.depth_level_norm == 0.50
     assert mapped.confidence < 0.50
+
+    t3 = map_depth_to_competency(
+        highest_passed_tier=3, passed_code_sandbox=False, rubric_score=0.9, has_code_challenge=True
+    )
+    t4 = map_depth_to_competency(
+        highest_passed_tier=4, passed_code_sandbox=False, rubric_score=0.9, has_code_challenge=True
+    )
+    t5 = map_depth_to_competency(
+        highest_passed_tier=5, passed_code_sandbox=False, rubric_score=0.9, has_code_challenge=True
+    )
+    assert t3.depth_level_norm == 0.60 and t3.is_mastered_for_dag is False
+    assert t4.depth_level_norm == 0.65 and t4.is_mastered_for_dag is False
+    assert t5.depth_level_norm == 0.75 and t5.is_mastered_for_dag is True

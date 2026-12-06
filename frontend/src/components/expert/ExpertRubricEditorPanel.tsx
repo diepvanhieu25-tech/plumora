@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Layers,
   Loader2,
   Play,
@@ -87,10 +89,20 @@ export function ExpertRubricEditorPanel({
   const [sampleAnswer, setSampleAnswer] = useState('')
   const [dryRunning, setDryRunning] = useState(false)
   const [dryRunResult, setDryRunResult] = useState<ExpertRubricDryRunResponse | null>(null)
+  const [copiedRef, setCopiedRef] = useState(false)
 
   useEffect(() => {
     setDryRunResult(null)
+    setCopiedRef(false)
   }, [dryRunResetKey])
+
+  function handleCopyReference() {
+    const text = refExp.trim()
+    if (!text) return
+    void navigator.clipboard?.writeText(text).catch(() => {})
+    setCopiedRef(true)
+    window.setTimeout(() => setCopiedRef(false), 1800)
+  }
 
   async function handleDryRunRubric() {
     if (taskType === 'mcq' || !sampleAnswer.trim() || !isWeightValid || !hasAllKeywords) return
@@ -206,6 +218,54 @@ export function ExpertRubricEditorPanel({
           </div>
         ) : (
           <div className="space-y-4">
+            {/* Reference Explanation placed ABOVE Rubric table to prevent copying Rubric hints by mistake */}
+            <div className="p-3.5 rounded-xl bg-[#F0FDF4]/75 border border-[#86EFAC] space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="scr16-ref-exp"
+                  className="block text-xs font-bold text-[#14532D]"
+                >
+                  Đáp án mẫu chuẩn (Reference Answer — dùng để chấm đối chiếu)
+                </label>
+                {refExp.trim() && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="copy-ref-answer-btn"
+                      onClick={handleCopyReference}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#15803D] text-white text-[11px] font-bold hover:bg-[#166534] cursor-pointer"
+                    >
+                      {copiedRef ? (
+                        <Check className="w-3 h-3" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3 h-3" aria-hidden="true" />
+                      )}
+                      <span>{copiedRef ? 'Đã sao chép!' : 'Sao chép Đáp án mẫu'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="copy-ref-to-dry-run-btn"
+                      onClick={() => setSampleAnswer(refExp.trim())}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-[#86EFAC] text-[11px] font-bold text-[#15803D] hover:bg-[#DCFCE7] cursor-pointer"
+                    >
+                      Dán vào ô Chạy thử Bộ chấm
+                    </button>
+                  </div>
+                )}
+              </div>
+              <p className="text-[11px] text-[#3F5247]">
+                Dùng nội dung ô này khi cần kiểm thử đáp án chuẩn (không sao chép bảng tiêu chí/gợi ý bên dưới vì AI sẽ đánh dấu keyword stuffing).
+              </p>
+              <textarea
+                id="scr16-ref-exp"
+                rows={3}
+                value={refExp}
+                onChange={(e) => onRefExpChange(e.target.value)}
+                placeholder="Nhập lời giải thích kỹ thuật hoàn chỉnh dùng làm đáp án mẫu chuẩn..."
+                className="w-full rounded-xl border border-[#86EFAC] bg-white p-2.5 text-xs focus:border-[#15803D] focus:outline-none"
+              />
+            </div>
+
             {/* Structured Rubric Criteria */}
             <div className="p-4 rounded-xl bg-[#F6F8F5] border border-[#D8E2D8] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
@@ -323,24 +383,6 @@ export function ExpertRubricEditorPanel({
                   </div>
                 ))}
               </div>
-            </div>
-
-            {/* Reference Explanation */}
-            <div>
-              <label
-                htmlFor="scr16-ref-exp"
-                className="block text-xs font-bold text-[#14241B] mb-1"
-              >
-                Lời giải thích tham chiếu chuẩn (Reference Explanation)
-              </label>
-              <textarea
-                id="scr16-ref-exp"
-                rows={2}
-                value={refExp}
-                onChange={(e) => onRefExpChange(e.target.value)}
-                placeholder="Giải thích chuẩn để AI Tutor phản hồi cho học viên..."
-                className="w-full rounded-xl border border-[#D8E2D8] bg-[#F6F8F5] p-2.5 text-xs focus:bg-white focus:border-[#15803D] focus:outline-none"
-              />
             </div>
 
             {/* Live Rubric Dry-Run Tool */}

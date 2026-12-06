@@ -32,7 +32,7 @@ export function ConceptWorkspaceBar({
   rightSlot,
 }: ConceptWorkspaceBarProps) {
   return (
-    <div className="relative pb-3 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
+    <div className="relative py-2.5 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2.5 min-w-0">
         <button
           type="button"
@@ -68,10 +68,10 @@ export function ConceptWorkspaceBar({
       {typeof readingProgress === 'number' && (
         <div
           aria-hidden="true"
-          className="absolute left-0 right-0 -bottom-[1px] h-[2.5px] bg-surface-container overflow-hidden"
+          className="absolute left-0 right-0 -bottom-[1px] h-[2px] bg-surface-container overflow-hidden"
         >
           <div
-            className="h-full bg-gradient-to-r from-primary to-secondary-fixed-dim transition-[width] duration-150"
+            className="h-full bg-primary transition-[width] duration-150"
             style={{ width: `${Math.round(Math.max(0.04, Math.min(1, readingProgress)) * 100)}%` }}
           />
         </div>

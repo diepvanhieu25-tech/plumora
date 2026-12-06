@@ -159,8 +159,7 @@ async function main() {
     await page.locator('input[name="placement-opt"]').first().waitFor({ state: 'visible' });
     await page.locator('input[name="placement-opt"]').first().check();
     await page.getByRole('button', { name: /Kiểm tra đáp án/i }).click();
-    await page.getByTestId('nav-multi-domain-btn').click();
-    await page.getByRole('menuitem').first().click();
+    await page.getByTestId('header-home-logo-btn').click();
     await page.getByTestId('scr09-multi-domain-hub').waitFor({ state: 'visible', timeout: 10000 });
 
     // 4. Open Frontend Roadmap -> verify clean de-demoed UI, live AI banner & 390px mobile 0px overflow

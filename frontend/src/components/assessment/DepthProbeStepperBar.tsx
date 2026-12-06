@@ -13,9 +13,9 @@ const TIER_META: Record<
 > = {
   1: { short: 'Khái niệm', desc: 'Nhận diện định nghĩa & vai trò', depthTarget: '25%' },
   2: { short: 'Cơ chế', desc: 'Cách hệ thống hoạt động bên trong', depthTarget: '50%' },
-  3: { short: 'Tình huống', desc: 'Chẩn đoán lỗi & xử lý thực tế', depthTarget: '75%' },
-  4: { short: 'Đánh đổi', desc: 'Phân tích ràng buộc & lựa chọn thiết kế', depthTarget: '75%' },
-  5: { short: 'Bản chất', desc: 'Truyền đạt lại theo tư duy Feynman', depthTarget: '100% (với Code)' },
+  3: { short: 'Tình huống', desc: 'Chẩn đoán lỗi & xử lý thực tế', depthTarget: '60%' },
+  4: { short: 'Đánh đổi', desc: 'Phân tích ràng buộc & lựa chọn thiết kế', depthTarget: '65%' },
+  5: { short: 'Bản chất', desc: 'Truyền đạt lại theo tư duy Feynman', depthTarget: '75%' },
 }
 
 export interface DepthProbeStepperBarProps {
@@ -36,15 +36,15 @@ export function DepthProbeStepperBar({
   if (isSpacedReview) {
     return (
       <div
-        className="bg-ai-sunlit-bg p-5 rounded-xl border border-ai-sunlit-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        className="bg-surface-bright px-5 py-4 rounded-xl border border-outline-variant border-l-[3px] border-l-tertiary flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         data-testid="spaced-review-header"
       >
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
-            <History className="w-5 h-5" aria-hidden="true" />
+          <div className="w-9 h-9 rounded-lg bg-ai-sunlit-bg text-tertiary flex items-center justify-center shrink-0">
+            <History className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-sm sm:text-base font-headline font-semibold text-ai-sunlit-text">
+            <h2 className="text-sm sm:text-base font-headline font-semibold text-on-surface">
               Trạm ôn tập củng cố nhanh (1 tình huống trọng tâm)
             </h2>
             <p className="text-xs text-on-surface-variant mt-0.5">
@@ -52,18 +52,18 @@ export function DepthProbeStepperBar({
             </p>
           </div>
         </div>
-        <span className="px-3 py-1 rounded-full bg-white border border-ai-sunlit-border/40 text-xs font-bold text-ai-sunlit-text shrink-0 self-start sm:self-auto">
-          1 Bước • ~3 phút
+        <span className="px-2.5 py-1 rounded-md bg-surface-container-low border border-outline-variant text-xs font-mono font-medium text-on-surface-variant shrink-0 self-start sm:self-auto">
+          1 Bước · ~3 phút
         </span>
       </div>
     )
   }
 
   return (
-    <div className="bg-surface-bright px-4 sm:px-5 py-3.5 rounded-xl border border-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-      {/* Compact Connected 5-Step Trail */}
-      <div className="flex items-center flex-wrap sm:flex-nowrap gap-y-2 flex-1 min-w-0">
-        {[1, 2, 3, 4, 5].map((t, idx) => {
+    <div className="bg-surface-bright px-4 py-2.5 rounded-xl border border-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Slim Horizontal 5-Segment Progress Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 flex-1 min-w-0">
+        {[1, 2, 3, 4, 5].map((t) => {
           const active = stepItem?.depth_tier === t
           const passed =
             sessionStatus === 'completed' ||
@@ -74,77 +74,72 @@ export function DepthProbeStepperBar({
           const info = TIER_META[t]
 
           return (
-            <div key={t} className={`flex items-center ${idx < 4 ? 'flex-1 min-w-0' : ''}`}>
-              <div className="flex items-center gap-2 shrink-0">
-                <div
-                  className={`w-8 h-8 rounded-full border flex items-center justify-center text-xs font-mono font-semibold transition-colors ${
-                    active
-                      ? 'bg-secondary text-on-secondary border-secondary-dim ring-3 ring-secondary/15'
-                      : passed
-                        ? 'bg-primary-container text-primary border-primary-fixed-dim'
-                        : stoppedAtCeiling
-                          ? 'bg-error-container text-error border-error'
-                          : 'bg-surface-container-low text-outline border-outline-variant'
-                  }`}
-                >
-                  {passed ? (
-                    <Check className="w-4 h-4 text-primary" aria-hidden="true" />
-                  ) : stoppedAtCeiling ? (
-                    <AlertTriangle className="w-3.5 h-3.5 text-error" aria-hidden="true" />
-                  ) : !active && !passed ? (
-                    <Lock className="w-3 h-3" aria-hidden="true" />
-                  ) : (
-                    t
-                  )}
-                </div>
-
-                <div className="min-w-0 leading-tight">
-                  <div
-                    className={`text-xs font-semibold whitespace-nowrap ${
-                      active
-                        ? 'text-secondary'
-                        : passed
-                          ? 'text-primary'
-                          : stoppedAtCeiling
-                            ? 'text-error'
-                            : 'text-outline'
-                    }`}
-                  >
-                    T{t} · {info.short}
-                  </div>
-                  <div className="text-[11px] font-mono text-outline whitespace-nowrap">
-                    {active ? 'Đang làm' : passed ? info.depthTarget : stoppedAtCeiling ? 'Chưa đạt' : 'Chờ mở'}
-                  </div>
-                </div>
+            <div
+              key={t}
+              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${
+                active
+                  ? 'bg-surface-container-low border-[#111c17]/30 border-b-2 border-b-[#111c17]'
+                  : passed
+                    ? 'bg-surface-bright border-outline-variant/80'
+                    : stoppedAtCeiling
+                      ? 'bg-error-container/35 border-error/40'
+                      : 'bg-transparent border-outline-variant/50'
+              }`}
+            >
+              <div
+                className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 ${
+                  active
+                    ? 'bg-[#111c17] text-white'
+                    : passed
+                      ? 'bg-primary-container text-primary'
+                      : stoppedAtCeiling
+                        ? 'bg-error-container text-error'
+                        : 'bg-surface-container-low text-outline'
+                }`}
+              >
+                {passed ? (
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : stoppedAtCeiling ? (
+                  <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                ) : !active ? (
+                  <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                ) : (
+                  t
+                )}
               </div>
 
-              {idx < 4 && (
+              <div className="min-w-0 leading-tight">
                 <div
-                  aria-hidden="true"
-                  className={`hidden sm:block h-[2px] flex-1 mx-2 ${
-                    passed ? 'bg-primary-fixed-dim' : 'bg-surface-container'
+                  className={`text-xs truncate ${
+                    active
+                      ? 'font-semibold text-on-surface'
+                      : passed
+                        ? 'font-medium text-on-surface'
+                        : stoppedAtCeiling
+                          ? 'font-semibold text-error'
+                          : 'text-outline'
                   }`}
-                />
-              )}
+                >
+                  T{t} · {info.short}
+                </div>
+                <div className="text-[10px] font-mono text-outline tabular-nums">
+                  {active ? 'Đang làm' : passed ? info.depthTarget : stoppedAtCeiling ? 'Chưa đạt' : 'Chờ mở'}
+                </div>
+              </div>
             </div>
           )
         })}
       </div>
 
-      <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-primary-container/60 border border-primary/20 shrink-0">
-        <Layers className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-        <div className="leading-tight">
-          <span className="text-[11px] text-on-primary-container font-medium block">
-            Mức hiểu hiện tại
-          </span>
-          <span className="text-xs font-bold text-primary">
-            {updatedComp
-              ? `${updatedComp.depth_label} (${Math.round(updatedComp.depth_level_norm * 100)}%)`
-              : stepItem
-                ? `Đang kiểm tra Tầng ${stepItem.depth_tier}`
-                : 'Đang cập nhật'}
-          </span>
-        </div>
+      <div className="flex items-center gap-2 pl-1 lg:pl-3 lg:border-l lg:border-outline-variant text-xs shrink-0">
+        <Layers className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+        <span className="font-mono font-semibold text-on-surface tabular-nums">
+          {updatedComp
+            ? `${updatedComp.depth_label} (${Math.round(updatedComp.depth_level_norm * 100)}%)`
+            : stepItem
+              ? `Đang kiểm tra Tầng ${stepItem.depth_tier}`
+              : 'Đang cập nhật'}
+        </span>
       </div>
     </div>
   )

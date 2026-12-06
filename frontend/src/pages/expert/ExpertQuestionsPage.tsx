@@ -15,7 +15,6 @@ import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useExpertDomainConcepts } from '../../hooks/useExpertDomainConcepts'
 import type {
-  BackOfficeView,
   ExpertQuestionItem,
   ExpertTaskType,
 } from '../../types/expert'
@@ -23,7 +22,6 @@ import type {
 export interface ExpertQuestionsPageProps {
   embedded?: boolean
   onDataMutated?: () => void
-  onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
@@ -63,10 +61,8 @@ function defaultRubricRows(): RubricRow[] {
 export function ExpertQuestionsPage({
   embedded = false,
   onDataMutated,
-  onNavigate,
   onNotify,
 }: ExpertQuestionsPageProps = {}) {
-  void onNavigate
   const {
     studio,
     domains,

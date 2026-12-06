@@ -173,7 +173,7 @@ export function RoadmapDagCanvas({
       className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
     >
       {/* Interactive SVG DAG Flowchart */}
-      <div className="lg:col-span-8 bg-surface-bright rounded-xl border border-outline-variant overflow-x-auto p-3 bg-[radial-gradient(#D6E2DA_1px,transparent_1px)] [background-size:18px_18px]">
+      <div className="lg:col-span-8 bg-surface-container-low/55 rounded-xl border border-outline-variant overflow-x-auto p-3">
         <div
           className="relative mx-auto"
           style={{ width: layout.canvasW, height: layout.canvasH }}
@@ -186,10 +186,10 @@ export function RoadmapDagCanvas({
           >
             <defs>
               <marker id="dag-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#B8C9BE" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#cbd5d0" />
               </marker>
               <marker id="dag-arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0E6BA8" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d" />
               </marker>
             </defs>
             {layout.edges.map((e) => {
@@ -200,7 +200,7 @@ export function RoadmapDagCanvas({
                   key={`${e.from}-${e.to}`}
                   d={d}
                   fill="none"
-                  stroke={e.active ? '#0E6BA8' : '#B8C9BE'}
+                  stroke={e.active ? '#15803d' : '#cbd5d0'}
                   strokeWidth={e.active ? 2 : 1.5}
                   strokeDasharray={e.active ? undefined : '4 4'}
                   markerEnd={e.active ? 'url(#dag-arrow-active)' : 'url(#dag-arrow)'}
@@ -220,31 +220,42 @@ export function RoadmapDagCanvas({
                 type="button"
                 onClick={() => setSelectedSlug(node.slug)}
                 style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
-                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.05)] ${
-                  isSelected
-                    ? 'bg-secondary-container border border-secondary ring-2 ring-secondary/20'
-                    : isRec
-                      ? 'bg-ai-sunlit-bg border border-ai-sunlit-border'
+                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-[0_1px_2px_rgba(17,28,23,0.05)] ${
+                  isRec
+                    ? `bg-[#111e19] text-[#f5f8f6] border ${
+                        isSelected ? 'border-[#34d399] ring-2 ring-[#34d399]/35' : 'border-[#34d399]/60'
+                      }`
+                    : isSelected
+                      ? 'bg-surface-bright border-2 border-[#111c17]'
                       : node.depth_level_norm >= 0.75
-                        ? 'bg-primary-container/80 border border-primary-fixed-dim'
+                        ? 'bg-surface-bright border border-primary/45 border-l-[3px] border-l-primary'
                         : node.is_eligible
-                          ? 'bg-white border border-outline-variant hover:border-secondary/60'
-                          : 'bg-surface-container-low border border-outline-variant/60 opacity-70'
-                } ${!inGoal ? 'opacity-45' : ''}`}
+                          ? 'bg-surface-bright border border-outline-variant hover:border-[#111c17]/45'
+                          : 'bg-surface-container-low border border-outline-variant/70 opacity-70'
+                } ${!inGoal && !isRec ? 'opacity-50' : ''}`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-mono font-bold text-on-surface-variant">
-                    T{node.tier} {isRec ? '• AI Gợi ý' : ''}
+                  <span
+                    className={`text-[10px] font-mono font-semibold ${
+                      isRec ? 'text-[#86efac]' : 'text-outline'
+                    }`}
+                  >
+                    T{node.tier} {isRec ? '· AI Đề xuất' : ''}
                   </span>
                   {node.depth_level_norm >= 0.75 ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 shrink-0 ${isRec ? 'text-[#4ade80]' : 'text-primary'}`}
+                      aria-hidden="true"
+                    />
                   ) : !node.is_eligible ? (
                     <Lock className="w-3 h-3 text-outline shrink-0" aria-hidden="true" />
                   ) : (
-                    <span className="text-[10px] font-mono font-bold text-primary">{pct}%</span>
+                    <span className={`text-[10px] font-mono font-semibold tabular-nums ${isRec ? 'text-[#d7ebe0]' : 'text-on-surface-variant'}`}>
+                      {pct}%
+                    </span>
                   )}
                 </div>
-                <p className="text-xs font-bold text-on-surface line-clamp-2 leading-tight">
+                <p className={`text-xs font-semibold line-clamp-2 leading-tight ${isRec ? 'text-white' : 'text-on-surface'}`}>
                   {node.title}
                 </p>
               </button>
@@ -254,7 +265,7 @@ export function RoadmapDagCanvas({
       </div>
 
       {/* Right Node Inspector Panel */}
-      <aside className="lg:col-span-4 bg-white rounded-xl border border-outline-variant p-5 space-y-4 lg:sticky lg:top-20">
+      <aside className="lg:col-span-4 bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4 lg:sticky lg:top-20">
         {selectedNode ? (
           <>
             <div className="flex items-start justify-between gap-2">
@@ -262,7 +273,7 @@ export function RoadmapDagCanvas({
                 <div className="flex items-center gap-1.5">
                   <DepthBadge depthNorm={selectedNode.depth_level_norm} isEligible={selectedNode.is_eligible} />
                   {selectedNode.slug === recommendedSlug && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ai-sunlit-bg text-ai-sunlit-text text-[10px] font-bold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111e19] text-[#86efac] text-[10px] font-semibold">
                       <Compass className="w-3 h-3" aria-hidden="true" />
                       AI Đề xuất
                     </span>

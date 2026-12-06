@@ -136,7 +136,7 @@ class UserNodeCompetencyDTO(BaseModel):
 
 
 class UserCompetencySnapshotDTO(BaseModel):
-    """Pure cross-domain competency snapshot for a learner (including state_version & placements)."""
+    """Pure cross-domain competency snapshot for a learner (including state_version, placements & goals)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -144,6 +144,8 @@ class UserCompetencySnapshotDTO(BaseModel):
     state_version: int = 1
     completed_placement_domains: tuple[str, ...] = ()
     competencies: tuple[UserNodeCompetencyDTO, ...] = ()
+    active_goal_domain_slug: str | None = None
+    goal_targets_by_domain: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
     def by_slug(self) -> dict[str, UserNodeCompetencyDTO]:
         return {c.concept_slug: c for c in self.competencies}

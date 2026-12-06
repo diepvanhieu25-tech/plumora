@@ -8,6 +8,7 @@ interface GoalChangeModalProps {
   blueprints: SeGoalBlueprint[]
   currentDomainSlug?: string | null
   currentBlueprintSlug?: string | null
+  initialDomainSlug?: string | null
   currentWeeklyMinutes?: number
   onClose: () => void
   onSaved: (path: UserLearningPathResponse) => void
@@ -20,6 +21,7 @@ export function GoalChangeModal({
   blueprints,
   currentDomainSlug,
   currentBlueprintSlug,
+  initialDomainSlug = null,
   currentWeeklyMinutes = 180,
   onClose,
   onSaved,
@@ -34,11 +36,14 @@ export function GoalChangeModal({
 
   useEffect(() => {
     if (!open) return
-    setSelectedSlug(currentBlueprintSlug ?? blueprints[0]?.slug ?? '')
+    const targetBp = initialDomainSlug
+      ? blueprints.find((b) => b.primary_domain_slug === initialDomainSlug)
+      : null
+    setSelectedSlug(targetBp?.slug ?? currentBlueprintSlug ?? blueprints[0]?.slug ?? '')
     setWeeklyMinutes(currentWeeklyMinutes || 180)
     setConfirmed(false)
     setError(null)
-  }, [open, currentBlueprintSlug, currentWeeklyMinutes, blueprints])
+  }, [open, initialDomainSlug, currentBlueprintSlug, currentWeeklyMinutes, blueprints])
 
   if (!open) return null
 
@@ -112,6 +117,7 @@ export function GoalChangeModal({
               <button
                 key={bp.slug}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedSlug(bp.slug)}
                 className={`rounded-xl border p-3.5 text-left transition cursor-pointer ${
                   active

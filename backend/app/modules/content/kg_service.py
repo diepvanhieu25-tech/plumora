@@ -25,6 +25,7 @@ from app.modules.content.schemas_v2 import (
     DomainRoadmapResponse,
     DomainsListResponse,
     DomainUserSummary,
+    DueReviewItemOut,
     SeGoalBlueprintItem,
     SeGoalBlueprintsResponse,
 )
@@ -83,6 +84,7 @@ def _build_roadmap_node(
     code_score = c.code_practice_score if c is not None else 0.0
     last_practiced = c.last_practiced_at if c is not None else None
     playbook_done = (c is not None and c.playbook_completed_at is not None) or depth_norm >= 0.25
+    playbook_explicitly_completed = bool(c is not None and c.playbook_completed_at is not None)
 
     if c is not None and last_practiced is not None and depth_norm >= EbbinghausMemoryModel.MIN_DEPTH_FOR_RETENTION:
         dt = EbbinghausMemoryModel.compute_elapsed_days(last_practiced, effective_offset)
@@ -113,7 +115,7 @@ def _build_roadmap_node(
         prerequisite_titles=prereq_titles,
         lesson_markdown=n.lesson_markdown,
         diagram_dsl_json=_sanitize_diagram_dsl_for_learner(
-            n.diagram_dsl_json, reveal_answers=playbook_done
+            n.diagram_dsl_json, reveal_answers=playbook_explicitly_completed
         ),
         depth_level_norm=round(depth_norm, 4),
         effective_mastery=eff_mastery,
@@ -170,8 +172,12 @@ def list_domains_for_user(
     sorted_domains = sorted(domains, key=lambda d: (order_rank.get(d.slug, 99), d.slug))
     unique_slugs: set[str] = set()
     unique_learned: set[str] = set()
+    unique_proficient: set[str] = set()
     unique_mastery: set[str] = set()
     unique_needs_rev: set[str] = set()
+    retention_by_slug: dict[str, float] = {}
+    due_candidates: dict[str, DueReviewItemOut] = {}
+    active_goal_domain = snapshot.active_goal_domain_slug
 
     for d in sorted_domains:
         nodes = nodes_by_domain.get(d.slug, [])
@@ -188,6 +194,8 @@ def list_domains_for_user(
             if c is None or c.depth_level_norm < 0.25:
                 continue
             unique_learned.add(n.concept_slug)
+            if c.depth_level_norm >= 0.75:
+                unique_proficient.add(n.concept_slug)
             if c.depth_level_norm >= 1.0:
                 mastery += 1
                 unique_mastery.add(n.concept_slug)
@@ -201,9 +209,19 @@ def list_domains_for_user(
             if c.last_practiced_at is not None and c.depth_level_norm >= EbbinghausMemoryModel.MIN_DEPTH_FOR_RETENTION:
                 dt = EbbinghausMemoryModel.compute_elapsed_days(c.last_practiced_at, 0.0)
                 ret = EbbinghausMemoryModel.compute_retention(dt, c.stability_s)
+                is_in_hub_scope = not active_goal_domain or d.slug == active_goal_domain
+                if is_in_hub_scope:
+                    retention_by_slug[n.concept_slug] = round(ret, 4)
                 if EbbinghausMemoryModel.is_review_needed(c.depth_level_norm, ret):
                     needs_rev += 1
-                    unique_needs_rev.add(n.concept_slug)
+                    if is_in_hub_scope:
+                        unique_needs_rev.add(n.concept_slug)
+                        due_candidates[n.concept_slug] = DueReviewItemOut(
+                            domain_slug=d.slug,
+                            concept_slug=n.concept_slug,
+                            title=n.title,
+                            retention_ebbinghaus=round(ret, 4),
+                        )
 
         items.append(
             DomainListItem(
@@ -224,12 +242,20 @@ def list_domains_for_user(
             )
         )
 
+    avg_ret: float | None = None
+    if retention_by_slug:
+        avg_ret = round(sum(retention_by_slug.values()) / len(retention_by_slug), 4)
+    sorted_due = sorted(due_candidates.values(), key=lambda x: x.retention_ebbinghaus)[:3]
+
     return DomainsListResponse(
         domains=items,
         unique_concepts_total=len(unique_slugs),
         unique_learned_total=len(unique_learned),
+        unique_proficient_total=len(unique_proficient),
         unique_mastery_total=len(unique_mastery),
         unique_needs_review_total=len(unique_needs_rev),
+        avg_retention_ebbinghaus=avg_ret,
+        due_review_items=sorted_due,
     )
 
 

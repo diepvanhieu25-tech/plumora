@@ -169,3 +169,53 @@ def test_arch_adversarial_grader_blocks_keyword_stuffing_and_negations() -> None
         hide_missing_keywords=False,
     )
     assert genuine_score >= 0.75, f"Genuine Vietnamese explanation failed: score={genuine_score}"
+
+
+def test_arch_playbook_micro_checks_no_length_bias() -> None:
+    """Playbook micro_checks must NOT make the longest option disproportionately correct (<= 40%)."""
+    raw = json.loads((SEED_DIR / "playbook_micro_checks.json").read_text(encoding="utf-8"))
+    by_slug = raw["micro_checks_by_slug"]
+    total = 0
+    longest_correct = 0
+    for qs in by_slug.values():
+        for q in qs:
+            total += 1
+            ck = str(q["correct_key"])
+            opts = dict(q["options"])
+            lens = {k: len(str(v)) for k, v in opts.items()}
+            if lens[ck] == max(lens.values()):
+                longest_correct += 1
+    assert total >= 70
+    assert (longest_correct / total) <= 0.40, (
+        f"Length bias detected in playbook_micro_checks.json: {longest_correct}/{total}"
+    )
+
+
+def test_arch_depth_rubric_reference_explanations_pass_grader() -> None:
+    """Every Tier 3-5 rubric reference_explanation in seeds must pass DeterministicRubricGrader >= 0.75."""
+    grader = DeterministicRubricGrader()
+    dq_raw = json.loads((SEED_DIR / "depth_questions_and_rubrics.json").read_text(encoding="utf-8"))
+    v5_raw = json.loads((SEED_DIR / "v5_se_questions_and_labs.json").read_text(encoding="utf-8"))
+    all_qs = list(dq_raw["questions"]) + list(v5_raw.get("questions", []))
+    checked = 0
+    failures: list[str] = []
+    for q in all_qs:
+        rubric = q.get("rubric")
+        if int(q.get("depth_tier", 1)) < 3 or not rubric:
+            continue
+        checked += 1
+        criteria = [
+            RubricCriterion(
+                name=str(c["name"]),
+                weight=float(c["weight"]),
+                required_keywords=[str(k) for k in c["required_keywords"]],
+                socratic_hint=str(c["socratic_hint"]) if c.get("socratic_hint") else None,
+            )
+            for c in rubric["criteria"]
+        ]
+        ref = str(rubric["reference_explanation"])
+        score, _, _, _ = grader.grade(str(q["prompt"]), ref, criteria, ref)
+        if score < 0.75:
+            failures.append(f"{q['concept_slug']} T{q['depth_tier']} ({score}): {ref[:80]}")
+    assert checked >= 150
+    assert not failures, f"Seed reference_explanation failed DeterministicRubricGrader: {failures}"

@@ -13,6 +13,7 @@ from app.modules.assessment.services import (
     start_placement_session,
     submit_code_sandbox,
     submit_depth_or_review_step,
+    submit_engineering_lab_review,
     submit_placement_answer,
 )
 
@@ -29,5 +30,6 @@ __all__ = [
     "start_placement_session",
     "submit_code_sandbox",
     "submit_depth_or_review_step",
+    "submit_engineering_lab_review",
     "submit_placement_answer",
 ]

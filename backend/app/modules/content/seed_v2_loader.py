@@ -145,13 +145,10 @@ def _upsert_domain_and_nodes(
                     row.diagram_dsl_json = dsl_obj
                 elif micro_checks_by_slug and c_slug in micro_checks_by_slug:
                     existing_checks = (row.diagram_dsl_json or {}).get("micro_checks") or []
-                    first_seed_id = str(micro_checks_by_slug[c_slug][0].get("id", ""))
-                    if len(existing_checks) < 2 and (
-                        not existing_checks
-                        or str(existing_checks[0].get("id", "")) in (f"mc-{c_slug}-1", first_seed_id)
-                    ):
+                    target_checks = micro_checks_by_slug[c_slug]
+                    if existing_checks != target_checks and isinstance(row.diagram_dsl_json, dict):
                         updated_dsl = dict(row.diagram_dsl_json)
-                        updated_dsl["micro_checks"] = micro_checks_by_slug[c_slug]
+                        updated_dsl["micro_checks"] = target_checks
                         row.diagram_dsl_json = updated_dsl
                 if bool(n.get("is_shared")) and not row.is_shared:
                     row.is_shared = True
@@ -193,7 +190,7 @@ def _upsert_domain_and_nodes(
             else:
                 existing_checks = (row.diagram_dsl_json or {}).get("micro_checks") or []
                 target_checks = (dsl or {}).get("micro_checks") or []
-                if len(existing_checks) < len(target_checks):
+                if target_checks and existing_checks != target_checks:
                     updated_dsl = dict(row.diagram_dsl_json)
                     updated_dsl["micro_checks"] = target_checks
                     row.diagram_dsl_json = updated_dsl
@@ -389,35 +386,53 @@ def seed_phase3_v2_data(db: Session) -> None:
             db.add(existing_q)
             db.flush()
 
-            rubric_data = q.get("rubric")
-            if rubric_data is not None:
-                existing_r = db.scalars(
-                    select(GradingRubricModel).where(GradingRubricModel.question_id == q_id)
-                ).first()
-                if existing_r is None:
-                    db.add(
-                        GradingRubricModel(
-                            question_id=q_id,
-                            criteria_json=list(rubric_data["criteria"]),
-                            reference_explanation=str(rubric_data["reference_explanation"]),
-                        )
+        rubric_data = q.get("rubric")
+        if rubric_data is not None:
+            existing_r = db.scalars(
+                select(GradingRubricModel).where(GradingRubricModel.question_id == q_id)
+            ).first()
+            if existing_r is None:
+                db.add(
+                    GradingRubricModel(
+                        question_id=q_id,
+                        criteria_json=list(rubric_data["criteria"]),
+                        reference_explanation=str(rubric_data["reference_explanation"]),
                     )
+                )
+            elif int(existing_q.version) == 1 and existing_r.reference_explanation != str(
+                rubric_data["reference_explanation"]
+            ):
+                existing_r.reference_explanation = str(rubric_data["reference_explanation"])
 
     # Seed Engineering Labs / Code Challenges (22 v4 + 11 v5 = 33 challenges across all 33 concepts)
     cc_raw = json.loads((SEED_DIR / "code_challenges.json").read_text(encoding="utf-8"))
+    lab_cfg_path = SEED_DIR / "engineering_lab_configs.json"
+    lab_configs_by_slug: dict[str, dict[str, Any]] = (
+        dict(json.loads(lab_cfg_path.read_text(encoding="utf-8")).get("labs", {}))
+        if lab_cfg_path.exists()
+        else {}
+    )
     all_challenges = list(cc_raw["challenges"]) + list(v5_raw.get("challenges", []))
     for idx, ch in enumerate(all_challenges):
         ch_id = uuid.UUID(str(ch["id"]))
+        c_slug = str(ch["concept_slug"])
+        cfg_override = lab_configs_by_slug.get(c_slug)
+        resolved_lab_type = str(
+            (cfg_override or {}).get("lab_type") or ch.get("lab_type") or "pr_audit"
+        )
+        resolved_lab_cfg = dict(
+            (cfg_override or {}).get("lab_config") or ch.get("lab_config") or {}
+        )
         existing_ch = db.get(CodeChallengeModel, ch_id)
         if existing_ch is None:
             db.add(
                 CodeChallengeModel(
                     id=ch_id,
-                    concept_slug=str(ch["concept_slug"]),
+                    concept_slug=c_slug,
                     title=str(ch["title"]),
                     language=str(ch["language"]),
-                    lab_type=str(ch.get("lab_type", "pr_audit")),
-                    lab_config_json=dict(ch.get("lab_config", {})),
+                    lab_type=resolved_lab_type,
+                    lab_config_json=resolved_lab_cfg,
                     prompt=str(ch["prompt"]),
                     buggy_starter_code=str(ch["buggy_starter_code"]),
                     solution_code=str(ch["solution_code"]),
@@ -430,6 +445,9 @@ def seed_phase3_v2_data(db: Session) -> None:
                     display_order=int(ch.get("display_order", idx)),
                 )
             )
+        elif cfg_override and not (existing_ch.lab_config_json or {}).get("artifact_lines") and not (existing_ch.lab_config_json or {}).get("requirements"):
+            existing_ch.lab_type = resolved_lab_type
+            existing_ch.lab_config_json = resolved_lab_cfg
 
     _seed_demo_learner_competencies_once(db)
     db.commit()

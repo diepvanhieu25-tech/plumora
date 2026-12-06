@@ -593,7 +593,21 @@ def test_fg3_10_boundary_checks_closed_session_domain_mismatch_and_locked_challe
                 headers=headers,
             )
             assert first_sr.status_code == 200
-            assert first_sr.json()["session_status"] == "completed"
+            if first_sr.json()["session_status"] == "active":
+                # 1st miss triggers 1 retry with Socratic hint; 2nd attempt closes the spaced_review session
+                retry_payload = {
+                    **sr_payload,
+                    "submission_id": str(uuid.uuid4()),
+                }
+                close_sr = client.post(
+                    f"/api/v2/assessments/{sr_sid}/submit",
+                    json=retry_payload,
+                    headers=headers,
+                )
+                assert close_sr.status_code == 200
+                assert close_sr.json()["session_status"] == "completed"
+            else:
+                assert first_sr.json()["session_status"] == "completed"
 
             second_sr = client.post(
                 f"/api/v2/assessments/{sr_sid}/submit",

@@ -4,13 +4,31 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from plumora_rl.domain import EbbinghausMemoryModel
 from sqlalchemy.orm import Session
 
 from app.db.models import UserNodeCompetencyModel
 from app.shared.contracts.dtos import ConceptNodeDTO, DomainTopologyDTO, UserNodeCompetencyDTO
+
+
+def apply_zpd_feedback_telemetry(
+    comp: UserNodeCompetencyModel,
+    zpd_feedback: str,
+    *,
+    now: datetime | None = None,
+) -> None:
+    """Fold learner self-reported ZPD difficulty into competency hint/confidence telemetry."""
+    ref_now = now or datetime.now(UTC)
+    if zpd_feedback == "too_hard":
+        comp.hint_usage_rate = round(min(1.0, max(float(comp.hint_usage_rate), 0.35) + 0.15), 4)
+        comp.confidence = round(max(0.35, float(comp.confidence) - 0.05), 4)
+    elif zpd_feedback == "too_easy":
+        comp.confidence = round(min(0.98, float(comp.confidence) + 0.05), 4)
+        comp.hint_usage_rate = round(max(0.0, float(comp.hint_usage_rate) - 0.10), 4)
+    elif zpd_feedback == "just_right":
+        comp.confidence = round(min(0.95, max(float(comp.confidence), 0.70)), 4)
+    comp.updated_at = ref_now
 
 
 def update_node_behavioral_telemetry(
@@ -89,30 +107,6 @@ def apply_implicit_dag_review(
         p_comp.updated_at = ref_now
         refreshed.append(prereq_slug)
     return refreshed
-
-
-def evaluate_diagram_micro_checks(
-    diagram_dsl: dict[str, Any] | None,
-    quick_check_answers: list[dict[str, str]],
-) -> tuple[int, int]:
-    """Grade unique answers against interactive architecture diagram micro_checks -> (correct, evaluated)."""
-    if not diagram_dsl or not quick_check_answers:
-        return 0, 0
-    checks = diagram_dsl.get("micro_checks") or []
-    by_id = {
-        str(mc.get("id", "")): str(mc.get("correct_key", "")).upper()
-        for mc in checks
-        if isinstance(mc, dict) and mc.get("id") and mc.get("correct_key")
-    }
-    if not by_id:
-        return 0, 0
-    deduped: dict[str, str] = {}
-    for ans in quick_check_answers:
-        qid = str(ans.get("question_id", ""))
-        if qid in by_id:
-            deduped[qid] = str(ans.get("selected_option", "")).upper()
-    correct = sum(1 for qid, sel in deduped.items() if sel == by_id[qid])
-    return correct, len(deduped)
 
 
 def compute_se_competency_radar(

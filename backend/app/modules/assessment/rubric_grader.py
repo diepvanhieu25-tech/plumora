@@ -79,6 +79,31 @@ class RubricGraderPort(ABC):
         """Return (rubric_score, tutor_summary, criteria_results, grader_source)."""
 
 
+def _looks_like_rubric_copy_paste(written_explanation: str, criteria: list[RubricCriterion]) -> bool:
+    """Detect answers copying Socratic prompt hints or Rubric criteria headers verbatim."""
+    normalized = " ".join(written_explanation.lower().split())
+    for c in criteria:
+        if c.socratic_hint:
+            hint_norm = " ".join(c.socratic_hint.lower().split())
+            if len(hint_norm) >= 18 and hint_norm in normalized:
+                return True
+    if written_explanation.count("?") >= 2:
+        for c in criteria:
+            name_norm = " ".join(c.name.lower().split())
+            if len(name_norm) >= 12 and name_norm in normalized:
+                return True
+    return False
+
+
+def _matches_reference_explanation(written_explanation: str, reference_explanation: str) -> bool:
+    """Check high token overlap against official CMS reference_explanation to prevent false 0.0."""
+    ref_tokens = {w for w in re.findall(r"[\w]{3,}", reference_explanation.lower()) if w}
+    if len(ref_tokens) < 5:
+        return False
+    written_tokens = {w for w in re.findall(r"[\w]{3,}", written_explanation.lower()) if w}
+    return (len(written_tokens & ref_tokens) / len(ref_tokens)) >= 0.72
+
+
 def _keyword_matches_without_negation(normalized_text: str, kw: str) -> bool:
     """Check if kw (or a bilingual synonym) appears in normalized_text without immediate negation."""
     candidates = [kw.lower()]
@@ -112,6 +137,24 @@ class DeterministicRubricGrader(RubricGraderPort):
     ) -> tuple[float, str, list[dict[str, Any]], str]:
         _ = prompt
         normalized = written_explanation.lower().strip()
+        if _looks_like_rubric_copy_paste(written_explanation, criteria):
+            zero_items = [
+                {
+                    "name": c.name,
+                    "weight": c.weight,
+                    "score": 0.0,
+                    "matched_keywords": [],
+                    "missing_keywords": [] if hide_missing_keywords else list(c.required_keywords),
+                    **({"socratic_hint": c.socratic_hint} if c.socratic_hint else {}),
+                }
+                for c in criteria
+            ]
+            return (
+                0.0,
+                "Câu trả lời đang sao chép lại tiêu đề tiêu chí hoặc câu hỏi gợi ý trong Rubric thay vì tự giải thích cơ chế kỹ thuật. Hãy viết lời giải thích nguyên nhân và cách khắc phục bằng ngôn ngữ của bạn.",
+                zero_items,
+                "deterministic_fallback",
+            )
         words = [w for w in re.split(r"\s+", normalized) if w]
         has_explanation_structure = len(words) >= 6 and len(normalized) >= 28
 
@@ -126,7 +169,7 @@ class DeterministicRubricGrader(RubricGraderPort):
             missing = [k for k in kws if k not in matched]
             ratio = len(matched) / max(1, len(kws))
 
-            if ratio >= 0.5:
+            if ratio >= 0.5 or len(matched) >= 2:
                 s_j = 1.0 if has_explanation_structure else 0.5
             elif ratio > 0.0:
                 s_j = 0.5
@@ -208,8 +251,13 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             else "Provide clear Vietnamese constructive feedback referencing the missing criteria."
         )
         system_prompt = (
-            "You are a Software Engineering educational rubric grader. Evaluate the student's "
-            "explanation semantically against the weighted criteria (do not reward keyword stuffing). "
+            "You are a fair Software Engineering educational rubric grader. Evaluate the student's "
+            "explanation semantically against each weighted criterion using reference_explanation as ground truth. "
+            "Award 1.0 to a criterion when the student accurately covers its core technical mechanism or fix "
+            "(including concise, direct explanations consistent with reference_explanation), 0.5 when partially "
+            "covered, and 0.0 only when missing or technically incorrect. Only penalize as keyword stuffing when "
+            "the answer is merely a raw disconnected list of keywords or copies Socratic hints/questions verbatim "
+            "without stating the cause or solution. "
             f"{socratic_rule} "
             "Return JSON with keys: rubric_score (float 0..1), tutor_summary (string), "
             "criteria_results (list of objects with keys: name, weight, score, matched_keywords, "
@@ -254,6 +302,20 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             raw_score,
             hide_missing_keywords=hide_missing_keywords,
         )
+        if (
+            raw_score < 0.75
+            and not _looks_like_rubric_copy_paste(written_explanation, criteria)
+            and _matches_reference_explanation(written_explanation, reference_explanation)
+        ):
+            det_score, det_summary, det_crit, _ = DeterministicRubricGrader().grade(
+                prompt=prompt,
+                written_explanation=written_explanation,
+                criteria=criteria,
+                reference_explanation=reference_explanation,
+                hide_missing_keywords=hide_missing_keywords,
+            )
+            if det_score >= 0.75:
+                return det_score, det_summary, det_crit, "deterministic_fallback"
         return round(raw_score, 4), tutor_summary, crit_results, "llm_rubric"
 
 

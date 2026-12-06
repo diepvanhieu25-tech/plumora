@@ -728,6 +728,7 @@ def test_rem03_soft_deleted_questions_block_new_session_but_preserve_inflight_mi
                 session_mode="depth_probe",
             ),
         )
+        assert start_res.step_item is not None
         q1_id = start_res.step_item.question_id
 
         all_os_qs = list(

@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, Gauge, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { apiSubmitZpdFeedback } from '../../api'
+
+export type ZpdFeedbackChoice = 'too_easy' | 'just_right' | 'too_hard' | 'skipped'
 
 interface QuickZpdFeedbackBarProps {
   attemptId: string
   className?: string
+  allowSkip?: boolean
+  onResolved?: (choice: ZpdFeedbackChoice) => void
 }
 
 const OPTIONS: Array<{
@@ -17,20 +21,35 @@ const OPTIONS: Array<{
   { value: 'too_hard', label: 'Quá khó', hint: 'Cần thêm ví dụ & gợi ý nền' },
 ]
 
-export function QuickZpdFeedbackBar({ attemptId, className = '' }: QuickZpdFeedbackBarProps) {
+export function QuickZpdFeedbackBar({
+  attemptId,
+  className = '',
+  allowSkip = false,
+  onResolved,
+}: QuickZpdFeedbackBarProps) {
   const [selected, setSelected] = useState<'too_easy' | 'just_right' | 'too_hard' | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [skipped, setSkipped] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
+  useEffect(() => {
+    setSelected(null)
+    setSaving(false)
+    setSaved(false)
+    setSkipped(false)
+    setErr(null)
+  }, [attemptId])
+
   async function handleSelect(val: 'too_easy' | 'just_right' | 'too_hard') {
-    if (saving || saved) return
+    if (saving || saved || skipped) return
     setSelected(val)
     setSaving(true)
     setErr(null)
     try {
       await apiSubmitZpdFeedback(attemptId, val)
       setSaved(true)
+      onResolved?.(val)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Không thể lưu phản hồi')
       setSelected(null)
@@ -39,22 +58,36 @@ export function QuickZpdFeedbackBar({ attemptId, className = '' }: QuickZpdFeedb
     }
   }
 
+  function handleSkip() {
+    if (saving || saved || skipped) return
+    setSkipped(true)
+    setErr(null)
+    onResolved?.('skipped')
+  }
+
+  if (skipped) return null
+
   return (
     <div
       data-testid="quick-zpd-feedback-bar"
-      className={`rounded-xl border border-outline-variant/50 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
+      className={`rounded-xl border border-outline-variant/50 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${className}`}
     >
-      <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-        <Gauge className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-        <span className="font-semibold text-on-surface">
-          Độ khó bài vừa rồi với bạn thế nào?
-        </span>
+      <div className="flex items-start gap-2 text-xs text-on-surface-variant">
+        <Gauge className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+        <div>
+          <span className="font-semibold text-on-surface block">
+            Độ khó bài vừa rồi với bạn thế nào?
+          </span>
+          <span className="text-[11px] text-on-surface-variant">
+            Khảo sát tùy chọn (1 click) phục vụ thống kê nghiên cứu thử nghiệm
+          </span>
+        </div>
       </div>
 
       {saved ? (
         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
           <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-          <span>Đã ghi nhận phản hồi cá nhân hóa!</span>
+          <span>Đã ghi nhận phản hồi!</span>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
@@ -80,6 +113,17 @@ export function QuickZpdFeedbackBar({ attemptId, className = '' }: QuickZpdFeedb
               <span>{opt.label}</span>
             </button>
           ))}
+          {allowSkip && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSkip}
+              data-testid="zpd-skip-btn"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer disabled:opacity-50"
+            >
+              Bỏ qua
+            </button>
+          )}
         </div>
       )}
 

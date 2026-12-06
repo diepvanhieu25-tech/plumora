@@ -305,7 +305,14 @@ class BaseSubprocessSandboxRunner(ABC):
         if proc.returncode != 0:
             return self.handle_nonzero_exit(proc, test_cases, elapsed_ms, mem_kb, timeout_ms)
 
-        parsed = json.loads(proc.stdout.strip() or "[]")
+        raw_out = json.loads(proc.stdout.strip() or "[]")
+        if isinstance(raw_out, dict):
+            parsed = list(raw_out.get("results") or [])
+            sub_mem = int(raw_out.get("memory_kb") or 0)
+            if sub_mem > 0:
+                mem_kb = max(1, sub_mem // 1024) if sys.platform == "darwin" and sub_mem > 262144 else sub_mem
+        else:
+            parsed = list(raw_out)
         passed_count = sum(1 for r in parsed if r.get("passed"))
         total_count = max(1, len(test_cases))
         return SandboxExecutionResult(
@@ -338,7 +345,7 @@ class PythonSandboxRunner(BaseSubprocessSandboxRunner):
         allowed_names_json = json.dumps(list(SAFE_PYTHON_BUILTIN_NAMES))
         allowed_mods_json = json.dumps(sorted(SAFE_PYTHON_STDLIB_MODULES))
         harness = (
-            "import builtins as _b, json as _j\n"
+            "import builtins as _b, contextlib as _cl, io as _io, json as _j, resource as _res\n"
             f"_allowed = _j.loads({allowed_names_json!r})\n"
             f"_allowed_mods = set(_j.loads({allowed_mods_json!r}))\n"
             "def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):\n"
@@ -348,28 +355,34 @@ class PythonSandboxRunner(BaseSubprocessSandboxRunner):
             "    return _b.__import__(name, globals, locals, fromlist, level)\n"
             "safe_builtins = {name: getattr(_b, name) for name in _allowed if hasattr(_b, name)}\n"
             "safe_builtins['__import__'] = _safe_import\n"
+            "safe_builtins['print'] = _b.print\n"
             "user_ns = {'__builtins__': safe_builtins}\n"
             f"exec({source_code!r}, user_ns)\n"
             f"cases_list = _j.loads({json.dumps(test_cases)!r})\n"
             "results = []\n"
             "for tc in cases_list:\n"
+            "    _buf = _io.StringIO()\n"
             "    try:\n"
-            "        actual = eval(tc['call'], user_ns)\n"
+            "        with _cl.redirect_stdout(_buf):\n"
+            "            actual = eval(tc['call'], user_ns)\n"
             "        if isinstance(actual, tuple):\n"
             "            actual = list(actual)\n"
             "        passed = (actual == tc['expected'])\n"
             "        if tc.get('is_hidden', False):\n"
             "            results.append({'name': tc['name'], 'passed': passed, 'is_hidden': True})\n"
             "        else:\n"
-            "            results.append({'name': tc['name'], 'passed': passed, 'actual': actual, 'expected': tc['expected']})\n"
+            "            item = {'name': tc['name'], 'passed': passed, 'call': tc.get('call', ''), 'actual': actual, 'expected': tc['expected']}\n"
+            "            out_s = _buf.getvalue().strip()\n"
+            "            if out_s: item['stdout'] = out_s[:300]\n"
+            "            results.append(item)\n"
             "    except MemoryError:\n"
             "        raise\n"
             "    except Exception as e:\n"
             "        if tc.get('is_hidden', False):\n"
             "            results.append({'name': tc['name'], 'passed': False, 'error': 'Hidden test execution failed', 'is_hidden': True})\n"
             "        else:\n"
-            "            results.append({'name': tc['name'], 'passed': False, 'error': str(e)})\n"
-            "print(_j.dumps(results))\n"
+            "            results.append({'name': tc['name'], 'passed': False, 'call': tc.get('call', ''), 'error': str(e)})\n"
+            "print(_j.dumps({'results': results, 'memory_kb': int(_res.getrusage(_res.RUSAGE_SELF).ru_maxrss)}))\n"
         )
         return [sys.executable, "-I", "-c", harness]
 
@@ -401,7 +414,7 @@ class SqlSandboxRunner(BaseSubprocessSandboxRunner):
         )
         max_sql_rows = 1000
         harness = (
-            "import json as _j, sqlite3 as _s, time as _t\n"
+            "import json as _j, resource as _res, sqlite3 as _s, time as _t\n"
             f"source_code = {source_code!r}\n"
             f"cases_list = _j.loads({json.dumps(test_cases)!r})\n"
             f"default_setup = {default_setup!r}\n"
@@ -430,17 +443,17 @@ class SqlSandboxRunner(BaseSubprocessSandboxRunner):
             "        if tc.get('is_hidden', False):\n"
             "            results.append({'name': tc['name'], 'passed': passed, 'is_hidden': True})\n"
             "        else:\n"
-            "            results.append({'name': tc['name'], 'passed': passed, 'actual': rows, 'expected': tc['expected']})\n"
+            "            results.append({'name': tc['name'], 'passed': passed, 'call': tc.get('name', 'SQL_QUERY'), 'actual': rows, 'expected': tc['expected']})\n"
             "    except Exception as e:\n"
             "        if 'interrupted' in str(e).lower():\n"
             "            raise\n"
             "        if tc.get('is_hidden', False):\n"
             "            results.append({'name': tc['name'], 'passed': False, 'error': 'Hidden test execution failed', 'is_hidden': True})\n"
             "        else:\n"
-            "            results.append({'name': tc['name'], 'passed': False, 'error': str(e)})\n"
+            "            results.append({'name': tc['name'], 'passed': False, 'call': tc.get('name', 'SQL_QUERY'), 'error': str(e)})\n"
             "    finally:\n"
             "        conn.close()\n"
-            "print(_j.dumps(results))\n"
+            "print(_j.dumps({'results': results, 'memory_kb': int(_res.getrusage(_res.RUSAGE_SELF).ru_maxrss)}))\n"
         )
         return [sys.executable, "-I", "-c", harness]
 
@@ -474,24 +487,30 @@ class JavaScriptSandboxRunner(BaseSubprocessSandboxRunner):
             f"const userCode = {json.dumps(source_code)};\n"
             f"const cases = {json.dumps(test_cases)};\n"
             f"const timeoutMs = {int(timeout_ms)};\n"
-            "const ctx = vm.createContext(Object.create(null));\n"
+            "const logs = [];\n"
+            "const sandboxGlobal = Object.create(null);\n"
+            "sandboxGlobal.console = { log: (...a) => logs.push(a.map(String).join(' ')) };\n"
+            "const ctx = vm.createContext(sandboxGlobal);\n"
             "vm.runInContext(userCode, ctx, { timeout: timeoutMs });\n"
             "const out = cases.map((tc) => {\n"
+            "  logs.length = 0;\n"
             "  try {\n"
             "    const actual = vm.runInContext(tc.call, ctx, { timeout: timeoutMs });\n"
             "    const passed = JSON.stringify(actual) === JSON.stringify(tc.expected);\n"
             "    if (tc.is_hidden) {\n"
             "      return { name: tc.name, passed, is_hidden: true };\n"
             "    }\n"
-            "    return { name: tc.name, passed, actual, expected: tc.expected };\n"
+            "    const item = { name: tc.name, passed, call: tc.call, actual, expected: tc.expected };\n"
+            "    if (logs.length > 0) item.stdout = logs.join('\\n').slice(0, 300);\n"
+            "    return item;\n"
             "  } catch (e) {\n"
             "    if (tc.is_hidden) {\n"
             "      return { name: tc.name, passed: false, error: 'Hidden test execution failed', is_hidden: true };\n"
             "    }\n"
-            "    return { name: tc.name, passed: false, error: String(e) };\n"
+            "    return { name: tc.name, passed: false, call: tc.call, error: String(e) };\n"
             "  }\n"
             "});\n"
-            "process.stdout.write(JSON.stringify(out));\n"
+            "process.stdout.write(JSON.stringify({ results: out, memory_kb: Math.round(process.memoryUsage().rss / 1024) }));\n"
         )
         return [
             node_bin,

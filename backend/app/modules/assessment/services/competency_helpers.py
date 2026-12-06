@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import redis
@@ -12,12 +13,14 @@ from fastapi import HTTPException, status
 from plumora_rl.domain import (
     EbbinghausMemoryModel,
 )
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models import (
+    AssessmentSessionModel,
+    UserLearningPathModel,
     UserModel,
     UserNodeCompetencyModel,
 )
@@ -32,6 +35,7 @@ from app.modules.assessment.sandbox_worker import (
     IsolatedSandboxWorkerAdapter,
 )
 from app.modules.assessment.schemas_v2 import (
+    AssessmentStartResponse,
     DepthStepItem,
     UpdatedCompetencyOut,
 )
@@ -193,16 +197,39 @@ def _build_domain_obs_snapshot(
     *,
     target_concept_slug: str | None = None,
 ) -> dict[str, Any]:
-    """Build structured domain observation snapshot (before/after) with real node_order & retention."""
+    """Build 12-dim domain observation snapshot (before/after) matching plumora_rl.NodeFeatureIdx."""
     if not domain_slug:
         return {"domain_slug": "", "node_order": [], "action_node_idx": None, "nodes": []}
+    topo_resolved = catalog.get_domain_topology(domain_slug) if nodes is None else None
     if nodes is None:
-        topo = catalog.get_domain_topology(domain_slug)
-        domain_nodes = topo.nodes if topo is not None else ()
+        domain_nodes = topo_resolved.nodes if topo_resolved is not None else ()
     else:
         domain_nodes = nodes
     if not domain_nodes:
         return {"domain_slug": domain_slug, "node_order": [], "action_node_idx": None, "nodes": []}
+
+    goal_subgraph: set[str] | None = None
+    try:
+        lp = db.scalars(
+            select(UserLearningPathModel).where(
+                UserLearningPathModel.user_id == user_id,
+                UserLearningPathModel.domain_slug == domain_slug,
+            )
+        ).first()
+        if lp is not None and lp.goal_type == "target_concept" and lp.target_concept_slugs_json:
+            from app.modules.assessment.services.learning_path import compute_goal_subgraph_slugs
+            from app.shared.contracts.dtos import DomainTopologyDTO
+
+            topo_for_goal = topo_resolved or DomainTopologyDTO(
+                domain_slug=domain_slug,
+                title=domain_slug,
+                nodes=tuple(domain_nodes),
+            )
+            goal_subgraph = set(
+                compute_goal_subgraph_slugs(topo_for_goal, [str(s) for s in lp.target_concept_slugs_json])
+            )
+    except SQLAlchemyError:
+        goal_subgraph = None
 
     slugs = [n.concept_slug for n in domain_nodes]
     comp_rows = db.scalars(
@@ -231,6 +258,13 @@ def _build_domain_obs_snapshot(
             else 0.0
         )
         code_sc = float(c.code_practice_score) if c else 0.0
+        is_goal = 1.0 if (goal_subgraph is None or n.concept_slug in goal_subgraph) else 0.0
+        is_shared = 1.0 if n.is_shared else 0.0
+        fail_streak_norm = round(min(1.0, float(c.fail_streak) / 3.0), 4) if c else 0.0
+        hint_rate = float(c.hint_usage_rate) if c else 0.0
+        avg_lat = float(c.avg_latency_ms) if c else 0.0
+        friction = round(min(1.0, 0.6 * hint_rate + 0.4 * min(1.0, avg_lat / 60000.0)), 4) if c else 0.0
+        has_lab = 1.0 if n.has_code_challenge else 0.0
         feats = [
             round(depth, 4),
             round(conf, 4),
@@ -239,7 +273,11 @@ def _build_domain_obs_snapshot(
             needs_rev,
             round(float(n.tier) / 4.0, 4),
             round(code_sc, 4),
-            1.0,
+            is_goal,
+            is_shared,
+            fail_streak_norm,
+            friction,
+            has_lab,
         ]
         node_entries.append(
             {
@@ -252,6 +290,11 @@ def _build_domain_obs_snapshot(
                 "needs_review": needs_rev > 0.5,
                 "tier_norm": round(float(n.tier) / 4.0, 4),
                 "code_score": round(code_sc, 4),
+                "is_goal_path": is_goal,
+                "is_shared": bool(n.is_shared),
+                "fail_streak_norm": fail_streak_norm,
+                "hint_latency_friction": friction,
+                "has_lab": bool(n.has_code_challenge),
                 "features": feats,
             }
         )
@@ -290,5 +333,158 @@ def _select_question_for_tier(
         return None
     unseen = [q for q in tier_qs if str(q.id) not in seen_ids]
     return unseen[0] if unseen else tier_qs[0]
+
+
+def _resume_session_response(
+    db: Session,
+    *,
+    sess: AssessmentSessionModel,
+    concept_slug: str,
+    session_mode: str,
+    concept_qs: tuple[DepthQuestionDTO, ...],
+) -> AssessmentStartResponse | None:
+    sess_state = dict(sess.state_json or {})
+    cur_qid = sess_state.get("current_question_id")
+    cur_q = next(
+        (cand for cand in concept_qs if cand.is_active and str(cand.id) == str(cur_qid)),
+        None,
+    )
+    if cur_q is None:
+        seen_in_sess = {str(s) for s in sess_state.get("seen_question_ids", [])}
+        cur_q = _select_question_for_tier(concept_qs, sess.current_depth_tier, seen_in_sess)
+        if cur_q is not None:
+            seen_in_sess.add(str(cur_q.id))
+            sess.state_json = {
+                **sess_state,
+                "current_question_id": str(cur_q.id),
+                "seen_question_ids": sorted(seen_in_sess),
+            }
+            db.commit()
+    if cur_q is None:
+        return None
+    return AssessmentStartResponse(
+        session_id=sess.id,
+        concept_slug=concept_slug,
+        session_mode=session_mode,
+        current_depth_tier=sess.current_depth_tier,
+        step_item=_build_step_item(cur_q),
+        session_status=sess.status,
+        already_completed=False,
+        attempts_used_at_tier=int(sess.consecutive_fails_at_tier),
+        max_attempts_at_tier=2,
+    )
+
+
+def resume_active_or_resolve_start_tier(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    domain_slug: str,
+    concept_slug: str,
+    session_mode: str,
+    concept_qs: tuple[DepthQuestionDTO, ...],
+    comp: UserNodeCompetencyModel | None,
+    force_restart: bool = False,
+) -> tuple[AssessmentStartResponse | None, int]:
+    """Resume active session, guard completed 5-Depth re-entry, or resolve start tier."""
+    active_sessions = db.scalars(
+        select(AssessmentSessionModel)
+        .where(
+            AssessmentSessionModel.user_id == user_id,
+            AssessmentSessionModel.domain_slug == domain_slug,
+            AssessmentSessionModel.concept_slug == concept_slug,
+            AssessmentSessionModel.session_mode == session_mode,
+            AssessmentSessionModel.status == "active",
+        )
+        .order_by(AssessmentSessionModel.updated_at.desc())
+    ).all()
+
+    if session_mode == "depth_probe":
+        if force_restart:
+            if active_sessions:
+                for s in active_sessions:
+                    s.status = "abandoned" if s.steps_completed == 0 else "ceiling_reached"
+                    s.updated_at = datetime.now(UTC)
+                db.commit()
+            return None, 1
+
+        completed_tier5 = db.scalars(
+            select(AssessmentSessionModel)
+            .where(
+                AssessmentSessionModel.user_id == user_id,
+                AssessmentSessionModel.concept_slug == concept_slug,
+                AssessmentSessionModel.session_mode == "depth_probe",
+                AssessmentSessionModel.status == "completed",
+                AssessmentSessionModel.highest_passed_tier >= 5,
+            )
+            .order_by(AssessmentSessionModel.updated_at.desc())
+            .limit(1)
+        ).first()
+        active_sess = active_sessions[0] if active_sessions else None
+        if completed_tier5 is not None and (
+            active_sess is None
+            or active_sess.steps_completed == 0
+            or completed_tier5.updated_at >= active_sess.updated_at
+        ):
+            if active_sessions:
+                for s in active_sessions:
+                    s.status = "abandoned" if s.steps_completed == 0 else "ceiling_reached"
+                    s.updated_at = datetime.now(UTC)
+                db.commit()
+            return (
+                AssessmentStartResponse(
+                    session_id=completed_tier5.id,
+                    concept_slug=concept_slug,
+                    session_mode=session_mode,
+                    current_depth_tier=5,
+                    step_item=None,
+                    session_status="completed",
+                    already_completed=True,
+                    attempts_used_at_tier=0,
+                    max_attempts_at_tier=2,
+                    updated_competency=_build_competency_out(comp) if comp is not None else None,
+                ),
+                5,
+            )
+        if active_sess is not None:
+            resumed = _resume_session_response(
+                db,
+                sess=active_sess,
+                concept_slug=concept_slug,
+                session_mode=session_mode,
+                concept_qs=concept_qs,
+            )
+            if resumed is not None:
+                return resumed, active_sess.current_depth_tier
+
+    if session_mode == "spaced_review":
+        retry_sess = next((s for s in active_sessions if int(s.consecutive_fails_at_tier) == 1), None)
+        if retry_sess is not None:
+            resumed_sr = _resume_session_response(
+                db,
+                sess=retry_sess,
+                concept_slug=concept_slug,
+                session_mode=session_mode,
+                concept_qs=concept_qs,
+            )
+            if resumed_sr is not None:
+                return resumed_sr, retry_sess.current_depth_tier
+        return None, 3
+
+    if comp is not None and comp.depth_level_norm >= 1.0:
+        return None, 3
+
+    max_passed = db.scalar(
+        select(func.max(AssessmentSessionModel.highest_passed_tier)).where(
+            AssessmentSessionModel.user_id == user_id,
+            AssessmentSessionModel.concept_slug == concept_slug,
+            AssessmentSessionModel.session_mode == "depth_probe",
+        )
+    )
+    if max_passed is not None and 1 <= int(max_passed) <= 4:
+        return None, min(5, int(max_passed) + 1)
+    if comp is not None and comp.depth_level_norm >= 0.50:
+        return None, 3
+    return None, 1
 
 

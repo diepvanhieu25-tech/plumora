@@ -97,6 +97,7 @@ class AssessmentStartRequest(BaseModel):
     domain_slug: str
     concept_slug: str
     session_mode: str = Field(pattern="^(depth_probe|spaced_review)$")
+    force_restart: bool = False
 
 
 class DepthStepItem(BaseModel):
@@ -117,7 +118,12 @@ class AssessmentStartResponse(BaseModel):
     concept_slug: str
     session_mode: str
     current_depth_tier: int
-    step_item: DepthStepItem
+    step_item: DepthStepItem | None = None
+    session_status: str = "active"
+    already_completed: bool = False
+    attempts_used_at_tier: int = 0
+    max_attempts_at_tier: int = 2
+    updated_competency: UpdatedCompetencyOut | None = None
 
 
 class AssessmentSubmitRequest(BaseModel):
@@ -168,6 +174,8 @@ class AssessmentSubmitResponse(BaseModel):
     tutor_feedback: TutorFeedbackOut | None = None
     unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
     concept_completed_now: bool = False
+    attempts_used_at_tier: int = 0
+    max_attempts_at_tier: int = 2
 
 
 class AssessmentAbandonResponse(BaseModel):
@@ -192,6 +200,7 @@ class CodeChallengeOut(BaseModel):
     public_test_cases: list[dict[str, Any]]
     timeout_ms: int
     memory_limit_mb: int
+    setup_sql: str | None = None
     is_locked: bool = False
     current_depth_norm: float = 0.0
     required_depth_norm: float = 0.75
@@ -223,6 +232,36 @@ class CodeSandboxSubmitResponse(BaseModel):
     runtime_ms: int
     memory_kb: int
     test_results: list[dict[str, Any]]
+    updated_competency: UpdatedCompetencyOut
+    unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
+    concept_completed_now: bool = False
+
+
+class EngineeringLabReviewSubmitRequest(BaseModel):
+    """Request for POST /api/v2/concepts/{slug}/engineering-lab/review-submit (Hướng 1 PR Review / Incident Triage)."""
+
+    submission_id: uuid.UUID
+    challenge_id: uuid.UUID
+    selected_lines: list[int] = Field(default_factory=list, max_length=40)
+    selected_causes: list[str] = Field(default_factory=list, max_length=10)
+    review_explanation: str = Field(min_length=1, max_length=8000)
+    latency_ms: int = Field(default=0, ge=0, le=3_600_000)
+
+
+class EngineeringLabReviewSubmitResponse(BaseModel):
+    """Response for POST /api/v2/concepts/{slug}/engineering-lab/review-submit."""
+
+    attempt_id: uuid.UUID
+    idempotent_replay: bool
+    passed: bool
+    total_score: float
+    line_score: float
+    cause_score: float
+    rubric_score: float
+    grader_source: str
+    line_feedback: dict[str, list[int]]
+    cause_feedback: dict[str, list[str]]
+    tutor_feedback: TutorFeedbackOut
     updated_competency: UpdatedCompetencyOut
     unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
     concept_completed_now: bool = False

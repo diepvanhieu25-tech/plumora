@@ -17,7 +17,6 @@ interface ExpertDomainsToolbarProps {
   nodesCount: number
   edgesCount: number
   sharedNodesCount: number
-  loadingGraph: boolean
   submitting: boolean
   isDirty: boolean
   cycleAnalysis: DagCycleAnalysis
@@ -35,7 +34,6 @@ export function ExpertDomainsToolbar({
   nodesCount,
   edgesCount,
   sharedNodesCount,
-  loadingGraph,
   submitting,
   isDirty,
   cycleAnalysis,
@@ -45,7 +43,6 @@ export function ExpertDomainsToolbar({
   onSaveGraph,
   onOpenCreateDomain,
 }: ExpertDomainsToolbarProps) {
-  void loadingGraph
 
   return (
     <div className="rounded-[24px] bg-[#143C29] text-[#F1FAF5] px-6 py-4 shadow-[0_14px_30px_-16px_rgba(14,47,35,0.42)] space-y-3">

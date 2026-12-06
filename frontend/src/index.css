@@ -95,14 +95,49 @@
   --ease-unslop: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Web Learn Portal Scope: Airy Water-Mist Canvas + Vibrant Sprout & Water Accents */
+/* Web Learn Portal Scope: Calm Technical Paper (#F6F8F7) + Neutral Graphite IDE (#14181C) */
 [data-portal="learner"] {
-  --bg-canvas: #eef5fc;
-  --color-background: #eef5fc;
-  --color-surface: #eef5fc;
+  --bg-canvas: #f6f8f7;
+  --color-background: #f6f8f7;
+  --color-surface: #f6f8f7;
   --color-surface-bright: #ffffff;
-  --color-surface-container-low: #e4f0fb;
-  --color-outline-variant: #d5e6f5;
+  --color-surface-dim: #eaeef0;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f1f4f2;
+  --color-surface-container: #e7ece9;
+  --color-surface-container-high: #dce3df;
+  --color-outline-variant: #dce3df;
+  --color-on-background: #111c17;
+  --color-on-surface: #111c17;
+  --color-on-surface-variant: #475750;
+  --color-outline: #6c7d75;
+
+  /* Calm Emerald Primary & Muted Semantic Accents */
+  --color-primary: #15803d;
+  --color-primary-dim: #116932;
+  --color-primary-container: #ebf7ef;
+  --color-on-primary-container: #0f4c24;
+  --color-primary-fixed: #b8e4c7;
+  --color-primary-fixed-dim: #22c55e;
+
+  --color-secondary: #0f62b8;
+  --color-secondary-dim: #0c4d91;
+  --color-secondary-container: #edf4fc;
+  --color-on-secondary-container: #0c3d72;
+
+  --color-tertiary: #b45309;
+  --color-tertiary-dim: #92400e;
+  --color-ai-sunlit-bg: #fdf8ee;
+  --color-ai-sunlit-border: #d99b43;
+  --color-ai-sunlit-text: #7c3d0b;
+
+  /* Neutral Graphite IDE for Code Blocks, Sandbox Editor & PR Diff */
+  --color-obsidian: #14181c;
+  --color-obsidian-surface: #1c2127;
+  --color-obsidian-border: #2b333c;
+  --color-obsidian-ink: #e6edf3;
+  --color-obsidian-muted: #8b949e;
+  --color-obsidian-accent: #7dd3fc;
 }
 
 /* Back-Office Portal Scope: Crisp Alabaster + Deep Emerald-Pine + Bright Water Lead */
@@ -139,27 +174,30 @@
   --color-obsidian-border: #296649;
 }
 
-/* Atmospheric Borderless Surfaces & Tactile Botanical Actions (v8.0) */
+/* Calm Bordered Surfaces, Graphite-Pine AI Spotlight & Tactile Actions */
 .pl-surface-card {
   background-color: #ffffff;
-  border-radius: 1.5rem;
-  border: 1px solid rgba(20, 60, 41, 0.06);
-  box-shadow: 0 10px 28px -12px rgba(14, 47, 35, 0.08), 0 1px 3px rgba(14, 47, 35, 0.04);
+  border-radius: 1rem;
+  border: 1px solid #dce3df;
+  box-shadow: 0 1px 2px rgba(17, 28, 23, 0.04);
 }
 
-.pl-learn-hero-banner {
-  background: linear-gradient(120deg, #b8e2ff 0%, #9ad8fb 48%, #9eeac7 100%);
+.pl-learn-hero-banner,
+.pl-ai-spotlight {
+  background-color: #111e19;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 28px -16px rgba(17, 28, 23, 0.42), 0 1px 2px rgba(17, 28, 23, 0.14);
 }
 
 .pl-pill-cta-sprout {
-  background-color: #4fd165;
-  color: #0a2518;
-  border: 1px solid rgba(14, 47, 35, 0.12);
-  box-shadow: 0 8px 20px -10px rgba(79, 209, 101, 0.55);
-  transition: background-color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop);
+  background-color: #34d399;
+  color: #072115;
+  border: 1px solid rgba(7, 33, 21, 0.12);
+  box-shadow: 0 1px 2px rgba(17, 28, 23, 0.08);
+  transition: background-color 150ms var(--ease-unslop), transform 120ms var(--ease-unslop);
 }
 .pl-pill-cta-sprout:hover:not(:disabled) {
-  background-color: #3ec255;
+  background-color: #22c55e;
 }
 .pl-pill-cta-sprout:active:not(:disabled) {
   transform: scale(0.985);
@@ -169,7 +207,7 @@
   background-color: var(--color-primary);
   color: var(--color-on-primary);
   border: 1px solid var(--color-primary-dim);
-  box-shadow: 0 2px 6px rgba(14, 47, 35, 0.08);
+  box-shadow: 0 1px 2px rgba(17, 28, 23, 0.08);
   transition: background-color 150ms var(--ease-unslop), border-color 150ms var(--ease-unslop), transform 120ms var(--ease-unslop);
 }
 .pl-btn-tactile:hover:not(:disabled) {
@@ -180,14 +218,14 @@
 }
 
 .pl-btn-tactile-emerald {
-  background-color: #1fa356;
+  background-color: #15803d;
   color: #ffffff;
-  border: 1px solid #168043;
-  box-shadow: 0 2px 6px rgba(14, 47, 35, 0.08);
+  border: 1px solid #116932;
+  box-shadow: 0 1px 2px rgba(17, 28, 23, 0.08);
   transition: background-color 150ms var(--ease-unslop), border-color 150ms var(--ease-unslop), transform 120ms var(--ease-unslop);
 }
 .pl-btn-tactile-emerald:hover:not(:disabled) {
-  background-color: #168043;
+  background-color: #116932;
 }
 .pl-btn-tactile-emerald:active:not(:disabled) {
   transform: scale(0.985);
@@ -221,19 +259,6 @@
 }
 .pl-btn-tactile-ghost:active:not(:disabled) {
   transform: scale(0.985);
-}
-
-.pl-card-brilliant {
-  background-color: #ffffff;
-  border: 1px solid rgba(20, 60, 41, 0.08);
-  border-radius: 1.25rem;
-  box-shadow: 0 6px 20px -12px rgba(14, 47, 35, 0.1), 0 1px 3px rgba(14, 47, 35, 0.04);
-  transition: border-color 160ms var(--ease-unslop), box-shadow 160ms var(--ease-unslop), transform 160ms var(--ease-unslop);
-}
-.pl-card-brilliant:hover {
-  border-color: rgba(13, 122, 224, 0.25);
-  box-shadow: 0 16px 32px -16px rgba(14, 47, 35, 0.16);
-  transform: translateY(-1px);
 }
 
 * {

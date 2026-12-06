@@ -6,10 +6,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Nếu bước phân giải DNS bị trễ 400ms ở lần truy cập đầu tiên, chỉ số nào bị kéo tăng trực tiếp trước khi nhận được byte HTML đầu tiên?",
         "options": {
-          "A": "Dung lượng bộ nhớ CSSOM",
-          "B": "TTFB (Time To First Byte)",
-          "C": "Số lượng bảng trong PostgreSQL",
-          "D": "Tốc độ ghi đĩa của Container"
+          "A": "Thời gian Render Blocking khi trình duyệt phân tích CSSOM",
+          "B": "Chỉ số TTFB (Time To First Byte) của kết nối đầu tiên",
+          "C": "Thời gian thực thi JavaScript Hydration ở phía trình duyệt",
+          "D": "Kích thước gói HTTP Response Header trả về từ Nginx"
         },
         "correct_key": "B",
         "explanation": "DNS Lookup nằm ngay đầu chuỗi kết nối mạng trước TCP/TLS/HTTP nên cộng thẳng vào TTFB."
@@ -19,10 +19,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Khi dịch vụ Backend mở rồi đóng kết nối TCP liên tục tới API đối tác mỗi request thay vì bật Keep-Alive / Connection Pool, lỗi nào thường bùng phát ở tầng OS?",
         "options": {
-          "A": "Cạn kiệt cổng tạm (Ephemeral Port Exhaustion) do hàng loạt socket kẹt ở trạng thái TIME_WAIT",
-          "B": "Cơ sở dữ liệu tự động chuyển sang chế độ Read-Only",
-          "C": "Trình duyệt xóa toàn bộ HttpOnly Cookie",
-          "D": "Bản ghi DNS bị đổi sang giao thức UDP"
+          "A": "Cạn kiệt Ephemeral Port do nhiều socket kẹt ở TIME_WAIT",
+          "B": "Cạn kiệt dung lượng bộ nhớ đệm DNS Resolver cục bộ trên OS",
+          "C": "Mất gói tin UDP trên đường truyền giữa hai trung tâm dữ liệu",
+          "D": "Tràn bảng định tuyến BGP khi cân bằng tải qua nhiều vùng mạng"
         },
         "correct_key": "A",
         "explanation": "Mỗi kết nối TCP mới tiêu tốn một Ephemeral Port và phải chờ 2MSL trong trạng thái TIME_WAIT sau khi đóng, gây cạn kiệt cổng dưới tải cao."
@@ -32,10 +32,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Trước khi chuyển DNS trỏ sang cụm máy chủ mới (Blue-Green Failover), kỹ sư thường hạ DNS TTL xuống thấp (ví dụ 60s) trước 24 giờ để làm gì?",
         "options": {
-          "A": "Mã hóa bản ghi DNS bằng chứng chỉ TLS 1.3",
-          "B": "Giảm kích thước gói tin TCP SYN xuống một nửa",
-          "C": "Tắt hoàn toàn bước bắt tay 3 bước của TCP",
-          "D": "Hạn chế resolver/client cache IP cũ quá lâu giúp lưu lượng chuyển nhanh sang IP mới"
+          "A": "Ép mọi trình duyệt tự động gia hạn chứng chỉ TLS 1.3 trên cụm máy chủ mới",
+          "B": "Giảm số lượng gói tin bắt tay TCP SYN trên đường truyền tới Load Balancer",
+          "C": "Chuyển đổi bản ghi DNS từ cơ chế phân giải đệ quy sang truy vấn trực tiếp",
+          "D": "Giảm thời gian resolver lưu cache IP cũ giúp lưu lượng chuyển sang IP mới nhanh"
         },
         "correct_key": "D",
         "explanation": "TTL lớn khiến ISP và client giữ IP cũ suốt nhiều giờ; hạ TTL trước khi switch đảm bảo failover nhanh."
@@ -47,10 +47,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Trong một server Python FastAPI dùng `async def`, việc gọi trực tiếp hàm `requests.get()` hoặc nén ảnh CPU-bound trong coroutine sẽ gây hậu quả gì?",
         "options": {
-          "A": "Tự động mở rộng thêm nhân CPU cho tiến trình",
-          "B": "Chỉ làm chậm đúng request hiện tại mà không ảnh hưởng request khác",
-          "C": "Chặn đứng Event Loop (Blocking Event Loop), làm mọi request đồng thời khác bị treo",
-          "D": "Chuyển đổi coroutine sang UDP socket"
+          "A": "FastAPI tự động chuyển hàm đó sang chạy trên một tiến trình con độc lập",
+          "B": "Chỉ làm chậm đúng request hiện tại mà không ảnh hưởng các request khác",
+          "C": "Chặn Event Loop khiến các request đồng thời trên worker đó bị treo theo",
+          "D": "Hệ điều hành tự động thu hồi vùng nhớ Heap của coroutine khi hết timeout"
         },
         "correct_key": "C",
         "explanation": "Event Loop chạy đơn luồng; I/O đồng bộ hoặc CPU-bound phải đẩy sang `asyncio.to_thread()` hoặc Process Pool / Worker riêng."
@@ -60,10 +60,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Tại sao Docker khuyến cáo dùng JSON Exec Form `CMD [\"uvicorn\", ...]` thay cho Shell Form `CMD uvicorn ...`?",
         "options": {
-          "A": "Shell Form không thể mở cổng TCP trên Linux",
-          "B": "Exec Form giúp tiến trình ứng dụng nhận PID 1 trực tiếp để xử lý SIGTERM Graceful Shutdown",
-          "C": "Exec Form bỏ qua Python GIL hoàn toàn",
-          "D": "Shell Form tự động xóa File Descriptor sau mỗi giây"
+          "A": "Shell Form không hỗ trợ đọc các biến môi trường khai báo trong Docker Compose",
+          "B": "Exec Form giúp tiến trình nhận PID 1 trực tiếp để xử lý SIGTERM khi dừng",
+          "C": "Exec Form cho phép các worker Python chia sẻ trực tiếp cùng không gian bộ nhớ",
+          "D": "Shell Form tạo thêm lớp mạng cầu nối làm tăng độ trễ mở cổng TCP trong container"
         },
         "correct_key": "B",
         "explanation": "Shell `/bin/sh -c` làm PID 1 thường không forward SIGTERM tới worker, dẫn tới SIGKILL cắt ngang request đang chạy."
@@ -75,10 +75,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Cặp tính chất nào mô tả chính xác phương thức HTTP `PUT /orders/123` theo đặc tả HTTP?",
         "options": {
-          "A": "Không Safe (thay đổi tài nguyên) nhưng Idempotent (lặp lại N lần cho trạng thái như 1 lần)",
-          "B": "Không Safe và không Idempotent",
-          "C": "Safe nhưng không Idempotent",
-          "D": "Safe và có thể lưu trong Browser Cache vĩnh viễn không cần ETag"
+          "A": "Không Safe (thay đổi dữ liệu) nhưng Idempotent (lặp lại cho cùng kết quả)",
+          "B": "Không Safe và không Idempotent (mỗi lần gọi lại tạo một bản ghi độc lập)",
+          "C": "Safe (không làm đổi dữ liệu đích) nhưng không Idempotent khi chạy song song",
+          "D": "Safe và có thể được CDN công khai lưu cache tự động nếu có ETag hợp lệ"
         },
         "correct_key": "A",
         "explanation": "Safe là không đổi trạng thái server (chỉ GET/HEAD/OPTIONS); PUT thay đổi tài nguyên nên không Safe nhưng ghi đè toàn phần nên Idempotent."
@@ -88,10 +88,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Khi SPA Frontend bật `credentials: 'include'` (gửi cookie), cấu hình CORS nào ở Backend bị trình duyệt từ chối?",
         "options": {
-          "A": "Trả `Access-Control-Allow-Origin: https://app.plumora.vn` kèm `Vary: Origin`",
-          "B": "Khai báo rõ `Access-Control-Allow-Methods: GET, POST`",
-          "C": "Trả HTTP 204 cho preflight `OPTIONS`",
-          "D": "Trả `Access-Control-Allow-Origin: *` đi kèm `Access-Control-Allow-Credentials: true`"
+          "A": "Trả về đúng tên miền nguồn trong `Access-Control-Allow-Origin` kèm header `Vary: Origin`",
+          "B": "Khai báo tường minh danh sách các phương thức hợp lệ trong `Access-Control-Allow-Methods`",
+          "C": "Trả về mã trạng thái HTTP `204 No Content` cho yêu cầu kiểm tra preflight `OPTIONS`",
+          "D": "Dùng `Access-Control-Allow-Origin: *` đi kèm `Access-Control-Allow-Credentials: true`"
         },
         "correct_key": "D",
         "explanation": "Chuẩn Fetch/CORS cấm wildcard `*` khi request mang credentials/cookie; server phải phản hồi đúng Origin nằm trong allowlist kèm `Vary: Origin`."
@@ -101,10 +101,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Với SPA deploy mới mỗi ngày, chiến lược Cache-Control chuẩn cho `index.html` và `/assets/app.[hash].js` là gì?",
         "options": {
-          "A": "Đặt `no-store` cho mọi file tĩnh để tắt hoàn toàn CDN",
-          "B": "Đặt `max-age=31536000, immutable` cho cả `index.html` và assets",
-          "C": "`index.html` dùng `no-cache` + `ETag`; `/assets/*.[hash].js` dùng `public, max-age=31536000, immutable`",
-          "D": "Dùng HTTP status 404 cho preflight OPTIONS"
+          "A": "Đặt `no-store` cho mọi tài nguyên để đảm bảo trình duyệt luôn tải lại toàn bộ mã nguồn",
+          "B": "Đặt `public, max-age=31536000, immutable` cho cả `index.html` lẫn mọi bundle assets",
+          "C": "`index.html` dùng `no-cache` + ETag; còn `assets.[hash].js` dùng `max-age=31536000, immutable`",
+          "D": "Đặt `max-age=86400` cho `index.html` và tắt kiểm tra `If-None-Match` ở tầng Edge CDN"
         },
         "correct_key": "C",
         "explanation": "`index.html` cần revalidate (304 nếu chưa đổi) để trỏ tới hash JS mới; các bundle có content-hash được cache 1 năm bất biến."
@@ -116,10 +116,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Vì sao truy vấn `WHERE LOWER(email) = 'user@plumora.vn'` thường bỏ qua B-Tree Index trên cột `email` và gây Sequential Scan?",
         "options": {
-          "A": "Vì PostgreSQL không hỗ trợ chỉ mục cho kiểu TEXT",
-          "B": "Đây là biểu thức Non-SARGable do bọc hàm quanh cột; cần dùng Expression/Functional Index `LOWER(email)` hoặc `CITEXT`",
-          "C": "Vì `LOWER()` luôn trả về giá trị NULL",
-          "D": "Vì B-Tree chỉ hoạt động khi dùng `LEFT JOIN`"
+          "A": "Vì PostgreSQL không cho phép sử dụng chỉ mục B-Tree đối với các cột kiểu TEXT dài",
+          "B": "Biểu thức Non-SARGable bọc hàm quanh cột; cần Expression Index `LOWER(email)` hoặc `CITEXT`",
+          "C": "Vì toán tử so sánh chuỗi `=` luôn bị Planner ưu tiên quét tuần tự khi bảng chưa Vacuum",
+          "D": "Vì chỉ mục B-Tree chỉ có hiệu lực khi câu lệnh dùng biểu thức `LIKE 'user%'` kèm JOIN"
         },
         "correct_key": "B",
         "explanation": "Hàm bọc trực tiếp quanh cột làm Planner không thể tìm kiếm trên cây B-Tree gốc của `email`; cần Functional Index trên `LOWER(email)`."
@@ -129,10 +129,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Khi chọn khóa chính UUID cho bảng hàng chục triệu dòng ghi liên tục, nhược điểm của `UUIDv4` ngẫu nhiên so với `UUIDv7` / `BIGSERIAL` trên B-Tree là gì?",
         "options": {
-          "A": "`UUIDv4` chèn vào vị trí ngẫu nhiên giữa các trang lá gây Page Split, phân mảnh trang và giảm hit-rate Buffer Cache",
-          "B": "`UUIDv4` không thể đánh dấu UNIQUE constraint",
-          "C": "`UUIDv4` tự động khóa toàn bộ bảng khi chạy `SELECT`",
-          "D": "`UUIDv7` chiếm dung lượng 128 byte còn `UUIDv4` chỉ 4 byte"
+          "A": "Chèn vào vị trí ngẫu nhiên gây Page Split và giảm tỷ lệ trúng Buffer Cache",
+          "B": "`UUIDv4` không hỗ trợ đánh ràng buộc `UNIQUE` và khóa ngoại trên bảng nhiều phân vùng",
+          "C": "`UUIDv4` buộc engine dùng khóa mức bảng mỗi khi cập nhật chỉ mục B-Tree song song",
+          "D": "`UUIDv7` tốn bộ nhớ chỉ mục gấp 4 lần `UUIDv4` vì phải lưu kèm chuỗi thời gian dạng TEXT"
         },
         "correct_key": "A",
         "explanation": "Giá trị ngẫu nhiên phân tán thao tác chèn khắp cây B-Tree gây Page Split và tốn I/O trang đĩa."
@@ -142,10 +142,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Kỹ thuật nào giúp PostgreSQL thực thi Index-Only Scan mà không cần truy cập ngược về bảng chính (Heap Fetch) khi đọc thêm cột `title`?",
         "options": {
-          "A": "Thay tất cả `INNER JOIN` bằng `CROSS JOIN`",
-          "B": "Chuyển cột `title` sang JSONB không đánh chỉ mục",
-          "C": "Xóa toàn bộ Primary Key của bảng",
-          "D": "Dùng Covering Index với `INCLUDE (title)` kết hợp Visibility Map sạch"
+          "A": "Chuyển cột `title` sang kiểu JSONB và tạo chỉ mục GIN trên toàn bộ cột",
+          "B": "Tách cột `title` sang bảng phụ riêng rồi nối bảng bằng `LEFT JOIN` theo khóa chính",
+          "C": "Bật cờ `enable_seqscan = off` trong phiên kết nối trước khi chạy câu truy vấn SELECT",
+          "D": "Dùng Covering Index `INCLUDE (title)` kết hợp trạng thái Visibility Map sạch"
         },
         "correct_key": "D",
         "explanation": "`CREATE INDEX ... ON t(col) INCLUDE (title)` nhúng `title` vào trang lá để truy vấn chỉ cần đọc Index + Visibility Map."
@@ -157,10 +157,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Khi tắt cơ chế khóa hàng ở bước 2, điều gì xảy ra nếu 2 giao dịch cùng đọc `stock = 1` ở mức `READ COMMITTED`?",
         "options": {
-          "A": "PostgreSQL tự động hủy cả 2 giao dịch",
-          "B": "Tốc độ ghi tăng gấp đôi mà vẫn đảm bảo tồn kho chính xác",
-          "C": "Cả 2 giao dịch đều cập nhật thành công gây bán vượt tồn kho (Lost Update)",
-          "D": "Cơ sở dữ liệu tự chuyển sang NoSQL"
+          "A": "PostgreSQL tự động phát hiện trùng snapshot và hủy bỏ ngay một giao dịch bằng lỗi Serialization",
+          "B": "Giao dịch thứ hai tự động đọc lại giá trị mới nhất trước khi bước vào khối lệnh cập nhật tiếp",
+          "C": "Cả hai cùng ghi đè thành công gây bán vượt tồn kho (Lost Update)",
+          "D": "Cơ sở dữ liệu tự động khóa cả bảng trong suốt thời gian hai giao dịch chưa gọi lệnh COMMIT"
         },
         "correct_key": "C",
         "explanation": "Không có khóa hàng (`SELECT ... FOR UPDATE`) hoặc cập nhật điều kiện nguyên tử (`WHERE stock >= 1`), cả hai đọc cùng snapshot và ghi đè lên nhau."
@@ -170,10 +170,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Trong cơ chế MVCC của PostgreSQL, nếu tiến trình `AUTOVACUUM` bị tắt hoặc quá tải kéo dài trên bảng ghi nhiều, hệ quả nghiêm trọng nào sẽ xảy ra?",
         "options": {
-          "A": "Mọi câu lệnh `SELECT` tự động khóa ghi toàn bộ bảng",
-          "B": "Dead Tuples không được dọn gây phình bảng (Table Bloat), giảm tốc độ quét và nguy cơ Transaction ID Wraparound",
-          "C": "Chỉ mục B-Tree tự động biến thành Hash Index",
-          "D": "Tất cả foreign key bị xóa khỏi schema"
+          "A": "Mọi câu lệnh `SELECT` bị chặn cho đến khi toàn bộ các giao dịch ghi đang mở kết thúc",
+          "B": "Dead Tuples tích tụ gây phình bảng (Table Bloat) và nguy cơ cạn XID Wraparound",
+          "C": "Các chỉ mục B-Tree tự động chuyển trạng thái không hợp lệ và bị Planner bỏ qua",
+          "D": "Các bản ghi mới ghi vào Write-Ahead Log bị ghi đè lên bản ghi của giao dịch trước đó"
         },
         "correct_key": "B",
         "explanation": "MVCC giữ các phiên bản dòng cũ (Dead Tuples) khi UPDATE/DELETE; `AUTOVACUUM` thu hồi không gian và đóng băng XID tránh Wraparound."
@@ -185,10 +185,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Đặt Partition Key theo `created_date` (ngày hiện tại) trong hệ thống ghi sự kiện mật độ cao thường gây ra sự cố gì?",
         "options": {
-          "A": "Hot Partition / Skewed Shard vì toàn bộ lưu lượng ghi của ngày dồn vào một phân vùng duy nhất",
-          "B": "Tất cả các shard đều nhận tải bằng nhau tuyệt đối",
-          "C": "Hệ thống tự động nén dữ liệu thành SQL quan hệ",
-          "D": "Khóa ngoại ACID được bật trên mọi document"
+          "A": "Hot Partition khiến toàn bộ lưu lượng ghi trong ngày dồn vào một phân vùng",
+          "B": "Các nút trong cụm phải chạy giao thức đồng thuận Two-Phase Commit ở mỗi thao tác ghi",
+          "C": "Hệ thống tự động chia nhỏ dữ liệu ra quá nhiều phân vùng khiến câu truy vấn bị chậm",
+          "D": "Dữ liệu ngày hôm trước bị khóa chỉ đọc nên không thể cập nhật bổ sung sự kiện trễ"
         },
         "correct_key": "A",
         "explanation": "Partition Key có độ phân tán thấp hoặc tăng đơn điệu khiến một shard gánh toàn bộ lưu lượng ghi/đọc nóng."
@@ -198,10 +198,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Vì sao không nên nhúng (Embed) danh sách log/bình luận tăng trưởng vô hạn (`Unbounded Array`) vào bên trong một Document chính?",
         "options": {
-          "A": "Vì MongoDB cấm hoàn toàn kiểu mảng trong Document",
-          "B": "Vì chỉ có thể đọc mảng bằng câu lệnh `LEFT JOIN`",
-          "C": "Vì mảng nhúng tự động bị xóa sau 24 giờ",
-          "D": "Document phình to vượt giới hạn kích thước (16MB), di dời vị trí đĩa và tốn I/O ghi lại toàn bộ document mỗi lần thêm phần tử"
+          "A": "Vì cơ sở dữ liệu Document không hỗ trợ đánh chỉ mục tìm kiếm trên các phần tử mảng",
+          "B": "Vì mỗi khi đọc Document chính, trình điều khiển chỉ trả về được tối đa 100 phần tử đầu",
+          "C": "Vì các thay đổi phần tử trong mảng lồng nhau không được đảm bảo nguyên tử mức document",
+          "D": "Document chạm ngưỡng 16MB và tốn I/O ghi lại toàn khối khi thêm phần tử"
         },
         "correct_key": "D",
         "explanation": "Khi mảng con tăng trưởng không giới hạn, hãy tách sang collection riêng (Referencing) hoặc mô hình Bucket Pattern."
@@ -213,10 +213,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Khi thiết kế endpoint thanh toán `POST /payments` nhận `Idempotency-Key`, điều gì phải xảy ra nếu client gửi lại cùng Key đó nhưng với `amount` khác?",
         "options": {
-          "A": "Thực hiện giao dịch trừ tiền lần 2 với số tiền mới",
-          "B": "Tự động gộp hai số tiền lại với nhau",
-          "C": "Trả `409 Conflict` (hoặc `422`) để từ chối xung đột payload, tránh lạm dụng lại Idempotency-Key cho giao dịch khác",
-          "D": "Trả HTTP `200 OK` rỗng và bỏ qua kiểm tra"
+          "A": "Thực thi như giao dịch mới với số tiền cập nhật vì payload đầu vào đã thay đổi",
+          "B": "Trả về kết quả của giao dịch cũ đã lưu trước đó mà bỏ qua kiểm tra khác biệt payload",
+          "C": "Trả `409 Conflict` / `422` để từ chối xung đột payload trên cùng Key",
+          "D": "Tự động cộng gộp chênh lệch số tiền vào bản ghi thanh toán ban đầu rồi trả `200 OK`"
         },
         "correct_key": "C",
         "explanation": "Idempotency store lưu hash của request payload đi kèm Key; cùng key + cùng payload trả lại response cũ không thực thi lại, khác payload trả `409 Conflict`."
@@ -226,10 +226,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Nếu lưu `rate_limit` hoặc trạng thái phiên trong biến `dict` trên RAM của FastAPI worker, chuyện gì xảy ra khi scale ngang 4 replicas sau Load Balancer?",
         "options": {
-          "A": "Các replica tự động đồng bộ RAM qua HTTP/2",
-          "B": "Trạng thái không đồng nhất giữa các replica khiến giới hạn bị nhân 4 hoặc người dùng bị mất trạng thái tùy node được điều hướng; cần đưa Shared State ra Redis/PostgreSQL",
-          "C": "Load Balancer chỉ gửi request tới replica đầu tiên mãi mãi",
-          "D": "Tốc độ ghi vào PostgreSQL bị giảm 4 lần"
+          "A": "Các worker tự động đồng bộ bộ nhớ dict thông qua kênh truyền nội bộ của Uvicorn",
+          "B": "Trạng thái bị tách rời giữa các replica làm sai giới hạn; cần đưa Shared State ra Redis",
+          "C": "Load Balancer mặc định luôn ghim toàn bộ lưu lượng của hệ thống vào duy nhất một worker",
+          "D": "Các worker chạy song song sẽ khóa truy cập RAM lẫn nhau dẫn đến lỗi tràn bộ nhớ đệm"
         },
         "correct_key": "B",
         "explanation": "API Server cần giữ nguyên tắc Stateless để mọi replica đều xử lý độc lập; mọi Shared State phải đặt ở Redis hoặc CSDL."
@@ -239,10 +239,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Khi client gọi API bị lỗi `400 Bad Request` / `422 Unprocessable Entity`, hành vi Retry đúng chuẩn cần như thế nào?",
         "options": {
-          "A": "Tắt Retry với lỗi 4xx (trừ 429 có `Retry-After`); chỉ Retry lỗi tạm thời `5xx`/network kèm Exponential Backoff + Jitter",
-          "B": "Retry ngay lập tức 50 lần không nghỉ cho mọi mã lỗi HTTP",
-          "C": "Tự động đổi từ `POST` sang `GET` khi gặp lỗi `422`",
-          "D": "Chuyển hướng thẳng request tới PostgreSQL"
+          "A": "Không Retry lỗi 4xx (trừ 429); chỉ Retry lỗi `5xx`/network với Backoff + Jitter",
+          "B": "Thử lại tối đa 3 lần ngay lập tức để phòng trường hợp node backend chưa kịp đồng bộ",
+          "C": "Chuyển đổi sang gọi endpoint dự phòng bằng `GET` kèm theo toàn bộ payload ở URL",
+          "D": "Đưa request vào hàng đợi ngoại tuyến và thử gửi lại định kỳ mỗi phút trong vòng 24 giờ"
         },
         "correct_key": "A",
         "explanation": "Lỗi 4xx là lỗi phía payload/client nên retry vô ích và gây bão tải; lỗi `5xx`/timeout mới dùng Exponential Backoff + Jitter."
@@ -254,10 +254,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Lỗi Mass Assignment (Gán hàng loạt) xảy ra khi tầng API nhận JSON từ user rồi đẩy thẳng vào ORM Model. Cách phòng tránh chuẩn trong FastAPI là gì?",
         "options": {
-          "A": "Chuyển tất cả API sang XML thay vì JSON",
-          "B": "Chỉ ẩn các trường nhạy cảm ở giao diện Frontend",
-          "C": "Tắt kiểm tra kiểu dữ liệu của Pydantic",
-          "D": "Định nghĩa Schema/DTO Pydantic đầu vào tách biệt chỉ khai báo đúng các trường được phép chỉnh sửa (`role`/`is_admin` bị loại bỏ)"
+          "A": "Lọc bỏ các khóa nhạy cảm bằng danh sách đen (denylist) trực tiếp trên dictionary đầu vào",
+          "B": "Ẩn các trường như `role` hoặc `is_admin` khỏi mã giao diện form chỉnh sửa trên Frontend",
+          "C": "Đặt giá trị mặc định cho các trường nhạy cảm ngay trong hàm khởi tạo ORM Model ở DB",
+          "D": "Tách riêng Pydantic Input DTO chỉ khai báo đúng các trường được phép chỉnh sửa"
         },
         "correct_key": "D",
         "explanation": "Input DTO trắng danh (allowlist) ở backend đảm bảo client không thể chèn `role: admin` hay `balance: 999999`."
@@ -267,10 +267,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Khi Backend thay đổi định dạng trả về lỗi chuẩn RFC 9457 (`Problem Details`) kèm `error_code`, lợi ích chính là gì?",
         "options": {
-          "A": "Bỏ qua hoàn toàn nhu cầu xác thực đầu vào ở Database",
-          "B": "Giúp trình duyệt bỏ qua kiểm tra CORS",
-          "C": "Frontend và Mobile phân nhánh xử lý đúng mã lỗi mà không phụ thuộc vào chuỗi thông báo tự nhiên dễ thay đổi",
-          "D": "Luôn trả HTTP Status 200 cho cả lỗi validation"
+          "A": "Giúp tầng Proxy tự động chuyển tiếp thông báo lỗi chi tiết từ DB ra ngoài trình duyệt",
+          "B": "Giảm kích thước JSON trả về so với việc dùng mã trạng thái HTTP 4xx tiêu chuẩn",
+          "C": "Client phân nhánh xử lý đúng theo mã lỗi ổn định thay vì chuỗi mô tả tự nhiên",
+          "D": "Cho phép Frontend bỏ qua bước xác thực schema dữ liệu nhận được từ phía API Gateway"
         },
         "correct_key": "C",
         "explanation": "`error_code` ổn định giúp client định danh lỗi chính xác, giữ thông báo người dùng thân thiện và không lộ stacktrace nội bộ."
@@ -282,10 +282,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Một endpoint lặp qua danh sách 50 concepts và gọi `db.query(Mastery).filter_by(slug=c.slug).first()` trong vòng `for`. Đây là lỗi gì và sửa như thế nào?",
         "options": {
-          "A": "Deadlock; sửa bằng cách xóa toàn bộ Index",
-          "B": "N+1 Query Problem; sửa bằng một truy vấn batch `WHERE slug IN (...)` / `LEFT JOIN` hoặc `selectinload` rồi map O(1) qua dictionary",
-          "C": "Memory Leak; sửa bằng cách chuyển sang `OFFSET 50000`",
-          "D": "Race Condition; sửa bằng cách tắt Connection Pool"
+          "A": "Lock Contention; sửa bằng cách chuyển mức cô lập giao dịch xuống `READ UNCOMMITTED`",
+          "B": "N+1 Query; gom một truy vấn `IN (...)` / `selectinload` rồi ánh xạ O(1) qua dict",
+          "C": "Connection Leak; sửa bằng cách mở một phiên `SessionLocal` mới ở mỗi vòng lặp",
+          "D": "Lazy Snapshot; sửa bằng cách tăng kích thước `max_overflow` trên pool SQLAlchemy"
         },
         "correct_key": "B",
         "explanation": "N+1 Query tạo hàng chục round-trip mạng tới DB; gom truy vấn 1 lần bằng `IN`/`JOIN` kéo độ trễ p95 giảm mạnh."
@@ -295,10 +295,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Tại sao Keyset/Cursor Pagination (`WHERE created_at < :cursor ORDER BY created_at DESC LIMIT 20`) vượt trội hơn `OFFSET 100000 LIMIT 20` trên bảng lớn?",
         "options": {
-          "A": "`OFFSET 100000` buộc DB quét rồi vứt bỏ 100.000 dòng đầu gây chậm tuyến tính, còn Cursor tận dụng B-Tree Seek nhảy thẳng tới vị trí cần đọc",
-          "B": "Vì `OFFSET` không sử dụng được với bất kỳ mệnh đề `ORDER BY` nào",
-          "C": "Cursor Pagination tự động cache toàn bộ bảng trong RAM trình duyệt",
-          "D": "`OFFSET` luôn khóa ghi toàn bộ bảng"
+          "A": "`OFFSET` phải quét rồi bỏ qua 100.000 dòng đầu; còn Cursor dùng B-Tree Seek nhảy thẳng",
+          "B": "`OFFSET` không tận dụng được chỉ mục B-Tree khi kết hợp cùng điều kiện lọc thời gian",
+          "C": "Cursor Pagination tự động cache toàn bộ các trang tiếp theo ngay trên Buffer Pool",
+          "D": "`OFFSET` giữ khóa chia sẻ trên toàn bộ các trang dữ liệu đã đi qua cho tới hết truy vấn"
         },
         "correct_key": "A",
         "explanation": "Seek/Keyset Pagination duy trì độ phức tạp O(log N + LIMIT) ổn định dù lật đến trang thứ 10.000."
@@ -308,10 +308,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Cấu hình `pool_pre_ping=True` trên SQLAlchemy Engine giúp phòng ngừa sự cố nào trong môi trường Container/Cloud?",
         "options": {
-          "A": "Thay thế hoàn toàn nhu cầu dùng `Alembic` migration",
-          "B": "Tự động viết thay các câu lệnh SQL JOIN phức tạp",
-          "C": "Chống tràn bộ nhớ Heap của trình duyệt Frontend",
-          "D": "Lỗi stale/dropped connection khi PostgreSQL hoặc firewall ngầm đóng kết nối nhàn rỗi trong Pool"
+          "A": "Tự động mở rộng kích thước Connection Pool vượt ngưỡng `max_overflow` khi tải tăng",
+          "B": "Phát hiện sớm các truy vấn chậm vượt ngưỡng timeout để ngắt kết nối ngay lập tức",
+          "C": "Cân bằng tải đều các truy vấn `SELECT` giữa node Master và Read Replica",
+          "D": "Tránh lỗi kết nối chết (stale connection) khi DB hoặc firewall đóng socket nhàn rỗi"
         },
         "correct_key": "D",
         "explanation": "`pool_pre_ping=True` kiểm tra kết nối sống trước khi giao cho request, tự loại bỏ socket chết."
@@ -323,10 +323,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Tại sao cần thêm độ lệch ngẫu nhiên (TTL Jitter) khi ghi nhiều khóa vào Redis cùng lúc?",
         "options": {
-          "A": "Để nén dung lượng RAM Redis xuống 50%",
-          "B": "Để bỏ qua bước xác thực mật khẩu Redis",
-          "C": "Tránh hàng nghìn khóa hết hạn cùng một giây gây bão truy vấn vào DB (Cache Stampede)",
-          "D": "Để Redis tự động sao lưu sang S3"
+          "A": "Phân bổ lại bộ nhớ đều hơn giữa các Hash Slot bên trong cụm Redis Cluster",
+          "B": "Tránh thu hồi nhầm các khóa nóng đang được dùng khi Redis bật chính sách `allkeys-lru`",
+          "C": "Ngăn hàng loạt khóa hết hạn cùng lúc gây bão truy vấn vào DB (Cache Stampede)",
+          "D": "Giảm tần suất ghi ảnh chụp RDB Snapshot xuống ổ đĩa trong giờ cao điểm tải đọc"
         },
         "correct_key": "C",
         "explanation": "TTL Jitter phân tán thời điểm hết hạn, ngăn hiện tượng Thundering Herd đổ dồn vào DB."
@@ -336,10 +336,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Trong chiến lược Cache-Aside khi cập nhật dữ liệu DB, trình tự nào hạn chế tối đa lỗi dữ liệu cũ (Stale Cache) do Race Condition?",
         "options": {
-          "A": "Xóa khóa cache TRƯỚC khi bắt đầu Transaction DB",
-          "B": "Ghi DB và COMMIT xong (Post-Commit), sau đó mới gọi `DEL` xóa khóa cache (kết hợp Singleflight nếu tải đọc lớn)",
-          "C": "Không bao giờ xóa cache khi cập nhật DB, chờ 7 ngày tự hết hạn",
-          "D": "Xóa toàn bộ Redis bằng `FLUSHALL` ở mỗi request ghi"
+          "A": "Xóa khóa cache trước khi mở Transaction DB để các request đọc mới tự nạp từ DB",
+          "B": "Ghi DB và COMMIT xong rồi mới gọi `DEL` xóa cache (kèm TTL/Singleflight)",
+          "C": "Ghi song song dữ liệu mới vào cả Redis và DB trước khi COMMIT để tối ưu độ trễ",
+          "D": "Không xóa cache mà giữ nguyên TTL cũ nhằm tránh tạo đỉnh tải đọc đột ngột vào DB"
         },
         "correct_key": "B",
         "explanation": "Xóa cache SAU khi DB commit (Post-Commit Invalidation) tránh luồng đọc đồng thời nạp lại dữ liệu cũ chưa commit vào Redis."
@@ -351,10 +351,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Trong kiến trúc Microservices, vì sao ký JWT bằng thuật toán bất đối xứng (`RS256` / `EdDSA`) + JWKS an toàn hơn dùng chung một secret `HS256`?",
         "options": {
-          "A": "Chỉ Auth Service giữ Private Key để ký; các service còn lại chỉ cần Public Key (JWKS) để xác minh nên lộ 1 service vệ tinh không đủ giả mạo token",
-          "B": "`RS256` mã hóa bí mật payload khiến chính client cũng đọc được bằng AES",
-          "C": "`HS256` không hỗ trợ trường `exp` hết hạn token",
-          "D": "`EdDSA` tự động thay thế hoàn toàn nhu cầu HTTPS"
+          "A": "Chỉ Auth giữ Private Key để ký; service khác xác minh bằng Public Key (JWKS)",
+          "B": "`RS256` tự động mã hóa nội dung JWT payload nên dịch vụ trung gian không đọc được",
+          "C": "`HS256` không thể xác minh trường hết hạn `exp` và `jti` khi chạy ở nhiều worker",
+          "D": "`EdDSA` loại bỏ nhu cầu kiểm tra chữ ký số ở API Gateway nhờ cơ chế cookie gắn phiên"
         },
         "correct_key": "A",
         "explanation": "Tách biệt quyền Ký (Private Key tập trung ở Auth) và quyền Xác minh (Public Key công khai qua JWKS) giảm bán kính nổ khi một microservice bị xâm nhập."
@@ -364,10 +364,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Cơ chế Salt ngẫu nhiên trong thuật toán băm mật khẩu (`Argon2id` / `bcrypt`) giải quyết triệt để rủi ro gì?",
         "options": {
-          "A": "Giúp giải mã ngược ra mật khẩu gốc khi người dùng quên mật khẩu",
-          "B": "Tự động phân quyền RBAC giữa Admin và Learner",
-          "C": "Giảm kích thước JWT xuống còn 16 byte",
-          "D": "Khiến hai người dùng đặt trùng mật khẩu vẫn cho chuỗi băm khác nhau, vô hiệu hóa Rainbow Table dựng sẵn"
+          "A": "Ngăn kẻ tấn công dùng kỹ thuật Timing Attack để đoán độ dài mật khẩu qua API đăng nhập",
+          "B": "Cho phép hệ thống xác minh mật khẩu mới mà không cần giải mã lại khóa cũ trong DB",
+          "C": "Bảo vệ danh sách mật khẩu khỏi nguy cơ lộ thông qua cấu hình biến môi trường tĩnh",
+          "D": "Hai mật khẩu giống nhau vẫn ra hash khác nhau, vô hiệu hóa bảng băm Rainbow Table"
         },
         "correct_key": "D",
         "explanation": "Per-user random salt bắt buộc kẻ tấn công phải bẻ từng mật khẩu riêng lẻ bằng hàm chậm memory-hard thay vì tra bảng băm."
@@ -377,10 +377,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Endpoint `GET /api/orders/{order_id}` đã kiểm tra JWT hợp lệ (`401` nếu thiếu) nhưng cho phép Learner A đọc đơn hàng của Learner B khi đổi `order_id`. Đây là lỗ hổng gì?",
         "options": {
-          "A": "CORS Misconfiguration",
-          "B": "CSS Injection",
-          "C": "IDOR / BOLA (Broken Object Level Authorization) vì thiếu kiểm tra quyền sở hữu `order.user_id == current_user.id`",
-          "D": "Cache Stampede"
+          "A": "Cấu hình sai chính sách CORS khi chia sẻ tài nguyên qua nhiều tên miền phụ",
+          "B": "Tấn công nâng quyền phiên thông qua đánh cắp Refresh Token qua XSS cục bộ",
+          "C": "IDOR / BOLA vì thiếu kiểm tra quyền sở hữu đối tượng (`order.user_id == current_user.id`)",
+          "D": "Lỗi phân giải sai khóa JWT `alg=none` ở tầng Reverse Proxy đứng trước ứng dụng"
         },
         "correct_key": "C",
         "explanation": "Authentication (xác thực danh tính) không thay thế Authorization ở tầng đối tượng (ownership/RBAC check)."
@@ -392,10 +392,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Ghép chuỗi `f\"SELECT * FROM users WHERE name = '{q}'\"` tạo ra lỗ hổng gì, và cách triệt để nhất để ngăn chặn là gì?",
         "options": {
-          "A": "XSS; ngăn bằng thêm CSS `overflow: hidden`",
-          "B": "SQL Injection; ngăn bằng Parameterized Queries / Bind Parameters tách biệt câu lệnh SQL và dữ liệu",
-          "C": "Rate Limit Bypass; ngăn bằng đổi sang HTTP GET",
-          "D": "DNS Cache Poisoning; ngăn bằng giảm TTL"
+          "A": "Command Injection; ngăn bằng cách lọc bỏ ký tự dấu nháy đơn trước khi gọi SQL",
+          "B": "SQL Injection; ngăn bằng Parameterized Queries tách biệt lệnh SQL và dữ liệu",
+          "C": "Stored XSS; ngăn bằng việc escape HTML toàn bộ trường `q` ở phía Frontend trước gửi",
+          "D": "Mass Assignment; ngăn bằng cách chuyển phương thức tìm kiếm sang `POST` kèm JSON DTO"
         },
         "correct_key": "B",
         "explanation": "Bind parameters khiến DB parser xem đầu vào hoàn toàn là giá trị literal, không bao giờ thực thi như cấu trúc SQL."
@@ -405,10 +405,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Thuật toán Fixed Window Counter để giới hạn tần suất (Rate Limiting) có nhược điểm biên nào so với Sliding Window / Token Bucket?",
         "options": {
-          "A": "Cho phép lưu lượng đột biến gấp đôi giới hạn quanh ranh giới chuyển phút (ví dụ 23:59:59 và 00:00:01)",
-          "B": "Không thể triển khai trên Redis",
-          "C": "Bắt buộc khóa tài khoản vĩnh viễn sau lần chạm ngưỡng đầu tiên",
-          "D": "Luôn trả HTTP 500 thay vì 429"
+          "A": "Cho phép lưu lượng đột biến gấp đôi ngưỡng tại ranh giới chuyển tiếp hai khung phút",
+          "B": "Đòi hỏi lưu trữ toàn bộ lịch sử timestamp của từng request nên tốn RAM hơn Sliding Log",
+          "C": "Không thể đặt lại bộ đếm tự động bằng lệnh `EXPIRE` đơn lẻ khi dùng cùng Redis",
+          "D": "Thường xuyên gây Deadlock giữa các worker khi cập nhật bộ đếm dùng chung bằng `INCR`"
         },
         "correct_key": "A",
         "explanation": "Tại giao điểm 2 khung thời gian liên tiếp của Fixed Window, client gửi sát cuối cửa sổ cũ và đầu cửa sổ mới có thể đạt gấp đôi quota."
@@ -420,10 +420,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Thao tác đọc `element.offsetHeight` ngay sau khi thay đổi style rồi lặp lại trong vòng `for` 100 phần tử gây hiện tượng hiệu năng gì?",
         "options": {
-          "A": "Tối ưu Composite Layer trên GPU",
-          "B": "Tự động kích hoạt Service Worker cache",
-          "C": "Giải phóng toàn bộ Event Listener của DOM",
-          "D": "Layout Thrashing (Forced Synchronous Layout) buộc trình duyệt tính lại kích thước/bố cục lặp đi lặp lại trong cùng frame"
+          "A": "Làm trình duyệt tạo quá nhiều Composite Layer dẫn đến tràn bộ nhớ VRAM trên GPU",
+          "B": "Chặn luồng mạng tải tài nguyên CSS vì DOM Parser phải phân tích lại toàn bộ cây HTML",
+          "C": "Kích hoạt bộ thu gom rác (Garbage Collection) liên tục do tạo nhiều closure DOM mới",
+          "D": "Layout Thrashing buộc trình duyệt tính lại bố cục liên tiếp trong cùng một khung hình"
         },
         "correct_key": "D",
         "explanation": "Đọc-ghi DOM xen kẽ phá vỡ cơ chế batching của trình duyệt; cần gom các phép đọc trước rồi mới thực hiện ghi hoặc dùng `transform`/`opacity` ở tầng Composite."
@@ -433,10 +433,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Kỹ thuật Event Delegation gắn một listener lên phần tử cha giúp giải quyết vấn đề gì cho danh sách động hàng nghìn hàng?",
         "options": {
-          "A": "Biến mọi sự kiện đồng bộ thành Microtask",
-          "B": "Bỏ qua hoàn toàn giai đoạn Capturing của DOM",
-          "C": "Giảm số lượng event listener cấp phát trong RAM và tự động hoạt động cho các phần tử con thêm mới sau này dựa trên Event Bubbling",
-          "D": "Tắt hoàn toàn quá trình Parse HTML"
+          "A": "Giảm trễ khung hình khi cuộn bằng cách vô hiệu hóa pha Event Capturing trên phần tử con",
+          "B": "Đảm bảo thứ tự chạy sự kiện đồng bộ trước khi trình duyệt thực hiện bước Microtask Queue",
+          "C": "Giảm số listener trong RAM và tự động bắt sự kiện cho các phần tử thêm mới qua Bubbling",
+          "D": "Ngăn các sự kiện click từ phần tử con lan lên thẻ cha gây kích hoạt hàm xử lý nhiều lần"
         },
         "correct_key": "C",
         "explanation": "Event Delegation tận dụng Event Bubbling để xử lý tập trung qua `event.target.closest(...)`, tránh rò rỉ bộ nhớ."
@@ -448,10 +448,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Trong Event Loop của trình duyệt, khi Call Stack rỗng sau một Macrotask (`setTimeout`), hàng đợi nào được rút sạch hoàn toàn trước khi chạy Macrotask tiếp theo hoặc Render?",
         "options": {
-          "A": "Disk Cache Queue",
+          "A": "Hàng đợi sự kiện giao diện người dùng (UI Event & Input Queue)",
           "B": "Microtask Queue (`Promise.then`, `queueMicrotask`)",
-          "C": "WebSocket Frame Buffer",
-          "D": "GPU Raster Queue"
+          "C": "Hàng đợi phản hồi từ Worker Thread và Fetch Network Queue",
+          "D": "Hàng đợi khung hình `requestAnimationFrame` chuẩn bị cho bước Paint"
         },
         "correct_key": "B",
         "explanation": "Microtask luôn được ưu tiên rút cạn (drain) ngay khi Call Stack trống trước khi chuyển sang Macrotask kế tiếp."
@@ -461,10 +461,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Khi người dùng gõ ô tìm kiếm nhanh (A rồi AB) và request A trả về chậm hơn request AB, kỹ thuật nào ngăn UI bị ghi đè bởi kết quả cũ (Stale Response Race)?",
         "options": {
-          "A": "Hủy request cũ bằng `AbortController` trong cleanup của effect hoặc kiểm tra token/timestamp phiên bản request mới nhất",
-          "B": "Đổi tất cả `Promise.all` sang `setTimeout(0)`",
-          "C": "Chặn bàn phím người dùng trong 10 giây",
-          "D": "Lưu response A vào `localStorage` để ghi đè lên AB"
+          "A": "Hủy request cũ qua `AbortController` hoặc đối chiếu token phiên bản request mới nhất",
+          "B": "Gom các yêu cầu tìm kiếm bằng `Promise.all` để đảm bảo nhận đủ dữ liệu theo thứ tự gửi",
+          "C": "Chuyển `fetch` sang chạy đồng bộ để trình duyệt chờ phản hồi A xong mới cho phép gõ B",
+          "D": "Dùng `throttle` thay vì `debounce` nhằm gửi đều đặn truy vấn mỗi 500ms không cần hủy"
         },
         "correct_key": "A",
         "explanation": "`AbortController.abort()` hủy yêu cầu lỗi thời ở tầng fetch và loại bỏ nguy cơ response cũ ghi đè state mới."
@@ -476,10 +476,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Vì sao không nên lạm dụng `useMemo` / `useCallback` bừa bãi cho mọi biểu thức đơn giản trong React?",
         "options": {
-          "A": "`useMemo` luôn tạo một thread mới trên trình duyệt",
-          "B": "`useMemo` tự động gửi request tới server",
-          "C": "React cấm dùng `useMemo` bên trong custom hook",
-          "D": "Mỗi lần memo hóa đều tốn chi phí lưu bộ nhớ closure và so sánh mảng dependency; chỉ nên dùng khi tính toán nặng hoặc giữ ổn định tham chiếu truyền xuống component con đã memo"
+          "A": "Vì `useMemo` giữ tham chiếu cũ vĩnh viễn khiến trình duyệt không thu hồi được bộ nhớ",
+          "B": "Vì `useCallback` luôn buộc toàn bộ cây component con phải re-render lại ở mọi nhịp tick",
+          "C": "Vì React chỉ hỗ trợ tối đa một số lượng hook memo nhất định trong mỗi vòng render fiber",
+          "D": "Tốn chi phí lưu closure và so sánh dependency; chỉ hiệu quả khi tính nặng hoặc truyền prop memo"
         },
         "correct_key": "D",
         "explanation": "Memo hóa có overhead so sánh dependencies và giữ bộ nhớ; tối ưu thật sự đến từ việc cô lập state cục bộ và memo hóa có đo đạc."
@@ -489,10 +489,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Truyền trực tiếp `arr.push(item)` vào State cũ trong React mà không tạo bản sao tham chiếu mới gây lỗi gì?",
         "options": {
-          "A": "API Gateway từ chối request GET tiếp theo",
-          "B": "Trình duyệt tự động reload toàn trang",
-          "C": "React so sánh tham chiếu `Object.is(prev, next)` thấy bằng nhau nên bỏ qua re-render dù dữ liệu bên trong đã bị đột biến (Mutate)",
-          "D": "JavaScript báo lỗi cú pháp ở compile time"
+          "A": "React tự động sao chép sâu mảng trước khi cập nhật nên làm tăng thời gian render gấp đôi",
+          "B": "State chỉ cập nhật được ở chế độ Development (StrictMode) nhưng bị bỏ qua khi Build thật",
+          "C": "React so sánh tham chiếu `Object.is` thấy bằng nhau nên bỏ qua bước re-render giao diện",
+          "D": "Các hàm `useEffect` phụ thuộc vào `arr` sẽ chạy thành vòng lặp vô tận trong trình duyệt"
         },
         "correct_key": "C",
         "explanation": "Cập nhật bất biến (Immutability) tạo tham chiếu mới giúp React phát hiện chính xác thay đổi trạng thái."
@@ -504,10 +504,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Khi thực hiện Optimistic UI (cập nhật giao diện ngay lập tức trước khi API xác nhận) cho nút thích/hoàn thành, điều bắt buộc phải có nếu API trả lỗi là gì?",
         "options": {
-          "A": "Giữ nguyên trạng thái giả lập mãi mãi trên màn hình dù server báo 500",
-          "B": "Cơ chế Rollback hoàn nguyên lại snapshot trạng thái trước đó kèm thông báo lỗi rõ ràng cho người dùng",
-          "C": "Tự động xóa cookie đăng nhập",
-          "D": "Đóng tab trình duyệt ngay lập tức"
+          "A": "Gửi lại request đó lặp lại tự động dưới nền cho đến khi đồng bộ đúng trạng thái trên UI",
+          "B": "Rollback hoàn nguyên lại snapshot trạng thái trước đó kèm thông báo lỗi cho người dùng",
+          "C": "Khóa toàn bộ giao diện thao tác và buộc tải lại toàn bộ trang trình duyệt để đồng bộ lại",
+          "D": "Lưu trạng thái giả lập vào `localStorage` để giữ hiển thị nhất quán cho lần mở sau"
         },
         "correct_key": "B",
         "explanation": "Optimistic UI chỉ an toàn khi có snapshot trước mutation để rollback chính xác nếu request thất bại."
@@ -517,10 +517,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Khi API trả `401 Unauthorized` vs `403 Forbidden`, tầng HTTP client ở Frontend cần xử lý khác nhau như thế nào?",
         "options": {
-          "A": "`401` kích hoạt luồng làm mới phiên (Refresh Token) hoặc điều hướng đăng nhập lại; `403` giữ phiên nhưng báo không đủ quyền (không retry refresh vô hạn)",
-          "B": "Cả `401` và `403` đều tự động thử refresh token 10 lần liên tiếp",
-          "C": "Khi gặp `403`, Frontend tự sửa JWT role thành Admin",
-          "D": "Bỏ qua mọi lỗi HTTP >= 400 để tránh hiện thông báo"
+          "A": "`401` thử làm mới phiên (Refresh/đăng nhập lại); `403` giữ phiên và báo thiếu quyền",
+          "B": "Cả `401` và `403` đều chạy luồng Refresh Token tự động một lần rồi mới báo lỗi cho người dùng",
+          "C": "`401` chỉ ghi log cảnh báo nội bộ, còn `403` đăng xuất người dùng ngay về màn hình login",
+          "D": "`403` thực hiện retry với Exponential Backoff do máy chủ tạm thời chưa cập nhật cache quyền"
         },
         "correct_key": "A",
         "explanation": "`401` là thiếu/hết hạn xác thực, còn `403` đã xác thực nhưng không có quyền truy cập tài nguyên."
@@ -532,10 +532,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Đặt `SameSite=Strict` cho Session Cookie mang lại bất tiện UX nào mà nhiều hệ thống chọn `SameSite=Lax` + CSRF Token / Origin check?",
         "options": {
-          "A": "`SameSite=Strict` tự động mã hóa payload GraphQL",
-          "B": "`SameSite=Strict` cho phép JavaScript đọc `document.cookie` tự do",
-          "C": "`SameSite=Strict` chỉ hoạt động trên giao thức HTTP không có TLS",
-          "D": "Khi người dùng nhấn link từ email hoặc trang ngoài mở vào ứng dụng, trình duyệt không gửi cookie ở lần điều hướng đầu tiên khiến có cảm giác bị đăng xuất"
+          "A": "Không gửi được cookie khi gọi các API `fetch` cùng nguồn từ bên trong Service Worker",
+          "B": "Cho phép kịch bản bên thứ ba đọc nội dung cookie phiên thông qua `document.cookie`",
+          "C": "Buộc trình duyệt phải gửi thêm yêu cầu Preflight `OPTIONS` cho mọi truy vấn ảnh tĩnh",
+          "D": "Khi nhấn link từ email/trang ngoài vào app, lần điều hướng đầu không gửi cookie phiên"
         },
         "correct_key": "D",
         "explanation": "`SameSite=Lax` vẫn gửi cookie cho top-level safe GET navigation từ liên kết ngoài trong khi chặn POST cross-site."
@@ -545,10 +545,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Tại sao chính sách CORS nghiêm ngặt ở Backend VẪN không thay thế được lớp phòng chống CSRF cho `POST` form HTML truyền thống?",
         "options": {
-          "A": "Vì HTML form tự động chèn header `Authorization: Bearer`",
-          "B": "Vì trình duyệt tắt hoàn toàn CORS cho phương thức POST",
-          "C": "Vì thẻ `<form>` với `application/x-www-form-urlencoded` là Simple Request: trình duyệt vẫn gửi request + cookie đi tới server trước khi kiểm tra CORS đọc response",
-          "D": "Vì Content-Security-Policy không áp dụng cho file JS"
+          "A": "Vì các trình duyệt hiện đại bỏ qua chính sách CORS đối với mọi phương thức HTTP có thân body",
+          "B": "Vì tiêu đề `Origin` không được trình duyệt gửi kèm trong các yêu cầu chuyển hướng từ tên miền khác",
+          "C": "Vì HTML `<form>` là Simple Request: request + cookie vẫn gửi tới server trước khi chặn đọc",
+          "D": "Vì quy tắc CORS chỉ áp dụng trên môi trường HTTPS còn HTML form chạy độc lập không cần kiểm tra"
         },
         "correct_key": "C",
         "explanation": "CORS chỉ kiểm soát quyền đọc response từ JS; simple POST form vẫn chạm tới server thực thi mutation nếu thiếu CSRF token / `SameSite` / kiểm tra `Origin`."
@@ -560,10 +560,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Cài đặt chiều rộng/cao cố định (`aspect-ratio` / skeleton khung giữ chỗ) cho ảnh và card tải bất đồng bộ giúp cải thiện trực tiếp chỉ số Core Web Vitals nào?",
         "options": {
-          "A": "INP bằng cách bỏ qua event loop",
-          "B": "CLS (Cumulative Layout Shift) — tránh hiện tượng nhảy giật bố cục",
-          "C": "TTFB bằng cách tăng kích thước PNG",
-          "D": "Dung lượng bundle `node_modules`"
+          "A": "Chỉ số INP (Interaction to Next Paint) bằng cách giảm khối lượng JS cần phân tích",
+          "B": "Chỉ số CLS (Cumulative Layout Shift) — tránh hiện tượng nhảy giật bố cục",
+          "C": "Chỉ số TTFB (Time To First Byte) bằng cách nén trước khung hình trên máy chủ CDN",
+          "D": "Chỉ số FCP (First Contentful Paint) nhờ trì hoãn việc phân tích cây DOM của trình duyệt"
         },
         "correct_key": "B",
         "explanation": "Giữ chỗ kích thước trước khi nội dung bất đồng bộ xuất hiện giữ `CLS < 0.1`."
@@ -573,10 +573,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Áp dụng Route-based Code Splitting (`React.lazy` + Dynamic Import) trong SPA cải thiện trực tiếp yếu tố nào?",
         "options": {
-          "A": "Giảm kích thước Initial JS Bundle cần tải, parse và thực thi ở trang đầu tiên (cải thiện LCP/TTI)",
-          "B": "Xóa sạch toàn bộ cache của trình duyệt sau mỗi route",
-          "C": "Tự động chuyển ứng dụng sang render phía CSDL",
-          "D": "Tắt hoàn toàn kiểm tra TypeScript khi build"
+          "A": "Giảm kích thước Initial JS Bundle tải và parse ở trang đầu (cải thiện LCP/TTI)",
+          "B": "Loại bỏ hoàn toàn chi phí mạng khi người dùng chuyển đổi giữa các màn hình phụ",
+          "C": "Giảm thời gian máy chủ backend truy vấn cơ sở dữ liệu khi tải dữ liệu ban đầu",
+          "D": "Gộp mọi gói thư viện bên thứ ba vào một tệp duy nhất để tối ưu HTTP/2 Cache"
         },
         "correct_key": "A",
         "explanation": "Tách bundle theo route giúp trang đầu không phải tải và parse JS của các màn hình quản trị/phụ ít dùng."
@@ -588,10 +588,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Trong Dockerfile dưới đây:\n`COPY . .`\n`RUN pip install -r requirements.txt`\nSai lầm hiệu năng build phổ biến là gì?",
         "options": {
-          "A": "File `requirements.txt` bị đổi tên thành JSON",
-          "B": "Không thể chạy Python 3 bên trong Docker container",
-          "C": "Image tự động chuyển sang quyền root của Windows",
-          "D": "Mỗi lần sửa 1 dòng code đều làm vỡ Docker Layer Cache khiến bước `pip install` phải tải và cài lại từ đầu"
+          "A": "Lệnh `pip install` không nhận diện được file `requirements.txt` khi copy toàn bộ thư mục",
+          "B": "Docker buộc phải tạo lại cả Base Image hệ điều hành ở mỗi lần chạy câu lệnh `COPY`",
+          "C": "Thư viện cài xong sẽ không có quyền thực thi đối với user không phải `root` bên trong",
+          "D": "Mỗi lần sửa code đều làm vỡ Docker Layer Cache khiến `pip install` phải cài lại"
         },
         "correct_key": "D",
         "explanation": "Phải `COPY requirements.txt` và chạy `pip install` TRƯỚC khi `COPY . .` để tận dụng Layer Cache, kết hợp Multi-stage build giữ image gọn nhẹ."
@@ -601,10 +601,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Dữ liệu ghi thẳng vào thư mục cục bộ bên trong Writable Layer của Container (không gắn Named Volume) sẽ ra sao khi container bị thay thế bởi `docker compose up`?",
         "options": {
-          "A": "Chuyển thành Read-Only Image Layer vĩnh viễn",
-          "B": "Tự động sao chép sang toàn bộ các máy host khác trong mạng",
-          "C": "Bị mất vĩnh viễn vì Writable Layer gắn với vòng đời Ephemeral của từng container; dữ liệu bền vững phải gắn Named Volume",
-          "D": "Được Docker tự động backup vào Git commit"
+          "A": "Docker tự động đóng gói dữ liệu đó thành một layer mới gắn vào bản image đang chạy",
+          "B": "Dữ liệu được tự động giữ lại trong Anonymous Cache để container kế tiếp kế thừa lại",
+          "C": "Bị mất vĩnh viễn vì Writable Layer gắn với vòng đời container; cần gắn Named Volume",
+          "D": "Chỉ bị xóa nếu chạy kèm cờ `--force-recreate`, còn lệnh `up -d` mặc định giữ nguyên"
         },
         "correct_key": "C",
         "explanation": "Container filesystem là tạm thời (ephemeral); mọi trạng thái cần tồn tại qua nâng cấp phải mount Named Volume."
@@ -614,10 +614,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Hạn chế cô lập bảo mật cốt lõi của Docker Container truyền thống khi chạy code người học không đáng tin cậy là gì?",
         "options": {
-          "A": "Docker Container không hỗ trợ Namespace và Cgroups",
-          "B": "Các container dùng chung Linux Kernel với máy host (Shared Kernel), tiềm ẩn rủi ro Container Escape nếu thiếu sandbox mạnh như gVisor/Firecracker MicroVM",
-          "C": "Docker Container luôn mô phỏng toàn bộ phần cứng BIOS mỗi lần khởi chạy",
-          "D": "Container không thể cấu hình giới hạn RAM"
+          "A": "Container mặc định không giới hạn được RAM và số nhân CPU sử dụng thông qua Cgroups",
+          "B": "Dùng chung Linux Kernel với máy host, tiềm ẩn rủi ro thoát sandbox (Container Escape)",
+          "C": "Container truyền thống luôn chạy ảo hóa phần cứng đầy đủ nên làm chậm thời gian thực thi",
+          "D": "Container không hỗ trợ tắt quyền truy cập mạng nội bộ thông qua Docker Network Driver"
         },
         "correct_key": "B",
         "explanation": "Trong đa thuê bao/sandbox thực thi mã lạ, cần giới hạn seccomp/capabilities, không dùng root hoặc nâng cấp cô lập bằng gVisor/MicroVM."
@@ -629,10 +629,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Khi Nginx làm Reverse Proxy đứng trước FastAPI/Gateway, vì sao cần truyền header `X-Forwarded-For` và `X-Request-ID` xuống upstream?",
         "options": {
-          "A": "Giúp ứng dụng biết IP thực của client (cho Rate Limit/Audit) và truy vết trọn vẹn một request xuyên suốt chuỗi microservices",
-          "B": "Để Nginx tắt TLS hoàn toàn với trình duyệt",
-          "C": "Để Upstream tự động chuyển sang HTTP/0.9",
-          "D": "Để trình duyệt bỏ qua kiểm tra CORS"
+          "A": "Giúp ứng dụng biết IP thực client và truy vết request xuyên suốt microservices",
+          "B": "Để upstream có thể thực hiện bắt tay kết nối TLS trực tiếp với trình duyệt của client",
+          "C": "Để Nginx tự động nén nội dung HTTP Response bằng thuật toán Brotli trước khi trả về",
+          "D": "Giúp trình duyệt xác định đúng chính sách CORS khi ứng dụng chạy sau nhiều lớp proxy"
         },
         "correct_key": "A",
         "explanation": "Nếu không forward IP thực và Request ID, backend chỉ thấy IP nội bộ của Nginx và mất dấu liên kết log."
@@ -642,10 +642,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Bật Edge Caching của Nginx cho endpoint trả dữ liệu cá nhân `/api/v2/domains` (theo JWT) mà quên cấu hình bypass/Vary sẽ gây rủi ro gì?",
         "options": {
-          "A": "Không thể phục vụ file CSS tĩnh",
-          "B": "API Gateway tự động đổi method POST thành GET",
-          "C": "Database xóa sạch toàn bộ bảng user",
-          "D": "Cross-User Cache Leak: người dùng B nhận được dữ liệu cá nhân đã cache của người dùng A"
+          "A": "Nginx không lưu cache được vì chuẩn HTTP cấm cache mọi request có header Authorization",
+          "B": "Tỷ lệ Cache Miss tăng cao khiến độ trễ p95 của API tăng gấp đôi so với gọi trực tiếp",
+          "C": "Trình duyệt tự động xóa JWT cục bộ do không khớp chữ ký số với header Cache-Control",
+          "D": "Cross-User Cache Leak: người dùng B nhận nhầm dữ liệu cá nhân cache của người dùng A"
         },
         "correct_key": "D",
         "explanation": "Dữ liệu cá nhân hóa theo người dùng tuyệt đối không được cache công khai ở Edge Proxy."
@@ -657,10 +657,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Trong Docker Compose / CI test pipeline, đặt `depends_on: postgres` mặc định (`service_started`) nhưng bỏ qua `healthcheck` + `condition: service_healthy` gây lỗi gì?",
         "options": {
-          "A": "CI runner chuyển sang chạy test trên trình duyệt Safari",
-          "B": "Docker tự động xóa toàn bộ Named Volume",
-          "C": "Race Condition khiến App/Migrate chạy trước khi PostgreSQL mở cổng nhận kết nối, gây lỗi Flaky/Crash khi khởi động",
-          "D": "Tắt hoàn toàn kiểm tra kiểu TypeScript"
+          "A": "Docker Compose từ chối khởi tạo mạng cầu nối giữa service ứng dụng và PostgreSQL",
+          "B": "Container ứng dụng bị giới hạn chỉ dùng được tối đa một kết nối DB đồng thời",
+          "C": "App/Migrate chạy trước khi PostgreSQL kịp mở cổng nhận kết nối, gây lỗi crash",
+          "D": "Dữ liệu seed ban đầu không được lưu bền vững vào Named Volume sau khi container dừng"
         },
         "correct_key": "C",
         "explanation": "Container `started` chưa đồng nghĩa dịch vụ bên trong đã `ready`; luôn cần `healthcheck` thực sự (`pg_isready` / `/healthz`)."
@@ -670,10 +670,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Nguyên tắc Build Once, Deploy Everywhere trong CI/CD có ý nghĩa thực tế là gì?",
         "options": {
-          "A": "Chạy `npm install` trực tiếp trên máy chủ Production mỗi giờ",
-          "B": "Build một Artifact / Docker Image bất biến theo commit SHA (hoặc digest), kiểm thử trên Staging rồi promote chính image đó lên Production thay vì build lại",
-          "C": "Gộp mật khẩu Production thẳng vào Dockerfile để tiện triển khai",
-          "D": "Bỏ qua bước test nếu build trên máy developer đã xanh"
+          "A": "Biên dịch lại mã nguồn trực tiếp trên từng môi trường Staging và Production cho chuẩn cấu hình",
+          "B": "Build một image bất biến theo commit SHA rồi promote cùng image từ Staging lên Production",
+          "C": "Nhúng riêng từng tệp `.env` của Staging và Production vào trong quá trình đóng gói image",
+          "D": "Bỏ qua chạy lại test tích hợp trên Staging nếu toàn bộ unit test lúc build image đã đạt"
         },
         "correct_key": "B",
         "explanation": "Promote cùng artifact đã kiểm chứng qua biến môi trường từng môi trường giúp loại bỏ lệch phiên bản thư viện."
@@ -685,10 +685,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Gắn một PersistentVolume `ReadWriteOnce` (RWO - chỉ mount ghi được trên 1 Node tại 1 thời điểm) vào Deployment có `replicas: 3` trải trên 3 Node sẽ gây lỗi gì?",
         "options": {
-          "A": "Các Pod trên Node khác bị kẹt ở trạng thái `ContainerCreating` (Multi-Attach Error) vì volume đang khóa trên Node đầu tiên",
-          "B": "Kubernetes tự động nhân bản volume thành 3 bản đồng bộ ACID",
-          "C": "Readiness Probe tự chuyển từ HTTP sang UDP",
-          "D": "HPA tự động giảm CPU limit xuống 0"
+          "A": "Pod trên Node khác bị kẹt ở `ContainerCreating` do Multi-Attach Error của RWO volume",
+          "B": "Kubernetes tự động nhân bản volume thành 3 bản sao độc lập và đồng bộ ghi ngầm",
+          "C": "Tất cả 3 Pod tự động dồn về cùng một Node bất chấp cấu hình Anti-Affinity trước đó",
+          "D": "Cụm cluster chuyển volume sang chế độ ReadOnlyMany để cho phép mọi Pod đều ghi được"
         },
         "correct_key": "A",
         "explanation": "Workload stateless scale nhiều replica không dùng RWO volume chung; trạng thái chia sẻ cần Object Storage/DB hoặc `ReadWriteMany` (RWX)."
@@ -698,10 +698,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Sự khác biệt sống còn giữa `livenessProbe` và `readinessProbe` trong Kubernetes là gì?",
         "options": {
-          "A": "`readinessProbe` tự động tăng số Node trong Cluster",
-          "B": "Cả hai đều lập tức xóa vĩnh viễn Pod và PVC",
-          "C": "`livenessProbe` chỉ chạy một lần duy nhất lúc build Docker image",
-          "D": "`readinessProbe` chỉ rút Pod khỏi Service Endpoints khi tạm bận/chưa sẵn sàng (không restart); `livenessProbe` sẽ khởi động lại container khi tiến trình treo hẳn"
+          "A": "`readinessProbe` khởi động lại container khi lỗi, còn `livenessProbe` chỉ ngắt lưu lượng Service",
+          "B": "Cả hai đều lập tức xóa Pod cũ và tạo Pod mới nhưng khác nhau ở chu kỳ kiểm tra định kỳ",
+          "C": "`livenessProbe` chỉ chạy một lần duy nhất lúc Pod khởi tạo để xác nhận cổng đã mở",
+          "D": "`readinessProbe` rút Pod khỏi Service khi tạm bận; `livenessProbe` restart khi treo"
         },
         "correct_key": "D",
         "explanation": "Đưa kiểm tra phụ thuộc ngoài (DB/Redis) nhầm vào `livenessProbe` có thể gây vòng lặp Restart Storm khi DB chập chờn."
@@ -713,10 +713,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Khi JOIN trực tiếp bảng tổng đơn hàng `fact_orders` với bảng chi tiết `fact_order_items` (1 đơn có 4 sản phẩm) rồi tính `SUM(order_total)`, sự cố nào xảy ra?",
         "options": {
-          "A": "Star Schema tự động chuyển thành 3NF",
-          "B": "Tất cả giá trị tổng tự động làm tròn xuống 0",
+          "A": "Câu lệnh SQL bị từ chối thực thi nếu hai bảng Fact không chia sẻ cùng khóa phân vùng",
+          "B": "Hệ quản trị tự động gộp nhóm các dòng trùng theo khóa chính `order_id` trước khi cộng",
           "C": "Fan-out Bug: giá trị `order_total` bị nhân bản gấp 4 lần do lệch Grain giữa hai bảng",
-          "D": "Surrogate key tự đổi sang kiểu VARCHAR"
+          "D": "Các dòng sản phẩm thiếu thông tin chiết khấu sẽ bị loại bỏ ngầm khi thực hiện tổng hợp"
         },
         "correct_key": "C",
         "explanation": "Mọi phép cộng gộp phải xuất phát từ Fact có Grain thấp nhất (chi tiết dòng hàng) hoặc tổng hợp trước khi JOIN."
@@ -726,10 +726,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Khi hệ thống có 50 triệu khách hàng mà thuộc tính trạng thái chiến dịch đổi hàng ngày, vì sao nên tách sang Mini-Dimension thay vì áp dụng SCD Type 2 cho cả bảng Dimension chính 40 cột?",
         "options": {
-          "A": "Vì SCD Type 2 không hỗ trợ khóa surrogate",
-          "B": "Tránh bảng Dimension chính phình to khổng lồ vì mỗi thay đổi nhỏ lại nhân bản thêm 1 dòng 40 cột",
-          "C": "Vì Mini-Dimension tự động xóa lịch sử giao dịch cũ",
-          "D": "Để tắt hoàn toàn khóa chính trên bảng Fact"
+          "A": "Vì mô hình SCD Type 2 không lưu được ngày hiệu lực cho các thuộc tính phân loại nhanh",
+          "B": "Tránh bảng Dimension chính phình to do phải nhân bản cả dòng 40 cột mỗi lần đổi trạng thái",
+          "C": "Vì Mini-Dimension hỗ trợ ghi đè trực tiếp không cần tạo khóa đại diện mới ở bảng Fact",
+          "D": "Vì Data Warehouse không cho phép đánh chỉ mục cụm (Clustering) trên bảng dùng SCD Type 2"
         },
         "correct_key": "B",
         "explanation": "Mini-Dimension tách nhóm thuộc tính biến động nhanh giúp giữ gọn bảng Dimension chính mà vẫn bảo toàn lịch sử phân tích."
@@ -741,10 +741,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Nếu một job Batch ETL dùng `INSERT INTO target SELECT ...` đơn thuần khi chạy lại (Backfill) phân vùng ngày hôm qua, điều gì sẽ xảy ra?",
         "options": {
-          "A": "Dữ liệu ngày hôm qua bị nhân đôi (mất Idempotency); cần dùng `DELETE + INSERT` theo partition, `MERGE/UPSERT`, hoặc `Staging -> Audit -> Atomic Swap`",
-          "B": "Hệ thống tự động bỏ qua các dòng trùng hoàn toàn miễn phí",
-          "C": "Bảng đích tự động đổi tên thành bảng tạm",
-          "D": "Watermark tự lùi về năm 1970"
+          "A": "Dữ liệu bị nhân đôi; cần `DELETE + INSERT` theo partition, `MERGE`, hoặc Atomic Swap",
+          "B": "Bảng đích tự động loại bỏ các bản ghi trùng khóa chính trước khi hoàn tất giao dịch",
+          "C": "Hệ thống sẽ ghi đè toàn bộ các phân vùng cũ thay vì chỉ cập nhật phân vùng ngày hôm qua",
+          "D": "Pipeline tự động chuyển sang chế độ tăng dần (Incremental) dựa theo cột timestamp nguồn"
         },
         "correct_key": "A",
         "explanation": "Batch ETL chuẩn phải lũy đẳng (idempotent): chạy lại cùng logical date luôn cho ra một tập dữ liệu duy nhất."
@@ -754,10 +754,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Mục đích của mẫu thiết kế Staging -> Audit -> Atomic Swap (WAP) trong đường ống dữ liệu phân tích là gì?",
         "options": {
-          "A": "Bỏ qua hoàn toàn Data Contract giữa các nhóm",
-          "B": "Tăng tốc độ đọc từng dòng bằng cách tắt Transaction",
-          "C": "Xóa sạch toàn bộ dữ liệu lịch sử trước khi chạy audit",
-          "D": "Đảm bảo người dùng BI không bao giờ truy vấn phải dữ liệu nửa vời hoặc lỗi chất lượng trước khi dữ liệu staging vượt qua bài kiểm tra Audit"
+          "A": "Cho phép người dùng BI đọc song song dữ liệu cũ và dữ liệu đang tải để giảm thời gian chờ",
+          "B": "Bỏ qua bước khóa bảng khi cập nhật từng dòng dữ liệu phát sinh trễ từ nguồn Kafka",
+          "C": "Tự động sửa lại kiểu dữ liệu schema nguồn mỗi khi upstream có thay đổi bất ngờ",
+          "D": "Đảm bảo BI chỉ thấy dữ liệu đã qua bước Audit, không bao giờ đọc phải dữ liệu lỗi/nửa vời"
         },
         "correct_key": "D",
         "explanation": "Write-Audit-Publish (WAP) cô lập dữ liệu mới ở staging, chạy kiểm tra chất lượng rồi mới hoán đổi nguyên tử vào bảng public."
@@ -769,10 +769,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Khi broker phát lại cùng một sự kiện do mất gói ACK (At-Least-Once), thành phần nào ngăn Consumer xử lý trùng lặp?",
         "options": {
-          "A": "Xóa toàn bộ hàng đợi Redis",
-          "B": "Tăng số lượng CPU của Producer",
+          "A": "Cơ chế tự động giảm batch size xuống 1 khi phát hiện Consumer kết nối lại sau lỗi",
+          "B": "Cấu hình Kafka Offset tự động tăng trước khi hàm xử lý nghiệp vụ lưu vào DB",
           "C": "Bảng `consumed_events` kiểm tra khóa duy nhất `event_id` (Idempotent Consumer)",
-          "D": "Tắt Transaction trên CSDL"
+          "D": "Tăng số lượng Partition trong Topic lên tương ứng với tổng số Consumer đang chạy"
         },
         "correct_key": "C",
         "explanation": "Kiểm tra `event_id` duy nhất đảm bảo ngữ nghĩa Effectively-Once dù tin nhắn bị gửi lại."
@@ -782,10 +782,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Trong xử lý cửa sổ thời gian (Windowing) theo Event Time, nếu dữ liệu từ thiết bị di động đến trễ 10 phút sau khi đóng cửa sổ theo Watermark, giải pháp nào đúng?",
         "options": {
-          "A": "Chuyển toàn bộ hệ thống sang Processing Time và vĩnh viễn mất thứ tự sự kiện gốc",
-          "B": "Đặt Allowed Lateness phù hợp hoặc định tuyến sự kiện quá hạn vào Dead Letter Queue / Side Output để đối soát bù",
-          "C": "Reset toàn bộ Kafka Consumer Group offset về 0",
-          "D": "Bỏ qua hoàn toàn Watermark và giữ cửa sổ mở mãi vô tận trong RAM"
+          "A": "Đổi hoàn toàn sang Processing Time để mọi sự kiện đến sau đều tính vào cửa sổ hiện tại",
+          "B": "Cấu hình Allowed Lateness hoặc đẩy sự kiện quá hạn vào Side Output / Dead Letter Queue",
+          "C": "Tua ngược Watermark của toàn bộ Stream Worker về thời điểm sự kiện trễ vừa phát sinh",
+          "D": "Giữ toàn bộ các cửa sổ thời gian mở vô thời hạn trong bộ nhớ Heap để không bỏ sót dữ liệu"
         },
         "correct_key": "B",
         "explanation": "Cân bằng giữa độ trễ công bố kết quả (Watermark) và độ đầy đủ qua Allowed Lateness + Side Output / Dead Letter."
@@ -797,10 +797,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Vì sao định dạng lưu trữ cột (Columnar Storage như Parquet/BigQuery/ClickHouse) nhanh hơn hàng chục lần cho truy vấn phân tích tổng hợp (`SUM(revenue)` trên 5/80 cột)?",
         "options": {
-          "A": "Chỉ đọc đúng 5 cột liên quan từ đĩa (Projection Pushdown) và nén hiệu quả các giá trị đồng nhất trong từng cột",
-          "B": "Vì lưu trữ cột luôn đọc hết toàn bộ 80 cột vào RAM trước",
-          "C": "Vì lưu trữ cột tối ưu cho `UPDATE` đơn lẻ theo khóa chính OLTP",
-          "D": "Vì lưu trữ cột không cần giải mã dữ liệu"
+          "A": "Chỉ đọc đúng 5 cột cần thiết (Projection Pushdown) và nén tốt các giá trị cùng cột",
+          "B": "Lưu trữ toàn bộ 80 cột liên tiếp trên một block đĩa để đọc tuần tự trong một lần tìm",
+          "C": "Tối ưu cho các thao tác cập nhật và xóa đơn lẻ từng dòng theo khóa chính OLTP",
+          "D": "Tự động tạo sẵn bảng tổng hợp Materialized View cho mọi tổ hợp cột trong kho dữ liệu"
         },
         "correct_key": "A",
         "explanation": "OLAP Columnar giảm mạnh I/O nhờ Projection Pushdown, Min-Max Zone Maps và nén theo cột."
@@ -810,10 +810,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Kết hợp `PARTITION BY DATE(created_at)` và `CLUSTER BY customer_id` trong Data Warehouse giúp tiết kiệm chi phí quét bằng cách nào?",
         "options": {
-          "A": "Tạo ra hàng triệu file nhỏ kích thước 1KB để đọc nhanh hơn",
-          "B": "Biến Data Warehouse thành hệ giao dịch OLTP khóa dòng đơn lẻ",
-          "C": "Loại bỏ hoàn toàn nhu cầu thiết kế Partition Key",
-          "D": "Partition Pruning loại bỏ ngay các phân vùng ngày không liên quan, còn Clustering thu hẹp block dữ liệu cần đọc theo `customer_id` bên trong mỗi partition"
+          "A": "Phân chia mỗi `customer_id` thành một file riêng độc lập để tránh bước sắp xếp khi JOIN",
+          "B": "Cho phép truy vấn cập nhật nhanh từng bản ghi đơn lẻ mà không cần đọc lại cả file Parquet",
+          "C": "Tự động loại bỏ bước kiểm tra thống kê Min-Max Zone Map trong quá trình lập kế hoạch",
+          "D": "Partition Pruning bỏ các ngày không khớp; Clustering thu hẹp block đọc theo `customer_id`"
         },
         "correct_key": "D",
         "explanation": "Partitioning tránh quét toàn bảng theo thời gian, còn Clustering tránh phải băm bảng thành quá nhiều phân vùng quá nhỏ."
@@ -825,10 +825,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Data Contract giữa đội Producer (Backend) và Consumer (Data Platform) giải quyết dứt điểm lỗi kinh điển nào?",
         "options": {
-          "A": "Lỗi rò rỉ bộ nhớ JavaScript DOM",
-          "B": "Lỗi cạn kiệt Ephemeral Port ở Reverse Proxy",
-          "C": "Upstream âm thầm đổi tên/kiểu dữ liệu cột hoặc nghĩa trường nghiệp vụ làm vỡ hàng loạt pipeline ETL và dashboard phía dưới (Silent Breaking Schema Drift)",
-          "D": "Lỗi sai cấu hình SameSite cookie"
+          "A": "Hiện tượng chậm đồng bộ dữ liệu khi mạng nội bộ giữa Kafka Broker và Spark bị nghẽn",
+          "B": "Tăng chi phí lưu trữ khi dữ liệu bảng Fact phình to do giữ lịch sử ở nhiều tầng",
+          "C": "Upstream âm thầm đổi schema/nghĩa cột gây gãy pipeline ETL và dashboard (Schema Drift)",
+          "D": "Lỗi sai grain khi đội phân tích thực hiện phép JOIN trực tiếp giữa hai bảng Fact"
         },
         "correct_key": "C",
         "explanation": "Data Contract ràng buộc schema, SLA độ tươi và kiểm tra hợp đồng tự động ngay trong CI/CD trước khi phát hành thay đổi nguồn."
@@ -838,10 +838,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Khi kiểm tra chất lượng phát hiện 5% bản ghi giao dịch bị `amount < 0` bất thường, chiến lược xử lý an toàn nhất cho pipeline là gì?",
         "options": {
-          "A": "Im lặng bỏ qua và ép âm thành 0 ngay không cần ghi log",
-          "B": "Đưa bản ghi lỗi vào khu vực cách ly (Quarantine / Dead Letter Table) kèm cảnh báo Lineage thay vì im lặng drop mất dấu hoặc đẩy số rác lên báo cáo tài chính",
-          "C": "Dừng toàn bộ hệ thống bán hàng OLTP cho người dùng cuối",
-          "D": "Xóa toàn bộ bảng dữ liệu lịch sử 3 năm"
+          "A": "Tự động ép các giá trị âm thành 0 và ghi chú chung một dòng đếm ở log hoàn tất job",
+          "B": "Cách ly dòng lỗi sang bảng Quarantine kèm cảnh báo Lineage thay vì im lặng drop hoặc trộn rác",
+          "C": "Ngắt toàn bộ luồng ghi đơn hàng ở hệ thống OLTP cho đến khi đội nguồn sửa xong lỗi nguồn",
+          "D": "Xóa thẳng các dòng lỗi ngay tại bước đọc để bảng đích chỉ giữ bản ghi hợp lệ không cần cảnh báo"
         },
         "correct_key": "B",
         "explanation": "Quarantine giúp vừa bảo vệ chất lượng báo cáo đích vừa giữ nguyên chứng cứ để truy nguyên nguồn gốc (Data Lineage) và xử lý bù."
@@ -853,10 +853,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Trong một job Spark bị treo ở `99/100 tasks done` (1 task cuối chạy mãi rồi OOM Kill), nguyên nhân điển hình và kỹ thuật xử lý chuẩn là gì?",
         "options": {
-          "A": "Data Skew (một key chiếm áp đảo dữ liệu dồn vào 1 reducer sau Shuffle); khắc phục bằng Salting Key / AQE Skew Join hoặc Broadcast Join nếu một bảng đủ nhỏ",
-          "B": "Do dùng quá nhiều Broadcast Join cho bảng 10MB",
-          "C": "Do hệ điều hành thiếu bảng B-Tree",
-          "D": "Do tắt Adaptive Query Execution giúp giảm Shuffle"
+          "A": "Data Skew dồn một key lớn vào 1 reducer; khắc phục bằng Salting Key / AQE / Broadcast Join",
+          "B": "Do dùng Broadcast Join cho bảng tra cứu nhỏ khiến driver cạn bộ nhớ khi phân phối",
+          "C": "Do bật Adaptive Query Execution (AQE) làm tăng số lần Shuffle giữa các Executor trong cụm",
+          "D": "Do dữ liệu đầu vào lưu ở định dạng Parquet nên chỉ một Executor được quyền giải nén"
         },
         "correct_key": "A",
         "explanation": "Shuffle dồn tất cả bản ghi cùng key về một executor; Salting hoặc Broadcast Join phá bỏ nút cổ chai trên executor đơn lẻ."
@@ -866,10 +866,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Tại sao cần hạn chế `Wide Transformation` (`groupByKey`, `repartition`) khi không cần thiết so với `Narrow Transformation` (`map`, `filter`)?",
         "options": {
-          "A": "Narrow Transformation luôn gây Data Skew",
-          "B": "Narrow Transformation không chạy song song được trên nhiều core",
-          "C": "Wide Transformation tự động biến Spark thành cơ sở dữ liệu quan hệ",
-          "D": "Wide Transformation kích hoạt Shuffle truyền toàn bộ dữ liệu trung gian qua mạng/đĩa giữa các node gây tốn thời gian và bộ nhớ gấp bội"
+          "A": "Vì `Narrow Transformation` chỉ chạy tuần tự trên một partition nên không gây tranh chấp",
+          "B": "Vì các phép biến đổi hẹp (`map`/`filter`) không hỗ trợ cơ chế lưu vết DAG khi lỗi node",
+          "C": "Vì `groupByKey` chỉ xử lý được các cột kiểu chuỗi nhưng không chạy được với giá trị số",
+          "D": "Vì Wide Transformation kích hoạt Shuffle truyền toàn bộ dữ liệu qua mạng/đĩa giữa các node"
         },
         "correct_key": "D",
         "explanation": "Ưu tiên lọc sớm (Predicate Pushdown), gộp cục bộ (`reduceByKey` thay `groupByKey`) và giảm tối đa lượng byte phải Shuffle qua mạng."
@@ -881,10 +881,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Một dự án dồn 85% bài kiểm thử vào Selenium/Playwright E2E trên UI và chỉ có 10% Unit/Integration test (Ice Cream Cone Anti-pattern). Hệ quả thực tế là gì?",
         "options": {
-          "A": "Không còn cần kiểm thử biên (Boundary Value Analysis)",
-          "B": "Tốc độ phản hồi CI nhanh hơn và ổn định tuyệt đối",
-          "C": "CI chạy cực chậm (30–60 phút), dễ vỡ (flaky) do đổi CSS/timeout mạng, và khó khoanh vùng dòng code gây lỗi",
-          "D": "Mọi lỗi logic nghiệp vụ được bắt ngay ở thời điểm biên dịch"
+          "A": "Tỷ lệ phủ lỗi biên nghiệp vụ tăng cao hơn nhưng chi phí viết test ban đầu hơi tốn công",
+          "B": "CI chạy cực nhanh nhờ kiểm tra gộp toàn luồng từ đầu đến cuối trong một lần dựng app",
+          "C": "CI chạy rất chậm, dễ vỡ (flaky) khi đổi UI và khó khoanh vùng nguyên nhân lỗi gốc",
+          "D": "Tự động phát hiện toàn bộ lỗi tràn bộ nhớ và N+1 query ở tầng cơ sở dữ liệu khi build"
         },
         "correct_key": "C",
         "explanation": "Test Pyramid đặt nền tảng vững ở Unit & Integration nhanh/cô lập, còn E2E chỉ phủ các luồng giá trị cốt lõi (Critical Paths)."
@@ -894,10 +894,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Property-Based Testing (như Hypothesis) và Mutation Testing bổ sung giá trị gì mà Unit Test ví dụ truyền thống hay bỏ sót?",
         "options": {
-          "A": "Thay thế hoàn toàn nhu cầu chạy test với PostgreSQL thật",
-          "B": "Property-Based Testing tự sinh hàng trăm ca biên ngẫu nhiên kiểm chứng bất biến, còn Mutation Testing đo chất lượng bộ test bằng cách cấy bug giả để xem test có bắt được không",
-          "C": "Đo lường độ trễ p99 dưới tải 10.000 người dùng đồng thời",
-          "D": "Tự động viết lại toàn bộ tài liệu OpenAPI"
+          "A": "Kiểm chứng hiệu năng chịu tải của API dưới hàng nghìn kết nối đồng thời trong mạng thật",
+          "B": "Tự sinh nhiều ca biên theo bất biến và cấy bug giả để đo sức bắt lỗi thật của bộ test",
+          "C": "Thay thế toàn bộ E2E test bằng cách tự động quay lại thao tác click của người dùng",
+          "D": "Đo lường tự động phần trăm dòng code chưa có comment tài liệu hoặc chưa tối ưu chuẩn kiểu"
         },
         "correct_key": "B",
         "explanation": "Độ phủ dòng (Line Coverage) cao vẫn có thể vô nghĩa nếu thiếu assertions chất lượng — Mutation Testing phơi bày các test hời hợt."
@@ -909,10 +909,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Để đổi tên một trường JSON trong Microservice đang chạy mà không làm sập Consumer, chiến lược an toàn nào cần áp dụng?",
         "options": {
-          "A": "Expand-and-Contract: thêm trường mới song song trường cũ, nâng cấp hết Consumer rồi mới gỡ trường cũ",
-          "B": "Xóa ngay trường cũ và yêu cầu tất cả dịch vụ deploy cùng 1 giây",
-          "C": "Tắt Contract Testing trong CI",
-          "D": "Chuyển hết dữ liệu sang chuỗi văn bản không cấu trúc"
+          "A": "Expand-and-Contract: thêm trường mới song song, nâng cấp hết Consumer rồi mới gỡ trường cũ",
+          "B": "Cập nhật đồng thời cả Provider và Consumer trên cùng một đợt CI rồi khởi động lại cụm",
+          "C": "Gắn thêm tiền tố phiên bản `/v2/` vào URL và xóa ngay endpoint `/v1/` để ép nâng cấp",
+          "D": "Đổi tên trực tiếp và bổ sung bước chuyển đổi tên trường ở tầng Nginx Reverse Proxy"
         },
         "correct_key": "A",
         "explanation": "Expand-and-Contract đảm bảo tương thích ngược xuyên suốt quá trình phát hành độc lập."
@@ -922,10 +922,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Consumer-Driven Contract Testing (CDC) khác gì so với chạy toàn bộ môi trường E2E nhiều microservices đồng thời?",
         "options": {
-          "A": "CDC chỉ chạy được trên Production sau khi sự cố đã xảy ra",
-          "B": "CDC bỏ qua việc kiểm tra kiểu dữ liệu JSON trả về",
-          "C": "CDC yêu cầu mọi team phải hợp nhất code vào một file duy nhất",
-          "D": "Consumer phát hành hợp đồng kỳ vọng (Pact/OpenAPI Schema), Provider xác minh độc lập hợp đồng đó trong CI vài giây mà không cần dựng đồng thời mọi service"
+          "A": "CDC yêu cầu chạy thật toàn bộ cụm Docker Compose chứa đầy đủ mọi microservice liên quan",
+          "B": "CDC chỉ kiểm tra mã trạng thái HTTP 200/404 chứ không xác minh được kiểu dữ liệu lồng nhau",
+          "C": "CDC tự động sinh dữ liệu giả trên Production để đo khả năng tương thích ngược theo tuần",
+          "D": "Consumer xuất hợp đồng kỳ vọng, Provider xác minh độc lập trong CI mà không cần dựng cả cụm"
         },
         "correct_key": "D",
         "explanation": "CDC giữ được tốc độ triển khai độc lập của Microservices nhưng vẫn bắt sớm mọi Breaking Change."
@@ -937,10 +937,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Tại sao dùng SQLite in-memory để test backend dùng PostgreSQL multi-schema (`content_svc`, `assessment_svc`) và JSONB/RLOCK lại tạo ra 'ảo giác xanh' nguy hiểm?",
         "options": {
-          "A": "SQLite luôn tự động từ chối mọi câu lệnh `SELECT`",
-          "B": "SQLite chạy chậm hơn PostgreSQL trong Container 100 lần",
-          "C": "SQLite không hỗ trợ nhiều schemas thật, JSONB/Index chuyên biệt, cú pháp `FOR UPDATE` hay phân quyền ROLE/GRANT giống PostgreSQL",
-          "D": "SQLite bắt buộc dùng `Node.js` để thực thi SQL"
+          "A": "SQLite luôn chạy chậm hơn container PostgreSQL nên dễ gây timeout trong các ca test đồng thời",
+          "B": "SQLite không hỗ trợ bất kỳ ràng buộc khóa ngoại (`FOREIGN KEY`) nào giữa các bảng",
+          "C": "SQLite thiếu hỗ trợ multi-schema thật, toán tử JSONB chuyên biệt, `FOR UPDATE` và phân quyền",
+          "D": "SQLite luôn buộc phải mở cùng lúc ít nhất 10 kết nối mới thực thi được giao dịch lồng nhau"
         },
         "correct_key": "C",
         "explanation": "Integration Test tầng dữ liệu cần chạy trên cùng engine PostgreSQL/Redis thật qua Docker/Testcontainers để khớp hành vi Production."
@@ -950,10 +950,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Vì sao Unit Test frontend trên `jsdom` (Vitest/RTL) xanh hết nhưng ứng dụng vẫn có thể bị tràn ngang hoặc nút bị che khuất trên Mobile?",
         "options": {
-          "A": "`jsdom` không hỗ trợ React JSX",
-          "B": "`jsdom` không chạy CSS Layout Engine / Viewport thực tế nên không tính được kích thước pixel thật; cần thêm Real Chromium E2E / Visual Audit trên viewport thật",
-          "C": "Playwright không thể render thẻ `<button>`",
-          "D": "CSS Flex/Grid chỉ hoạt động trong Firefox"
+          "A": "`jsdom` không biên dịch được các thẻ SVG hoặc component dùng thuộc tính Tailwind CSS",
+          "B": "`jsdom` không chạy CSS Layout Engine thật để đo pixel; cần Real Chromium audit trên viewport thật",
+          "C": "Vitest tự động bỏ qua các test có sử dụng biến môi trường hoặc thẻ tương tác bất đồng bộ",
+          "D": "React Rendering trong `jsdom` chạy theo cơ chế đồng bộ nên không gọi các hàm `useEffect`"
         },
         "correct_key": "B",
         "explanation": "`jsdom` kiểm logic DOM/state tốt nhưng không thay thế được kiểm tra layout & tương tác thực tế trên trình duyệt Chromium."
@@ -966,9 +966,9 @@
         "prompt": "Loại bài kiểm thử nào chuyên dùng để phát hiện Memory Leak hoặc cạn kiệt dần Connection Pool / File Descriptor sau nhiều giờ chạy liên tục?",
         "options": {
           "A": "Soak / Endurance Test (duy trì tải ổn định trong thời gian dài)",
-          "B": "Smoke Test 30 giây chỉ với 1 virtual user",
-          "C": "Static Linter trên TypeScript",
-          "D": "Chụp ảnh giao diện trang tĩnh"
+          "B": "Spike Test (tăng vọt tải gấp 10 lần trong vòng 30 giây rồi hạ ngay)",
+          "C": "Smoke Load Test (kiểm tra nhanh luồng chính với 5 người dùng ảo trong 2 phút)",
+          "D": "Chaos Failover Test (ngắt đột ngột một node Redis trong cụm rồi đo thời gian hồi phục)"
         },
         "correct_key": "A",
         "explanation": "Tải ngắn vài phút thường không đủ làm bộc lộ rò rỉ RAM hay socket tích lũy theo thời gian như Soak Test."
@@ -978,10 +978,10 @@
         "review_section": "4. Các Sự cố & Bẫy Phổ biến",
         "prompt": "Chỉ báo độ trễ trung bình (`avg = 45ms`) cho thấy hệ thống rất nhanh, vì sao kỹ sư vẫn phải đặt ngưỡng SLO theo `p95` / `p99`?",
         "options": {
-          "A": "Vì Chaos Engineering chỉ kiểm tra được `p99` khi tắt toàn bộ mạng",
-          "B": "Vì `avg` không thể đo được trên giao thức HTTP",
-          "C": "Vì `p99` luôn nhỏ hơn giá trị trung bình",
-          "D": "Giá trị trung bình che giấu Tail Latency: 5% request chậm nhất (`p95`/`p99`) có thể chạm 3.000ms do GC pause, lock contention hoặc N+1 trên người dùng nhiều dữ liệu"
+          "A": "Vì `p99` luôn thấp hơn `avg` nếu hệ thống được cấu hình Cache-Aside chuẩn trên Redis",
+          "B": "Vì phần lớn công cụ giám sát như Prometheus chỉ xuất được biểu đồ trung bình, không xuất phân vị",
+          "C": "Vì ngưỡng `avg` chỉ đo thời gian chạy ở phía Frontend chứ chưa tính độ trễ mạng qua Gateway",
+          "D": "`avg` che giấu Tail Latency (`p95`/`p99`) nơi các request chậm gặp nghẽn lock, GC hay N+1"
         },
         "correct_key": "D",
         "explanation": "Phần lớn sự cố trải nghiệm người dùng và nghẽn chuỗi microservices thể hiện ở đuôi phân phối `p95`/`p99`, kèm thực hành Chaos/Fault Injection để xác nhận cơ chế Graceful Degradation."
@@ -993,10 +993,10 @@
         "review_section": "2. Cơ chế Hoạt động Tầng sâu",
         "prompt": "Đưa `user_id` hoặc `request_id` (hàng triệu giá trị duy nhất) làm label cho một Prometheus Metric sẽ gây thảm họa gì?",
         "options": {
-          "A": "Làm giảm độ trễ p95 của API xuống 0ms",
-          "B": "Metrics tự động xóa sạch dữ liệu Logs",
-          "C": "High Cardinality Explosion làm bùng nổ hàng triệu time-series, tràn RAM hệ thống thu thập Metrics; chi tiết định danh cao thuộc về Logs/Traces",
-          "D": "Biến Counter thành Histogram"
+          "A": "Làm mất hoàn toàn liên kết `trace_id` trong hệ thống thu thập Distributed Tracing",
+          "B": "Prometheus tự động bỏ qua và không ghi nhận thêm bất kỳ giá trị nào khi vượt 10 label",
+          "C": "High Cardinality Explosion tạo hàng triệu time-series gây tràn RAM Metrics",
+          "D": "Làm tăng độ trễ phản hồi API tới người dùng cuối vì ứng dụng phải chờ đồng bộ Metrics"
         },
         "correct_key": "C",
         "explanation": "Metrics giữ label low-cardinality (`route`, `status`, `service`); Logs có cấu trúc & Distributed Tracing mang `trace_id`/`user_id`."
@@ -1006,10 +1006,10 @@
         "review_section": "5. Bảng Đánh đổi Kiến trúc",
         "prompt": "Mối quan hệ giữa SLI, SLO và Error Budget trong quản trị độ tin cậy là gì?",
         "options": {
-          "A": "Error Budget là số tiền thưởng cho đội phát triển khi xóa hết alert",
-          "B": "SLI là chỉ số đo lường thực tế, SLO là mục tiêu cam kết (ví dụ 99.9%), và Error Budget (0.1% còn lại) là ngân sách lỗi cho phép dùng để triển khai tính năng mới hoặc tạm hoãn release nếu đã cạn",
-          "C": "SLI luôn phải đạt 100.00% mọi lúc nên không cần Error Budget",
-          "D": "SLO chỉ áp dụng cho câu lệnh SQL, không áp dụng cho API"
+          "A": "SLO là chỉ số đo lường thực tế, SLI là cam kết hợp đồng, còn Error Budget là phí đền bù lỗi",
+          "B": "SLI đo thực tế, SLO là mục tiêu (99.9%), Error Budget là phần lỗi còn lại điều tiết tốc độ release",
+          "C": "Error Budget luôn phải giữ bằng 0 ở Production nên mọi tính năng mới chỉ được deploy theo quý",
+          "D": "SLI và Error Budget chỉ áp dụng cho tầng cơ sở dữ liệu chứ không dùng cho dịch vụ Frontend/API"
         },
         "correct_key": "B",
         "explanation": "Error Budget cân bằng giữa tốc độ ra tính năng mới và độ ổn định vận hành dựa trên dữ liệu SLI thực tế."

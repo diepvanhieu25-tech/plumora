@@ -136,12 +136,17 @@ def upsert_user_learning_path(
         resolved_targets = []
 
     now = datetime.now(UTC)
-    row = db.scalars(
-        select(UserLearningPathModel).where(
-            UserLearningPathModel.user_id == user_id,
-            UserLearningPathModel.domain_slug == domain_slug,
-        )
-    ).first()
+    existing_paths = db.scalars(
+        select(UserLearningPathModel).where(UserLearningPathModel.user_id == user_id)
+    ).all()
+    row: UserLearningPathModel | None = None
+    for p in existing_paths:
+        if p.domain_slug == domain_slug:
+            row = p
+        elif p.status == "active":
+            p.status = "paused"
+            p.updated_at = now
+
     if row is None:
         row = UserLearningPathModel(
             user_id=user_id,
@@ -162,19 +167,69 @@ def upsert_user_learning_path(
         row.target_concept_slugs_json = resolved_targets
         row.weekly_minutes = max(30, min(1200, int(weekly_minutes)))
         row.active_graph_version = topology.graph_version
+        row.status = "active"
         row.updated_at = now
+    from app.modules.assessment.services.notifications import _sync_ebbinghaus_coalesced_reminder
+
+    _sync_ebbinghaus_coalesced_reminder(db, user_id)
     db.commit()
+    from app.modules.assessment.services.competency_helpers import _invalidate_user_competency_cache
+
+    _invalidate_user_competency_cache(user_id)
     return get_user_learning_path_for_domain(db, user_id, domain_slug)
+
+
+def enforce_active_goal_domain(
+    db: Session,
+    user_id: uuid.UUID,
+    domain_slug: str | None,
+) -> None:
+    """Enforce single committed active goal: block starting new learning in unrelated domains (D-60)."""
+    if not domain_slug:
+        return
+    active_row = db.scalars(
+        select(UserLearningPathModel)
+        .where(
+            UserLearningPathModel.user_id == user_id,
+            UserLearningPathModel.status == "active",
+        )
+        .order_by(desc(UserLearningPathModel.updated_at))
+        .limit(1)
+    ).first()
+    if active_row is None:
+        return
+    if active_row.domain_slug != domain_slug:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "DOMAIN_NOT_IN_ACTIVE_GOAL",
+                "message": (
+                    "Chuyên ngành này không thuộc mục tiêu đang học. "
+                    "Hãy đổi mục tiêu chính trước khi bắt đầu để tránh học lan man."
+                ),
+                "active_domain_slug": active_row.domain_slug,
+            },
+        )
 
 
 def get_active_learning_path_for_user(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
     """Return the learner's single committed active SE goal path across all domains."""
     row = db.scalars(
         select(UserLearningPathModel)
-        .where(UserLearningPathModel.user_id == user_id)
+        .where(
+            UserLearningPathModel.user_id == user_id,
+            UserLearningPathModel.status == "active",
+        )
         .order_by(desc(UserLearningPathModel.updated_at))
         .limit(1)
     ).first()
+    if row is None:
+        row = db.scalars(
+            select(UserLearningPathModel)
+            .where(UserLearningPathModel.user_id == user_id)
+            .order_by(desc(UserLearningPathModel.updated_at))
+            .limit(1)
+        ).first()
     if row is None:
         return {"has_active_goal": False, "active_path": None}
     try:

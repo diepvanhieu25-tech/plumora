@@ -1,30 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  AlertTriangle,
-  BookOpen,
-  CheckCircle2,
-  MessageSquare,
-  ShieldCheck,
-} from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import {
   apiAbandonAssessmentV2,
+  apiGetConceptPlaybook,
   apiStartAssessmentV2,
   apiSubmitAssessmentV2,
 } from '../../api'
-import { AdaptiveNextStepCard } from '../../components/learner/AdaptiveNextStepCard'
 import { AiTutorRubricDrawer } from '../../components/learner/AiTutorRubricDrawer'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
-import { QuickZpdFeedbackBar } from '../../components/learner/QuickZpdFeedbackBar'
-import { TopicCompletionCard } from '../../components/learner/TopicCompletionCard'
 import { DepthProbeQuestionCard } from '../../components/assessment/DepthProbeQuestionCard'
 import { DepthProbeSidebar } from '../../components/assessment/DepthProbeSidebar'
 import { DepthProbeStepperBar } from '../../components/assessment/DepthProbeStepperBar'
+import { DepthProbeSummaryCard } from '../../components/assessment/DepthProbeSummaryCard'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
 import type {
   DepthStepItem,
+  ToastType,
   TutorFeedbackOut,
   UnlockedConceptRef,
   UpdatedCompetencyOut,
@@ -41,6 +35,7 @@ interface DepthProbePageProps {
   onStartCodeSandbox?: (conceptSlug: string) => void
   onNavigateNextStep?: (slug: string, mode: string) => void
   onProgressMutated?: () => void
+  onNotify?: (message: string, type?: ToastType) => void
 }
 
 export function DepthProbePage({
@@ -53,8 +48,11 @@ export function DepthProbePage({
   onStartCodeSandbox,
   onNavigateNextStep,
   onProgressMutated,
+  onNotify,
 }: DepthProbePageProps) {
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [conceptTitle, setConceptTitle] = useState<string>(conceptSlug)
+  const [hasCodeChallenge, setHasCodeChallenge] = useState<boolean>(true)
   const [stepItem, setStepItem] = useState<DepthStepItem | null>(null)
   const [selectedOption, setSelectedOption] = useState<string>('')
   const draftKey = stepItem
@@ -73,6 +71,11 @@ export function DepthProbePage({
   const [graderSource, setGraderSource] = useState<string>('deterministic_mcq')
   const [lastScore, setLastScore] = useState<number>(0)
   const [lastAttemptId, setLastAttemptId] = useState<string | null>(null)
+  const [lastSubmittedTier, setLastSubmittedTier] = useState<number>(1)
+  const [alreadyCompletedMode, setAlreadyCompletedMode] = useState<boolean>(false)
+  const [attemptsUsed, setAttemptsUsed] = useState<number>(0)
+  const [maxAttempts, setMaxAttempts] = useState<number>(2)
+  const [retryBannerText, setRetryBannerText] = useState<string | null>(null)
   const [hintCount, setHintCount] = useState<number>(0)
   const stepStartedAtRef = useRef<number>(Date.now())
   const [completedTiers, setCompletedTiers] = useState<Array<{ tier: number; score: number }>>([])
@@ -92,18 +95,49 @@ export function DepthProbePage({
 
   const mountedRef = useRef(true)
 
-  const initSession = useCallback(async () => {
+  const initSession = useCallback(async (forceRestart = false) => {
     setLoading(true)
     setError(null)
     setMcqFeedback(null)
     setCompletedTiers([])
     setSessionStatus('active')
+    setTutorFeedback(null)
+    setIsDrawerOpen(false)
+    setUpdatedComp(null)
+    setLastAttemptId(null)
+    setLastSubmittedTier(1)
+    setAlreadyCompletedMode(false)
+    setAttemptsUsed(0)
+    setMaxAttempts(2)
+    setRetryBannerText(null)
     try {
-      const res = await apiStartAssessmentV2(domainSlug, conceptSlug, sessionMode)
+      const [res, pbRes] = await Promise.all([
+        apiStartAssessmentV2(domainSlug, conceptSlug, sessionMode, forceRestart),
+        apiGetConceptPlaybook(domainSlug, conceptSlug).catch(() => null),
+      ])
       if (!mountedRef.current) return
+      if (pbRes?.node?.title) {
+        setConceptTitle(pbRes.node.title)
+        setHasCodeChallenge(Boolean(pbRes.node.has_code_challenge ?? true))
+      }
       setSessionId(res.session_id)
-      setStepItem(res.step_item)
       setPendingSubmissionId(generateSubmissionId())
+      setAttemptsUsed(res.attempts_used_at_tier ?? 0)
+      setMaxAttempts(res.max_attempts_at_tier ?? 2)
+      if (res.already_completed && !res.step_item) {
+        setAlreadyCompletedMode(true)
+        setSessionStatus(res.session_status ?? 'completed')
+        setStepItem(null)
+        setUpdatedComp(res.updated_competency ?? null)
+        setCompletedTiers([1, 2, 3, 4, 5].map((t) => ({ tier: t, score: 1.0 })))
+        return
+      }
+      setStepItem(res.step_item)
+      if (sessionMode === 'depth_probe' && res.current_depth_tier > 1) {
+        setCompletedTiers(
+          Array.from({ length: res.current_depth_tier - 1 }, (_, i) => ({ tier: i + 1, score: 1.0 })),
+        )
+      }
     } catch (err) {
       if (!mountedRef.current) return
       setError(err instanceof Error ? err.message : 'Không thể khởi tạo phiên đánh giá')
@@ -124,7 +158,7 @@ export function DepthProbePage({
 
   // Keyboard shortcuts 1-4 for Tier 1-2 MCQ
   useEffect(() => {
-    if (!stepItem || !isMcq || !stepItem.options || mcqFeedback) return
+    if (!stepItem || !isMcq || !stepItem.options || mcqFeedback || submitting) return
     const keys = Object.keys(stepItem.options)
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
@@ -135,7 +169,7 @@ export function DepthProbePage({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [stepItem, isMcq, mcqFeedback])
+  }, [stepItem, isMcq, mcqFeedback, submitting])
 
   async function handleSubmit() {
     if (!sessionId || !stepItem || submitting) return
@@ -163,26 +197,48 @@ export function DepthProbePage({
       if (res.concept_completed_now) {
         setConceptCompletedNow(true)
       }
-      if (!res.next_step_item || res.concept_completed_now) {
+      const isTerminalStep = !res.next_step_item
+      if (isTerminalStep || res.concept_completed_now) {
         onProgressMutated?.()
       }
       setGraderSource(res.grader_source)
       setLastScore(res.step_score)
       setLastAttemptId(res.attempt_id)
+      setLastSubmittedTier(submittedTier)
+      setAttemptsUsed(res.attempts_used_at_tier ?? 0)
+      setMaxAttempts(res.max_attempts_at_tier ?? 2)
       setHintCount(0)
       stepStartedAtRef.current = Date.now()
       setCompletedTiers((prev) => [...prev, { tier: submittedTier, score: res.step_score }])
       setPendingSubmissionId(generateSubmissionId())
 
-      if (!wasMcq) {
-        clearEssayDraft()
-      }
+      const isSameQuestionRetry =
+        res.session_status === 'active' &&
+        !res.step_passed &&
+        res.next_step_item?.question_id === stepItem.question_id
+
+      if (!wasMcq && !isSameQuestionRetry) clearEssayDraft()
+      setRetryBannerText(
+        isSameQuestionRetry
+          ? (res.tutor_feedback?.summary ??
+              'Bạn có thêm 1 lượt chỉnh sửa và nộp lại câu trả lời theo gợi mở Socratic.')
+          : null,
+      )
 
       if (res.tutor_feedback) {
         setTutorFeedback(res.tutor_feedback)
-        setIsDrawerOpen(true)
         setStepItem(res.next_step_item ?? null)
         setSelectedOption('')
+        if (!isTerminalStep) {
+          setIsDrawerOpen(true)
+        } else {
+          onNotify?.(
+            res.session_status === 'completed'
+              ? 'Đã hoàn tất phiên đánh giá Đào sâu 5 tầng!'
+              : 'Đã xác lập mốc năng lực phiên đánh giá.',
+            res.step_passed ? 'success' : 'info',
+          )
+        }
       } else if (wasMcq) {
         setMcqFeedback({
           passed: res.step_passed,
@@ -234,7 +290,7 @@ export function DepthProbePage({
     }
   }
 
-  const canSubmit = isMcq ? Boolean(selectedOption) : writtenExplanation.trim().length >= 10
+  const canSubmit = isMcq ? Boolean(selectedOption) : writtenExplanation.trim().length >= 25
   const isSpacedReview = sessionMode === 'spaced_review'
 
   return (
@@ -247,10 +303,11 @@ export function DepthProbePage({
         backLabel={`Lộ trình (${domainSlug})`}
         onBack={onBackToRoadmap}
         domainTitle={domainSlug}
-        conceptLabel={conceptSlug}
+        conceptLabel={conceptTitle}
         currentStep="depth_probe"
         playbookCompleted
         depthNorm={updatedComp?.depth_level_norm ?? 0.25}
+        hasCodeChallenge={hasCodeChallenge}
         showStepper={!isSpacedReview}
         onSelectStep={(step) => {
           if (step === 'playbook') setIsPlaybookOpen(true)
@@ -270,16 +327,6 @@ export function DepthProbePage({
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Xem nhanh Lý thuyết</span>
             </button>
-            {tutorFeedback && (
-              <button
-                type="button"
-                onClick={() => setIsDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-ai-sunlit-text text-xs font-semibold cursor-pointer"
-              >
-                <MessageSquare className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
-                <span>Nhận xét Gia sư AI</span>
-              </button>
-            )}
           </div>
         }
       />
@@ -326,6 +373,9 @@ export function DepthProbePage({
                   mcqFeedback={mcqFeedback}
                   canSubmit={canSubmit}
                   submitting={submitting}
+                  attemptsUsed={attemptsUsed}
+                  maxAttempts={maxAttempts}
+                  retryBannerText={retryBannerText}
                   onContinueAfterMcq={handleContinueAfterMcq}
                   onRequestAbandon={() => setShowAbandonModal(true)}
                   onSubmit={() => void handleSubmit()}
@@ -333,117 +383,32 @@ export function DepthProbePage({
               </div>
             )}
 
-            {/* Session Finished / Ceiling / Insufficient Evidence Summary */}
+            {/* Session Finished / Already Completed / Ceiling / Insufficient Evidence Summary */}
             {!loading && !stepItem && updatedComp && (
-              <div
-                key={`summary-${sessionStatus}`}
-                role="status"
-                aria-live="polite"
-                className={`pl-step-enter rounded-xl border p-5 space-y-4 ${
-                  sessionStatus === 'insufficient_evidence'
-                    ? 'border-ai-sunlit-border bg-ai-sunlit-bg'
-                    : 'border-primary/35 bg-primary-container/30'
-                }`}
-                data-testid="assessment-session-summary"
-              >
-                <div className="flex items-start gap-2.5 font-semibold text-base text-on-surface">
-                  {sessionStatus === 'insufficient_evidence' ? (
-                    <>
-                      <AlertTriangle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
-                      <div>
-                        <span>Chưa đủ bằng chứng đánh giá (Insufficient Evidence)</span>
-                        <p className="text-xs font-normal text-on-surface-variant mt-1">
-                          Phiên đã dừng trước khi hoàn thành đủ 2 bước kiểm chứng. Mức hiểu hiện tại của bạn được bảo lưu nguyên vẹn.
-                        </p>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                      <div>
-                        <span>
-                          {sessionStatus === 'ceiling_reached'
-                            ? 'Đã xác lập Mốc Năng lực Hiện tại — Điểm xuất phát tối ưu tiếp theo'
-                            : isSpacedReview
-                              ? 'Đã hoàn tất ôn tập củng cố trí nhớ.'
-                              : 'Đã hoàn tất phiên luyện tập đào sâu 5 cấp độ.'}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="bg-white p-3.5 rounded-xl border border-outline-variant/40">
-                    <span className="text-on-surface-variant block">Mức hiểu xác lập</span>
-                    <strong className="text-primary flex items-center gap-1 mt-1">
-                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                      {updatedComp.depth_label} ({Math.round(updatedComp.depth_level_norm * 100)}%)
-                    </strong>
-                  </div>
-                  <div className="bg-white p-3.5 rounded-xl border border-outline-variant/40">
-                    <span className="text-on-surface-variant block">Độ bền ghi nhớ</span>
-                    <strong className="text-secondary block mt-1 font-mono">
-                      {Math.round(updatedComp.retention_ebbinghaus * 100)}%
-                    </strong>
-                  </div>
-                  <div className="bg-white p-3.5 rounded-xl border border-outline-variant/40">
-                    <span className="text-on-surface-variant block">Chu kỳ nhớ bền vững</span>
-                    <strong className="text-primary block mt-1 font-mono">
-                      {updatedComp.stability_s.toFixed(1)} ngày
-                    </strong>
-                  </div>
-                </div>
-
-                {lastAttemptId && <QuickZpdFeedbackBar attemptId={lastAttemptId} />}
-
-                {updatedComp.depth_level_norm >= 0.75 && (conceptCompletedNow || unlockedConcepts.length > 0 || updatedComp.depth_level_norm >= 1.0) && (
-                  <TopicCompletionCard
-                    conceptTitle={conceptSlug}
-                    masteryNorm={updatedComp.depth_level_norm}
-                    stabilityDays={updatedComp.stability_s}
-                    nextReviewDueAt={updatedComp.next_review_due_at}
-                    unlockedConcepts={unlockedConcepts}
-                    onOpenConcept={onOpenConceptPlaybook}
-                    onBackToRoadmap={onBackToRoadmap}
-                    onOpenHub={onOpenHub}
-                  />
-                )}
-
-                <AdaptiveNextStepCard
-                  domainSlug={domainSlug}
-                  onAction={(slug, mode) => {
-                    if (onNavigateNextStep) {
-                      onNavigateNextStep(slug, mode)
-                    } else if (mode === 'Code_Practice' && onStartCodeSandbox) {
-                      onStartCodeSandbox(slug)
-                    } else {
-                      onBackToRoadmap()
-                    }
-                  }}
-                />
-
-                <div className="flex flex-col sm:flex-row gap-2.5">
-                  {updatedComp.depth_level_norm >= 0.75 &&
-                    updatedComp.depth_level_norm < 1.0 &&
-                    onStartCodeSandbox && (
-                      <button
-                        type="button"
-                        onClick={() => onStartCodeSandbox(conceptSlug)}
-                        className="flex-1 py-3 px-4 rounded-xl bg-secondary text-on-secondary font-bold text-sm hover:opacity-90 cursor-pointer transition-opacity"
-                      >
-                        Sang Phòng Thực hành Code để đạt Làm chủ (100%)
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    onClick={onBackToRoadmap}
-                    className="flex-1 py-3 px-4 rounded-xl bg-primary text-on-primary font-bold text-sm hover:bg-primary-dim cursor-pointer transition-colors"
-                  >
-                    Quay về Bản đồ Lộ trình
-                  </button>
-                </div>
-              </div>
+              <DepthProbeSummaryCard
+                domainSlug={domainSlug}
+                conceptSlug={conceptSlug}
+                conceptTitle={conceptTitle}
+                sessionStatus={sessionStatus}
+                isSpacedReview={isSpacedReview}
+                alreadyCompletedMode={alreadyCompletedMode}
+                hasCodeChallenge={hasCodeChallenge}
+                lastScore={lastScore}
+                lastAttemptId={lastAttemptId}
+                failedTier={lastSubmittedTier}
+                tutorFeedback={tutorFeedback}
+                updatedComp={updatedComp}
+                conceptCompletedNow={conceptCompletedNow}
+                unlockedConcepts={unlockedConcepts}
+                onOpenTutorDrawer={() => setIsDrawerOpen(true)}
+                onRestartPractice={() => void initSession(true)}
+                onRetryCeiling={() => void initSession(false)}
+                onOpenConceptPlaybook={onOpenConceptPlaybook}
+                onStartCodeSandbox={onStartCodeSandbox}
+                onNavigateNextStep={onNavigateNextStep}
+                onBackToRoadmap={onBackToRoadmap}
+                onOpenHub={onOpenHub}
+              />
             )}
           </div>
         </div>
@@ -453,7 +418,6 @@ export function DepthProbePage({
           stepItem={stepItem}
           isMcq={isMcq}
           completedTiers={completedTiers}
-          lastScore={lastScore}
           tutorFeedback={tutorFeedback}
           onOpenTutorDrawer={() => setIsDrawerOpen(true)}
         />
@@ -470,17 +434,14 @@ export function DepthProbePage({
       <AiTutorRubricDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        conceptTitle={conceptSlug}
+        conceptTitle={conceptTitle}
         graderSource={graderSource}
         stepScore={lastScore}
         tutorFeedback={tutorFeedback}
         updatedCompetency={updatedComp}
         hasNextStep={Boolean(stepItem)}
         nextTierNumber={stepItem?.depth_tier ?? null}
-        onCompleteAndReturn={() => {
-          setIsDrawerOpen(false)
-          if (!stepItem) onBackToRoadmap()
-        }}
+        onCompleteAndReturn={() => setIsDrawerOpen(false)}
       />
 
       <SafetyConfirmModal

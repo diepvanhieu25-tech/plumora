@@ -17,6 +17,38 @@ from app.modules.assessment.rubric_grader import (
 from app.shared.contracts.dtos import DepthQuestionDTO
 
 
+def validate_written_explanation(raw_text: str | None) -> str:
+    """Reject numeric-only, gibberish, or repetitive spam submissions (Web Learn v9.0)."""
+    cleaned = (raw_text or "").strip()
+    if len(cleaned) < 25:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "EXPLANATION_INVALID",
+                "message": "Câu trả lời cần ít nhất 25 ký tự và 5 từ kỹ thuật có nghĩa (không chấp nhận chuỗi số hoặc ký tự lặp vô nghĩa).",
+            },
+        )
+    tokens = [tok for tok in cleaned.split() if tok]
+    alpha_words = [
+        "".join(ch for ch in tok.lower() if ch.isalpha())
+        for tok in tokens
+        if any(ch.isalpha() for ch in tok)
+    ]
+    alpha_words = [w for w in alpha_words if w]
+    non_ws = [ch for ch in cleaned if not ch.isspace()]
+    alpha_chars = sum(1 for ch in non_ws if ch.isalpha())
+    alpha_ratio = alpha_chars / max(1, len(non_ws))
+    if len(alpha_words) < 5 or len(set(alpha_words)) < 4 or alpha_ratio < 0.45:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "EXPLANATION_INVALID",
+                "message": "Câu trả lời cần ít nhất 25 ký tự và 5 từ kỹ thuật có nghĩa (không chấp nhận chuỗi số hoặc ký tự lặp vô nghĩa).",
+            },
+        )
+    return cleaned
+
+
 @dataclass(frozen=True)
 class StepGradeOutput:
     """Normalized grading result across MCQ and open-ended Rubric task strategies."""
@@ -83,15 +115,7 @@ class RubricTaskGraderStrategy:
         is_first_miss_hint_mode: bool = False,
     ) -> StepGradeOutput:
         _ = selected_option
-        explanation = (written_explanation or "").strip()
-        if len(explanation) < 10:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail={
-                    "error_code": "EXPLANATION_TOO_SHORT",
-                    "message": "Written explanation must be at least 10 characters.",
-                },
-            )
+        explanation = validate_written_explanation(written_explanation)
         rubric = question.rubric
         criteria = [
             RubricCriterion(

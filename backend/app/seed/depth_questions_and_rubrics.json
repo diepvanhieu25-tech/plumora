@@ -6128,7 +6128,7 @@
             "socratic_hint": "Tách chunk giúp trang `/login` không phải tải và biên dịch mã của ai?"
           }
         ],
-        "reference_explanation": "Dùng `React.lazy(() => import(...))` + `<Suspense>` để tách các route nặng (`Admin`, `Expert`, `CodeSandbox`) thành chunk riêng tải theo nhu cầu."
+        "reference_explanation": "Dùng `React.lazy(() => import(...))` + `<Suspense>` để tách các route nặng (`Admin`, `Expert`, `CodeSandbox`) thành chunk riêng tải theo nhu cầu, giúp giảm kích thước bundle tải ban đầu, giảm thời gian parse JS và cải thiện LCP/INP."
       }
     },
     {
@@ -6576,7 +6576,7 @@
             "socratic_hint": "Trong `docker-compose.yml` và script CI dùng cơ chế nào để đợi service thực sự healthy?"
           }
         ],
-        "reference_explanation": "Dùng `healthcheck` kết hợp `depends_on: { condition: service_healthy }` trong Compose và `--wait` (hoặc vòng lặp poll `/api/v1/health` có timeout) trong script CI."
+        "reference_explanation": "Vì `depends_on` mặc định chỉ chờ container `started` chứ chưa `ready` (gây race condition và CI flaky), cần cấu hình `healthcheck` kết hợp `depends_on: { condition: service_healthy }` trong Compose và `--wait` (hoặc vòng lặp poll `/api/v1/health` có timeout) trong script CI."
       }
     },
     {

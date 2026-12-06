@@ -99,6 +99,11 @@ def _serialize_comp_map_for_cache(
             "concept_slug": c.concept_slug,
             "depth_level_norm": c.depth_level_norm,
             "peak_depth_level_norm": c.peak_depth_level_norm,
+            "effective_mastery": c.effective_mastery,
+            "uncertainty": c.uncertainty,
+            "fail_streak": c.fail_streak,
+            "hint_usage_rate": c.hint_usage_rate,
+            "avg_latency_ms": c.avg_latency_ms,
             "depth_label": c.depth_label,
             "confidence": c.confidence,
             "stability_s": c.stability_s,
@@ -122,6 +127,11 @@ def _deserialize_comp_map_from_cache(
             concept_slug=str(it["concept_slug"]),
             depth_level_norm=float(it["depth_level_norm"]),
             peak_depth_level_norm=float(it["peak_depth_level_norm"]),
+            effective_mastery=float(it.get("effective_mastery", it["depth_level_norm"])),
+            uncertainty=float(it.get("uncertainty", 0.5)),
+            fail_streak=int(it.get("fail_streak", 0)),
+            hint_usage_rate=float(it.get("hint_usage_rate", 0.0)),
+            avg_latency_ms=int(it.get("avg_latency_ms", 0)),
             depth_label=str(it["depth_label"]),
             confidence=float(it["confidence"]),
             stability_s=float(it["stability_s"]),
@@ -132,18 +142,13 @@ def _deserialize_comp_map_from_cache(
     return out
 
 
-def _read_through_raw_competencies(
+def _read_through_state_and_goals(
     user_id: uuid.UUID,
     domain_slug: str,
     topology: DomainTopologyDTO,
     competency_port: CompetencyReaderPort,
-) -> tuple[dict[str, UserNodeCompetencyDTO], str]:
-    """Time-Aware Read-Through Feature Store: check Redis FIRST, call HTTP/DB port only on cache miss.
-
-    Assessment mutations actively invalidate `plumora:raw_comp_state:{user_id}:*`, and domain mutations
-    increment `topology.graph_version`, guaranteeing zero stale competency cache without extra HTTP calls.
-    Real-time Ebbinghaus retention & needs_review are ALWAYS projected fresh at request time.
-    """
+) -> tuple[dict[str, UserNodeCompetencyDTO], list[str] | None, str]:
+    """Time-Aware Read-Through Feature Store preserving all 12-dim telemetry & goal_targets."""
     node_slugs = [n.concept_slug for n in topology.nodes]
     key = _raw_comp_redis_key(user_id, domain_slug)
     redis_client: redis.Redis | None = None
@@ -158,7 +163,9 @@ def _read_through_raw_competencies(
                 and isinstance(data.get("competencies"), dict)
             ):
                 redis_client.incr("plumora:metrics:kg_cache_hits")
-                return _deserialize_comp_map_from_cache(data["competencies"]), "redis_cache"
+                raw_goals = data.get("goal_targets")
+                goal_list = [str(s) for s in raw_goals] if isinstance(raw_goals, list) and raw_goals else None
+                return _deserialize_comp_map_from_cache(data["competencies"]), goal_list, "redis_cache"
     except (redis.RedisError, OSError, ValueError, KeyError) as exc:
         redis_client = None
         logger.warning(
@@ -170,8 +177,10 @@ def _read_through_raw_competencies(
 
     snapshot: UserCompetencySnapshotDTO = competency_port.get_user_competency_snapshot(user_id)
     comp_map = snapshot.by_slug()
+    raw_goal_tuple = snapshot.goal_targets_by_domain.get(domain_slug)
+    goal_list = [str(s) for s in raw_goal_tuple] if raw_goal_tuple else None
     if redis_client is None:
-        return comp_map, "postgres_fallback"
+        return comp_map, goal_list, "postgres_fallback"
 
     try:
         redis_client.incr("plumora:metrics:kg_cache_misses")
@@ -181,12 +190,13 @@ def _read_through_raw_competencies(
                 {
                     "state_version": snapshot.state_version,
                     "graph_version": topology.graph_version,
+                    "goal_targets": goal_list or [],
                     "competencies": _serialize_comp_map_for_cache(comp_map, node_slugs),
                 }
             ),
             ex=settings.redis_state_ttl_seconds,
         )
-        return comp_map, "postgres_cache_warm"
+        return comp_map, goal_list, "postgres_cache_warm"
     except (redis.RedisError, OSError) as exc:
         logger.warning(
             "Redis raw competency cache warm failed for user %s/%s: %s",
@@ -194,7 +204,20 @@ def _read_through_raw_competencies(
             domain_slug,
             exc,
         )
-        return comp_map, "postgres_fallback"
+        return comp_map, goal_list, "postgres_fallback"
+
+
+def _read_through_raw_competencies(
+    user_id: uuid.UUID,
+    domain_slug: str,
+    topology: DomainTopologyDTO,
+    competency_port: CompetencyReaderPort,
+) -> tuple[dict[str, UserNodeCompetencyDTO], str]:
+    """Backward-compatible wrapper returning (comp_map, state_source)."""
+    comp_map, _, state_source = _read_through_state_and_goals(
+        user_id, domain_slug, topology, competency_port
+    )
+    return comp_map, state_source
 
 
 

@@ -8,6 +8,7 @@ import type {
   ConceptPlaybookDetailResponse,
   DomainRoadmapResponse,
   DomainsListResponse,
+  EngineeringLabReviewSubmitResponse,
   PlacementAnswerResponse,
   PlacementStartResponse,
   PlaybookCompleteResponse,
@@ -152,6 +153,7 @@ export async function apiStartAssessmentV2(
   domainSlug: string,
   conceptSlug: string,
   sessionMode: 'depth_probe' | 'spaced_review',
+  forceRestart = false,
 ): Promise<AssessmentStartResponse> {
   return requestJson(
     '/api/v2/assessments/start',
@@ -161,6 +163,7 @@ export async function apiStartAssessmentV2(
         domain_slug: domainSlug,
         concept_slug: conceptSlug,
         session_mode: sessionMode,
+        force_restart: forceRestart,
       }),
     },
     'Không thể mở phiên đánh giá',
@@ -224,6 +227,26 @@ export async function apiSubmitCodeSandbox(
     `/api/v2/concepts/${encodeURIComponent(conceptSlug)}/code-sandbox/submit${query}`,
     { method: 'POST', body: JSON.stringify(payload) },
     'Lỗi thực thi bài tập lập trình',
+  )
+}
+
+export async function apiSubmitEngineeringLabReview(
+  conceptSlug: string,
+  payload: {
+    submission_id: string
+    challenge_id: string
+    selected_lines: number[]
+    selected_causes: string[]
+    review_explanation: string
+    latency_ms?: number
+  },
+  domainSlug?: string,
+): Promise<EngineeringLabReviewSubmitResponse> {
+  const query = domainSlug ? `?domain_slug=${encodeURIComponent(domainSlug)}` : ''
+  return requestJson(
+    `/api/v2/concepts/${encodeURIComponent(conceptSlug)}/engineering-lab/review-submit${query}`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Lỗi khi chấm bài đánh giá Engineering Lab',
   )
 }
 

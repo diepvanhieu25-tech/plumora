@@ -100,12 +100,17 @@ class PedagogicalRationaleBuilder:
         all_nodes: Sequence[ConceptNodeDTO],
         comp_map: dict[str, UserNodeCompetencyDTO],
         retention: float,
+        is_goal_node: bool = False,
+        has_custom_goal: bool = False,
     ) -> list[str]:
         """Return 2-3 concise, learner-friendly adaptive factors explaining why RL prioritized this step."""
         factors: list[str] = []
         comp = comp_map.get(target_node.concept_slug)
         depth_pct = round((comp.depth_level_norm if comp else 0.0) * 100)
         downstream = [n.title for n in all_nodes if target_node.concept_slug in n.prerequisites]
+
+        if has_custom_goal and is_goal_node:
+            factors.append("Nằm trên nhánh mục tiêu ưu tiên bạn đã cam kết")
 
         if mode == LearningMode.SPACED_REVIEW:
             factors.append(f"Độ bền trí nhớ đang giảm còn {round(retention * 100)}% (ngưỡng nhắc ôn 60%)")

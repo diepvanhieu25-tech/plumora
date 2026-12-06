@@ -32,6 +32,7 @@ from app.modules.recommendation.services.feature_store import (
     _get_active_model_meta,
     _raw_comp_redis_key,
     _read_through_raw_competencies,
+    _read_through_state_and_goals,
     _record_recommendation_log_safe,
     invalidate_active_model_cache,
     publish_active_model_pointer,
@@ -356,10 +357,10 @@ def recommend_gnn_ppo_v2(
         )
 
     ordered_nodes = sorted(topology.nodes, key=lambda n: n.node_idx)
-    comp_map, state_source = _read_through_raw_competencies(
+    comp_map, port_goal_targets, state_source = _read_through_state_and_goals(
         user_id, domain_slug, topology, u_port
     )
-    goal_targets = _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
+    goal_targets = port_goal_targets or _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
 
     obs = build_domain_graph_observation(
         topology, comp_map, goal_target_slugs=goal_targets
@@ -434,6 +435,8 @@ def recommend_gnn_ppo_v2(
         all_nodes=ordered_nodes,
         comp_map=comp_map,
         retention=float(obs.node_features[sel_v, NodeFeatureIdx.RETENTION]),
+        is_goal_node=float(obs.node_features[sel_v, NodeFeatureIdx.IS_GOAL_PATH]) > 0.5,
+        has_custom_goal=bool(goal_targets),
     )
     planned_steps = _project_planned_steps(
         ordered_nodes=ordered_nodes,

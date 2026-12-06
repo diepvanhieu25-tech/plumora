@@ -10,7 +10,7 @@ function renderInlineMarkdown(rawText: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-surface-container font-mono text-[13px] text-primary font-semibold"
+          className="px-1.5 py-0.5 rounded bg-[#eef2f0] border border-[#dce3df] font-mono text-[12.5px] text-on-surface font-medium"
         >
           {part.slice(1, -1)}
         </code>
@@ -55,6 +55,10 @@ function renderInlineMarkdown(rawText: string): React.ReactNode[] {
   })
 }
 
+export function InlineMarkdownText({ text }: { text: string }) {
+  return <>{renderInlineMarkdown(text)}</>
+}
+
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false)
 
@@ -66,7 +70,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 
   return (
     <div className="my-4 rounded-lg overflow-hidden border border-obsidian-border bg-obsidian text-obsidian-ink">
-      <div className="flex items-center justify-between px-4 py-2 bg-obsidian-surface border-b border-obsidian-border text-xs font-mono text-obsidian-accent">
+      <div className="flex items-center justify-between px-4 py-2 bg-obsidian-surface border-b border-obsidian-border text-xs font-mono text-obsidian-muted">
         <span>{lang || 'code'}</span>
         <button
           type="button"
@@ -149,21 +153,21 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
       blocks.push(
         <div
           key={`tbl-${i}`}
-          className="my-4 overflow-x-auto rounded-xl border border-outline-variant/40"
+          className="my-4 overflow-x-auto rounded-xl border border-outline-variant"
         >
           <table className="w-full text-left text-xs sm:text-sm border-collapse">
-            <thead className="bg-surface-container text-on-surface font-bold">
+            <thead className="bg-surface-container-low text-on-surface font-semibold">
               <tr>
                 {headers.map((h, hIdx) => (
-                  <th key={hIdx} className="py-2.5 px-3.5 border-b border-outline-variant/40">
+                  <th key={hIdx} className="py-2.5 px-3.5 border-b border-outline-variant">
                     {renderInlineMarkdown(h)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-surface-container bg-white">
+            <tbody className="divide-y divide-outline-variant/70 bg-surface-bright">
               {rows.map((r, rIdx) => (
-                <tr key={rIdx} className="hover:bg-surface-container-low/50">
+                <tr key={rIdx} className="hover:bg-surface-container-low/45">
                   {r.map((cell, cIdx) => (
                     <td key={cIdx} className="py-2.5 px-3.5 text-on-surface-variant leading-relaxed">
                       {renderInlineMarkdown(cell)}
@@ -192,15 +196,15 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
         const isWarn = kind === 'WARNING'
         const isTip = kind === 'TIP'
         const boxCls = isWarn
-          ? 'border-ai-sunlit-border bg-ai-sunlit-bg text-ai-sunlit-text'
+          ? 'border-ai-sunlit-border bg-surface-container-low text-on-surface'
           : isTip
-            ? 'border-primary bg-primary-container/50 text-on-primary-container'
-            : 'border-secondary bg-secondary-container/40 text-on-surface'
+            ? 'border-primary bg-surface-container-low text-on-surface'
+            : 'border-secondary bg-surface-container-low text-on-surface'
         const label = isWarn ? 'Lưu ý quan trọng' : isTip ? 'Mẹo thực chiến' : 'Ghi chú'
         blocks.push(
           <aside
             key={`callout-${i}`}
-            className={`my-4 pl-4 pr-4 py-3 rounded-r-lg border-l-[3px] text-sm leading-relaxed space-y-1 ${boxCls}`}
+            className={`my-4 pl-4 pr-4 py-3 rounded-r-lg border border-outline-variant border-l-2 text-sm leading-relaxed space-y-1 ${boxCls}`}
           >
             <div className="flex items-center gap-1.5 font-semibold text-xs">
               {isWarn ? (
@@ -221,7 +225,7 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
         blocks.push(
           <blockquote
             key={`bq-${i}`}
-            className="my-3 pl-4 pr-3 py-2.5 rounded-r-xl border-l-4 border-secondary bg-secondary-container/25 text-xs sm:text-sm text-on-surface leading-relaxed space-y-1"
+            className="my-3 pl-4 pr-3 py-2.5 rounded-r-lg border-l-2 border-outline-variant bg-surface-container-low/70 text-xs sm:text-sm text-on-surface-variant leading-relaxed space-y-1"
           >
             {quoteLines.map((ql, qIdx) => (
               <p key={qIdx}>{renderInlineMarkdown(ql)}</p>
@@ -263,7 +267,7 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
       blocks.push(
         <h3
           key={`h3-${i}`}
-          className="text-base font-headline font-bold text-primary mt-5 mb-2"
+          className="text-base font-headline font-semibold text-on-surface mt-5 mb-2"
         >
           {renderInlineMarkdown(line.slice(4))}
         </h3>,

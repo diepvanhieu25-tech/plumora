@@ -117,14 +117,7 @@ describe('Web Learn Overhaul UI Behaviors', () => {
       total: 1,
       notifications: [],
     })
-    render(
-      <NotificationPopover
-        domains={[]}
-        totalDueReviews={5}
-        onNavigateRoadmap={vi.fn()}
-        onNavigatePlacement={vi.fn()}
-      />,
-    )
+    render(<NotificationPopover onNavigateRoadmap={vi.fn()} />)
     await waitFor(() => {
       expect(apiModule.apiGetNotifications).toHaveBeenCalled()
     })
