@@ -1,3 +1,5 @@
+import { clearBackofficeCache } from '../utils/backofficeCache'
+
 let authToken: string | null = null
 
 export interface ApiErrorDetail<T = Record<string, unknown>> {
@@ -30,6 +32,8 @@ export class ApiDomainError<T = Record<string, unknown>> extends Error {
 }
 
 export function setAuthToken(token: string | null): void {
+  // Every session boundary (login, register, logout) drops cached Back-Office data.
+  clearBackofficeCache()
   authToken = token
 }
 
@@ -79,6 +83,9 @@ export async function requestJson<T>(
   }
 
   if (!res.ok) {
+    if (res.status === 401) {
+      clearBackofficeCache()
+    }
     const obj = (rawData && typeof rawData === 'object' ? rawData : {}) as Record<string, unknown>
     const rawDetail = obj.detail
     const detailObj: ApiErrorDetail =

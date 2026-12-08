@@ -34,7 +34,7 @@ def test_v42_s03_migration_role_password_fails_fast_in_production(
 
 
 def test_v42_s03_demo_accounts_gated_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
-    """S-03: Demo accounts (admin_demo/expert_demo/learner_*) must not be seeded in production by default."""
+    """S-03: Default staff accounts (admin/expert) must not be seeded in production by default."""
     from app.modules.content.seed_loader import should_seed_demo_accounts
 
     monkeypatch.delenv("SEED_DEMO_ACCOUNTS", raising=False)

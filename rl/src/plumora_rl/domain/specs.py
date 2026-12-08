@@ -8,13 +8,13 @@ from enum import IntEnum
 
 import numpy as np
 
-NODE_FEAT_DIM: int = 12
+NODE_FEAT_DIM: int = 14
 NUM_MODES: int = 4
 PASS_DEPTH_THRESHOLD: float = 0.75
 
 
 class NodeFeatureIdx(IntEnum):
-    """Canonical 12-dimensional node feature column indices (Plumora v5.0)."""
+    """Canonical 14-dimensional node feature column indices (Plumora v6.0 Zero-Leakage)."""
 
     DEPTH_NORM = 0
     CONFIDENCE = 1
@@ -28,6 +28,8 @@ class NodeFeatureIdx(IntEnum):
     FAIL_STREAK_NORM = 9
     HINT_LATENCY_FRICTION = 10
     HAS_LAB_FLAG = 11
+    CLUSTER_PASS_RATE = 12
+    SESSION_FATIGUE_SIGNAL = 13
 
 
 class LearningMode(IntEnum):
@@ -74,6 +76,8 @@ class NodeCompetencyInput:
     is_shared: bool = False
     fail_streak_norm: float = 0.0
     hint_latency_friction: float = 0.0
+    cluster_pass_rate: float = 0.5
+    session_fatigue_signal: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -89,7 +93,7 @@ class GraphObservation:
     """Immutable tensor + metadata observation for arbitrary-size Knowledge Graphs."""
 
     node_order: tuple[str, ...]
-    node_features: np.ndarray  # shape (N, 8), float32 in [0, 1]
+    node_features: np.ndarray  # shape (N, 14), float32 in [0, 1]
     adj_in: np.ndarray  # shape (N, N), float32 row-degree normalized (prereq -> node)
     adj_out: np.ndarray  # shape (N, N), float32 row-degree normalized (node -> dep)
     has_code_challenge: np.ndarray  # shape (N,), bool

@@ -61,20 +61,20 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
               <svg viewBox="0 0 380 120" className="w-full h-auto block" aria-hidden="true">
                 <path
                   d="M 48 60 C 110 60, 110 30, 175 30 C 240 30, 240 88, 332 60"
-                  stroke="#0EA5E9"
+                  stroke="var(--color-primary)"
                   strokeWidth="2.5"
                   fill="none"
                   data-anim="draw-path"
                 />
-                <circle cx="48" cy="60" r="10" fill="#E4F2FB" stroke="#0E6BA8" strokeWidth="2" />
-                <circle cx="175" cy="30" r="10" fill="#0E6BA8" />
-                <circle cx="255" cy="64" r="10" fill="#E5F5EC" stroke="#1B7A43" strokeWidth="2" />
-                <circle cx="332" cy="60" r="12" fill="#1B7A43" />
+                <circle cx="48" cy="60" r="10" fill="var(--color-surface-container-low)" stroke="var(--color-primary)" strokeWidth="2" />
+                <circle cx="175" cy="30" r="10" fill="var(--color-primary)" />
+                <circle cx="255" cy="64" r="10" fill="var(--color-primary-container)" stroke="var(--color-brand)" strokeWidth="2" />
+                <circle cx="332" cy="60" r="12" fill="var(--color-brand)" />
 
-                <text x="48" y="92" textAnchor="middle" fontSize="10.5" fill="#3A5247">Định vị</text>
-                <text x="175" y="14" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#094168">Hiểu bản chất</text>
-                <text x="255" y="92" textAnchor="middle" fontSize="10.5" fill="#3A5247">Đối thoại sâu</text>
-                <text x="332" y="92" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#114B29">Làm chủ Lab</text>
+                <text x="48" y="92" textAnchor="middle" fontSize="10.5" fill="var(--color-outline)">Định vị</text>
+                <text x="175" y="14" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--color-primary)">Hiểu bản chất</text>
+                <text x="255" y="92" textAnchor="middle" fontSize="10.5" fill="var(--color-outline)">Đối thoại sâu</text>
+                <text x="332" y="92" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--color-brand)">Làm chủ Lab</text>
               </svg>
             </div>
           </div>
@@ -144,7 +144,7 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
                     onClick={() => setSituationId(sit.id)}
                     className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-obsidian-surface border-[#6EE7B7] text-obsidian-ink'
+                        ? 'bg-obsidian-surface border-accent text-obsidian-ink'
                         : 'bg-obsidian-surface/40 border-obsidian-border text-obsidian-muted hover:text-obsidian-ink'
                     }`}
                   >
@@ -157,7 +157,7 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
 
             <div className="lg:col-span-7 rounded-2xl bg-obsidian-surface border border-obsidian-border p-6 sm:p-8 flex flex-col justify-between gap-6">
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-medium text-[#6EE7B7]">
+                <div className="inline-flex items-center gap-2 text-xs font-medium text-accent">
                   <MessageCircle className="w-4 h-4" aria-hidden="true" />
                   <span>Cách hệ thống phản hồi</span>
                 </div>
@@ -222,17 +222,17 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
               <button
                 type="button"
                 onClick={() => onNavigatePath('/curriculum')}
-                className="px-5 py-2.5 min-h-[44px] rounded-full pl-btn-tactile-ghost text-sm font-medium cursor-pointer"
+                className="px-5 py-2.5 min-h-[44px] rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-sm font-medium cursor-pointer"
               >
                 Xem lộ trình học
               </button>
               <button
                 type="button"
                 onClick={() => onNavigatePath('/register')}
-                className="inline-flex items-center gap-2.5 pl-5 pr-2 py-1.5 min-h-[44px] rounded-full bg-[#103325] hover:bg-[#174633] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2.5 pl-5 pr-2 py-1.5 min-h-[44px] rounded-full pl-cta-lizard text-sm font-semibold cursor-pointer"
               >
                 <span>Bắt đầu ngay</span>
-                <span className="w-7 h-7 rounded-full bg-[#4FD165] text-[#0A2518] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center">
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
               </button>

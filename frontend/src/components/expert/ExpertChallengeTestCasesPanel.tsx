@@ -71,7 +71,7 @@ export function ExpertChallengeTestCasesPanel({
                 },
               ])
             }
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F6F8F5] border border-[#D8E2D8] text-xs font-bold text-[#15803D] cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant text-xs font-bold text-primary cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Thêm Test Case</span>
@@ -82,14 +82,14 @@ export function ExpertChallengeTestCasesPanel({
           {testCases.map((tc, idx) => (
             <div
               key={idx}
-              className="p-3 rounded-xl bg-[#F6F8F5] border border-[#D8E2D8] space-y-2 text-xs"
+              className="p-3 rounded-xl bg-surface-container-low border border-outline-variant space-y-2 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-bold inline-flex items-center gap-1.5">
                   {tc.is_hidden ? (
-                    <Lock className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+                    <Lock className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
                   ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                   )}
                   Test #{idx + 1}
                 </span>
@@ -97,7 +97,7 @@ export function ExpertChallengeTestCasesPanel({
                   type="button"
                   disabled={testCases.length <= 1}
                   onClick={() => onTestCasesChange((prev) => prev.filter((_, i) => i !== idx))}
-                  className="p-1 text-[#9F1239] disabled:opacity-30 cursor-pointer"
+                  className="p-1 text-error disabled:opacity-30 cursor-pointer"
                   aria-label="Xóa test case"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -113,7 +113,7 @@ export function ExpertChallengeTestCasesPanel({
                     )
                   }
                   placeholder="Tên test"
-                  className="sm:col-span-3 rounded-lg border border-[#D8E2D8] bg-white px-2 py-1.5"
+                  className="sm:col-span-3 rounded-lg border border-outline-variant bg-surface-bright px-2 py-1.5"
                 />
                 <input
                   value={tc.call}
@@ -123,7 +123,7 @@ export function ExpertChallengeTestCasesPanel({
                     )
                   }
                   placeholder="Lời gọi hàm"
-                  className="sm:col-span-4 rounded-lg border border-[#D8E2D8] bg-white px-2 py-1.5 font-mono"
+                  className="sm:col-span-4 rounded-lg border border-outline-variant bg-surface-bright px-2 py-1.5 font-mono"
                 />
                 <input
                   value={tc.expected}
@@ -133,7 +133,7 @@ export function ExpertChallengeTestCasesPanel({
                     )
                   }
                   placeholder="Expected JSON"
-                  className="sm:col-span-3 rounded-lg border border-[#D8E2D8] bg-white px-2 py-1.5 font-mono"
+                  className="sm:col-span-3 rounded-lg border border-outline-variant bg-surface-bright px-2 py-1.5 font-mono"
                 />
                 <label className="sm:col-span-2 inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer">
                   <input
@@ -146,7 +146,7 @@ export function ExpertChallengeTestCasesPanel({
                         ),
                       )
                     }
-                    className="accent-[#15803D]"
+                    className="accent-primary"
                   />
                   <span>Ẩn</span>
                 </label>
@@ -159,7 +159,7 @@ export function ExpertChallengeTestCasesPanel({
       {errorMsg && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] text-xs font-bold text-[#9F1239] flex items-center gap-2"
+          className="p-3.5 rounded-xl bg-error-container border border-error/25 text-xs font-bold text-on-error-container flex items-center gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{errorMsg}</span>
@@ -167,8 +167,8 @@ export function ExpertChallengeTestCasesPanel({
       )}
 
       {statusMsg && (
-        <div className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#86EFAC] text-xs font-bold text-[#14532D] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+        <div className="p-3.5 rounded-xl bg-primary-container border border-primary-fixed text-xs font-bold text-on-primary-container flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
           <span>{statusMsg}</span>
         </div>
       )}
@@ -180,12 +180,12 @@ export function ExpertChallengeTestCasesPanel({
           data-testid="dual-sandbox-verification-table"
         >
           <div className="flex items-center justify-between text-xs font-bold">
-            <span className="inline-flex items-center gap-1.5 text-[#14241B]">
-              <ShieldCheck className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-on-surface">
+              <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>Chi tiết Kiểm chứng Sandbox ({verificationResults.length} test cases)</span>
             </span>
             {verificationMeta && (
-              <span className="font-mono text-[11px] text-[#57534E]">
+              <span className="font-mono text-[11px] text-outline">
                 {verificationMeta.runtimeMs}ms • {verificationMeta.memoryKb}KB
               </span>
             )}
@@ -193,28 +193,28 @@ export function ExpertChallengeTestCasesPanel({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[11px] font-mono">
               <thead>
-                <tr className="bg-[#F6F8F5] text-[#57534E]">
+                <tr className="bg-surface-container-low text-outline">
                   <th className="py-1.5 px-2">Test Case</th>
                   <th className="py-1.5 px-2">Trạng thái</th>
                   <th className="py-1.5 px-2">Actual / Error</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7EFE7]">
+              <tbody className="divide-y divide-outline-variant">
                 {verificationResults.map((tr, i) => (
                   <tr key={i}>
                     <td className="py-1.5 px-2 font-bold">{tr.name}</td>
                     <td className="py-1.5 px-2">
                       {tr.passed ? (
-                        <span className="inline-flex items-center gap-1 text-[#15803D] font-bold">
+                        <span className="inline-flex items-center gap-1 text-primary font-bold">
                           <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> PASS
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[#9F1239] font-bold">
+                        <span className="inline-flex items-center gap-1 text-error font-bold">
                           <XCircle className="w-3 h-3" aria-hidden="true" /> FAIL
                         </span>
                       )}
                     </td>
-                    <td className="py-1.5 px-2 text-[#57534E] truncate max-w-[200px]">
+                    <td className="py-1.5 px-2 text-outline truncate max-w-[200px]">
                       {tr.error ? tr.error : JSON.stringify(tr.actual)}
                     </td>
                   </tr>
@@ -236,7 +236,7 @@ export function ExpertChallengeTestCasesPanel({
             disabled={dryRunning || submitting || !conceptSlug}
             onClick={onDryRun}
             data-testid="dry-run-sandbox-btn"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl pl-btn-tactile-ghost disabled:opacity-45 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors disabled:opacity-45 text-xs font-bold cursor-pointer"
           >
             {dryRunning ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -249,7 +249,7 @@ export function ExpertChallengeTestCasesPanel({
             type="button"
             disabled={submitting || dryRunning || !conceptSlug}
             onClick={onPublish}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl pl-btn-tactile disabled:opacity-45 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-primary hover:bg-primary-dim text-on-primary transition-colors disabled:opacity-45 text-xs font-bold cursor-pointer"
           >
             {submitting ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

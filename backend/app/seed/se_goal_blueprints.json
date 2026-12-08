@@ -2,20 +2,25 @@
   "blueprints": [
     {
       "slug": "fresher-se-core",
-      "title": "Software Engineer Toàn Diện (SDLC Core Spine)",
-      "description": "Xây nền tư duy kỹ sư phần mềm xuyên suốt vòng đời hệ thống: từ Mạng/OS, HTTP/API, CSDL quan hệ đến Kiểm thử và Triển khai Container.",
-      "target_role": "Software Engineer (Fresher -> Junior)",
+      "title": "Software Engineer Toàn Diện (Adaptive 33 Chủ đề)",
+      "description": "Khởi đầu từ 6 chủ đề Core Foundation Spine dùng chung (Mạng, OS, HTTP, CSDL, Docker, REST API), sau đó AI/RL tự động định hướng đào sâu theo năng lực qua 5 cụm chuyên ngành Kỹ sư Phần mềm.",
+      "target_role": "Software Engineer (Fresher -> Full-Cycle)",
       "primary_domain_slug": "backend",
+      "path_mode": "se_adaptive",
       "goal_nodes": [
         "net-internet",
         "os-basics",
         "web-http",
         "db-relational",
+        "docker-containers",
         "api-rest",
-        "api-validation",
-        "api-data"
+        "sec-authn",
+        "fe-perf-caching",
+        "k8s-orchestration",
+        "de-data-warehouse",
+        "qa-observability-slo"
       ],
-      "default_weekly_minutes": 180,
+      "default_weekly_minutes": 240,
       "is_published": true
     },
     {
@@ -24,6 +29,7 @@
       "description": "Làm chủ thiết kế API, Transaction Isolation, Caching phân tán Redis và Bảo mật hệ thống ở quy mô lớn.",
       "target_role": "Backend & System Design Engineer",
       "primary_domain_slug": "backend",
+      "path_mode": "focused_domain",
       "goal_nodes": [
         "db-transactions",
         "cache-redis",
@@ -39,6 +45,7 @@
       "description": "Tối ưu Critical Rendering Path, bất đồng bộ, quản trị State, bảo mật XSS/CSRF và chiến lược Caching đầu cuối.",
       "target_role": "Frontend Architecture Engineer",
       "primary_domain_slug": "frontend",
+      "path_mode": "focused_domain",
       "goal_nodes": [
         "fe-data-fetching",
         "fe-xss-csrf",
@@ -48,11 +55,29 @@
       "is_published": true
     },
     {
+      "slug": "devops-cloud-sre",
+      "title": "Hạ Tầng DevOps, Container & Kubernetes Production",
+      "description": "Làm chủ đóng gói Docker, Reverse Proxy/Edge Caching, đường ống CI/CD tự động, điều phối Kubernetes và bảo mật API Gateway.",
+      "target_role": "DevOps & Cloud Platform Engineer",
+      "primary_domain_slug": "devops",
+      "path_mode": "focused_domain",
+      "goal_nodes": [
+        "docker-containers",
+        "reverse-proxy-caching",
+        "ci-cd-pipelines",
+        "k8s-orchestration",
+        "sec-api"
+      ],
+      "default_weekly_minutes": 210,
+      "is_published": true
+    },
+    {
       "slug": "data-reliability-engineer",
       "title": "Kỹ Thuật Dữ Liệu & Độ Tin Cậy Đường Ống (Data Engineering)",
       "description": "Mô hình hóa dữ liệu, xây dựng đường ống Batch ETL/Streaming bất biến, Kho dữ liệu phân tích và kiểm soát chất lượng dữ liệu.",
       "target_role": "Data & Platform Engineer",
       "primary_domain_slug": "data_engineering",
+      "path_mode": "focused_domain",
       "goal_nodes": [
         "de-data-warehouse",
         "de-data-quality",
@@ -63,10 +88,11 @@
     },
     {
       "slug": "quality-devops-sre",
-      "title": "Đảm Bảo Chất Lượng (Testing/QA) & Vận Hành SRE",
+      "title": "Đảm Bảo Chất Lượng (Testing/QA) & Kiểm Thử Độ Tin Cậy",
       "description": "Xây dựng chiến lược kiểm thử hợp đồng, kiểm thử tích hợp Container, chịu tải Chaos và quan sát SLO/SLI dài hạn.",
-      "target_role": "Quality / DevOps / SRE Engineer",
+      "target_role": "Quality Assurance / SDET Engineer",
       "primary_domain_slug": "testing_qa",
+      "path_mode": "focused_domain",
       "goal_nodes": [
         "qa-contract-testing",
         "qa-load-chaos-testing",

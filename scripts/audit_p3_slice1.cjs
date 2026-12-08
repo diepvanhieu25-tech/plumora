@@ -262,7 +262,7 @@ async function main() {
     await page.getByTestId('logout-btn').click();
     await page.getByTestId('input-username').waitFor({ state: 'visible', timeout: 10000 });
 
-    // 9. Verify Back-Office Login (/backoffice/login): no register tab, no demo buttons, rejects learner, admits admin_demo
+    // 9. Verify Back-Office Login (/backoffice/login): no register tab, no demo buttons, rejects learner, admits admin
     await page.goto(`${baseUrl}/backoffice/login`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('backoffice-login-page').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('staff-portal-notice').waitFor({ state: 'visible', timeout: 10000 });
@@ -274,12 +274,12 @@ async function main() {
       throw new Error('Back-Office login must NOT expose hardcoded demo password');
     }
 
-    await page.getByTestId('input-username').fill('learner_new');
-    await page.getByTestId('input-password').fill('PlumoraDemo#2026');
+    await page.getByTestId('input-username').fill(uname);
+    await page.getByTestId('input-password').fill('StrongE2EPass!2026');
     await page.getByTestId('login-submit-btn').click();
     await page.getByTestId('auth-error-banner').waitFor({ state: 'visible', timeout: 10000 });
 
-    await page.getByTestId('input-username').fill('admin_demo');
+    await page.getByTestId('input-username').fill('admin');
     await page.getByTestId('input-password').fill('PlumoraDemo#2026');
     await page.getByTestId('login-submit-btn').click();
 
@@ -308,7 +308,7 @@ async function main() {
     // 10. Verify Expert Studio via /backoffice/login
     await page.goto(`${baseUrl}/backoffice/login`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('backoffice-login-page').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('input-username').fill('expert_demo');
+    await page.getByTestId('input-username').fill('expert');
     await page.getByTestId('input-password').fill('PlumoraDemo#2026');
     await page.getByTestId('login-submit-btn').click();
 
@@ -318,6 +318,8 @@ async function main() {
     await page.getByTestId('scr15-expert-domains').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('expert-publish-dag-btn').waitFor({ state: 'visible', timeout: 10000 });
 
+    await page.getByTestId('open-concept-studio-btn').click();
+    await page.getByTestId('expert-subtab-questions').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('expert-subtab-questions').click();
     await page.getByTestId('scr16-expert-questions').waitFor({ state: 'visible', timeout: 10000 });
 

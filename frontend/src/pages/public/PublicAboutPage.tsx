@@ -44,7 +44,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
           </div>
 
           <div data-anim="hero-stagger" className="lg:col-span-6">
-            <div className="overflow-hidden rounded-[26px] shadow-[0_20px_48px_-20px_rgba(14,47,35,0.28)] aspect-[16/10]">
+            <div className="overflow-hidden rounded-[26px] border border-outline-variant shadow-xl aspect-[16/10]">
               <img
                 src="/images/story-sprout-water.jpg"
                 alt="Chồi non mọc lên từ bình nước sạch trên nền đá sáng"
@@ -158,7 +158,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
                     type="button"
                     onClick={() => onNavigatePath(card.ctaPath)}
                     className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full text-sm font-semibold cursor-pointer ${
-                      isPrimary ? 'pl-pill-cta-sprout' : 'pl-btn-tactile-ghost'
+                      isPrimary ? 'pl-cta-lizard' : 'bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors'
                     }`}
                   >
                     <span>{card.ctaLabel}</span>

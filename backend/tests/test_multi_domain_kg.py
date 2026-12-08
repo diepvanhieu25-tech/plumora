@@ -2,23 +2,29 @@
 
 from __future__ import annotations
 
+import uuid
+
 from fastapi.testclient import TestClient
 
+from app.db.models import UserNodeCompetencyModel
+from app.db.session import SessionLocal
 from app.main import app
 
 
-def _login_demo(client: TestClient, username: str = "learner_new") -> None:
+def _register_learner(client: TestClient) -> uuid.UUID:
+    uname = f"kg_lrn_{uuid.uuid4().hex[:8]}"
     res = client.post(
-        "/api/v1/auth/login",
-        json={"username": username, "password": "PlumoraDemo#2026"},
+        "/api/v1/auth/register",
+        json={"username": uname, "display_name": "KG Test Learner", "password": "StrongPassword!123"},
     )
-    assert res.status_code == 200
+    assert res.status_code in (200, 201), res.text
+    return uuid.UUID(str(res.json()["user"]["id"]))
 
 
 def test_pl3_kg_01_list_domains_returns_backend_frontend_devops() -> None:
     """GET /api/v2/domains returns 3 seeded domains with node counts and shared node counts."""
     with TestClient(app) as client:
-        _login_demo(client)
+        _register_learner(client)
         res = client.get("/api/v2/domains")
         assert res.status_code == 200
         body = res.json()
@@ -36,8 +42,20 @@ def test_pl3_kg_01_list_domains_returns_backend_frontend_devops() -> None:
 def test_pl3_kg_01_shared_node_competency_syncs_across_domains() -> None:
     """Mastering a shared node (e.g. net-internet) in backend immediately reflects in frontend & devops."""
     with TestClient(app) as client:
-        # learner_foundation has first 4 backend nodes mastered (including net-internet & web-http)
-        _login_demo(client, "learner_foundation")
+        user_id = _register_learner(client)
+        with SessionLocal() as db:
+            for c_slug in ("net-internet", "os-basics", "web-http", "db-relational"):
+                db.add(
+                    UserNodeCompetencyModel(
+                        user_id=user_id,
+                        concept_slug=c_slug,
+                        depth_level_norm=1.0,
+                        effective_mastery=1.0,
+                        confidence=0.95,
+                        stability_s=5.4,
+                    )
+                )
+            db.commit()
         fe_res = client.get("/api/v2/domains/frontend/roadmap")
         assert fe_res.status_code == 200
         fe_nodes = {n["slug"]: n for n in fe_res.json()["nodes"]}

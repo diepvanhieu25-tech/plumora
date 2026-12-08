@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { apiGetAuthProviders, apiResendVerification } from '../../api'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
+import { GOOGLE_LOGO_PATHS } from '../../data/googleLogoPaths'
 import type { AuthProvidersStatus } from '../../types'
 
 export interface VerificationPendingInfo {
@@ -105,6 +106,7 @@ export function LearnerAuthPage({
 
   return (
     <main
+      data-portal="learner"
       aria-label="Đăng nhập không gian học tập Plumora"
       className="w-full max-w-5xl mx-auto my-8 bg-surface-bright rounded-xl border border-outline-variant overflow-hidden"
       data-testid="learner-auth-page"
@@ -245,10 +247,9 @@ export function LearnerAuthPage({
                     }`}
                   >
                     <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z" />
-                      <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3a7.17 7.17 0 0 1-10.67-3.77H1.41v3.1A12 12 0 0 0 12 24Z" />
-                      <path fill="#FBBC05" d="M5.41 14.32a7.2 7.2 0 0 1 0-4.64v-3.1H1.41a12 12 0 0 0 0 10.84l4-3.1Z" />
-                      <path fill="#EA4335" d="M12 4.75c1.76 0 3.35.61 4.6 1.8l3.45-3.45C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.41 6.58l4 3.1A7.16 7.16 0 0 1 12 4.75Z" />
+                      {GOOGLE_LOGO_PATHS.map((p) => (
+                        <path key={p.fill} fill={p.fill} d={p.d} />
+                      ))}
                     </svg>
                     <span>Continue with Google</span>
                   </a>
@@ -390,7 +391,7 @@ export function LearnerAuthPage({
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full mt-2 pl-btn-tactile disabled:opacity-50 font-semibold h-11 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full mt-2 bg-primary hover:bg-primary-dim text-on-primary transition-colors disabled:opacity-50 font-semibold h-11 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
                     data-testid="login-submit-btn"
                   >
                     <span>

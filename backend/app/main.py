@@ -28,6 +28,9 @@ from app.modules.content.router_expert import router as expert_v2_router
 from app.modules.content.router_v2 import router as content_kg_router
 from app.modules.recommendation.router_admin import router as admin_v2_router
 from app.modules.recommendation.router_v2 import router as recommendation_v2_router
+from app.modules.recommendation.services.backoffice_notifications import (
+    router as backoffice_notifications_router,
+)
 from app.shared.events.outbox import run_outbox_relay_and_consume_once
 
 _DB_INITIALIZED = False
@@ -88,6 +91,7 @@ app.include_router(assessment_v2_router)
 app.include_router(recommendation_v2_router)
 app.include_router(expert_v2_router)
 app.include_router(admin_v2_router)
+app.include_router(backoffice_notifications_router)
 
 
 @app.middleware("http")

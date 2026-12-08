@@ -1,5 +1,9 @@
 """Backward-compatible facade re-exporting app.modules.recommendation.services submodules."""
 
+from app.modules.recommendation.services.model_cleanup import (
+    cleanup_blocked_models,
+    delete_candidate_model,
+)
 from app.modules.recommendation.services.model_registry import (
     BASE_CKPT_PATH,
     _acquire_model_registry_lock,
@@ -66,6 +70,8 @@ __all__ = [
     "_serialize_model",
     "_verify_checkpoint_artifact",
     "activate_candidate_model",
+    "cleanup_blocked_models",
+    "delete_candidate_model",
     "export_admin_pilot_csv",
     "get_admin_llm_monitor",
     "get_admin_pilot_summary",

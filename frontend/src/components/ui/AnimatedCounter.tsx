@@ -20,10 +20,10 @@ export function AnimatedCounter({
 }: AnimatedCounterProps) {
   const safeTarget = Number.isFinite(value) ? value : 0
   const [displayValue, setDisplayValue] = useState<number>(safeTarget)
-  const prevValueRef = useRef<number>(shouldReduceMotion() ? safeTarget : 0)
+  const prevValueRef = useRef<number>(safeTarget)
 
   useEffect(() => {
-    if (shouldReduceMotion()) {
+    if (shouldReduceMotion() || prevValueRef.current === safeTarget) {
       prevValueRef.current = safeTarget
       setDisplayValue(safeTarget)
       return
@@ -44,6 +44,7 @@ export function AnimatedCounter({
     })
 
     return () => {
+      prevValueRef.current = proxy.val
       tween.kill()
     }
   }, [safeTarget, duration])

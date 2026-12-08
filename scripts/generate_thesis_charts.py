@@ -1,4 +1,4 @@
-"""Generate 5 publication-grade SVG thesis charts from v5.0 evaluation, training history & benchmark JSONs."""
+"""Generate 5 publication-grade SVG thesis charts from RL v6.0 (or v5.0 fallback) artifacts."""
 
 from __future__ import annotations
 
@@ -9,9 +9,18 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-EVAL_REPORT = REPO_ROOT / "rl" / "artifacts" / "evaluation_phase3_report.json"
-TRAIN_HISTORY = REPO_ROOT / "rl" / "artifacts" / "training_history.json"
-BENCH_REPORT = REPO_ROOT / "rl" / "artifacts" / "benchmark_p3_slice4.json"
+ARTIFACTS_DIR = REPO_ROOT / "rl" / "artifacts"
+EVAL_REPORT = (
+    ARTIFACTS_DIR / "evaluation_v6_report.json"
+    if (ARTIFACTS_DIR / "evaluation_v6_report.json").exists()
+    else ARTIFACTS_DIR / "evaluation_phase3_report.json"
+)
+TRAIN_HISTORY = (
+    ARTIFACTS_DIR / "training_history_v6.json"
+    if (ARTIFACTS_DIR / "training_history_v6.json").exists()
+    else ARTIFACTS_DIR / "training_history.json"
+)
+BENCH_REPORT = ARTIFACTS_DIR / "benchmark_p3_slice4.json"
 OUT_DIR = REPO_ROOT / "docs" / "assets" / "charts"
 
 
@@ -77,9 +86,17 @@ def _render_fig1(report: dict[str, Any]) -> str:
             f'<text x="{cx:.1f}" y="{y_top + chart_h + 24}" text-anchor="middle" '
             f'font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" fill="#44403C">{label}</text>'
         )
+    sim_ver = str(report.get("simulator_version", "5.0.0"))
+    dim = int(report.get("node_feat_dim", 12))
+    se_info = report.get("scenario_a_se_adaptive", {}).get("gnn_ppo_masked", {})
+    se_note = (
+        f" | SE Adaptive comp={float(se_info['completion_rate'])*100:.1f}%, align={float(se_info['aptitude_branch_alignment_rate'])*100:.1f}%"
+        if se_info
+        else ""
+    )
     return _svg_wrap(
         "Fig 1. 4-Tier Policy Evaluation: Mean Episodic Reward (Zero-Leakage)",
-        f"Plumora v5.0 Simulator (12-dim, dt=0.25d, 500 eval episodes, seed={report.get('eval_seed', 2026)})",
+        f"Plumora v{sim_ver} Simulator ({dim}-dim, dt=0.25d, {report.get('episodes', 500)} ep, seed={report.get('eval_seed', 2026)}{se_note})",
         "\n  ".join(lines),
     )
 
@@ -214,16 +231,18 @@ def _render_fig4(bench: dict[str, Any] | None) -> str:
 
 def _render_fig5(history: dict[str, Any] | None) -> str:
     seeds = (history or {}).get("seeds", [])
+    sim_ver = str((history or {}).get("simulator_version", "5.0.0"))
+    r2_target = 0.90 if sim_ver.startswith("6.") else 0.75
     colors = ["#15803D", "#0D9488", "#D97706"]
     x0, y0, pw, ph = 65, 110, 355, 240
     dx0 = 475
     lines: list[str] = [
-        f'<text x="{x0}" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#15803D">A. Validation Reward (TRAIN_DOMAINS, 3 Seeds)</text>',
+        f'<text x="{x0}" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#15803D">A. Validation Reward (TRAIN_SCENARIOS, 3 Seeds)</text>',
         f'<line x1="{x0}" y1="{y0 + ph}" x2="{x0 + pw}" y2="{y0 + ph}" stroke="#A8A29E"/>',
-        f'<text x="{dx0}" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0D9488">B. Critic Explained Variance R^2 (Target &gt;= 0.75)</text>',
+        f'<text x="{dx0}" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0D9488">B. Critic Explained Variance R^2 (Target &gt;= {r2_target:.2f})</text>',
         f'<line x1="{dx0}" y1="{y0 + ph}" x2="{dx0 + pw}" y2="{y0 + ph}" stroke="#A8A29E"/>',
     ]
-    r2_thresh_y = y0 + ph - 0.75 * (ph - 20)
+    r2_thresh_y = y0 + ph - r2_target * (ph - 20)
     lines.append(
         f'<line x1="{dx0}" y1="{r2_thresh_y:.1f}" x2="{dx0 + pw}" y2="{r2_thresh_y:.1f}" stroke="#DC2626" stroke-dasharray="5,4" stroke-width="1.4"/>'
     )
@@ -255,8 +274,8 @@ def _render_fig5(history: dict[str, Any] | None) -> str:
     lines.append(f'<text x="{x0 + pw/2:.1f}" y="{y0 + ph + 24}" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">Environment Steps (0 -> {max_step:,})</text>')
     lines.append(f'<text x="{dx0 + pw/2:.1f}" y="{y0 + ph + 24}" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">Environment Steps (0 -> {max_step:,})</text>')
     return _svg_wrap(
-        "Fig 5. CleanRL Maskable GNN-PPO Learning Curve & Critic Convergence (v5.0)",
-        f"Selected seed={(history or {}).get('selected_seed', 202)} | Strict TRAIN_DOMAINS validation (zero held-out leakage)",
+        f"Fig 5. CleanRL Maskable GNN-PPO Learning Curve & Critic Convergence (v{sim_ver})",
+        f"Selected seed={(history or {}).get('selected_seed', 101)} | Strict TRAIN_SCENARIOS validation (zero held-out leakage)",
         "\n  ".join(lines),
     )
 

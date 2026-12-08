@@ -78,7 +78,7 @@ export function DepthProbeStepperBar({
               key={t}
               className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${
                 active
-                  ? 'bg-surface-container-low border-[#111c17]/30 border-b-2 border-b-[#111c17]'
+                  ? 'bg-surface-container-low border-brand/30 border-b-2 border-b-brand'
                   : passed
                     ? 'bg-surface-bright border-outline-variant/80'
                     : stoppedAtCeiling
@@ -89,7 +89,7 @@ export function DepthProbeStepperBar({
               <div
                 className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 ${
                   active
-                    ? 'bg-[#111c17] text-white'
+                    ? 'bg-brand text-on-brand'
                     : passed
                       ? 'bg-primary-container text-primary'
                       : stoppedAtCeiling

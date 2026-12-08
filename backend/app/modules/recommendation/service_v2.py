@@ -34,6 +34,7 @@ from app.modules.recommendation.services.feature_store import (
     _read_through_raw_competencies,
     _read_through_state_and_goals,
     _record_recommendation_log_safe,
+    compute_live_cluster_and_fatigue_signals,
     invalidate_active_model_cache,
     publish_active_model_pointer,
 )
@@ -92,9 +93,12 @@ def build_domain_graph_observation(
     now: datetime | None = None,
     simulated_time_offset_days: float = 0.0,
     goal_target_slugs: list[str] | None = None,
+    cluster_pass_rates: dict[str, float] | None = None,
+    session_fatigue_signal: float = 0.0,
 ) -> GraphObservation:
-    """Build canonical (N, 8) GraphObservation + normalized adjacencies via GraphObservationBuilder."""
+    """Build canonical (N, 14) GraphObservation + normalized adjacencies via GraphObservationBuilder."""
     eval_now = now if now is not None else datetime.now(UTC)
+    c_rates = cluster_pass_rates or {}
     inputs: list[NodeCompetencyInput] = []
     for n in topology.nodes:
         c = comp_map.get(n.concept_slug)
@@ -117,6 +121,8 @@ def build_domain_graph_observation(
                 is_shared=n.is_shared,
                 fail_streak_norm=fail_streak_norm,
                 hint_latency_friction=friction,
+                cluster_pass_rate=float(c_rates.get(n.concept_slug, 0.5)),
+                session_fatigue_signal=float(session_fatigue_signal),
             )
         )
     return GraphObservationBuilder.build(
@@ -361,9 +367,14 @@ def recommend_gnn_ppo_v2(
         user_id, domain_slug, topology, u_port
     )
     goal_targets = port_goal_targets or _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
+    cluster_rates, fatigue_sig = compute_live_cluster_and_fatigue_signals(db, user_id, topology)
 
     obs = build_domain_graph_observation(
-        topology, comp_map, goal_target_slugs=goal_targets
+        topology,
+        comp_map,
+        goal_target_slugs=goal_targets,
+        cluster_pass_rates=cluster_rates,
+        session_fatigue_signal=fatigue_sig,
     )
     snapshot = [[round(float(val), 4) for val in row] for row in obs.node_features.tolist()]
 
@@ -417,8 +428,21 @@ def recommend_gnn_ppo_v2(
         return fb_resp
 
     logits = ckpt.predict_logits(obs.node_features, obs.adj_in, obs.adj_out)
+    predicted_value_v = float(ckpt.predict_value(obs.node_features, obs.adj_in, obs.adj_out))
     sel_v, sel_m_int, policy_source, guardrail_applied = select_guarded_action_from_obs(logits, obs)
     sel_mode = LearningMode(sel_m_int)
+    valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(obs)
+    masked_flat = np.where(valid_mask, logits, -1e9).reshape(-1).astype(np.float64)
+    exp_m = np.exp(masked_flat - float(np.max(masked_flat)))
+    sum_m = float(np.sum(exp_m))
+    if sum_m > 0.0 and np.isfinite(sum_m):
+        probs_m = exp_m / sum_m
+        behavior_prob = max(1e-6, min(1.0, float(probs_m[sel_v * len(MODE_NAMES) + sel_m_int])))
+        pos = probs_m[probs_m > 1e-12]
+        policy_entropy = float(-np.sum(pos * np.log(pos)))
+    else:
+        behavior_prob = 1.0
+        policy_entropy = 0.0
     selected_node = ordered_nodes[sel_v]
     retention_alert = bool(np.any(needs_rev))
 
@@ -464,12 +488,17 @@ def recommend_gnn_ppo_v2(
         retention_alert=retention_alert,
         checkpoint_sha256=ckpt.sha256,
         node_features_snapshot=snapshot,
+        behavior_prob=round(behavior_prob, 6),
+        predicted_value_v=round(predicted_value_v, 4),
+        policy_entropy=round(policy_entropy, 4),
     )
     _record_recommendation_log_safe(
         db,
         user_id,
         resp,
         graph_version=topology.graph_version,
+        predicted_value_v=predicted_value_v,
         unmasked_valid=not guardrail_applied,
+        behavior_prob=behavior_prob,
     )
     return resp

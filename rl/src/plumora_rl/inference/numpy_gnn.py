@@ -88,6 +88,11 @@ class NumpyGnnPredictor:
         while f"layers__{layer_idx}__w_self__weight" in self.w:
             layer_idx += 1
         self.num_layers: int = max(1, layer_idx)
+        self.has_separate_critic: bool = "critic_input_proj__weight" in self.w
+        crit_layer_idx = 0
+        while f"critic_layers__{crit_layer_idx}__w_self__weight" in self.w:
+            crit_layer_idx += 1
+        self.critic_num_layers: int = max(1, crit_layer_idx) if self.has_separate_critic else 0
 
     @classmethod
     def from_checkpoint_zip(
@@ -124,20 +129,24 @@ class NumpyGnnPredictor:
             return np.concatenate([x_f32, pad], axis=1)
         return x_f32
 
-    def forward_with_cache(
+    def _encode_nodes(
         self,
         node_features: np.ndarray,
         adj_in: np.ndarray,
         adj_out: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        """Run dynamic-layer Directed GNN forward pass returning (logits, actor_in, a1_pre, a1, g)."""
+        *,
+        input_prefix: str = "input_proj",
+        layer_prefix: str = "layers",
+        num_layers: int | None = None,
+    ) -> np.ndarray:
         x_f32 = self._adapt_features(node_features)
         a_in = adj_in.astype(np.float32, copy=False)
         a_out = adj_out.astype(np.float32, copy=False)
 
-        h = _gelu(self._linear(x_f32, "input_proj"))
-        for idx in range(self.num_layers):
-            p = f"layers__{idx}"
+        n_layers = self.num_layers if num_layers is None else num_layers
+        h = _gelu(self._linear(x_f32, input_prefix))
+        for idx in range(n_layers):
+            p = f"{layer_prefix}__{idx}"
             msg = (
                 self._linear(h, f"{p}__w_self", has_bias=True)
                 + self._linear(a_in @ h, f"{p}__w_prereq", has_bias=False)
@@ -154,7 +163,16 @@ class NumpyGnnPredictor:
                 self.w[f"{p}__norm__weight"],
                 self.w[f"{p}__norm__bias"],
             )
+        return h
 
+    def forward_with_cache(
+        self,
+        node_features: np.ndarray,
+        adj_in: np.ndarray,
+        adj_out: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Run dynamic-layer Directed GNN forward pass returning (logits, actor_in, a1_pre, a1, g)."""
+        h = self._encode_nodes(node_features, adj_in, adj_out)
         g = h.mean(axis=0, keepdims=True)  # (1, H)
         g_exp = np.repeat(g, h.shape[0], axis=0)  # (N, H)
         actor_in = np.concatenate([h, g_exp], axis=-1).astype(np.float32)  # (N, 2H)
@@ -179,11 +197,28 @@ class NumpyGnnPredictor:
         adj_in: np.ndarray,
         adj_out: np.ndarray,
     ) -> float:
-        """Compute scalar critic value V(G) if critic_head weights are present."""
-        _, _, _, _, g = self.forward_with_cache(node_features, adj_in, adj_out)
+        """Compute scalar critic value V(G) supporting both 64-dim and 128-dim (mean+sum) critic heads."""
         if "critic_head__0__weight" not in self.w:
             return 0.0
-        c1 = _gelu(self._linear(g[None, :], "critic_head__0"))
+        if self.has_separate_critic:
+            h = self._encode_nodes(
+                node_features,
+                adj_in,
+                adj_out,
+                input_prefix="critic_input_proj",
+                layer_prefix="critic_layers",
+                num_layers=self.critic_num_layers,
+            )
+        else:
+            h = self._encode_nodes(node_features, adj_in, adj_out)
+        c_w = self.w["critic_head__0__weight"]
+        g_mean = h.mean(axis=0, keepdims=True)
+        if c_w.ndim == 2 and int(c_w.shape[1]) == int(h.shape[1]) * 2:
+            g_sum = (h.sum(axis=0, keepdims=True) / 10.0).astype(np.float32)
+            g_in = np.concatenate([g_mean, g_sum], axis=-1).astype(np.float32)
+        else:
+            g_in = g_mean.astype(np.float32)
+        c1 = _gelu(self._linear(g_in, "critic_head__0"))
         val = self._linear(c1, "critic_head__2")
         return float(val.reshape(-1)[0])
 

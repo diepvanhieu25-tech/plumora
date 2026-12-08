@@ -228,7 +228,7 @@ export function MultiDomainHubPage({
                   onClick={() => setFilterMode('all')}
                   className={`px-3.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                     filterMode === 'all'
-                      ? 'bg-[#111c17] text-white font-semibold'
+                      ? 'bg-brand text-on-brand font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
@@ -240,7 +240,7 @@ export function MultiDomainHubPage({
                   onClick={() => setFilterMode('active_goal')}
                   className={`px-3.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                     filterMode === 'active_goal'
-                      ? 'bg-[#111c17] text-white font-semibold'
+                      ? 'bg-brand text-on-brand font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
@@ -252,7 +252,7 @@ export function MultiDomainHubPage({
                   onClick={() => setFilterMode('other')}
                   className={`px-3.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                     filterMode === 'other'
-                      ? 'bg-[#111c17] text-white font-semibold'
+                      ? 'bg-brand text-on-brand font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
@@ -269,7 +269,7 @@ export function MultiDomainHubPage({
                 <button
                   type="button"
                   onClick={() => setFilterMode('all')}
-                  className="px-4 py-2 rounded-lg pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-semibold cursor-pointer"
                 >
                   Hiển thị tất cả
                 </button>

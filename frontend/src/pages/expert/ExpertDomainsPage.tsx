@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { Code2, Cpu, FileQuestion, GitBranch, ShieldCheck } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { AiAuthoringCopilotDrawer } from '../../components/expert/AiAuthoringCopilotDrawer'
-import { CmsAuditSummaryStrip } from '../../components/expert/CmsAuditSummaryStrip'
 import { CreateConceptModal, CreateDomainModal } from '../../components/expert/CmsCreateModals'
+import { ConceptAuthoringStepper } from '../../components/expert/ConceptAuthoringStepper'
+import { ConceptDeprecateModal } from '../../components/expert/ConceptDeprecateModal'
+import { ConceptPlaybookEditor } from '../../components/expert/ConceptPlaybookEditor'
 import { DiagramDslEditor } from '../../components/expert/DiagramDslEditor'
 import { ExpertDagCanvas } from '../../components/expert/ExpertDagCanvas'
 import { ExpertDomainsToolbar } from '../../components/expert/ExpertDomainsToolbar'
 import { ExpertGovernancePanel } from '../../components/expert/ExpertGovernancePanel'
 import { ExpertNodeInspectorPanel } from '../../components/expert/ExpertNodeInspectorPanel'
-import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
-import { SubTabBar } from '../../components/ui/SubTabBar'
+import type { EditableGraphNode } from '../../hooks/useDagTopologyEditor'
 import { type StudioSubTab, useExpertCmsWorkspace } from '../../hooks/useExpertCmsWorkspace'
 import type { BackOfficeView } from '../../types/expert'
 import { ExpertCodeChallengesPage } from './ExpertCodeChallengesPage'
@@ -33,6 +34,10 @@ export function ExpertDomainsPage({
   const [createDomainOpen, setCreateDomainOpen] = useState(false)
   const [createConceptOpen, setCreateConceptOpen] = useState(false)
   const [confirmRemoveSlug, setConfirmRemoveSlug] = useState<string | null>(null)
+  const [undoDeleteSnapshot, setUndoDeleteSnapshot] = useState<{
+    slug: string
+    nodes: EditableGraphNode[]
+  } | null>(null)
 
   const cms = useExpertCmsWorkspace({
     initialTab,
@@ -49,39 +54,122 @@ export function ExpertDomainsPage({
     cycleAnalysis,
     isDirty,
     removeNode,
+    restoreNodes,
     updateNode,
     togglePrereq,
     discardChanges,
   } = cms.editor
 
+  const isStudioMode =
+    cms.activeSubTab === 'playbook' ||
+    cms.activeSubTab === 'diagram' ||
+    cms.activeSubTab === 'questions' ||
+    cms.activeSubTab === 'code'
+  const selectedDomainTitle =
+    cms.domains.find((d) => d.slug === cms.selectedDomain)?.title ?? cms.selectedDomain
+  const readinessSummary = cms.readiness
+    ? `${cms.readiness.ready_nodes_count}/${cms.readiness.total_active_nodes}`
+    : undefined
+
+  const activeStudioEditor =
+    cms.activeSubTab === 'playbook' ? (
+      selectedNode ? (
+        <ConceptPlaybookEditor
+          selectedNode={selectedNode}
+          isPersistedOnServer={serverSlugs.has(selectedNode.slug)}
+          savingPlaybook={cms.savingPlaybook}
+          onQuickSavePlaybook={(slug, md) => void cms.handleQuickSavePlaybook(slug, md)}
+          onUpdateNode={updateNode}
+        />
+      ) : (
+        <div className="rounded-xl border border-dashed border-outline-variant bg-surface-bright p-8 text-center text-xs text-outline">
+          Lĩnh vực chưa có khái niệm nào. Hãy bấm <strong>Thêm chủ đề</strong> hoặc dùng{' '}
+          <strong>AI Copilot</strong> ở tab Bản đồ DAG.
+        </div>
+      )
+    ) : cms.activeSubTab === 'diagram' ? (
+      selectedNode ? (
+        <DiagramDslEditor
+          embedded
+          conceptSlug={selectedNode.slug}
+          initialDsl={selectedNode.diagram_dsl_json}
+          isPersistedOnServer={serverSlugs.has(selectedNode.slug)}
+          conceptOptions={nodes.map((n) => ({
+            slug: n.slug,
+            title: n.title,
+            tier: n.tier,
+            hasDsl: Boolean(n.diagram_dsl_json),
+          }))}
+          onSelectConcept={cms.handleSelectNode}
+          onSaveDiagram={cms.handleSaveDiagram}
+          onApplyDraftLocally={(slug, dsl) => {
+            updateNode(slug, { diagram_dsl_json: dsl })
+            cms.reportSuccess(
+              `Đã lưu Sơ đồ DSL vào bản nháp '${slug}'. Bấm 'Lưu Đồ thị' để đồng bộ lên máy chủ.`,
+            )
+          }}
+        />
+      ) : (
+        <div className="rounded-xl border border-dashed border-outline-variant bg-surface-bright p-8 text-center text-xs text-outline">
+          Lĩnh vực chưa có khái niệm nào. Hãy bấm <strong>Thêm chủ đề</strong> hoặc dùng{' '}
+          <strong>AI Copilot</strong>.
+        </div>
+      )
+    ) : cms.activeSubTab === 'questions' ? (
+      selectedNode && serverSlugs.has(selectedNode.slug) ? (
+        <ExpertQuestionsPage
+          embedded
+          onNotify={onNotify}
+          onDataMutated={cms.notifyMutated}
+        />
+      ) : (
+        <div
+          data-testid="cms-questions-unsaved-placeholder"
+          className="rounded-xl border border-dashed border-outline-variant bg-surface-bright p-8 text-center text-xs text-outline"
+        >
+          Chủ đề này chưa được lưu lên máy chủ. Vui lòng lưu cấu trúc Đồ thị trước khi biên soạn{' '}
+          <strong>Câu hỏi 5 Tầng</strong>.
+        </div>
+      )
+    ) : selectedNode && serverSlugs.has(selectedNode.slug) ? (
+      <ExpertCodeChallengesPage
+        embedded
+        onNotify={onNotify}
+        onDataMutated={cms.notifyMutated}
+      />
+    ) : (
+      <div
+        data-testid="cms-code-unsaved-placeholder"
+        className="rounded-xl border border-dashed border-outline-variant bg-surface-bright p-8 text-center text-xs text-outline"
+      >
+        Chủ đề này chưa được lưu lên máy chủ. Vui lòng lưu cấu trúc Đồ thị trước khi biên soạn{' '}
+        <strong>Engineering Code Lab</strong>.
+      </div>
+    )
+
   return (
     <section className="w-full space-y-5 text-on-surface" data-testid="scr15-expert-domains">
-      <ExpertDomainsToolbar
-        domains={cms.domains}
-        selectedDomain={cms.selectedDomain}
-        graphVersion={cms.graphVersion}
-        nodesCount={nodes.length}
-        edgesCount={allEdges.length}
-        sharedNodesCount={cms.sharedNodesCount}
-        submitting={cms.submitting}
-        isDirty={isDirty}
-        cycleAnalysis={cycleAnalysis}
-        onSelectDomain={cms.handleSelectDomain}
-        onOpenCopilot={() => setCopilotOpen(true)}
-        onDiscardChanges={discardChanges}
-        onSaveGraph={() => void cms.handleSaveGraph()}
-        onOpenCreateDomain={() => setCreateDomainOpen(true)}
-      />
-
-      <CmsAuditSummaryStrip
-        readiness={cms.readiness}
-        onJumpToConcept={(slug) => {
-          cms.handleSelectNode(slug)
-          cms.setActiveSubTab('graph')
-          cms.setInspectorTab('lesson')
-        }}
-        onOpenGovernance={() => cms.setActiveSubTab('governance')}
-      />
+      {!isStudioMode && (
+        <ExpertDomainsToolbar
+          activeSubTab={cms.activeSubTab}
+          domains={cms.domains}
+          selectedDomain={cms.selectedDomain}
+          graphVersion={cms.graphVersion}
+          nodesCount={nodes.length}
+          edgesCount={allEdges.length}
+          sharedNodesCount={cms.sharedNodesCount}
+          readinessSummary={readinessSummary}
+          submitting={cms.submitting}
+          isDirty={isDirty}
+          cycleAnalysis={cycleAnalysis}
+          onSelectDomain={cms.handleSelectDomain}
+          onSelectSubTab={(tab) => cms.setActiveSubTab(tab)}
+          onOpenCopilot={() => setCopilotOpen(true)}
+          onDiscardChanges={discardChanges}
+          onSaveGraph={() => void cms.handleSaveGraph()}
+          onOpenCreateDomain={() => setCreateDomainOpen(true)}
+        />
+      )}
 
       {cms.errorMsg && (
         <StatusAlertBanner
@@ -99,56 +187,65 @@ export function ExpertDomainsPage({
         />
       )}
 
-      <SubTabBar<StudioSubTab>
-        activeTab={cms.activeSubTab}
-        onChange={(tab) => {
-          cms.setActiveSubTab(tab)
-          if (tab === 'questions') onNavigate('expert_questions')
-          else if (tab === 'code') onNavigate('expert_code')
-          else onNavigate('expert_domains')
-        }}
-        ariaLabel="Phân khu Quản lý Học liệu CMS"
-        tabs={[
-          {
-            id: 'graph',
-            label: 'Đồ thị & Bài giảng',
-            badge: nodes.length,
-            testId: 'expert-subtab-graph',
-            icon: <GitBranch className="w-3.5 h-3.5" aria-hidden="true" />,
-          },
-          {
-            id: 'diagram',
-            label: 'Sơ đồ Động (DSL)',
-            badge: selectedNode?.diagram_dsl_json ? 'Có DSL' : 'Trống',
-            testId: 'expert-subtab-diagram',
-            icon: <Cpu className="w-3.5 h-3.5" aria-hidden="true" />,
-          },
-          {
-            id: 'questions',
-            label: 'Câu hỏi 5 Tầng',
-            testId: 'expert-subtab-questions',
-            icon: <FileQuestion className="w-3.5 h-3.5" aria-hidden="true" />,
-          },
-          {
-            id: 'code',
-            label: 'Bài tập Code Lab',
-            testId: 'expert-subtab-code',
-            icon: <Code2 className="w-3.5 h-3.5" aria-hidden="true" />,
-          },
-          {
-            id: 'governance',
-            label: 'Kiểm duyệt & Blueprints',
-            badge: cms.readiness
-              ? `${cms.readiness.ready_nodes_count}/${cms.readiness.total_active_nodes}`
-              : undefined,
-            testId: 'expert-subtab-governance',
-            icon: <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />,
-          },
-        ]}
-      />
+      {undoDeleteSnapshot && (
+        <div
+          data-testid="draft-delete-undo-bar"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ai-sunlit-border/50 bg-ai-sunlit-bg px-4 py-2.5 text-xs text-ai-sunlit-text"
+        >
+          <span>
+            Đã gỡ chủ đề nháp <strong className="font-mono">{undoDeleteSnapshot.slug}</strong> khỏi đồ thị (chưa lưu lên máy chủ).
+          </span>
+          <button
+            type="button"
+            data-testid="draft-delete-undo-btn"
+            onClick={() => {
+              restoreNodes(undoDeleteSnapshot.nodes, undoDeleteSnapshot.slug)
+              setUndoDeleteSnapshot(null)
+              cms.reportSuccess(`Đã hoàn tác xóa chủ đề nháp '${undoDeleteSnapshot.slug}'.`)
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-ai-sunlit-border bg-surface-bright px-3 py-1 font-bold text-on-surface hover:bg-surface-container-low cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Hoàn tác xóa
+          </button>
+        </div>
+      )}
+
+      {isStudioMode && (
+        <ConceptAuthoringStepper
+          domainTitle={selectedDomainTitle}
+          activeSubTab={cms.activeSubTab}
+          selectedNode={
+            selectedNode
+              ? {
+                  slug: selectedNode.slug,
+                  title: selectedNode.title,
+                  tier: selectedNode.tier,
+                  lifecycle_status: selectedNode.lifecycle_status,
+                }
+              : null
+          }
+          nodes={nodes.map((n) => ({
+            slug: n.slug,
+            title: n.title,
+            tier: n.tier,
+            lifecycle_status: n.lifecycle_status,
+          }))}
+          isPersistedOnServer={Boolean(selectedNode && serverSlugs.has(selectedNode.slug))}
+          readinessRow={cms.selectedReadinessRow}
+          publishingConcept={cms.publishingConcept}
+          onSelectStep={(tab) => cms.setActiveSubTab(tab)}
+          onSelectConcept={cms.handleSelectNode}
+          onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
+          onUnpublishConcept={(slug) => void cms.handleUnpublishConcept(slug)}
+          onSaveGraph={() => void cms.handleSaveGraph()}
+        >
+          {activeStudioEditor}
+        </ConceptAuthoringStepper>
+      )}
 
       {cms.activeSubTab === 'graph' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <ExpertDagCanvas
             selectedDomain={cms.selectedDomain}
             nodes={nodes}
@@ -159,6 +256,10 @@ export function ExpertDomainsPage({
             sharedNodesCount={cms.sharedNodesCount}
             loadingGraph={cms.loadingGraph}
             onSelectNode={cms.handleSelectNode}
+            onOpenStudio={(slug) => {
+              cms.handleSelectNode(slug)
+              cms.setActiveSubTab('playbook')
+            }}
             onOpenCreateConcept={() => setCreateConceptOpen(true)}
             onTogglePrereq={togglePrereq}
           />
@@ -170,13 +271,10 @@ export function ExpertDomainsPage({
             readinessRow={cms.selectedReadinessRow}
             publishingConcept={cms.publishingConcept}
             cycleAnalysis={cycleAnalysis}
-            inspectorTab={cms.inspectorTab}
-            onInspectorTabChange={cms.setInspectorTab}
+            onOpenPlaybookTab={() => cms.setActiveSubTab('playbook')}
             onOpenDiagramTab={() => cms.setActiveSubTab('diagram')}
             onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
             onUnpublishConcept={(slug) => void cms.handleUnpublishConcept(slug)}
-            savingPlaybook={cms.savingPlaybook}
-            onQuickSavePlaybook={(slug, md) => void cms.handleQuickSavePlaybook(slug, md)}
             onUpdateNode={updateNode}
             onTogglePrereq={togglePrereq}
             onRequestRemoveNode={setConfirmRemoveSlug}
@@ -185,53 +283,10 @@ export function ExpertDomainsPage({
         </div>
       )}
 
-      {cms.activeSubTab === 'diagram' &&
-        (selectedNode ? (
-          <DiagramDslEditor
-            conceptSlug={selectedNode.slug}
-            initialDsl={selectedNode.diagram_dsl_json}
-            isPersistedOnServer={serverSlugs.has(selectedNode.slug)}
-            conceptOptions={nodes.map((n) => ({
-              slug: n.slug,
-              title: n.title,
-              tier: n.tier,
-              hasDsl: Boolean(n.diagram_dsl_json),
-            }))}
-            onSelectConcept={cms.handleSelectNode}
-            onSaveDiagram={cms.handleSaveDiagram}
-            onApplyDraftLocally={(slug, dsl) => {
-              updateNode(slug, { diagram_dsl_json: dsl })
-              cms.reportSuccess(
-                `Đã lưu Sơ đồ DSL vào bản nháp '${slug}'. Bấm 'Lưu bản nháp Đồ thị' để đồng bộ lên máy chủ.`,
-              )
-            }}
-          />
-        ) : (
-          <div className="rounded-xl border border-dashed border-outline-variant bg-surface-bright p-8 text-center text-xs text-outline">
-            Lĩnh vực chưa có khái niệm nào. Hãy bấm <strong>Thêm chủ đề</strong> hoặc dùng{' '}
-            <strong>AI Copilot Draft</strong>.
-          </div>
-        ))}
-
-      {cms.activeSubTab === 'questions' && (
-        <ExpertQuestionsPage
-          embedded
-          onNotify={onNotify}
-          onDataMutated={cms.notifyMutated}
-        />
-      )}
-
-      {cms.activeSubTab === 'code' && (
-        <ExpertCodeChallengesPage
-          embedded
-          onNotify={onNotify}
-          onDataMutated={cms.notifyMutated}
-        />
-      )}
-
-      {cms.activeSubTab === 'governance' && (
+      {(cms.activeSubTab === 'governance' || cms.activeSubTab === 'blueprints') && (
         <ExpertGovernancePanel
           domainSlug={cms.selectedDomain}
+          mode={cms.activeSubTab === 'blueprints' ? 'blueprints' : 'readiness'}
           nodes={nodes}
           readiness={cms.readiness}
           loadingReadiness={cms.loadingReadiness}
@@ -243,8 +298,7 @@ export function ExpertDomainsPage({
           allConcepts={cms.allConcepts}
           onSelectConcept={(slug) => {
             cms.handleSelectNode(slug)
-            cms.setActiveSubTab('graph')
-            cms.setInspectorTab('lesson')
+            cms.setActiveSubTab('playbook')
           }}
           onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
           onGraphChanged={() => {
@@ -282,16 +336,24 @@ export function ExpertDomainsPage({
         onApplyDraft={(draft, mode, options) => void cms.handleApplyCopilotDraft(draft, mode, options)}
       />
 
-      <SafetyConfirmModal
+      <ConceptDeprecateModal
         isOpen={Boolean(confirmRemoveSlug)}
-        variant="danger"
-        title="Xác nhận xóa khái niệm khỏi đồ thị"
-        description={`Khái niệm '${confirmRemoveSlug ?? ''}' và các cạnh tiên quyết liên kết sẽ bị gỡ khỏi bản nháp đồ thị.`}
-        confirmLabel="Xác nhận xóa"
-        onCancel={() => setConfirmRemoveSlug(null)}
-        onConfirm={() => {
-          if (confirmRemoveSlug) removeNode(confirmRemoveSlug)
-          setConfirmRemoveSlug(null)
+        domainSlug={cms.selectedDomain}
+        conceptSlug={confirmRemoveSlug}
+        isPersistedOnServer={Boolean(confirmRemoveSlug && serverSlugs.has(confirmRemoveSlug))}
+        allNodes={nodes}
+        onClose={() => setConfirmRemoveSlug(null)}
+        onDeleteDraftConfirm={(slug) => {
+          setUndoDeleteSnapshot({ slug, nodes: JSON.parse(JSON.stringify(nodes)) as EditableGraphNode[] })
+          removeNode(slug)
+        }}
+        onDeprecated={(res) => {
+          setUndoDeleteSnapshot(null)
+          cms.reportSuccess(
+            `Đã ngưng dùng (archived) '${res.concept_slug}' và nối lại cạnh (graph v${res.graph_version}).`,
+          )
+          void cms.loadDomainGraph(cms.selectedDomain, null)
+          onAuditTrigger?.()
         }}
       />
     </section>

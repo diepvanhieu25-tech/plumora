@@ -30,6 +30,8 @@ export function GoalBlueprintEditor({
   const [title, setTitle] = useState('')
   const [targetRole, setTargetRole] = useState('Software Engineer')
   const [primaryDomainSlug, setPrimaryDomainSlug] = useState(currentDomainSlug)
+  const [pathMode, setPathMode] = useState<'focused_domain' | 'se_adaptive'>('focused_domain')
+  const [isPublished, setIsPublished] = useState(true)
   const [description, setDescription] = useState('')
   const [weeklyMinutes, setWeeklyMinutes] = useState(180)
   const [selectedGoals, setSelectedGoals] = useState<string[]>([])
@@ -70,6 +72,8 @@ export function GoalBlueprintEditor({
     setTitle('')
     setTargetRole('Backend Engineer')
     setPrimaryDomainSlug(currentDomainSlug)
+    setPathMode('focused_domain')
+    setIsPublished(true)
     setDescription('')
     setWeeklyMinutes(180)
     setSelectedGoals(availableConcepts.slice(0, 1).map((c) => c.slug))
@@ -82,6 +86,8 @@ export function GoalBlueprintEditor({
     setTitle(bp.title)
     setTargetRole(bp.target_role)
     setPrimaryDomainSlug(bp.primary_domain_slug)
+    setPathMode(bp.path_mode ?? (bp.slug === 'fresher-se-core' ? 'se_adaptive' : 'focused_domain'))
+    setIsPublished(bp.is_published)
     setDescription(bp.description)
     setWeeklyMinutes(bp.default_weekly_minutes)
     setSelectedGoals(bp.goal_nodes)
@@ -112,9 +118,10 @@ export function GoalBlueprintEditor({
           description: description.trim(),
           target_role: targetRole.trim() || 'Software Engineer',
           primary_domain_slug: primaryDomainSlug || currentDomainSlug,
+          path_mode: pathMode,
           goal_nodes: selectedGoals,
           default_weekly_minutes: weeklyMinutes,
-          is_published: true,
+          is_published: isPublished,
         },
         editingSlug !== null,
       )
@@ -174,9 +181,32 @@ export function GoalBlueprintEditor({
                 </span>
               </div>
               <div className="mt-1 text-xs text-on-surface-variant">
-                <span className="font-mono text-primary mr-1.5">[{bp.primary_domain_slug}]</span>
+                <span className="font-mono text-primary mr-1.5">
+                  [
+                  {bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core'
+                    ? 'SE Toàn diện · 5 cụm (Adaptive)'
+                    : bp.primary_domain_slug}
+                  ]
+                </span>
                 {bp.target_role} · {bp.default_weekly_minutes} phút/tuần
               </div>
+              {bp.goal_subgraph_slugs && bp.goal_subgraph_slugs.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1" data-testid={`blueprint-subgraph-${bp.slug}`}>
+                  {bp.goal_subgraph_slugs.slice(0, 6).map((nodeSlug) => (
+                    <span
+                      key={nodeSlug}
+                      className="rounded bg-surface-container-low px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant"
+                    >
+                      {nodeSlug}
+                    </span>
+                  ))}
+                  {bp.goal_subgraph_slugs.length > 6 && (
+                    <span className="rounded bg-surface-container-low px-1.5 py-0.5 font-mono text-[10px] text-outline">
+                      +{bp.goal_subgraph_slugs.length - 6} nút
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {bp.goal_nodes.slice(0, 4).map((g) => (
                   <span
@@ -274,15 +304,42 @@ export function GoalBlueprintEditor({
             </label>
           </div>
 
-          <label className="block text-xs font-medium text-on-surface-variant">
-            Mô tả ngắn
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
-            />
-          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-medium text-on-surface-variant">
+              Mô tả ngắn
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-xs font-medium text-on-surface-variant">
+                Chế độ Lộ trình (path_mode)
+                <select
+                  aria-label="Chế độ lộ trình Blueprint"
+                  value={pathMode}
+                  onChange={(e) =>
+                    setPathMode(e.target.value === 'se_adaptive' ? 'se_adaptive' : 'focused_domain')
+                  }
+                  className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs text-on-surface"
+                >
+                  <option value="focused_domain">Focused Domain</option>
+                  <option value="se_adaptive">SE Adaptive (5 cụm)</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 pt-5 text-xs font-medium text-on-surface cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isPublished}
+                  onChange={(e) => setIsPublished(e.target.checked)}
+                  className="accent-primary"
+                />
+                <span>Xuất bản lên Learn</span>
+              </label>
+            </div>
+          </div>
 
           <div>
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -330,7 +387,7 @@ export function GoalBlueprintEditor({
               type="submit"
               disabled={saving || selectedGoals.length === 0}
               data-testid="save-blueprint-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile px-4 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary px-4 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? 'Đang lưu...' : editingSlug ? 'Cập nhật Blueprint' : 'Lưu Blueprint mới'}

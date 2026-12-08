@@ -30,15 +30,15 @@ export function StoryJourneyShowcase() {
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-2xl bg-[#EEF5FC] p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#09457E]">
+          <div className="overflow-hidden rounded-2xl bg-surface-container-low border border-outline-variant p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-secondary">
               <span>Khảo sát 5 mảng kỹ năng</span>
               <span className="font-mono">3 phút</span>
             </div>
             {[
-              { label: 'Nền tảng Mạng & Web', pct: 85, cls: 'bg-[#1FA356]' },
-              { label: 'Cơ sở dữ liệu & SQL', pct: 68, cls: 'bg-[#0D7AE0]' },
-              { label: 'Kiến trúc Dịch vụ', pct: 32, cls: 'bg-[#38BDF8]' },
+              { label: 'Nền tảng Mạng & Web', pct: 85, cls: 'bg-primary' },
+              { label: 'Cơ sở dữ liệu & SQL', pct: 68, cls: 'bg-secondary' },
+              { label: 'Kiến trúc Dịch vụ', pct: 32, cls: 'bg-secondary/70' },
             ].map((row) => (
               <div key={row.label} className="space-y-1">
                 <div className="flex justify-between text-[11px] text-on-surface-variant">
@@ -66,20 +66,20 @@ export function StoryJourneyShowcase() {
             </p>
           </div>
 
-          <div className="relative overflow-hidden rounded-2xl min-h-[168px] flex flex-col justify-between p-4 bg-[#E4F7EB]">
+          <div className="relative overflow-hidden rounded-2xl min-h-[168px] flex flex-col justify-between p-4 bg-surface-container">
             <div className="flex items-center justify-between gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-white text-[11px] font-semibold text-[#0F562C]">
+              <span className="px-2.5 py-1 rounded-full bg-surface-bright text-[11px] font-semibold text-brand border border-outline-variant">
                 {showFaultTip ? 'Mô phỏng sự cố' : 'Luồng chuẩn'}
               </span>
               <button
                 type="button"
                 onClick={() => setShowFaultTip((v) => !v)}
-                className="px-3 py-1 rounded-full bg-[#103325] text-white text-[11px] font-semibold hover:bg-[#1A4D38] transition-colors cursor-pointer"
+                className="px-3 py-1 rounded-full bg-brand text-on-brand text-[11px] font-semibold hover:bg-brand-soft transition-colors cursor-pointer"
               >
                 {showFaultTip ? 'Khôi phục' : 'Bật sự cố'}
               </button>
             </div>
-            <p className="text-xs leading-relaxed text-[#0C2218] bg-white/90 rounded-xl p-3">
+            <p className="text-xs leading-relaxed text-on-surface bg-surface-bright/95 rounded-xl p-3">
               {showFaultTip
                 ? 'Khi truy vấn thiếu chỉ mục, bảng bị khóa ghi làm hàng chờ tăng vọt theo cấp số nhân.'
                 : 'Người dùng gửi yêu cầu -> Máy chủ kiểm tra hợp lệ -> Cơ sở dữ liệu ghi an toàn trong giao dịch.'}
@@ -100,14 +100,14 @@ export function StoryJourneyShowcase() {
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#F5F8F6] p-4 space-y-2.5 text-xs">
-            <div className="rounded-xl bg-white p-3 text-on-surface shadow-2xs">
+          <div className="rounded-2xl bg-surface-container-low p-4 space-y-2.5 text-xs">
+            <div className="rounded-xl bg-surface-bright p-3 text-on-surface shadow-2xs">
               <span className="font-semibold block text-[11px] text-secondary mb-0.5">
                 Hỏi đào sâu
               </span>
               Vì sao cần khóa hàng dữ liệu trước khi trừ số lượng tồn kho?
             </div>
-            <div className="rounded-xl bg-[#E3F2FD] p-3 text-[#09457E]">
+            <div className="rounded-xl bg-primary-container border border-outline-variant p-3 text-on-primary-container">
               <span className="font-semibold block text-[11px] mb-0.5">Gợi mở tư duy</span>
               Nếu hai yêu cầu đọc cùng số dư tại một thời điểm, điều gì xảy ra khi cả hai cùng ghi đè?
             </div>
@@ -116,22 +116,22 @@ export function StoryJourneyShowcase() {
       </div>
 
       {/* Bottom Wide Featured Bento Card: Step 04 Engineering Practice */}
-      <article className="relative overflow-hidden rounded-[28px] bg-[#143C29] text-white grid grid-cols-1 lg:grid-cols-12 items-center shadow-[0_22px_48px_-22px_rgba(14,47,35,0.45)]">
+      <article className="relative overflow-hidden rounded-[28px] bg-brand text-on-brand grid grid-cols-1 lg:grid-cols-12 items-center shadow-xl">
         <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 text-[#A8F2B8] text-xs font-mono font-semibold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft border border-brand-border text-accent text-xs font-mono font-semibold">
             <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{ch4.step} · Chạm tay vào thực tế</span>
           </div>
           <h3 className="text-2xl sm:text-3xl font-semibold leading-tight">
             {ch4.title} —{' '}
-            <span className="font-editorial italic font-normal text-[#A8F2B8]">
+            <span className="font-editorial italic font-normal text-accent">
               không bỏ dở giữa chừng.
             </span>
           </h3>
-          <p className="text-sm text-[#CBE7D6] leading-relaxed max-w-xl">
+          <p className="text-sm text-on-brand-muted leading-relaxed max-w-xl">
             {ch4.description}
           </p>
-          <div className="flex items-center gap-2 text-xs text-[#4FD165] font-medium pt-1">
+          <div className="flex items-center gap-2 text-xs text-accent font-medium pt-1">
             <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{ch4.takeaway}</span>
           </div>
@@ -145,18 +145,18 @@ export function StoryJourneyShowcase() {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#143C29] via-[#143C29]/65 to-[#143C29]/30"
+            className="absolute inset-0 bg-gradient-to-r from-brand via-brand/70 to-brand/30"
           />
 
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-[#0B241A]/90 backdrop-blur-md border border-white/15 p-5 font-mono text-xs space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between text-[#9AC7AE]">
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-brand-deep/90 backdrop-blur-md border border-brand-border p-5 font-mono text-xs space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between text-on-brand-muted">
               <span>Phòng thực hành cô lập</span>
-              <span className="inline-flex items-center gap-1 text-[#4FD165] font-semibold">
+              <span className="inline-flex items-center gap-1 text-accent font-semibold">
                 <span>4/4 kiểm thử đạt</span>
                 <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
             </div>
-            <pre className="leading-relaxed text-[#EFF9F3] overflow-x-auto text-[11.5px]">
+            <pre className="leading-relaxed text-on-brand overflow-x-auto text-[11.5px]">
 {`BEGIN;
 SELECT seats_left FROM events
 WHERE id = :id FOR UPDATE;

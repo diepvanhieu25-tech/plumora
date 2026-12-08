@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -37,6 +37,7 @@ from app.modules.content.services.domain_graph import (
 from app.shared.events.internal_client import (
     assessment_service_url,
     fetch_cohort_analytics_data_internal,
+    fetch_user_cohorts_map_internal,
 )
 
 _SANDBOX = IsolatedSandboxWorkerAdapter()
@@ -323,20 +324,23 @@ def create_expert_code_challenge(
 
 
 def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> dict[str, Any]:
-    """Compute 4-level competency heatmap, Bottleneck Tier Detector & real-time Ebbinghaus decay count."""
+    """Compute 4-level competency heatmap, Bottleneck Tier Detector (30d unresolved) & Ebbinghaus decay."""
     target_domain = domain_slug or "backend"
-    nodes = db.scalars(
+    all_nodes = db.scalars(
         select(DomainConceptMapModel)
         .where(DomainConceptMapModel.domain_slug == target_domain)
         .order_by(DomainConceptMapModel.node_idx)
     ).all()
-    if not nodes:
+    if not all_nodes:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{target_domain}' not found."},
         )
+    published_nodes = [n for n in all_nodes if n.lifecycle_status == "published"]
+    nodes = published_nodes if published_nodes else list(all_nodes)
 
     slugs = [n.concept_slug for n in nodes]
+    cohorts_map = fetch_user_cohorts_map_internal(db)
     comp_items: list[dict[str, Any]] = []
     bottleneck_agg: dict[str, dict[int, int]] = {}
 
@@ -344,7 +348,11 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
         remote_data = fetch_cohort_analytics_data_internal(slugs)
         if remote_data is None:
             return
-        comp_items.extend(remote_data.get("competencies", []))
+        for c_item in remote_data.get("competencies", []):
+            uid_str = str(c_item.get("user_id", ""))
+            if cohorts_map.get(uid_str) == "demo":
+                continue
+            comp_items.append(c_item)
         for b in remote_data.get("bottlenecks", []):
             c_slug = str(b.get("concept_slug", ""))
             t_num = int(b.get("current_depth_tier", 1))
@@ -365,25 +373,22 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
         _load_remote_cohort()
     else:
         try:
+            cutoff = datetime.now(UTC) - timedelta(days=30)
             comp_rows = db.scalars(
                 select(UserNodeCompetencyModel)
                 .where(UserNodeCompetencyModel.concept_slug.in_(slugs))
                 .limit(5000)
             ).all()
-            bn_rows = db.execute(
-                select(
-                    AssessmentSessionModel.concept_slug,
-                    AssessmentSessionModel.current_depth_tier,
-                    func.count(),
-                )
+            filtered_comps = [c for c in comp_rows if cohorts_map.get(str(c.user_id)) != "demo"]
+            depth_by_uc = {(c.user_id, c.concept_slug): float(c.depth_level_norm) for c in filtered_comps}
+            bn_sessions = db.scalars(
+                select(AssessmentSessionModel)
                 .where(
                     AssessmentSessionModel.concept_slug.in_(slugs),
                     AssessmentSessionModel.status.in_(["ceiling_reached", "insufficient_evidence"]),
+                    AssessmentSessionModel.updated_at >= cutoff,
                 )
-                .group_by(
-                    AssessmentSessionModel.concept_slug,
-                    AssessmentSessionModel.current_depth_tier,
-                )
+                .limit(3000)
             ).all()
             comp_items = [
                 {
@@ -393,11 +398,16 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
                     "stability_s": float(c.stability_s),
                     "last_practiced_at": c.last_practiced_at,
                 }
-                for c in comp_rows
+                for c in filtered_comps
             ]
-            for c_slug, tier_num, cnt in bn_rows:
-                if c_slug:
-                    bottleneck_agg.setdefault(str(c_slug), {})[int(tier_num)] = int(cnt)
+            for s_row in bn_sessions:
+                if cohorts_map.get(str(s_row.user_id)) == "demo":
+                    continue
+                if not s_row.concept_slug or depth_by_uc.get((s_row.user_id, str(s_row.concept_slug)), 0.0) >= 0.75:
+                    continue
+                bottleneck_agg.setdefault(str(s_row.concept_slug), {})[int(s_row.current_depth_tier)] = (
+                    bottleneck_agg.get(str(s_row.concept_slug), {}).get(int(s_row.current_depth_tier), 0) + 1
+                )
         except SQLAlchemyError:
             db.rollback()
             _load_remote_cohort()
@@ -410,8 +420,9 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
         n_comps = [c for c in comp_items if c.get("concept_slug") == n.concept_slug]
         surface = applied = deep = mastery = needs_rev = 0
         for c in n_comps:
-            active_learners.add(str(c["user_id"]))
             depth_norm = float(c.get("depth_level_norm", 0.0))
+            if depth_norm >= 0.25:
+                active_learners.add(str(c["user_id"]))
             stab_s = float(c.get("stability_s", 3.0))
             lp_raw = c.get("last_practiced_at")
             lp_dt = (

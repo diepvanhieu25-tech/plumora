@@ -1,5 +1,6 @@
 import type { AuthProvidersStatus, LearnerUser, PortalKind, RegisterAuthResponse } from '../types'
 import { buildHeaders, requestJson, setAuthToken } from './httpClient'
+import { clearBackofficeCache } from '../utils/backofficeCache'
 
 export async function apiGetAuthProviders(): Promise<AuthProvidersStatus> {
   try {
@@ -111,9 +112,16 @@ export async function apiGetMe(): Promise<LearnerUser | null> {
       headers: buildHeaders(),
       credentials: 'include',
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      clearBackofficeCache()
+      return null
+    }
     const data = (await res.json()) as { authenticated: boolean; user: LearnerUser | null }
-    return data.authenticated ? data.user : null
+    if (!data.authenticated) {
+      clearBackofficeCache()
+      return null
+    }
+    return data.user
   } catch {
     return null
   }

@@ -12,11 +12,21 @@ from app.db.models import (
     DomainModel,
     SeGoalBlueprintModel,
     SessionLocal,
-    UserModel,
     UserNodeCompetencyModel,
 )
 from app.main import app
 from services.api_gateway import AUTH_URL, _resolve_upstream
+
+
+def _register_temp_learner(client: TestClient) -> tuple[uuid.UUID, dict[str, str]]:
+    uname = f"s2_lrn_{uuid.uuid4().hex[:8]}"
+    res = client.post(
+        "/api/v1/auth/register",
+        json={"username": uname, "display_name": "Stage 2 Learner", "password": "StrongPassword!123"},
+    )
+    assert res.status_code in (200, 201), res.text
+    uid = uuid.UUID(str(res.json()["user"]["id"]))
+    return uid, {"Authorization": f"Bearer {res.json()['access_token']}"}
 
 
 def _login(client: TestClient, username: str, password: str, portal: str) -> dict[str, str]:
@@ -51,7 +61,7 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
 
     try:
         with TestClient(app) as client:
-            headers = _login(client, "expert_demo", "PlumoraDemo#2026", "expert")
+            headers = _login(client, "expert", "PlumoraDemo#2026", "expert")
 
             # 1. Create new domain -> defaults to draft / is_published=False
             res_create = client.post(
@@ -223,7 +233,7 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
             )
             assert res_add_draft.status_code == 200
             with TestClient(app) as learner_client:
-                learner_headers = _login(learner_client, "learner_foundation", "PlumoraDemo#2026", "learner")
+                learner_id, learner_headers = _register_temp_learner(learner_client)
                 rm_before = learner_client.get(f"/api/v2/domains/{slug}/roadmap", headers=learner_headers)
                 assert rm_before.status_code == 200
                 assert c_extra not in {n["slug"] for n in rm_before.json()["nodes"]}
@@ -255,18 +265,15 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
 
             # Seed a competency record on c_root to prove Soft-Delete preserves learner history
             with SessionLocal() as db:
-                learner = db.query(UserModel).filter(UserModel.username == "learner_foundation").first()
-                assert learner is not None
                 db.merge(
                     UserNodeCompetencyModel(
-                        user_id=learner.id,
+                        user_id=learner_id,
                         concept_slug=c_root,
                         depth_level_norm=0.75,
                         confidence=0.8,
                     )
                 )
                 db.commit()
-                learner_id = learner.id
 
             # 6. Soft-delete with valid Edge Re-wiring -> Archived + history preserved
             res_dep_ok = client.post(
@@ -289,7 +296,7 @@ def test_expert_goal_blueprints_copilot_and_cohort_hotspots() -> None:
     """Expert CRUD Goal Blueprints, AI Authoring Copilot fallback & Cohort Failure Hotspots."""
     bp_slug = f"bp_stage2_{uuid.uuid4().hex[:6]}"
     with TestClient(app) as client:
-        headers = _login(client, "expert_demo", "PlumoraDemo#2026", "expert")
+        headers = _login(client, "expert", "PlumoraDemo#2026", "expert")
 
         res_list = client.get("/api/v2/expert/goal-blueprints", headers=headers)
         assert res_list.status_code == 200
@@ -364,7 +371,7 @@ def test_expert_goal_blueprints_copilot_and_cohort_hotspots() -> None:
 def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
     """Verify 4-layer RL analytics, Policy Inspector +30d sync, 3 Sanity Checks, LLM Monitor, Pilot Export & RBAC."""
     with TestClient(app) as client:
-        admin_headers = _login(client, "admin_demo", "PlumoraDemo#2026", "admin")
+        admin_headers = _login(client, "admin", "PlumoraDemo#2026", "admin")
 
         # 1. 4-layer RL Observability + dynamic domains
         res_rl = client.get("/api/v2/admin/rl-analytics", headers=admin_headers)
@@ -381,10 +388,9 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         assert len(rl_data["available_domains"]) >= 5
 
         # 2. Policy Inspector What-If +30d & guarded_probs argmax == selected_action
-        with SessionLocal() as db:
-            learner = db.query(UserModel).filter(UserModel.username == "learner_foundation").first()
-            assert learner is not None
-            learner_id = str(learner.id)
+        with TestClient(app) as tmp_client:
+            tmp_uid, _ = _register_temp_learner(tmp_client)
+            learner_id = str(tmp_uid)
 
         res_insp_0 = client.post(
             "/api/v2/admin/online-rl/policy-inspect",
@@ -409,7 +415,7 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         )
         assert res_insp_30.status_code == 200
 
-        # 3. 3 Pedagogical Sanity Checks
+        # 3. 4 Pedagogical Sanity Checks (v6.0)
         res_sanity = client.post(
             "/api/v2/admin/policy-inspector/sanity-checks",
             headers=admin_headers,
@@ -417,8 +423,8 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         )
         assert res_sanity.status_code == 200, res_sanity.text
         sanity = res_sanity.json()
-        assert sanity["total_checks"] == 3
-        assert len(sanity["checks"]) == 3
+        assert sanity["total_checks"] == 4
+        assert len(sanity["checks"]) == 4
 
         # 4. LLM Monitor & Ping (never exposes API keys)
         res_llm = client.get("/api/v2/admin/llm-monitor", headers=admin_headers)
@@ -442,11 +448,11 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         assert any(u["id"] == new_uid for u in res_users.json()["users"])
 
         # Server-side search filter (?q=) accurately finds accounts by username or display_name
-        res_search_admin = client.get("/api/v2/admin/users?q=admin_demo", headers=admin_headers)
+        res_search_admin = client.get("/api/v2/admin/users?q=admin", headers=admin_headers)
         assert res_search_admin.status_code == 200
         search_payload = res_search_admin.json()
         assert search_payload["total"] >= 1
-        assert any(u["username"] == "admin_demo" for u in search_payload["users"])
+        assert any(u["username"] == "admin" for u in search_payload["users"])
         res_search_pilot = client.get(f"/api/v2/admin/users?q={uname}", headers=admin_headers)
         assert res_search_pilot.status_code == 200
         assert res_search_pilot.json()["total"] == 1

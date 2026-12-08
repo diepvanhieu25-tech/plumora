@@ -36,7 +36,7 @@ def _register_learner(client: TestClient, prefix: str) -> tuple[str, dict[str, s
 
 
 def test_v5_five_sdlc_domains_33_unique_concepts_and_goal_blueprints() -> None:
-    """D-43/D-44: /api/v2/domains returns 5 SE clusters with 33 deduplicated concepts & 5 Goal Blueprints."""
+    """D-43/D-44/D-61: /api/v2/domains returns 5 SE clusters with 33 deduplicated concepts & 6 Goal Blueprints."""
     with TestClient(app) as client:
         _, headers = _register_learner(client, "catalog")
         doms = client.get("/api/v2/domains", headers=headers)
@@ -49,8 +49,56 @@ def test_v5_five_sdlc_domains_33_unique_concepts_and_goal_blueprints() -> None:
         bps = client.get("/api/v2/goal-blueprints", headers=headers)
         assert bps.status_code == 200
         bp_list = bps.json()["blueprints"]
-        assert len(bp_list) == 5
+        assert len(bp_list) == 6
         assert all(bp["goal_nodes"] for bp in bp_list)
+        by_slug = {b["slug"]: b for b in bp_list}
+        assert by_slug["fresher-se-core"]["path_mode"] == "se_adaptive"
+        assert "devops-cloud-sre" in by_slug and by_slug["devops-cloud-sre"]["primary_domain_slug"] == "devops"
+
+        # Activating se_adaptive unlocks all 5 SE clusters without 409 lock and builds cross-domain subgraph
+        se_targets = list(by_slug["fresher-se-core"]["goal_nodes"])
+        se_put = client.put(
+            "/api/v2/domains/backend/learning-path",
+            json={
+                "goal_type": "target_concept",
+                "goal_blueprint_slug": "fresher-se-core",
+                "target_concept_slugs": se_targets,
+                "weekly_minutes": 240,
+            },
+            headers=headers,
+        )
+        assert se_put.status_code == 200
+        se_body = se_put.json()
+        assert se_body["path_mode"] == "se_adaptive"
+        assert len(se_body["goal_subgraph_slugs"]) > 12
+        assert {"fe-perf-caching", "k8s-orchestration", "de-data-warehouse", "qa-observability-slo"}.issubset(
+            set(se_body["goal_subgraph_slugs"])
+        )
+        # Depth probe on frontend/devops under se_adaptive MUST NOT trigger 409 DOMAIN_NOT_IN_ACTIVE_GOAL
+        from app.db.models import UserNodeCompetencyModel
+
+        uid_res = client.get("/api/v1/auth/me", headers=headers)
+        uid_val = uuid.UUID(str(uid_res.json()["id"]))
+        with SessionLocal() as db:
+            db.add(
+                UserNodeCompetencyModel(
+                    user_id=uid_val,
+                    concept_slug="fe-dom-events",
+                    depth_level_norm=0.25,
+                    depth_label="Surface",
+                    confidence=0.6,
+                    stability_s=3.0,
+                    playbook_completed_at=datetime.now(UTC),
+                    last_practiced_at=datetime.now(UTC),
+                )
+            )
+            db.commit()
+        probe_fe = client.post(
+            "/api/v2/assessments/start",
+            json={"domain_slug": "frontend", "concept_slug": "fe-dom-events", "session_mode": "depth_probe"},
+            headers=headers,
+        )
+        assert probe_fe.status_code == 201
 
 
 def test_v5_personal_learning_path_and_goal_path_mask() -> None:

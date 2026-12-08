@@ -384,7 +384,7 @@ def test_fg3_04_active_model_registry_serving_redis_cache_and_real_online_rl() -
             # Admin login with explicit portal="admin"
             adm = client.post(
                 "/api/v1/auth/login",
-                json={"username": "admin_demo", "password": "PlumoraDemo#2026", "portal": "admin"},
+                json={"username": "admin", "password": "PlumoraDemo#2026", "portal": "admin"},
             )
             assert adm.status_code == 200
             adm_headers = {"Authorization": f"Bearer {adm.json()['access_token']}"}
@@ -508,18 +508,18 @@ def test_fg3_06_outbox_records_competency_updated_event() -> None:
 
 
 def test_fg3_07_missing_portal_blocks_admin_and_expert_login() -> None:
-    """F-G3-07: Omitting portal defaults to 'learner' and rejects admin_demo & expert_demo (403)."""
+    """F-G3-07: Omitting portal defaults to 'learner' and rejects admin & expert (403)."""
     with TestClient(app) as client:
         r_admin = client.post(
             "/api/v1/auth/login",
-            json={"username": "admin_demo", "password": "PlumoraDemo#2026"},
+            json={"username": "admin", "password": "PlumoraDemo#2026"},
         )
         assert r_admin.status_code == 403
         assert r_admin.json()["error_code"] == "FORBIDDEN_ROLE"
 
         r_expert = client.post(
             "/api/v1/auth/login",
-            json={"username": "expert_demo", "password": "PlumoraDemo#2026"},
+            json={"username": "expert", "password": "PlumoraDemo#2026"},
         )
         assert r_expert.status_code == 403
         assert r_expert.json()["error_code"] == "FORBIDDEN_ROLE"
@@ -645,15 +645,14 @@ def test_fg3_11_and_fg3_12_xss_display_name_headers_and_rbac_before_validation()
         assert r_health.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
 
         # RBAC runs BEFORE Pydantic body validation (403 instead of 422 on empty body)
-        r_login = client.post(
-            "/api/v1/auth/login",
-            json={"username": "learner_new", "password": "PlumoraDemo#2026", "portal": "learner"},
-        )
-        assert r_login.status_code == 200
-        headers = {"Authorization": f"Bearer {r_login.json()['access_token']}"}
+        _uname, token = _register_fresh_user(client)
+        try:
+            headers = {"Authorization": f"Bearer {token}"}
 
-        r_rbac_expert = client.post("/api/v2/expert/domains", json={}, headers=headers)
-        assert r_rbac_expert.status_code == 403
+            r_rbac_expert = client.post("/api/v2/expert/domains", json={}, headers=headers)
+            assert r_rbac_expert.status_code == 403
 
-        r_rbac_admin = client.post("/api/v2/admin/online-rl/micro-batch", json={}, headers=headers)
-        assert r_rbac_admin.status_code == 403
+            r_rbac_admin = client.post("/api/v2/admin/online-rl/micro-batch", json={}, headers=headers)
+            assert r_rbac_admin.status_code == 403
+        finally:
+            _cleanup_user(_uname)

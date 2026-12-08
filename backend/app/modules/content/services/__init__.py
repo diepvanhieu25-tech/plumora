@@ -9,6 +9,7 @@ from app.modules.content.services.challenge_and_cohort import (
 )
 from app.modules.content.services.domain_graph import (
     create_expert_domain,
+    get_concept_delete_impact,
     get_expert_domain_graph,
     list_expert_domains,
     patch_expert_concept_diagram,
@@ -46,6 +47,7 @@ __all__ = [
     "draft_concept_with_copilot",
     "dry_run_expert_code_challenge",
     "dry_run_expert_rubric",
+    "get_concept_delete_impact",
     "get_domain_readiness",
     "get_expert_cohort_analytics",
     "get_expert_domain_graph",

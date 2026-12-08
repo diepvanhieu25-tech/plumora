@@ -63,7 +63,7 @@ export function MultiDomainKgNodeCard({
     badges.push({
       key: 'rec',
       label: 'AI đề xuất',
-      cls: 'bg-[#111e19] text-[#86efac] font-semibold',
+      cls: 'bg-brand text-accent font-semibold',
     })
   } else if (!isGoalLocked && node.needs_review) {
     badges.push({
@@ -89,7 +89,7 @@ export function MultiDomainKgNodeCard({
         isGoalLocked
           ? 'bg-surface-container-low/45 opacity-80'
           : isRecommended
-            ? 'bg-[#f2faf5] border-l-[3px] border-l-[#15803d]'
+            ? 'bg-primary-container/60 border-l-[3px] border-l-primary'
             : node.needs_review
               ? 'bg-surface-bright border-l-[3px] border-l-tertiary'
               : node.is_eligible
@@ -172,7 +172,7 @@ export function MultiDomainKgNodeCard({
         </div>
         <ProgressBar
           ratio={Math.max(0.03, node.depth_level_norm)}
-          colorClass={node.depth_level_norm >= 0.75 ? 'bg-primary' : 'bg-[#475750]'}
+          colorClass={node.depth_level_norm >= 0.75 ? 'bg-primary' : 'bg-on-surface-variant'}
           heightClass="h-1.5"
         />
       </div>
@@ -280,7 +280,7 @@ export function MultiDomainKgNodeCard({
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               isRecommended
                 ? 'bg-primary hover:bg-primary-dim text-on-primary'
-                : 'bg-surface-bright border border-outline-variant hover:border-[#111c17] text-on-surface'
+                : 'bg-surface-bright border border-outline-variant hover:border-brand text-on-surface'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
@@ -293,7 +293,7 @@ export function MultiDomainKgNodeCard({
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               isRecommended
                 ? 'bg-primary hover:bg-primary-dim text-on-primary'
-                : 'bg-surface-bright border border-outline-variant hover:border-[#111c17] text-on-surface'
+                : 'bg-surface-bright border border-outline-variant hover:border-brand text-on-surface'
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -306,7 +306,7 @@ export function MultiDomainKgNodeCard({
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               isRecommended
                 ? 'bg-primary hover:bg-primary-dim text-on-primary'
-                : 'bg-surface-bright border border-outline-variant hover:border-[#111c17] text-on-surface'
+                : 'bg-surface-bright border border-outline-variant hover:border-brand text-on-surface'
             }`}
           >
             <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -317,7 +317,7 @@ export function MultiDomainKgNodeCard({
             <button
               type="button"
               onClick={() => (onOpenPlaybook ? onOpenPlaybook(node) : onStartDepthProbe(node.slug))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg pl-btn-tactile-ghost text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-medium cursor-pointer"
             >
               <span>Xem lại</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

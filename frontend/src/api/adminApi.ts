@@ -3,13 +3,16 @@ import type {
   AdminPilotSummaryResponse,
   AdminRlAnalyticsResponse,
   AdminUserItem,
+  BlockedCleanupResponse,
   MicroBatchTrainResponse,
+  ModelDeleteResponse,
   ModelSwitchResponse,
   OnlineRlBufferSummaryResponse,
   OnlineRlStatusResponse,
   PolicyInspectRequestPayload,
   PolicyInspectResponse,
   PolicySanityChecksResponse,
+  UserDeleteResponse,
 } from '../types/admin'
 import { requestJson } from './httpClient'
 
@@ -85,6 +88,22 @@ export async function apiAdminRollbackModel(
   )
 }
 
+export async function apiAdminDeleteModel(modelId: string): Promise<ModelDeleteResponse> {
+  return requestJson<ModelDeleteResponse>(
+    `/api/v2/admin/models/${encodeURIComponent(modelId)}`,
+    { method: 'DELETE' },
+    'Không thể xóa phiên bản mô hình',
+  )
+}
+
+export async function apiAdminCleanupBlockedModels(): Promise<BlockedCleanupResponse> {
+  return requestJson<BlockedCleanupResponse>(
+    '/api/v2/admin/models/cleanup-blocked',
+    { method: 'POST' },
+    'Không thể dọn các phiên bản bị chặn',
+  )
+}
+
 export async function apiAdminGetRlAnalytics(params?: {
   domainSlug?: string
   userId?: string
@@ -134,6 +153,14 @@ export async function apiAdminPatchUser(
     `/api/v2/admin/users/${encodeURIComponent(userId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },
     'Không thể cập nhật quyền/trạng thái tài khoản',
+  )
+}
+
+export async function apiAdminDeleteUser(userId: string): Promise<UserDeleteResponse> {
+  return requestJson<UserDeleteResponse>(
+    `/api/v2/admin/users/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+    'Không thể xóa tài khoản',
   )
 }
 

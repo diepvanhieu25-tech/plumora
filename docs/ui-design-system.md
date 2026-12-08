@@ -575,3 +575,89 @@ flowchart TD
   - **Back-Office (`[data-portal="backoffice"]`):** Nền Alabaster sáng `#F2F6F3`; **Floating Deep Emerald-Pine Slim Icon Rail (`#143C29`, `68px`, `rounded-[26px]`)** với nút đang chọn xanh mầm `#30BE5B` và tooltip nổi; Banner ngữ cảnh `#143C29` và **BackOfficeLoginPage** 2 cột (`#143C29` command rail + white login workspace, 0 demo credentials).
   - **Biểu đồ Chuyên biệt Back-Office (`Recharts` + `<ChartTooltipCard />`):** Mỗi màn hình dùng 1 trực quan hóa đúng bản chất dữ liệu — tooltip kính xanh ngọc đậm `ChartTooltipCard`; Donut gradient (`RlModeDonutChart`); Top khái niệm xếp hạng (`AiOverviewTab`); Thanh đo ngưỡng ngang + 5 cột capsule gradient (`AiTrainingTab`); `RlLearningCurveChart` đa vùng; **Lollipop Độ lệch KL** (`Zoom tự động` + công tắc *Hiệu quả vs Prod*) và `SemiGaugeChart` duy nhất tại *Cổng Kiểm định An toàn* (`SafetyAnalyticsCharts`); **Phổ cân bằng ZPD 3 vùng** (`AdminPilotStudyPage`); Ma trận nhiệt 4 bậc / Điểm nghẽn (`CohortCompetencyChart`).
   - **Bảng Dữ liệu Floating Row-Card (`.pl-data-table` + `<PillSelectMenu />`):** Chuẩn hóa 6/6 bảng Back-Office (`AdminUsersRbacPage`, `AdminPilotStudyPage`, `SafetyGateScorecard`, `Benchmark4TierTable`, `ReadinessMatrixTable`, `CohortConceptMatrixTable`) sang dòng thẻ nổi tách khe (`border-spacing: 0 8px`, tiêu đề cột không viền hỗ trợ sắp xếp, trạng thái `.pl-data-row-highlight` / `.pl-data-row-danger`) và dropdown pill tùy biến thay `<select>` mặc định.
+
+---
+
+## 16. Chuẩn hóa Back-Office `v10.0` — Đồng bộ Calm Paper `Unslop` & `RL v6.0` (`D-63`)
+
+- **Phiên bản:** **`10.0.0`** — Chấm dứt độ vênh bảng màu giữa Web Learn `v9.0` và Back-Office:
+  - **Tokens thống nhất (`[data-portal="backoffice"]`):** Đồng bộ về nền giấy tĩnh Calm Paper (`#f6f8f7`), mực `#111e19`, điểm nhấn xanh rừng `#15803d` / `#0f766e`; gỡ bỏ class `.pl-btn-tactile*`, `transition-all` trên toàn bộ Back-Office & `BackOfficeLoginPage`/`VerifyEmailPage`, và nền `#eef5fc` cũ (được khóa tự động bởi `frontend_architecture_guard.test.ts`).
+  - **CMS Studio Chuyên sâu (`SCR-15`..`17`):** Chuyển chọn lĩnh vực thành **Domain Tabs ngang** trên đầu trang; giữ ổn định tab hiện tại và tầng 5-Depth khi đổi khái niệm; hỗ trợ kiểm thử Rubric trực tiếp theo ngưỡng đúng từng tầng (`T3>=60 / T4>=65 / T5>=75`); chuẩn hóa Code Lab 3 loại (`code_fix`, `pr_review`, `incident_triage`) + đồng bộ cuộn số dòng; thêm `PlaybookMicroChecksEditor`, `DiagramDslVisualForm`, `GoalBlueprintEditor` (`[SE Toàn diện · 5 cụm (Adaptive)]`) và `ConceptDeprecateModal`.
+  - **Kiểm duyệt Exceptions-First & Trang Thông báo Riêng (`/backoffice/notifications`):** Gỡ `CmsAuditSummaryStrip` khỏi vùng biên tập CMS, chuyển toàn bộ cảnh báo về chuông topbar + trang `/backoffice/notifications` đọc từ DB; bảng kiểm duyệt hiển thị tóm tắt ngoại lệ trước khi mở ma trận chi tiết.
+  - **AI Center & Quản trị (`SCR-18`..`22`):** Badge trạng thái động theo `active_model` (`gnn_ppo_v6_base`), lưới `2×2` hiển thị trọn vẹn **4/4 Pedagogical Sanity Checks**, bảng `Benchmark4TierTable` hỗ trợ đủ **3 Kịch bản `RL v6.0`**, `AiTrainingBufferPanel` minh bạch phân bổ 5 chuyên ngành/chế độ học, Cohort 30 ngày & bảng chú giải `pilot / standard / demo` (`UsersRbacCohortLegend`).
+
+---
+
+## 17. Chuẩn hóa Kiến trúc Back-Office & CMS Tuần tự `v10.1` (`D-66`)
+
+- **Phiên bản:** **`10.1.0`** — Khắc phục 8 bất cập thực tế sau `v10.0`:
+  - **Sidebar Calm Ink Thu gọn được (`BackOfficeAppShell.tsx`):** Thay thanh icon rail không chữ bằng sidebar có nhãn chữ rõ ràng (`w-60` thu gọn về `w-[68px]`) và bỏ hộp tiêu đề lặp dưới Topbar breadcrumb trên toàn bộ trang Admin/Expert.
+  - **Luồng CMS Tuần tự 5 bước & Phân tách Ngữ cảnh:** `ConceptAuthoringStepper` (`1. Đồ thị & Bài giảng` $\rightarrow$ `2. Sơ đồ Động (DSL)` $\rightarrow$ `3. Câu hỏi 5 Tầng` $\rightarrow$ `4. Bài tập Code Lab` $\rightarrow$ `5. Kiểm duyệt & Xuất bản`) kèm cảnh báo `cms-unsaved-dag-guard` khi chưa lưu Bước 1; `ExpertDomainsToolbar` chỉ hiện nút đồ thị ở Bước 1; `ExpertGovernancePanel` tách rõ kiểm duyệt 1 lĩnh vực khỏi `Goal Blueprints` toàn hệ thống 5 cụm.
+  - **Biểu đồ & Dữ liệu Sạch (`chartTheme.ts`, `AiTrainingBufferPanel`, `RlLearningCurveChart`, `SafetyAnalyticsCharts`, `AiRegistryTab`, `AdminUsersRbacPage`, `AdminPilotStudyPage`):** `DOMAIN_PALETTE` 5 màu chuẩn Web Learn cho biểu đồ cột ngang Buffer; bỏ thanh đen `rl-curve-tooltip` gây nhảy giật (`CLS = 0`) trên `RlLearningCurveChart`; nhãn `v6_base` & nút xóa candidate model `AiRegistryTab`; bỏ `ZPD Tri-Zone Spectrum` ở Pilot Study; hiển thị nguồn gốc tài khoản (`UserProvenanceBadge`) và xóa an toàn tài khoản không hợp lệ.
+
+---
+
+## 18. Khôi phục Floating Slim Rail & Kiến trúc CMS Studio 2 Cấp `v10.2` (`D-67`)
+
+- **Phiên bản:** **`10.2.0`** — Tối ưu hóa không gian, phong cách hiện đại & luồng biên soạn 2 cấp cho Back-Office:
+  - **Floating Deep Emerald-Pine Slim Icon Rail (`BackOfficeAppShell.tsx`):** Khôi phục thanh điều hướng mảnh nổi cố định (`w-[68px]`, `#143C29`, bo góc `lg:rounded-[26px]`, bóng nhẹ, active `#30BE5B` có glow nhẹ, tooltip hover/focus tiếng Việt rõ ràng; giữ đủ `bo-nav-*`, tuyệt đối `0` `transition-all`). Topbar tối giản chỉ giữ breadcrumb ngữ cảnh, chuông cảnh báo và chip vai trò.
+  - **1-Row Command Bar (`ExpertDomainsToolbar.tsx`):** Gom thanh chọn 5 chuyên ngành dạng chip gọn (`Backend`, `Frontend`, `DevOps`, `Data Eng`, `QA & Test`), nút `+ Lĩnh vực`, pill `version / nút / cạnh` và chỉ hiển thị các nút thao tác đồ thị (`AI Copilot`, `Lưu Đồ thị`, cảnh báo chu trình) khi đang ở `Bản đồ DAG`.
+  - **Studio CMS 2 Cấp & Giảm Tải Inspector (`ConceptAuthoringStepper.tsx`, `ExpertDomainsPage.tsx`):** Tách dứt khoát giữa **Cấp Lĩnh vực** (`Bản đồ DAG` với lưới 2 cột thoáng chữ `lg:col-span-8` + Inspector cấu trúc gọn `lg:col-span-4`; `Kiểm duyệt & Mục tiêu`) và **Cấp Studio Chủ đề** gồm 4 bước chuyên sâu (`1. Playbook`, `2. Sơ đồ DSL`, `3. Câu hỏi 5 Tầng`, `4. Code Lab`) kèm `cms-studio-context-bar` và cảnh báo `cms-unsaved-dag-guard`.
+  - **Khử Trùng lặp Ngữ cảnh & Tối ưu Biên soạn (`ConceptPlaybookEditor.tsx`, `DiagramDslEditor.tsx`, `ExpertQuestionsPage.tsx`, `ExpertChallengeMetadataBar.tsx`):** Playbook có không gian toàn chiều ngang hỗ trợ **Chia đôi Soạn thảo / Xem trước** + Quick Checks; `DiagramDslEditor` mở mặc định ở **`Biểu mẫu trực quan`**; ẩn toàn bộ dropdown chọn Lĩnh vực/Khái niệm lặp ở các tab bên trong Studio (`embedded={true}`).
+
+---
+
+## 19. Nâng cấp Back-Office Craft, Tài khoản Sạch & SWR Smooth Navigation `v10.3` (`D-68`)
+
+- **Phiên bản:** **`10.3.0`** — Hoàn thiện độ chỉn chu (craft) của Back-Office:
+  - **Floating Top Bar (`BackOfficeAppShell.tsx`):** Header nổi bo góc `rounded-2xl` đồng bộ với Floating Slim Rail `#143C29`; bỏ breadcrumb thừa `"Quản trị viên / <Tiêu đề trang>"` (mỗi trang giữ `<h1>` riêng); chip vai trò Deep Pine.
+  - **Phân cấp màu nổi bật (`index.css`):** Nền Cool Sage-Slate `#edf2ef`, thẻ trắng viền `#c9d6ce`; điểm nhấn Deep Pine `#143C29` cho Active Model, SafetyGate Scorecard, badge Admin, nút DAG đang chọn; KPI dùng viền trên ngữ nghĩa `3px` (`#143C29` / `#15803D` / `#0F62B8` / `#C25E08` / `#BE123C`). `.pl-surface-card` nằm trong `@layer components` để utility Tailwind v4 (`border-t-*`) ghi đè được.
+  - **Quiet Enterprise UI (`InfoTooltip.tsx`):** Gỡ văn bản giải thích dài, badge nguồn DB nội bộ (`Nguồn: rl_experience_buffer`…) và hộp chú giải cố định (`UsersRbacCohortLegend`, hộp `Shadow Topology Check`); giải thích kỹ thuật cần thiết đặt sau icon `?` (`InfoTooltip`).
+  - **Tài khoản vận hành sạch:** Chỉ còn `admin` / `expert` (`cohort_type='standard'`); xóa 3 learner demo khỏi seed và DB; Admin xóa được mọi tài khoản không phải admin (bảo vệ `role=='admin'` và chính mình); bỏ bộ lọc `demo`.
+  - **Kho phiên bản AI & Copilot:** Toàn bộ thẻ model click được (chuột, `Enter`/`Space`), nút xóa `Trash2` dùng `stopPropagation`; Copilot báo `warnings` thay vì nuốt lỗi, hỗ trợ ghi đè đồng bộ Playbook/DSL/Câu hỏi/Lab.
+  - **Chuyển trang mượt (`backofficeCache.ts`):** Cache SWR 30s có vô hiệu hóa khi mutation cho AI Center, Users, Pilot, Cohort, CMS; bỏ gọi lại `apiExpertGetDomainGraph` ở tab nhúng; `AnimatedCounter` không reset về `0`; hiệu ứng `.bo-panel-enter` chỉ opacity 120ms (`CLS = 0`, `0` `transition-all`).
+
+---
+
+## 20. Bộ màu Neutral Graphite Back-Office & Kiến trúc CMS 2 Không gian `v10.4` (`D-69`)
+
+- **Phiên bản:** **`10.4.0`** — Chấm dứt tình trạng "tắm xanh lá", color soup và quá tải thanh điều khiển ở CMS:
+  - **Hệ màu Neutral Graphite (`[data-portal="backoffice"]` trong `index.css` & `BackOfficeLoginPage.tsx`):** Chuẩn hóa 90% bề mặt sang trung tính sạch (`#F7F8FA` canvas, `#FFFFFF` thẻ, `#E5E7EB` viền hairline, `#F3F4F6` surface phụ), mực chữ phân cấp rõ (`#111827` / `#4B5563` / `#6B7280`), **1 màu nhấn duy nhất `#15803D`** (giữ nguyên toàn bộ `[data-portal="learner"]` của Web Learn). Trung tính hóa bảng `.pl-data-table` và nền rỗng của biểu đồ `RlModeDonutChart`, `CohortCompetencyChart`, `AiTrainingBufferPanel`.
+  - **Option A Static Charcoal Rail & Unified Single-Row Top Bar (`BackOfficeAppShell.tsx`):** Rail điều hướng `#111827` (`w-[64px]`, `lg:rounded-2xl`) với ô active `#16A34A` (**0 glow neon**); `<header>` gộp thành 1 thanh duy nhất (`min-h-[54px]`) hiển thị tên trang bên trái và Chuông + Tài khoản bên phải; gỡ bỏ các dải tiêu đề `<h1>` trùng lặp ở từng trang con.
+  - **Bỏ KPI Cầu vồng & Color Soup:** Thẻ KPI trên `AiOverviewTab`, `AdminUsersRbacPage`, `AdminPilotStudyPage`, `CohortAnalyticsPage` bỏ toàn bộ viền trên `border-t-[3px]` đa sắc và vòng tròn icon tô màu; bảng Users RBAC dùng chấm trạng thái + nút hành động viền trung tính chỉ hiện màu cảnh báo khi hover.
+  - **CMS 2 Không gian Độc lập (`ExpertDomainsPage.tsx`):**
+    1. **Domain Workspace (`graph` | `governance` | `blueprints`):** Chỉ còn 1 thanh công cụ ngang (`ExpertDomainsToolbar.tsx`) với Domain Switcher `<select>`, `+ Lĩnh vực`, 3 tab ngang hàng (`Bản đồ DAG`, `Kiểm duyệt`, `Khuôn mẫu Mục tiêu` tách riêng), và nút `AI Copilot` / `Lưu Đồ thị` (chỉ hiện ở `Bản đồ DAG`). Thẻ chủ đề (`ExpertDagCanvas.tsx`) tối giản tối đa 3 dòng (1 chấm trạng thái, double-click mở Studio); Inspector (`ExpertNodeInspectorPanel.tsx`) bỏ checklist lặp, thay ma trận 11 nút tiên quyết bằng chip đã chọn + `<select>` thêm tiên quyết.
+    2. **Concept Focus Studio (`playbook` | `diagram` | `questions` | `code`):** Ẩn `ExpertDomainsToolbar`, hiển thị Studio Top Bar (`← Lĩnh vực` / Quick Concept Switcher `<select>` / `Xuất bản lên Learn`) và lưới 2 cột gồm **Left Checklist Rail cố định `224px`** (`ConceptAuthoringStepper.tsx`, hợp nhất 4 trụ cột + tiến độ `5/5`) bên trái vùng biên soạn toàn chiều rộng.
+
+---
+
+## 21. Hệ Phối Màu 60-30-10 Midnight Slate × Slate Mist × Emerald & Cobalt + Dark Spotlight v10.5 (`D-70`)
+
+`D-70` giữ nguyên hoàn toàn `[data-portal="learner"]` (Web Learn) và toàn bộ kiến trúc 2 không gian CMS từ `D-69`, tập trung giải quyết triệt để cảm giác "một màu nhạt" bằng hệ phối màu phân tầng có điểm nhấn rõ ràng cho toàn bộ `[data-portal="backoffice"]` và `BackOfficeLoginPage`:
+
+1. **60% Slate Mist Ground (`#E6ECF2`) & Elevated White Surface (`#FFFFFF`):**
+   - Nền trang (`--bg-canvas: #E6ECF2`) tạo độ sâu rõ rệt so với card trắng nổi (`#FFFFFF`, viền `#CBD5E1`, hover `#94A3B8`) và bảng `.pl-data-table` (header `#F1F5F9`, zebra/hover rõ ranh giới).
+   - Chữ phụ chuẩn hóa `--color-outline: #475569` đạt tương phản **6.37:1** trên `#E6ECF2`, **6.92:1** trên `#F1F5F9` và **7.58:1** trên `#FFFFFF`.
+2. **30% Midnight Slate Anchors (`#0F172A` -> `#1E293B`) & `.pl-bo-spotlight`:**
+   - Sidebar Rail cố định `#0F172A` (`w-[64px]`, Tooltip nền `#0F172A` viền `#334155`), band đầu Inspector (`ExpertNodeInspectorPanel`), nút Export CSV, tab Lĩnh vực/Filter đang chọn.
+   - Card tiêu điểm **`.pl-bo-spotlight`** (`linear-gradient(135deg, #0F172A 0%, #1E293B 100%)`) đặt trên KPI #1 tại `AiOverviewTab`, `AdminPilotStudyPage`, `AdminUsersRbacPage`, `CohortAnalyticsPage` và card tiến độ `5/5` ở `ConceptAuthoringStepper` (thanh tiến độ `#10B981`).
+3. **10% Dual Harmonic Accent WCAG 2.1 AA (`#047857` Emerald & `#2563EB` Cobalt):**
+   - **Deep Emerald (`--color-primary: #047857`, `--color-primary-dim: #065F46`)**: `5.48:1` với `#FFFFFF` trên mọi CTA chính (`Lưu Đồ thị`, `Mở Studio biên soạn ->`, `+ Thêm chủ đề`, `So sánh gợi ý AI`), `5.21:1` trên nền pill `#ECFDF5`. Sắc `#059669` chỉ dùng cho tile icon đồ họa, indicator dot và viền highlight bảng (đạt `>= 3.0:1` theo SC 1.4.11).
+   - **Cobalt Blue (`#2563EB`)**: Nút `AI Copilot`, viền node DAG đang chọn, viền card `Active`/`Selected` ở AI Registry, tab Studio pillar đang mở, và badge vai trò `Expert`.
+   - **Error (`--color-error: #B91C1C`)**: `5.91:1` trên `--color-error-container: #FEF2F2` và `6.47:1` trên `#FFFFFF`.
+   - Biểu đồ & panel kỹ thuật (`RlModeDonutChart`, `AiTrainingBufferPanel`, `CohortCompetencyChart`) đã loại bỏ các sắc xanh ám cũ (`#9BB8AE`, `#D5E4DC`, `#0C2218`) sang hệ Slate/Midnight (`#94A3B8`, `#CBD5E1`, `#0F172A`).
+
+---
+
+## 22. Kiến Trúc Token Không Hardcode & Hệ Màu Thương Hiệu MSU Green × Green Lizard Toàn Nền Tảng `v10.6` (`D-71`)
+
+`D-71` xóa bỏ triệt để nợ kỹ thuật **432 mã hex & 31 giá trị `rgb/rgba` gắn cứng** trên 55 file UI (`src/pages/**`, `src/shells/**`, `src/components/**`) và hợp nhất toàn bộ 3 cổng (`[data-portal="public"]`, `[data-portal="learner"]`, `[data-portal="backoffice"]`) về 1 nguồn chân lý duy nhất:
+
+1. **Single Source of Truth (`frontend/src/index.css` & `chartTheme.ts`) + CI Guard (`frontend_architecture_guard.test.ts`):**
+   - Toàn bộ màu UI, biểu đồ SVG/Recharts (`chartTheme.ts`), bảng `.pl-data-table`, spotlight `.pl-bo-spotlight` / `.pl-learn-hero-banner`, thanh gradient `.pl-gradient-bar`, và cú pháp code (`--color-syntax-*`) đọc 100% từ biến CSS trong [index.css](file:///home/diepvanhieu/workspace/plumora/frontend/src/index.css).
+   - Logo 4 màu Google OAuth tách riêng tại [googleLogoPaths.ts](file:///home/diepvanhieu/workspace/plumora/frontend/src/data/googleLogoPaths.ts); [frontend_architecture_guard.test.ts](file:///home/diepvanhieu/workspace/plumora/frontend/src/__tests__/frontend_architecture_guard.test.ts) khóa vĩnh viễn **0 hex / 0 rgb / 0 hsl** trên toàn `pages/`, `shells/`, `components/`.
+2. **Bảng màu Thương hiệu & Quy tắc Tương phản WCAG 2.1 AA/AAA:**
+   - **MSU Green (`--color-brand: #164437`, `--color-brand-deep: #0E2E25`, `--color-brand-soft: #1F5949`)**: Nền thương hiệu cho Hero Public, Sidebar Rail, Dark Spotlight KPI #1, Đầu bảng Inspector CMS, Auth Aside và Footer; chữ trắng `#FFFFFF` (**10.96:1 AAA**), chữ phụ `#B8D6C9` (**7.05:1 AAA**).
+   - **Green Lizard (`--color-accent: #B5E930`, hover `#A3DB22`)**: Dùng cho nút CTA chính, ô active trên thanh Rail và điểm nhấn trong nền tối; **bắt buộc ghép chữ `--color-on-accent: #164437` (`7.65:1 AAA`)**, tuyệt đối không dùng chữ trắng trên `#B5E930`.
+   - **Gradient Green (`linear-gradient(90deg/135deg, #238108 → #B5E930)`)**: Dùng cho thanh tiến độ (`Studio 5/5`, `Top Chủ đề AI`) và đường cong nổi bật; sắc nhấn chữ/nút trên nền sáng dùng `--color-primary: #1F7407` (**5.90:1** trên trắng, **4.98:1–5.26:1** trên toàn bộ các sắc xanh nhạt `#E8F4EA`, `#EAF4EC`, `#EBF4EE`, `#E2EFE6`, `#F3F8F4`).
+   - **White (`#FFFFFF`) & Sắc xanh nhạt (`#F3F8F4`, `#EAF4EC`, `#EBF4EE`, `#E2EFE6`):** Phân tách canvas với thẻ nội dung nổi (`border: var(--color-outline-variant)`), loại bỏ hoàn toàn xung đột màu nhấn xanh dương Cobalt cũ trên Back-Office.

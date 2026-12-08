@@ -70,7 +70,7 @@ def test_graph_observation_builder_row_normalization_and_goal_path() -> None:
     ]
     obs = GraphObservationBuilder.build(nodes)
 
-    assert obs.node_features.shape == (5, 12)
+    assert obs.node_features.shape == (5, 14)
     # n2 has 2 incoming prerequisites -> each row entry must be 0.5
     assert math.isclose(float(obs.adj_in[2, 0]), 0.5, rel_tol=1e-6)
     assert math.isclose(float(obs.adj_in[2, 1]), 0.5, rel_tol=1e-6)

@@ -145,6 +145,7 @@ def test_v9_single_active_goal_locks_depth_probe_spaced_review_and_notifications
 
         # 3) Shared concept inside active 'data_engineering' IS surfaced under DE and reviewable
         with SessionLocal() as db:
+            _seed_completed_concepts(db, uid, ["os-basics"], depth=1.0)
             db.add(
                 UserNodeCompetencyModel(
                     user_id=uid,
@@ -253,7 +254,7 @@ def test_v9_rl_12dim_snapshot_and_goal_path_wiring() -> None:
             nodes = snap["nodes"]
             assert len(nodes) > 0
             net_node = next(n for n in nodes if n["concept_slug"] == "net-internet")
-            assert len(net_node["features"]) == 12
+            assert len(net_node["features"]) == 14
             assert net_node["is_goal_path"] == 1.0
             assert net_node["fail_streak_norm"] > 0.0
             assert net_node["hint_latency_friction"] > 0.0
@@ -723,7 +724,7 @@ def test_v9_completed_guard_retry_mechanism_zpd_telemetry_and_expert_pr_review()
         assert restart_res.json()["step_item"] is not None
 
         # 5. Expert CMS supports lab_type='pr_review' + lab_config dry-run & persistence (restoring seed row)
-        expert_headers = _login(client, "expert_demo", "PlumoraDemo#2026", "expert")
+        expert_headers = _login(client, "expert", "PlumoraDemo#2026", "expert")
         before_list = client.get(
             "/api/v2/expert/concepts/sec-authn/code-challenges",
             headers=expert_headers,

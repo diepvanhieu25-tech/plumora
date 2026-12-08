@@ -1,20 +1,6 @@
-import { useState } from 'react'
-import {
-  ArrowRight,
-  BookOpen,
-  Code2,
-  Eye,
-  FileQuestion,
-  Layers,
-  Trash2,
-} from 'lucide-react'
-import type {
-  DagCycleAnalysis,
-  EditableGraphNode,
-} from '../../hooks/useDagTopologyEditor'
+import { ArrowRight, BookOpen, EyeOff, Lock, Rocket, Trash2, X } from 'lucide-react'
+import type { DagCycleAnalysis, EditableGraphNode } from '../../hooks/useDagTopologyEditor'
 import type { BackOfficeView, ExpertReadinessMatrixRow } from '../../types/expert'
-import { MarkdownRenderer } from '../ui/MarkdownRenderer'
-import { ConceptPublishChecklistCard } from './ConceptPublishChecklistCard'
 
 export interface ExpertNodeInspectorPanelProps {
   selectedDomain: string
@@ -24,323 +10,243 @@ export interface ExpertNodeInspectorPanelProps {
   readinessRow?: ExpertReadinessMatrixRow | null
   publishingConcept?: boolean
   cycleAnalysis: DagCycleAnalysis
-  inspectorTab: 'meta' | 'lesson'
-  onInspectorTabChange: (tab: 'meta' | 'lesson') => void
-  onOpenDiagramTab: () => void
+  onOpenPlaybookTab: () => void
+  onOpenDiagramTab?: () => void
   onPublishConcept: (slug: string) => void
   onUnpublishConcept: (slug: string) => void
-  savingPlaybook: boolean
-  onQuickSavePlaybook: (slug: string, markdown: string) => void
   onUpdateNode: (slug: string, patch: Partial<EditableGraphNode>) => void
   onTogglePrereq: (targetSlug: string, prereqSlug: string) => void
   onRequestRemoveNode: (slug: string) => void
-  onNavigate: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
+  onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
+}
+
+function countCompletedPillars(row?: ExpertReadinessMatrixRow | null): number {
+  if (!row) return 0
+  return [
+    row.has_playbook,
+    row.has_diagram_dsl,
+    row.has_questions,
+    row.has_rubrics,
+    row.has_engineering_lab,
+  ].filter(Boolean).length
 }
 
 export function ExpertNodeInspectorPanel({
-  selectedDomain,
   nodes,
   selectedNode,
   isPersistedOnServer,
   readinessRow,
   publishingConcept = false,
   cycleAnalysis,
-  inspectorTab,
-  onInspectorTabChange,
-  onOpenDiagramTab,
+  onOpenPlaybookTab,
   onPublishConcept,
   onUnpublishConcept,
-  savingPlaybook,
-  onQuickSavePlaybook,
   onUpdateNode,
   onTogglePrereq,
   onRequestRemoveNode,
-  onNavigate,
 }: ExpertNodeInspectorPanelProps) {
-  const [lessonPreview, setLessonPreview] = useState(false)
+  const isPublished = selectedNode?.lifecycle_status === 'published'
+  const ready = Boolean(readinessRow?.is_ready)
+  const completedPillars = countCompletedPillars(readinessRow)
+  const availablePrereqs = selectedNode
+    ? nodes
+        .filter((n) => n.slug !== selectedNode.slug && !selectedNode.prerequisites.includes(n.slug))
+        .sort((a, b) => a.tier - b.tier || a.slug.localeCompare(b.slug))
+    : []
 
   return (
-    <div className="lg:col-span-5 space-y-5">
-      <div className="pl-surface-card p-6 space-y-4">
+    <div className="lg:col-span-4 space-y-4">
+      <div className="pl-surface-card p-5 space-y-4">
         {!selectedNode ? (
           <div className="p-6 text-center text-xs text-outline">
-            Chọn một khái niệm trên đồ thị bên trái để chỉnh sửa thuộc tính, cạnh tiên quyết và nội dung bài giảng.
+            Chọn một chủ đề ở Bản đồ DAG để sửa cấu trúc, tiên quyết hoặc mở Studio biên soạn.
           </div>
         ) : (
           <>
-            {/* Inspector Header */}
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E4EFE9]">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#E4F7EB] font-mono text-xs font-bold text-[#15803D]">
-                    {selectedNode.slug}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#F3F8F5] text-[11px] font-mono text-outline">
-                    Tầng {selectedNode.tier}/4
-                  </span>
+            <div className="rounded-xl bg-brand text-on-brand p-3.5 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono text-on-brand-muted">
+                  <span className="font-semibold text-accent">{selectedNode.slug}</span>
+                  <span>·</span>
+                  <span>Tầng {selectedNode.tier}/4</span>
                   {!isPersistedOnServer && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-ai-sunlit-bg border border-ai-sunlit-border text-[10px] font-bold text-ai-sunlit-text">
+                    <span className="px-1.5 py-0.5 rounded bg-tertiary-container text-on-tertiary-container font-sans text-[10px] font-semibold">
                       Bản nháp mới
                     </span>
                   )}
                 </div>
-                <h2 className="font-semibold text-base text-on-surface mt-1.5">
+                <h2 className="font-semibold text-sm text-on-brand mt-1 leading-snug">
                   {selectedNode.title}
                 </h2>
               </div>
               <button
                 type="button"
+                aria-label="Xóa Node"
+                title="Xóa chủ đề này"
                 onClick={() => onRequestRemoveNode(selectedNode.slug)}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FFF1F2] text-[#BE123C] hover:bg-[#BE123C] hover:text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-on-brand-muted hover:text-error-container hover:bg-brand-soft transition-colors cursor-pointer shrink-0"
               >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Xóa Node</span>
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Sequential 5-Pillar Readiness & Publish Gate Checklist */}
-            <ConceptPublishChecklistCard
-              conceptSlug={selectedNode.slug}
-              lifecycleStatus={selectedNode.lifecycle_status ?? 'draft'}
-              isPersistedOnServer={isPersistedOnServer}
-              readinessRow={readinessRow}
-              publishing={publishingConcept}
-              onOpenLessonTab={() => onInspectorTabChange('lesson')}
-              onOpenDiagramTab={onOpenDiagramTab}
-              onOpenQuestions={() =>
-                onNavigate('expert_questions', {
-                  domainSlug: selectedDomain,
-                  conceptSlug: selectedNode.slug,
-                })
-              }
-              onOpenCodeLab={() =>
-                onNavigate('expert_code', {
-                  domainSlug: selectedDomain,
-                  conceptSlug: selectedNode.slug,
-                })
-              }
-              onPublishConcept={onPublishConcept}
-              onUnpublishConcept={onUnpublishConcept}
-            />
+            <button
+              type="button"
+              data-testid="open-concept-studio-btn"
+              onClick={onOpenPlaybookTab}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-accent hover:bg-accent-hover text-on-accent px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4" aria-hidden="true" />
+              <span>Mở Studio biên soạn</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
 
-            {/* Inspector Tabs: Properties vs Lesson Markdown */}
-            <div className="flex items-center gap-1 p-1 rounded-full bg-[#F1F6F3] border border-[#E4EFE9] text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => onInspectorTabChange('meta')}
-                className={`flex-1 py-1.5 px-3 rounded-full inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                  inspectorTab === 'meta'
-                    ? 'bg-[#143C29] text-white shadow-2xs'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Thuộc tính &amp; Cạnh</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onInspectorTabChange('lesson')}
-                className={`flex-1 py-1.5 px-3 rounded-full inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                  inspectorTab === 'lesson'
-                    ? 'bg-[#143C29] text-white shadow-2xs'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Bài giảng Playbook</span>
-              </button>
+            {/* Compact 1-Row Publish Status Strip (avoids duplicating 5-step Studio Rail) */}
+            <div className="rounded-xl border border-outline-variant bg-surface-container-low/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5 min-w-0">
+                <span
+                  data-testid="concept-lifecycle-badge"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface"
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${isPublished ? 'bg-primary' : 'bg-outline/50'}`}
+                  />
+                  <span>{isPublished ? 'Đang mở trên Learn' : 'Bản nháp'}</span>
+                </span>
+                <div className="text-[11px] font-mono text-outline tabular-nums">
+                  {completedPillars}/5 trụ cột hoàn thiện
+                </div>
+              </div>
+
+              {isPublished ? (
+                <button
+                  type="button"
+                  disabled={publishingConcept}
+                  data-testid="unpublish-concept-btn"
+                  onClick={() => onUnpublishConcept(selectedNode.slug)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low px-2.5 py-1 text-[11px] font-medium text-on-surface cursor-pointer disabled:opacity-45"
+                >
+                  <EyeOff className="w-3 h-3" aria-hidden="true" />
+                  <span>{publishingConcept ? 'Đang ẩn...' : 'Chuyển về Nháp'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!isPersistedOnServer || !ready || publishingConcept}
+                  data-testid="publish-concept-btn"
+                  onClick={() => onPublishConcept(selectedNode.slug)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-soft text-on-brand px-2.5 py-1 text-[11px] font-medium disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isPersistedOnServer && ready ? (
+                    <Rocket className="w-3 h-3" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-3 h-3" aria-hidden="true" />
+                  )}
+                  <span>{publishingConcept ? 'Đang duyệt...' : 'Xuất bản'}</span>
+                </button>
+              )}
             </div>
 
-            {inspectorTab === 'meta' ? (
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="inspector-node-title"
-                    className="text-xs font-bold text-on-surface block"
-                  >
-                    Tên hiển thị tiếng Việt
+            <div className="space-y-3.5 pt-2 border-t border-outline-variant/80">
+              <div className="space-y-1">
+                <label htmlFor="inspector-node-title" className="text-xs font-medium text-on-surface-variant block">
+                  Tên hiển thị tiếng Việt
+                </label>
+                <input
+                  id="inspector-node-title"
+                  type="text"
+                  value={selectedNode.title}
+                  onChange={(e) => onUpdateNode(selectedNode.slug, { title: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright text-xs font-medium text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="inspector-node-tier" className="text-xs font-medium text-on-surface-variant block">
+                    Tầng DAG (1–4)
                   </label>
-                  <input
-                    id="inspector-node-title"
-                    type="text"
-                    value={selectedNode.title}
-                    onChange={(e) => onUpdateNode(selectedNode.slug, { title: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-background text-xs font-medium text-on-surface focus:bg-surface-bright focus:border-primary focus:outline-none"
-                  />
+                  <select
+                    id="inspector-node-tier"
+                    value={selectedNode.tier}
+                    onChange={(e) => onUpdateNode(selectedNode.slug, { tier: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright text-xs font-medium text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+                  >
+                    {[1, 2, 3, 4].map((t) => (
+                      <option key={t} value={t}>
+                        Tầng {t}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="inspector-node-tier"
-                      className="text-xs font-bold text-on-surface block"
-                    >
-                      Tầng DAG (1–4)
-                    </label>
-                    <select
-                      id="inspector-node-tier"
-                      value={selectedNode.tier}
-                      onChange={(e) =>
-                        onUpdateNode(selectedNode.slug, { tier: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-background text-xs font-semibold text-on-surface focus:border-primary focus:outline-none"
-                    >
-                      {[1, 2, 3, 4].map((t) => (
-                        <option key={t} value={t}>
-                          Tầng {t}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <span className="text-xs font-bold text-on-surface block">
-                      Liên thông đa lĩnh vực
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateNode(selectedNode.slug, { is_shared: !selectedNode.is_shared })
-                      }
-                      className={`w-full px-3 py-2 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
-                        selectedNode.is_shared
-                          ? 'bg-primary-container border-primary-fixed text-on-primary-container'
-                          : 'bg-background border-outline-variant text-outline'
-                      }`}
-                    >
-                      {selectedNode.is_shared ? 'Khái niệm Liên thông' : 'Nội bộ Lĩnh vực'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Prerequisite Toggle Chips */}
-                <div className="space-y-2 pt-2 border-t border-outline-variant/60">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-on-surface">
-                      Cạnh Tiên quyết Trực tiếp ({selectedNode.prerequisites.length})
-                    </span>
-                    <span className="text-[11px] text-outline">Nhấp để bật/tắt</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-1">
-                    {nodes
-                      .filter((other) => other.slug !== selectedNode.slug)
-                      .map((other) => {
-                        const checked = selectedNode.prerequisites.includes(other.slug)
-                        const edgeKey = `${other.slug}->${selectedNode.slug}`
-                        const cyclic = cycleAnalysis.cycleEdgeKeys.has(edgeKey)
-                        return (
-                          <button
-                            key={other.slug}
-                            type="button"
-                            onClick={() => onTogglePrereq(selectedNode.slug, other.slug)}
-                            className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] cursor-pointer transition-colors ${
-                              cyclic
-                                ? 'bg-error text-on-error border-error font-bold'
-                                : checked
-                                  ? 'bg-primary text-on-primary border-primary font-bold'
-                                  : 'bg-background text-on-surface-variant border-outline-variant hover:border-primary'
-                            }`}
-                          >
-                            [T{other.tier}] {other.slug}
-                          </button>
-                        )
-                      })}
-                  </div>
+                <div className="space-y-1">
+                  <span className="text-xs font-medium text-on-surface-variant block">Phạm vi chủ đề</span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateNode(selectedNode.slug, { is_shared: !selectedNode.is_shared })}
+                    className={`w-full px-2.5 py-2 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
+                      selectedNode.is_shared
+                        ? 'bg-primary-container border-brand text-brand'
+                        : 'bg-surface-bright border-outline-variant text-on-surface-variant hover:border-outline'
+                    }`}
+                  >
+                    {selectedNode.is_shared ? 'Dùng chung (Bật)' : 'Thuộc ngành này'}
+                  </button>
                 </div>
               </div>
-            ) : (
-              <div className="space-y-3" data-testid="lesson-markdown-editor-panel">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-on-surface">
-                    Nội dung Playbook ({selectedNode.lesson_markdown.length} ký tự)
+
+              <div className="space-y-2 pt-2 border-t border-outline-variant/80">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-on-surface-variant">
+                    Tiên quyết trực tiếp ({selectedNode.prerequisites.length})
                   </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={
-                        !isPersistedOnServer ||
-                        savingPlaybook ||
-                        selectedNode.lesson_markdown.trim().length < 10
-                      }
-                      onClick={() =>
-                        onQuickSavePlaybook(selectedNode.slug, selectedNode.lesson_markdown)
-                      }
-                      data-testid="quick-save-playbook-btn"
-                      title={
-                        isPersistedOnServer
-                          ? 'Lưu trực tiếp bài giảng xuống cơ sở dữ liệu'
-                          : 'Hãy bấm Lưu cấu trúc Đồ thị trước khi lưu riêng Playbook cho node mới'
-                      }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg pl-btn-tactile-emerald disabled:opacity-45 disabled:cursor-not-allowed text-[11px] font-bold cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{savingPlaybook ? 'Đang lưu...' : 'Lưu riêng Playbook'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLessonPreview((p) => !p)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg pl-btn-tactile-ghost text-[11px] font-semibold cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                      <span>{lessonPreview ? 'Quay về Soạn thảo' : 'Xem trước Playbook'}</span>
-                    </button>
-                  </div>
                 </div>
 
-                {!isPersistedOnServer && (
-                    <p className="text-[11px] text-ai-sunlit-text bg-ai-sunlit-bg border border-ai-sunlit-border/40 rounded-lg px-2.5 py-1.5">
-                    Nút mới chưa tồn tại trên server — hãy bấm <strong>Lưu bản nháp Đồ thị</strong> ở thanh trên để lưu cả nút và bài giảng này.
-                  </p>
-                )}
-
-                {lessonPreview ? (
-                  <div className="p-4 rounded-xl bg-background border border-outline-variant max-h-96 overflow-y-auto">
-                    <MarkdownRenderer markdown={selectedNode.lesson_markdown} />
+                {selectedNode.prerequisites.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedNode.prerequisites.map((prereqSlug) => {
+                      const edgeKey = `${prereqSlug}->${selectedNode.slug}`
+                      const cyclic = cycleAnalysis.cycleEdgeKeys.has(edgeKey)
+                      return (
+                        <button
+                          key={prereqSlug}
+                          type="button"
+                          onClick={() => onTogglePrereq(selectedNode.slug, prereqSlug)}
+                          title={`Gỡ tiên quyết ${prereqSlug}`}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border font-mono text-[11px] cursor-pointer transition-colors ${
+                            cyclic
+                              ? 'bg-error-container border-error text-error font-semibold'
+                              : 'bg-surface-container-low border-outline-variant text-on-surface hover:border-error/40 hover:text-error'
+                          }`}
+                        >
+                          <span>{prereqSlug}</span>
+                          <X className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      )
+                    })}
                   </div>
-                ) : (
-                  <textarea
-                    aria-label="Nội dung bài giảng Playbook Markdown"
-                    rows={12}
-                    value={selectedNode.lesson_markdown}
-                    onChange={(e) =>
-                      onUpdateNode(selectedNode.slug, { lesson_markdown: e.target.value })
-                    }
-                    placeholder="Nhập nội dung bài giảng Markdown (tiêu đề ##, khối code ```, danh sách -)..."
-                    className="w-full rounded-xl border border-outline-variant bg-background p-3 text-xs font-mono text-on-surface focus:bg-surface-bright focus:border-primary focus:outline-none leading-relaxed"
-                  />
                 )}
-              </div>
-            )}
 
-            {/* Context-Preserving Jump Links to Questions & Code Challenges */}
-            <div className="pt-3 border-t border-[#E4EFE9] grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate('expert_questions', {
-                    domainSlug: selectedDomain,
-                    conceptSlug: selectedNode.slug,
-                  })
-                }
-                className="py-2 px-3 rounded-full bg-[#158AE2] hover:bg-[#0E6CB5] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <FileQuestion className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Đề 5 Tầng &amp; Rubric</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate('expert_code', {
-                    domainSlug: selectedDomain,
-                    conceptSlug: selectedNode.slug,
-                  })
-                }
-                className="py-2 px-3 rounded-full border border-[#E4EFE9] bg-[#F4F8F6] hover:bg-[#EDF5F1] text-on-surface text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Code2 className="w-3.5 h-3.5 text-[#28B857]" aria-hidden="true" />
-                <span>Bài tập Code Sandbox</span>
-              </button>
+                <select
+                  aria-label="Thêm chủ đề tiên quyết"
+                  value=""
+                  disabled={availablePrereqs.length === 0}
+                  onChange={(e) => {
+                    if (e.target.value) onTogglePrereq(selectedNode.slug, e.target.value)
+                  }}
+                  className="w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface-variant focus:border-primary focus:outline-none cursor-pointer disabled:opacity-50"
+                >
+                  <option value="">
+                    {availablePrereqs.length === 0 ? 'Không còn chủ đề để thêm' : '+ Thêm tiên quyết...'}
+                  </option>
+                  {availablePrereqs.map((other) => (
+                    <option key={other.slug} value={other.slug}>
+                      [T{other.tier}] {other.slug} — {other.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </>
         )}

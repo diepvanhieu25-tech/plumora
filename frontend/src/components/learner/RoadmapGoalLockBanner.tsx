@@ -36,7 +36,7 @@ export function RoadmapGoalLockBanner({
         <button
           type="button"
           onClick={onBackToHub}
-          className="px-3.5 py-2 rounded-lg pl-btn-tactile-ghost text-xs font-semibold cursor-pointer"
+          className="px-3.5 py-2 rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-semibold cursor-pointer"
         >
           Về mục tiêu đang học
         </button>
@@ -44,7 +44,7 @@ export function RoadmapGoalLockBanner({
           type="button"
           onClick={onRequestSwitchGoal}
           data-testid="roadmap-switch-goal-btn"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg pl-btn-tactile text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors text-xs font-semibold cursor-pointer"
         >
           <Target className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Đổi mục tiêu sang ngành này</span>

@@ -66,8 +66,8 @@ def test_rem01_guardrail_locks_deep_probe_at_mastery_and_code_below_075() -> Non
 
 def test_rem01_simulator_enforces_inv_seq_02_ceiling_and_redundant_penalties() -> None:
     """Simulator v5.0 strictly blocks CODE_PRACTICE when depth < 0.75 (INV-SEQ-02) and unlocks at depth >= 0.75."""
-    env = MultiDomainStudentSimulatorEnv(domain_slug="frontend", seed=7)
-    env.reset(seed=7)
+    env = MultiDomainStudentSimulatorEnv(domain_slug="frontend", seed=8)
+    env.reset(seed=8)
 
     # Set root node 0 to Surface (0.25) and high beta_code
     env._depth[0] = 0.25

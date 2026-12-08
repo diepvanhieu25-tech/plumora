@@ -139,7 +139,9 @@ export function GoalChangeModal({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono font-semibold text-secondary">
-                    {bp.primary_domain_slug}
+                    {bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core'
+                      ? 'SE Toàn diện · 5 cụm (Adaptive)'
+                      : bp.primary_domain_slug}
                   </span>
                   {isCurrent && (
                     <span className="rounded bg-surface-container-low px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant">
@@ -202,7 +204,7 @@ export function GoalChangeModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg pl-btn-tactile-ghost px-4 py-2 text-sm font-medium cursor-pointer"
+            className="rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2 text-sm font-medium cursor-pointer"
           >
             Hủy bỏ
           </button>
@@ -211,7 +213,7 @@ export function GoalChangeModal({
             disabled={!activeBlueprint || !confirmed || saving}
             onClick={() => void handleConfirm()}
             data-testid="confirm-goal-change-btn"
-            className="inline-flex items-center gap-2 rounded-lg pl-btn-tactile px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" />
             {saving

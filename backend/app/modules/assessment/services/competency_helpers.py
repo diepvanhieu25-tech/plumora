@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any
 
 import redis
@@ -13,13 +15,14 @@ from fastapi import HTTPException, status
 from plumora_rl.domain import (
     EbbinghausMemoryModel,
 )
-from sqlalchemy import func, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import REPO_ROOT, settings
 from app.db.models import (
     AssessmentSessionModel,
+    AttemptRecordModel,
     UserLearningPathModel,
     UserModel,
     UserNodeCompetencyModel,
@@ -188,6 +191,15 @@ def _check_concept_eligible(
     return node
 
 
+@lru_cache(maxsize=1)
+def _load_cluster_by_slug() -> dict[str, str]:
+    p = REPO_ROOT / "backend" / "app" / "seed" / "master_se_dag.json"
+    if not p.exists():
+        return {}
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    return {str(c["slug"]): str(c.get("cluster") or "core") for c in raw.get("canonical_concepts", [])}
+
+
 def _build_domain_obs_snapshot(
     db: Session,
     user_id: uuid.UUID,
@@ -197,7 +209,7 @@ def _build_domain_obs_snapshot(
     *,
     target_concept_slug: str | None = None,
 ) -> dict[str, Any]:
-    """Build 12-dim domain observation snapshot (before/after) matching plumora_rl.NodeFeatureIdx."""
+    """Build 14-dim domain observation snapshot (before/after) matching plumora_rl.NodeFeatureIdx."""
     if not domain_slug:
         return {"domain_slug": "", "node_order": [], "action_node_idx": None, "nodes": []}
     topo_resolved = catalog.get_domain_topology(domain_slug) if nodes is None else None
@@ -239,6 +251,24 @@ def _build_domain_obs_snapshot(
         )
     ).all()
     comp_map = {r.concept_slug: r for r in comp_rows}
+    cluster_map = _load_cluster_by_slug()
+    att_rows = db.scalars(
+        select(AttemptRecordModel)
+        .where(AttemptRecordModel.user_id == user_id)
+        .order_by(desc(AttemptRecordModel.created_at))
+        .limit(120)
+    ).all()
+    fatigue_sig = round(min(1.0, sum(1 for r in att_rows[:4] if not bool(r.passed)) / 4.0), 4) if att_rows else 0.0
+    c_counts: dict[str, tuple[int, int]] = {}
+    all_p, all_t = 0, 0
+    for r in att_rows:
+        p_inc = 1 if bool(r.passed) else 0
+        all_p += p_inc
+        all_t += 1
+        ck = cluster_map.get(str(r.concept_slug), domain_slug)
+        prev_p, prev_t = c_counts.get(ck, (0, 0))
+        c_counts[ck] = (prev_p + p_inc, prev_t + 1)
+
     node_entries: list[dict[str, Any]] = []
     action_node_idx: int | None = None
     for idx, n in enumerate(domain_nodes):
@@ -265,6 +295,9 @@ def _build_domain_obs_snapshot(
         avg_lat = float(c.avg_latency_ms) if c else 0.0
         friction = round(min(1.0, 0.6 * hint_rate + 0.4 * min(1.0, avg_lat / 60000.0)), 4) if c else 0.0
         has_lab = 1.0 if n.has_code_challenge else 0.0
+        ck = cluster_map.get(n.concept_slug, domain_slug)
+        c_p, c_t = (all_p, all_t) if ck == "core" else c_counts.get(ck, (0, 0))
+        cluster_pass = round((c_p + 1.0) / (c_t + 2.0), 4)
         feats = [
             round(depth, 4),
             round(conf, 4),
@@ -278,6 +311,8 @@ def _build_domain_obs_snapshot(
             fail_streak_norm,
             friction,
             has_lab,
+            cluster_pass,
+            fatigue_sig,
         ]
         node_entries.append(
             {
@@ -295,6 +330,8 @@ def _build_domain_obs_snapshot(
                 "fail_streak_norm": fail_streak_norm,
                 "hint_latency_friction": friction,
                 "has_lab": bool(n.has_code_challenge),
+                "cluster_pass_rate": cluster_pass,
+                "session_fatigue_signal": fatigue_sig,
                 "features": feats,
             }
         )

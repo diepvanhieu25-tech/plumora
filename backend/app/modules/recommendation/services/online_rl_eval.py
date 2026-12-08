@@ -129,6 +129,8 @@ def _rollout_policy_eval_on_topologies(
                 feats[i, NodeFeatureIdx.CODE_SCORE] = code_score[i]
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
                 feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
+                feats[i, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.5
+                feats[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.0
 
             if bool(np.all(depth >= 1.0) and np.all(retention >= 0.65)):
                 break
@@ -365,6 +367,8 @@ def _evaluate_candidate_against_active(
                 feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(tiers[i]) / 4.0
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
                 feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
+                feats[i, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.5
+                feats[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.0
             p_logits = active_model.predict_logits(feats, adj_in, adj_out)
             q_logits = cand_model.predict_logits(feats, adj_in, adj_out)
             kl_values.append(NumpyGnnPredictor.compute_kl_divergence(p_logits, q_logits))

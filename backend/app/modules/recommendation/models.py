@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON, Uuid
@@ -170,6 +170,38 @@ class OnlineEvalRunModel(Base):
     masked_violation_rate: Mapped[float] = mapped_column(Float, nullable=False)
     mean_reward_ratio_vs_prod: Mapped[float] = mapped_column(Float, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class BackOfficeNotificationModel(Base):
+    """Persistent DB-backed Back-Office alerts for CMS, RL Ops, Cohort & System (D-62)."""
+
+    __tablename__ = "backoffice_notifications"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    dedupe_key: Mapped[str | None] = mapped_column(String(160), unique=True, nullable=True, default=None)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, default="system")
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="warning")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    target_role: Mapped[str] = mapped_column(String(16), nullable=False, default="all", index=True)
+    target_view: Mapped[str] = mapped_column(String(48), nullable=False)
+    target_tab: Mapped[str | None] = mapped_column(String(32), nullable=True, default=None)
+    domain_slug: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
+    concept_slug: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
+    action_url: Mapped[str | None] = mapped_column(String(256), nullable=True, default=None)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(UTC),

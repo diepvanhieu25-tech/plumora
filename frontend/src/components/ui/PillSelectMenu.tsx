@@ -127,13 +127,13 @@ export function PillSelectMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`rounded-full px-3 py-1 text-xs font-semibold inline-flex items-center gap-1.5 border border-black/5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 ${
-          activeOpt?.pillClass ?? 'bg-[#F4F8F6] text-on-surface'
+        className={`rounded-full px-3 py-1 text-xs font-semibold inline-flex items-center gap-1.5 border border-outline-variant shadow-2xs transition-colors cursor-pointer disabled:opacity-50 ${
+          activeOpt?.pillClass ?? 'bg-surface-container-low text-on-surface'
         }`}
       >
         <span
           className="w-2 h-2 rounded-full shrink-0"
-          style={{ backgroundColor: activeOpt?.dotColor ?? '#64748B' }}
+          style={{ backgroundColor: activeOpt?.dotColor ?? 'var(--color-outline)' }}
         />
         <span>{activeOpt?.label ?? value}</span>
         <ChevronDown className="w-3 h-3 opacity-70" aria-hidden="true" />
@@ -148,7 +148,7 @@ export function PillSelectMenu({
             role="listbox"
             aria-label={ariaLabel}
             style={{ top: coords.top, left: coords.left, minWidth: coords.minWidth }}
-            className={`fixed z-50 rounded-2xl bg-white border border-[#DCE8E2] shadow-[0_18px_38px_-12px_rgba(14,47,35,0.28)] py-1.5 ${
+            className={`fixed z-50 rounded-2xl bg-surface-bright border border-outline-variant shadow-xl py-1.5 ${
               coords.openUpward ? 'origin-bottom' : 'origin-top'
             }`}
           >
@@ -169,10 +169,10 @@ export function PillSelectMenu({
                     if (opt.value !== value) onChange(opt.value)
                     triggerRef.current?.focus()
                   }}
-                  className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer focus:outline-none focus:bg-[#EBF9F0] ${
+                  className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer focus:outline-none focus:bg-primary-container ${
                     selected
-                      ? 'bg-[#EBF9F0] font-bold text-[#143C29]'
-                      : 'text-on-surface hover:bg-[#F4F8F6]'
+                      ? 'bg-primary-container font-bold text-brand'
+                      : 'text-on-surface hover:bg-surface-container-low'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -182,7 +182,7 @@ export function PillSelectMenu({
                     />
                     <span>{opt.label}</span>
                   </span>
-                  {selected && <Check className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />}
+                  {selected && <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />}
                 </button>
               )
             })}

@@ -57,8 +57,8 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
   const rSpaced = Math.round(retentionAt(inspectDay, stabilityDays, true) * 100)
   const isDark = theme === 'dark'
 
-  const spacedStroke = isDark ? '#4FD165' : CHART_COLORS.sprout
-  const decayStroke = isDark ? '#9BB8AE' : CHART_COLORS.water
+  const spacedStroke = isDark ? 'var(--color-accent)' : CHART_COLORS.sprout
+  const decayStroke = isDark ? 'var(--color-on-brand-muted)' : CHART_COLORS.water
 
   return (
     <div
@@ -66,7 +66,7 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
       className={`rounded-3xl p-5 sm:p-6 space-y-4 ${
         isDark
           ? 'bg-obsidian-surface text-obsidian-ink border border-obsidian-border'
-          : 'bg-[#F7FAF8] text-on-surface border border-black/5'
+          : 'bg-surface-container-low text-on-surface border border-outline-variant'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -80,7 +80,7 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
           <span className="font-semibold text-secondary">
             Không ôn {rNoReview}%
           </span>
-          <span className={`font-semibold ${isDark ? 'text-[#4FD165]' : 'text-primary'}`}>
+          <span className={`font-semibold ${isDark ? 'text-accent' : 'text-primary'}`}>
             Ôn đúng hạn {rSpaced}%
           </span>
         </div>
@@ -106,7 +106,7 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
 
             <CartesianGrid
               {...CHART_GRID_PROPS}
-              stroke={isDark ? '#1E433D' : CHART_COLORS.gridStroke}
+              stroke={isDark ? 'var(--color-brand-border)' : CHART_COLORS.gridStroke}
             />
             <XAxis
               dataKey="day"
@@ -114,7 +114,7 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
               tickFormatter={(v) => `N${v}`}
               axisLine={false}
               tickLine={false}
-              tick={isDark ? { ...CHART_AXIS_TICK, fill: '#9BB8AE' } : CHART_AXIS_TICK}
+              tick={isDark ? { ...CHART_AXIS_TICK, fill: 'var(--color-on-brand-muted)' } : CHART_AXIS_TICK}
             />
             <YAxis
               domain={[0, 100]}
@@ -122,7 +122,7 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
               tickFormatter={(v) => `${v}%`}
               axisLine={false}
               tickLine={false}
-              tick={isDark ? { ...CHART_AXIS_TICK, fill: '#9BB8AE' } : CHART_AXIS_TICK}
+              tick={isDark ? { ...CHART_AXIS_TICK, fill: 'var(--color-on-brand-muted)' } : CHART_AXIS_TICK}
             />
             <Tooltip
               contentStyle={CHART_TOOLTIP_STYLE}
@@ -134,7 +134,7 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
             />
             <ReferenceLine
               x={inspectDay}
-              stroke={isDark ? '#53C6FF' : '#0D7AE0'}
+              stroke={isDark ? 'var(--color-accent)' : CHART_COLORS.water}
               strokeDasharray="3 3"
               strokeWidth={1.5}
             />
@@ -153,7 +153,7 @@ export function InteractiveEbbinghausCurve({ theme = 'light' }: InteractiveEbbin
               stroke={spacedStroke}
               strokeWidth={2.5}
               fill="url(#ebbinghausSproutFill)"
-              activeDot={{ r: 5, fill: '#FFFFFF', stroke: spacedStroke, strokeWidth: 2 }}
+              activeDot={{ r: 5, fill: 'var(--color-surface-bright)', stroke: spacedStroke, strokeWidth: 2 }}
               isAnimationActive={false}
             />
           </AreaChart>

@@ -1,0 +1,1083 @@
+{
+  "dag_schema_version": "v6.0",
+  "core_spine_slugs": [
+    "net-internet",
+    "os-basics",
+    "web-http",
+    "db-relational",
+    "docker-containers",
+    "api-rest"
+  ],
+  "canonical_concepts": [
+    {
+      "node_idx": 0,
+      "slug": "net-internet",
+      "title": "Internet & Mô hình Mạng cơ bản (IP, DNS, TCP/UDP)",
+      "cluster": "core",
+      "tier": 1,
+      "is_core_spine": true,
+      "is_shared": true,
+      "prerequisites": [],
+      "domains": [
+        "backend",
+        "frontend",
+        "devops"
+      ]
+    },
+    {
+      "node_idx": 1,
+      "slug": "os-basics",
+      "title": "Hệ điều hành, Process/Thread & I/O cơ bản",
+      "cluster": "core",
+      "tier": 1,
+      "is_core_spine": true,
+      "is_shared": true,
+      "prerequisites": [],
+      "domains": [
+        "backend",
+        "devops",
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 2,
+      "slug": "web-http",
+      "title": "Giao thức HTTP/HTTPS (Methods, Status, Headers)",
+      "cluster": "core",
+      "tier": 2,
+      "is_core_spine": true,
+      "is_shared": true,
+      "prerequisites": [
+        "net-internet"
+      ],
+      "domains": [
+        "backend",
+        "frontend",
+        "devops",
+        "testing_qa"
+      ]
+    },
+    {
+      "node_idx": 3,
+      "slug": "db-relational",
+      "title": "CSDL Quan hệ & SQL cơ bản",
+      "cluster": "core",
+      "tier": 2,
+      "is_core_spine": true,
+      "is_shared": true,
+      "prerequisites": [
+        "os-basics"
+      ],
+      "domains": [
+        "backend",
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 4,
+      "slug": "docker-containers",
+      "title": "Ảo hóa mức OS, Namespaces/Cgroups & Đóng gói Docker Container",
+      "cluster": "core",
+      "tier": 2,
+      "is_core_spine": true,
+      "is_shared": true,
+      "prerequisites": [
+        "os-basics",
+        "net-internet"
+      ],
+      "domains": [
+        "devops",
+        "testing_qa"
+      ]
+    },
+    {
+      "node_idx": 5,
+      "slug": "api-rest",
+      "title": "Thiết kế RESTful API chuẩn",
+      "cluster": "core",
+      "tier": 3,
+      "is_core_spine": true,
+      "is_shared": true,
+      "prerequisites": [
+        "web-http"
+      ],
+      "domains": [
+        "backend",
+        "frontend",
+        "testing_qa"
+      ]
+    },
+    {
+      "node_idx": 6,
+      "slug": "db-transactions",
+      "title": "Transaction (ACID) & Indexing trong RDBMS",
+      "cluster": "backend",
+      "tier": 2,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "db-relational"
+      ],
+      "domains": [
+        "backend"
+      ]
+    },
+    {
+      "node_idx": 7,
+      "slug": "db-nosql",
+      "title": "CSDL NoSQL (Document & Key-Value Store)",
+      "cluster": "backend",
+      "tier": 2,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "db-relational"
+      ],
+      "domains": [
+        "backend"
+      ]
+    },
+    {
+      "node_idx": 8,
+      "slug": "api-validation",
+      "title": "Validation, Serialization & Xử lý lỗi API",
+      "cluster": "backend",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "api-rest"
+      ],
+      "domains": [
+        "backend"
+      ]
+    },
+    {
+      "node_idx": 9,
+      "slug": "api-data",
+      "title": "Kết nối API với Database & Query Patterns",
+      "cluster": "backend",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "db-transactions",
+        "api-rest"
+      ],
+      "domains": [
+        "backend"
+      ]
+    },
+    {
+      "node_idx": 10,
+      "slug": "cache-redis",
+      "title": "Caching & Quản lý State với Redis",
+      "cluster": "backend",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": true,
+      "prerequisites": [
+        "db-nosql",
+        "api-rest",
+        "docker-containers"
+      ],
+      "domains": [
+        "backend",
+        "devops"
+      ]
+    },
+    {
+      "node_idx": 11,
+      "slug": "sec-authn",
+      "title": "Xác thực & Phân quyền (Session/JWT, RBAC)",
+      "cluster": "backend",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": true,
+      "prerequisites": [
+        "api-rest",
+        "cache-redis"
+      ],
+      "domains": [
+        "backend",
+        "frontend"
+      ]
+    },
+    {
+      "node_idx": 12,
+      "slug": "sec-api",
+      "title": "Bảo mật API cơ bản (SQLi, Rate Limit, CORS)",
+      "cluster": "backend",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": true,
+      "prerequisites": [
+        "api-validation",
+        "api-data",
+        "sec-authn",
+        "reverse-proxy-caching",
+        "k8s-orchestration"
+      ],
+      "domains": [
+        "backend",
+        "devops"
+      ]
+    },
+    {
+      "node_idx": 13,
+      "slug": "fe-dom-events",
+      "title": "Cây DOM, Browser Rendering Pipeline & Event Loop",
+      "cluster": "frontend",
+      "tier": 1,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [],
+      "domains": [
+        "frontend"
+      ]
+    },
+    {
+      "node_idx": 14,
+      "slug": "fe-js-async",
+      "title": "Bất đồng bộ trong JavaScript (Promises, Async/Await, Microtasks)",
+      "cluster": "frontend",
+      "tier": 2,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "fe-dom-events"
+      ],
+      "domains": [
+        "frontend"
+      ]
+    },
+    {
+      "node_idx": 15,
+      "slug": "fe-component-state",
+      "title": "Kiến trúc Component, Unidirectional Data Flow & State Management",
+      "cluster": "frontend",
+      "tier": 2,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "fe-dom-events"
+      ],
+      "domains": [
+        "frontend"
+      ]
+    },
+    {
+      "node_idx": 16,
+      "slug": "fe-data-fetching",
+      "title": "Client Data Fetching, Caching, Stale-While-Revalidate & Optimistic UI",
+      "cluster": "frontend",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "fe-js-async",
+        "fe-component-state",
+        "api-rest"
+      ],
+      "domains": [
+        "frontend"
+      ]
+    },
+    {
+      "node_idx": 17,
+      "slug": "fe-xss-csrf",
+      "title": "Bảo mật Giao diện Web (Chống XSS, CSRF, CSP & Sanitization)",
+      "cluster": "frontend",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "fe-component-state",
+        "sec-authn"
+      ],
+      "domains": [
+        "frontend"
+      ]
+    },
+    {
+      "node_idx": 18,
+      "slug": "fe-perf-caching",
+      "title": "Tối ưu Hiệu năng Web (Code Splitting, Memoization, Core Web Vitals)",
+      "cluster": "frontend",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "fe-data-fetching"
+      ],
+      "domains": [
+        "frontend"
+      ]
+    },
+    {
+      "node_idx": 19,
+      "slug": "reverse-proxy-caching",
+      "title": "Reverse Proxy, Load Balancing & HTTP Edge Caching (Nginx)",
+      "cluster": "devops",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "web-http",
+        "docker-containers"
+      ],
+      "domains": [
+        "devops"
+      ]
+    },
+    {
+      "node_idx": 20,
+      "slug": "ci-cd-pipelines",
+      "title": "Tự động hóa Kiểm thử, Build Artifact & Đường ống CI/CD",
+      "cluster": "devops",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "docker-containers"
+      ],
+      "domains": [
+        "devops"
+      ]
+    },
+    {
+      "node_idx": 21,
+      "slug": "k8s-orchestration",
+      "title": "Điều phối Container với Kubernetes (Pods, Deployments, HPA, Readiness)",
+      "cluster": "devops",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "reverse-proxy-caching",
+        "ci-cd-pipelines",
+        "cache-redis"
+      ],
+      "domains": [
+        "devops"
+      ]
+    },
+    {
+      "node_idx": 22,
+      "slug": "de-data-modeling",
+      "title": "Mô hình hóa Dữ liệu Phân tích (Star Schema, Grain & SCD)",
+      "cluster": "data_engineering",
+      "tier": 2,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "db-relational"
+      ],
+      "domains": [
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 23,
+      "slug": "de-batch-etl",
+      "title": "Đường ống Batch ETL/ELT, Tính Lũy đẳng (Idempotency) & Backfill",
+      "cluster": "data_engineering",
+      "tier": 2,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "os-basics",
+        "db-relational"
+      ],
+      "domains": [
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 24,
+      "slug": "de-stream-events",
+      "title": "Xử lý Dữ liệu Thời gian thực (Event Streaming, Watermark & Exactly-Once)",
+      "cluster": "data_engineering",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "de-batch-etl"
+      ],
+      "domains": [
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 25,
+      "slug": "de-data-warehouse",
+      "title": "Kiến trúc Kho Dữ liệu & Lưu trữ Cột (OLAP, Partitioning & Clustering)",
+      "cluster": "data_engineering",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "de-data-modeling",
+        "de-batch-etl"
+      ],
+      "domains": [
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 26,
+      "slug": "de-data-quality",
+      "title": "Chất lượng Dữ liệu, Data Contracts & Lineage",
+      "cluster": "data_engineering",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "de-data-warehouse",
+        "de-stream-events"
+      ],
+      "domains": [
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 27,
+      "slug": "de-distributed-processing",
+      "title": "Xử lý Phân tán Quy mô lớn (MapReduce/Spark, Shuffle & Data Skew)",
+      "cluster": "data_engineering",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "de-data-warehouse",
+        "de-stream-events"
+      ],
+      "domains": [
+        "data_engineering"
+      ]
+    },
+    {
+      "node_idx": 28,
+      "slug": "qa-test-pyramid",
+      "title": "Chiến lược Kiểm thử (Test Pyramid, Boundary, Property & Mutation Testing)",
+      "cluster": "testing_qa",
+      "tier": 2,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "api-rest"
+      ],
+      "domains": [
+        "testing_qa"
+      ]
+    },
+    {
+      "node_idx": 29,
+      "slug": "qa-contract-testing",
+      "title": "Kiểm thử Hợp đồng Dịch vụ (API & Event Schema Contract Testing)",
+      "cluster": "testing_qa",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "qa-test-pyramid"
+      ],
+      "domains": [
+        "testing_qa"
+      ]
+    },
+    {
+      "node_idx": 30,
+      "slug": "qa-integration-containers",
+      "title": "Kiểm thử Tích hợp Thực tế (Real DB/Redis, Flaky Control & E2E Negative Control)",
+      "cluster": "testing_qa",
+      "tier": 3,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "qa-test-pyramid",
+        "docker-containers"
+      ],
+      "domains": [
+        "testing_qa"
+      ]
+    },
+    {
+      "node_idx": 31,
+      "slug": "qa-load-chaos-testing",
+      "title": "Kiểm thử Chịu tải & Hỗn loạn (Load, Stress, p95/p99 & Fault Injection)",
+      "cluster": "testing_qa",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "qa-contract-testing",
+        "qa-integration-containers"
+      ],
+      "domains": [
+        "testing_qa"
+      ]
+    },
+    {
+      "node_idx": 32,
+      "slug": "qa-observability-slo",
+      "title": "Khả năng Quan sát & Mục tiêu Độ tin cậy (Logs, Metrics, Traces, SLI/SLO)",
+      "cluster": "testing_qa",
+      "tier": 4,
+      "is_core_spine": false,
+      "is_shared": false,
+      "prerequisites": [
+        "qa-contract-testing",
+        "qa-integration-containers"
+      ],
+      "domains": [
+        "testing_qa"
+      ]
+    }
+  ],
+  "domain_projections": {
+    "backend": {
+      "nodes": [
+        {
+          "node_idx": 0,
+          "slug": "net-internet",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 1,
+          "slug": "os-basics",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 2,
+          "slug": "web-http",
+          "tier": 2,
+          "is_shared": true,
+          "prerequisites": [
+            "net-internet"
+          ]
+        },
+        {
+          "node_idx": 3,
+          "slug": "db-relational",
+          "tier": 2,
+          "is_shared": true,
+          "prerequisites": [
+            "os-basics"
+          ]
+        },
+        {
+          "node_idx": 4,
+          "slug": "db-transactions",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "db-relational"
+          ]
+        },
+        {
+          "node_idx": 5,
+          "slug": "db-nosql",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "db-relational"
+          ]
+        },
+        {
+          "node_idx": 6,
+          "slug": "api-rest",
+          "tier": 3,
+          "is_shared": true,
+          "prerequisites": [
+            "web-http"
+          ]
+        },
+        {
+          "node_idx": 7,
+          "slug": "api-validation",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "api-rest"
+          ]
+        },
+        {
+          "node_idx": 8,
+          "slug": "api-data",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "db-transactions",
+            "api-rest"
+          ]
+        },
+        {
+          "node_idx": 9,
+          "slug": "cache-redis",
+          "tier": 3,
+          "is_shared": true,
+          "prerequisites": [
+            "db-nosql",
+            "api-rest"
+          ]
+        },
+        {
+          "node_idx": 10,
+          "slug": "sec-authn",
+          "tier": 4,
+          "is_shared": true,
+          "prerequisites": [
+            "api-rest",
+            "cache-redis"
+          ]
+        },
+        {
+          "node_idx": 11,
+          "slug": "sec-api",
+          "tier": 4,
+          "is_shared": true,
+          "prerequisites": [
+            "api-validation",
+            "api-data",
+            "sec-authn"
+          ]
+        }
+      ]
+    },
+    "frontend": {
+      "nodes": [
+        {
+          "node_idx": 0,
+          "slug": "net-internet",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 1,
+          "slug": "fe-dom-events",
+          "tier": 1,
+          "is_shared": false,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 2,
+          "slug": "web-http",
+          "tier": 2,
+          "is_shared": true,
+          "prerequisites": [
+            "net-internet"
+          ]
+        },
+        {
+          "node_idx": 3,
+          "slug": "fe-js-async",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "fe-dom-events"
+          ]
+        },
+        {
+          "node_idx": 4,
+          "slug": "fe-component-state",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "fe-dom-events"
+          ]
+        },
+        {
+          "node_idx": 5,
+          "slug": "api-rest",
+          "tier": 3,
+          "is_shared": true,
+          "prerequisites": [
+            "web-http"
+          ]
+        },
+        {
+          "node_idx": 6,
+          "slug": "fe-data-fetching",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "fe-js-async",
+            "fe-component-state",
+            "api-rest"
+          ]
+        },
+        {
+          "node_idx": 7,
+          "slug": "sec-authn",
+          "tier": 4,
+          "is_shared": true,
+          "prerequisites": [
+            "api-rest"
+          ]
+        },
+        {
+          "node_idx": 8,
+          "slug": "fe-xss-csrf",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "fe-component-state",
+            "sec-authn"
+          ]
+        },
+        {
+          "node_idx": 9,
+          "slug": "fe-perf-caching",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "fe-data-fetching"
+          ]
+        }
+      ]
+    },
+    "devops": {
+      "nodes": [
+        {
+          "node_idx": 0,
+          "slug": "os-basics",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 1,
+          "slug": "net-internet",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 2,
+          "slug": "web-http",
+          "tier": 2,
+          "is_shared": true,
+          "prerequisites": [
+            "net-internet"
+          ]
+        },
+        {
+          "node_idx": 3,
+          "slug": "docker-containers",
+          "tier": 2,
+          "is_shared": true,
+          "prerequisites": [
+            "os-basics",
+            "net-internet"
+          ]
+        },
+        {
+          "node_idx": 4,
+          "slug": "reverse-proxy-caching",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "web-http",
+            "docker-containers"
+          ]
+        },
+        {
+          "node_idx": 5,
+          "slug": "cache-redis",
+          "tier": 3,
+          "is_shared": true,
+          "prerequisites": [
+            "docker-containers",
+            "web-http"
+          ]
+        },
+        {
+          "node_idx": 6,
+          "slug": "ci-cd-pipelines",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "docker-containers"
+          ]
+        },
+        {
+          "node_idx": 7,
+          "slug": "k8s-orchestration",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "reverse-proxy-caching",
+            "ci-cd-pipelines",
+            "cache-redis"
+          ]
+        },
+        {
+          "node_idx": 8,
+          "slug": "sec-api",
+          "tier": 4,
+          "is_shared": true,
+          "prerequisites": [
+            "reverse-proxy-caching",
+            "k8s-orchestration"
+          ]
+        }
+      ]
+    },
+    "data_engineering": {
+      "nodes": [
+        {
+          "node_idx": 0,
+          "slug": "os-basics",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 1,
+          "slug": "db-relational",
+          "tier": 2,
+          "is_shared": true,
+          "prerequisites": [
+            "os-basics"
+          ]
+        },
+        {
+          "node_idx": 2,
+          "slug": "de-data-modeling",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "db-relational"
+          ]
+        },
+        {
+          "node_idx": 3,
+          "slug": "de-batch-etl",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "os-basics",
+            "db-relational"
+          ]
+        },
+        {
+          "node_idx": 4,
+          "slug": "de-stream-events",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "de-batch-etl"
+          ]
+        },
+        {
+          "node_idx": 5,
+          "slug": "de-data-warehouse",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "de-data-modeling",
+            "de-batch-etl"
+          ]
+        },
+        {
+          "node_idx": 6,
+          "slug": "de-data-quality",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "de-data-warehouse",
+            "de-stream-events"
+          ]
+        },
+        {
+          "node_idx": 7,
+          "slug": "de-distributed-processing",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "de-data-warehouse",
+            "de-stream-events"
+          ]
+        }
+      ]
+    },
+    "testing_qa": {
+      "nodes": [
+        {
+          "node_idx": 0,
+          "slug": "web-http",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 1,
+          "slug": "api-rest",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": [
+            "web-http"
+          ]
+        },
+        {
+          "node_idx": 2,
+          "slug": "docker-containers",
+          "tier": 2,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 3,
+          "slug": "qa-test-pyramid",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "api-rest"
+          ]
+        },
+        {
+          "node_idx": 4,
+          "slug": "qa-contract-testing",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "qa-test-pyramid"
+          ]
+        },
+        {
+          "node_idx": 5,
+          "slug": "qa-integration-containers",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "qa-test-pyramid",
+            "docker-containers"
+          ]
+        },
+        {
+          "node_idx": 6,
+          "slug": "qa-load-chaos-testing",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "qa-contract-testing",
+            "qa-integration-containers"
+          ]
+        },
+        {
+          "node_idx": 7,
+          "slug": "qa-observability-slo",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "qa-contract-testing",
+            "qa-integration-containers"
+          ]
+        }
+      ]
+    }
+  },
+  "heldout_graphs": {
+    "heldout_cloud_security_10": {
+      "slug": "heldout_cloud_security_10",
+      "title": "Cloud Architecture & Zero-Trust Security (Zero-Shot Eval)",
+      "nodes": [
+        {
+          "node_idx": 0,
+          "slug": "cloud-iam-basics",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 1,
+          "slug": "cloud-vpc-networking",
+          "tier": 1,
+          "is_shared": true,
+          "prerequisites": []
+        },
+        {
+          "node_idx": 2,
+          "slug": "zero-trust-identity",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "cloud-iam-basics"
+          ]
+        },
+        {
+          "node_idx": 3,
+          "slug": "tls-mtls-mesh",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "cloud-vpc-networking"
+          ]
+        },
+        {
+          "node_idx": 4,
+          "slug": "secrets-vault-kms",
+          "tier": 2,
+          "is_shared": false,
+          "prerequisites": [
+            "cloud-iam-basics"
+          ]
+        },
+        {
+          "node_idx": 5,
+          "slug": "waf-edge-protection",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "tls-mtls-mesh"
+          ]
+        },
+        {
+          "node_idx": 6,
+          "slug": "cloud-audit-siem",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "cloud-iam-basics",
+            "tls-mtls-mesh"
+          ]
+        },
+        {
+          "node_idx": 7,
+          "slug": "container-runtime-sec",
+          "tier": 3,
+          "is_shared": false,
+          "prerequisites": [
+            "zero-trust-identity",
+            "secrets-vault-kms"
+          ]
+        },
+        {
+          "node_idx": 8,
+          "slug": "devsecops-sbom-supply",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "container-runtime-sec"
+          ]
+        },
+        {
+          "node_idx": 9,
+          "slug": "cloud-incident-soar",
+          "tier": 4,
+          "is_shared": false,
+          "prerequisites": [
+            "waf-edge-protection",
+            "cloud-audit-siem"
+          ]
+        }
+      ]
+    }
+  }
+}

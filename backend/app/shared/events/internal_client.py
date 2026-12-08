@@ -46,6 +46,14 @@ def assessment_service_url() -> str:
     return os.environ.get("ASSESSMENT_SERVICE_URL", "").strip().rstrip("/")
 
 
+def recommendation_service_url() -> str:
+    return os.environ.get("RECOMMENDATION_SERVICE_URL", "").strip().rstrip("/")
+
+
+def auth_service_url() -> str:
+    return os.environ.get("AUTH_SERVICE_URL", "").strip().rstrip("/")
+
+
 def _get_current_kg_epoch() -> int:
     try:
         client = get_redis_client(settings.redis_url, decode_responses=True, socket_timeout=0.15)
@@ -150,13 +158,6 @@ def fetch_user_competencies_payload_internal(user_id: uuid.UUID) -> dict[str, An
     return _get_json(f"{base}/api/v2/internal/users/{user_id}/competencies")
 
 
-def fetch_user_competencies_internal(user_id: uuid.UUID) -> list[dict[str, Any]] | None:
-    data = fetch_user_competencies_payload_internal(user_id)
-    if data is not None:
-        return list(data.get("competencies", []))
-    return None
-
-
 def fetch_cohort_analytics_data_internal(concept_slugs: list[str]) -> dict[str, Any] | None:
     """Fetch competency and bottleneck session rows for Cohort Analytics from assessment-grader-service."""
     base = assessment_service_url()
@@ -166,6 +167,32 @@ def fetch_cohort_analytics_data_internal(concept_slugs: list[str]) -> dict[str, 
         f"{base}/api/v2/internal/analytics/cohort",
         {"concept_slugs": concept_slugs},
     )
+
+
+def fetch_user_cohorts_map_internal(db: Any = None) -> dict[str, str]:
+    """Resolve {user_id_str: cohort_type} via Auth internal endpoint or local auth_svc SQL."""
+    base = auth_service_url()
+    if base:
+        data = _get_json(f"{base}/api/v1/auth/internal/users")
+        if isinstance(data, dict) and isinstance(data.get("users"), list):
+            return {
+                str(u["id"]): str(u.get("cohort_type") or "standard")
+                for u in data["users"]
+                if isinstance(u, dict) and u.get("id")
+            }
+    if db is not None:
+        from sqlalchemy import select
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from app.modules.auth.models import UserModel
+
+        try:
+            with db.begin_nested():
+                rows = db.execute(select(UserModel.id, UserModel.cohort_type)).all()
+                return {str(uid): str(coh or "standard") for uid, coh in rows}
+        except SQLAlchemyError:
+            return {}
+    return {}
 
 
 def fetch_all_outbox_pending_internal() -> tuple[int, dict[str, int]] | None:
@@ -194,11 +221,6 @@ def fetch_all_outbox_pending_internal() -> tuple[int, dict[str, int]] | None:
     return total, by_type
 
 
-def fetch_outbox_pending_count_internal() -> int | None:
-    res = fetch_all_outbox_pending_internal()
-    return res[0] if res is not None else None
-
-
 def trigger_remote_outbox_relays_internal() -> int:
     """Trigger immediate outbox relay on assessment-grader-service and content-kg-service."""
     relayed_total = 0
@@ -209,3 +231,104 @@ def trigger_remote_outbox_relays_internal() -> int:
         if data is not None and "relayed" in data:
             relayed_total += int(data["relayed"])
     return relayed_total
+
+
+def fetch_cms_readiness_gaps_internal(db: Any = None) -> list[dict[str, Any]]:
+    """Fetch CMS incomplete-concept gaps across domains via Content internal API or local DB."""
+    base = content_service_url()
+    if base:
+        data = _get_json(f"{base}/api/v2/internal/readiness-summary")
+        if isinstance(data, dict) and isinstance(data.get("gaps"), list):
+            return [dict(x) for x in data["gaps"]]
+    if db is not None:
+        from sqlalchemy.exc import SQLAlchemyError
+
+        try:
+            with db.begin_nested():
+                from app.modules.content.services.domain_graph import list_expert_domains
+                from app.modules.content.services.readiness_gate import get_domain_readiness
+
+                gaps: list[dict[str, Any]] = []
+                for d in list_expert_domains(db).get("domains", []):
+                    d_slug = str(d["slug"])
+                    r = get_domain_readiness(db, d_slug)
+                    for item in r.get("concepts", []):
+                        missing = list(item.get("missing_items") or [])
+                        if not item.get("ready") and missing:
+                            gaps.append(
+                                {
+                                    "domain_slug": d_slug,
+                                    "concept_slug": str(item["concept_slug"]),
+                                    "title": str(item["title"]),
+                                    "missing_items": missing,
+                                    "lifecycle_status": str(item.get("lifecycle_status", "draft")),
+                                }
+                            )
+                return gaps
+        except SQLAlchemyError:
+            return []
+    return []
+
+
+def purge_user_cross_schema_data_internal(
+    user_id: uuid.UUID,
+    db: Any = None,
+) -> dict[str, int]:
+    """Purge all assess_svc and rec_ai_svc user rows via internal APIs or local DB fallback."""
+    counts: dict[str, int] = {}
+
+    assess_base = assessment_service_url()
+    if assess_base:
+        data = _post_json(f"{assess_base}/api/v2/internal/users/{user_id}/purge")
+        if data is None or not data.get("purged"):
+            raise RuntimeError("Failed to purge assessment-grader-service user data.")
+        counts.update({str(k): int(v) for k, v in dict(data.get("counts") or {}).items()})
+    elif db is not None:
+        from sqlalchemy import delete
+
+        from app.modules.assessment.models import (
+            AssessmentSessionModel,
+            AttemptRecordModel,
+            LearnerDiscoveryProfileModel,
+            UserLearningPathModel,
+            UserNodeCompetencyModel,
+            UserNotificationModel,
+        )
+
+        with db.begin_nested():
+            assess_tables: tuple[tuple[str, Any], ...] = (
+                ("attempt_records", AttemptRecordModel),
+                ("assessment_sessions", AssessmentSessionModel),
+                ("user_node_competency", UserNodeCompetencyModel),
+                ("user_learning_paths", UserLearningPathModel),
+                ("learner_discovery_profiles", LearnerDiscoveryProfileModel),
+                ("user_notifications", UserNotificationModel),
+            )
+            for name, assess_mdl in assess_tables:
+                res = db.execute(delete(assess_mdl).where(assess_mdl.user_id == user_id))
+                counts[name] = int(getattr(res, "rowcount", 0) or 0)
+
+    rec_base = recommendation_service_url()
+    if rec_base:
+        data = _post_json(f"{rec_base}/api/v2/internal/users/{user_id}/purge")
+        if data is None or not data.get("purged"):
+            raise RuntimeError("Failed to purge recommendation-ai-service user data.")
+        counts.update({str(k): int(v) for k, v in dict(data.get("counts") or {}).items()})
+    elif db is not None:
+        from sqlalchemy import delete
+
+        from app.modules.recommendation.models import (
+            RecommendationLogModel,
+            RlExperienceBufferModel,
+        )
+
+        with db.begin_nested():
+            rec_tables: tuple[tuple[str, Any], ...] = (
+                ("recommendation_logs", RecommendationLogModel),
+                ("rl_experience_buffer", RlExperienceBufferModel),
+            )
+            for name, rec_mdl in rec_tables:
+                res = db.execute(delete(rec_mdl).where(rec_mdl.user_id == user_id))
+                counts[name] = int(getattr(res, "rowcount", 0) or 0)
+
+    return counts

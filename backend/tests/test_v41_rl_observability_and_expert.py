@@ -40,11 +40,21 @@ def test_v41_d39_recommendations_include_planned_next_steps_and_decision_factors
         assert len(body["decision_factors"]) >= 1
 
 
+def _register_temp_learner(client: TestClient) -> str:
+    uname = f"v41_lrn_{uuid.uuid4().hex[:8]}"
+    res = client.post(
+        "/api/v1/auth/register",
+        json={"username": uname, "display_name": "V41 RBAC Learner", "password": "StrongPassword!123"},
+    )
+    assert res.status_code in (200, 201), res.text
+    return uname
+
+
 def test_v41_d40_admin_rl_analytics_rbac_and_log_metrics() -> None:
     """D-40: GET /api/v2/admin/rl-analytics enforces admin RBAC and aggregates recommendation_logs."""
     with TestClient(app) as client:
         # Learner must be rejected with 403
-        _login_as(client, "learner_foundation", portal="learner")
+        _register_temp_learner(client)
         r_learner = client.get("/api/v2/admin/rl-analytics")
         assert r_learner.status_code == 403
 
@@ -53,12 +63,12 @@ def test_v41_d40_admin_rl_analytics_rbac_and_log_metrics() -> None:
         assert rec.status_code == 200
 
         # Expert must be rejected with 403
-        _login_as(client, "expert_demo", portal="expert")
+        _login_as(client, "expert", portal="expert")
         r_expert = client.get("/api/v2/admin/rl-analytics")
         assert r_expert.status_code == 403
 
         # Admin gets real aggregated metrics from recommendation_logs
-        _login_as(client, "admin_demo", portal="admin")
+        _login_as(client, "admin", portal="admin")
         r_admin = client.get("/api/v2/admin/rl-analytics?limit=10")
         assert r_admin.status_code == 200
         data = r_admin.json()
@@ -75,7 +85,7 @@ def test_v41_d40_admin_rl_analytics_rbac_and_log_metrics() -> None:
 def test_v41_d41_expert_playbook_patch_and_sandbox_dry_run() -> None:
     """D-41: Expert can PATCH single concept playbook & dry-run code sandbox without persisting."""
     with TestClient(app) as client:
-        _login_as(client, "learner_foundation", portal="learner")
+        _register_temp_learner(client)
         r_forbid_pb = client.patch(
             "/api/v2/expert/concepts/net-internet/playbook",
             json={"lesson_markdown": "## 1. Test\n\nNội dung kiểm thử"},
@@ -95,7 +105,7 @@ def test_v41_d41_expert_playbook_patch_and_sandbox_dry_run() -> None:
         )
         assert r_forbid_dr.status_code == 403
 
-        _login_as(client, "expert_demo", portal="expert")
+        _login_as(client, "expert", portal="expert")
 
         # 1. Dry-run valid challenge (passes solution & fails starter, no DB persist)
         dr_ok = client.post(

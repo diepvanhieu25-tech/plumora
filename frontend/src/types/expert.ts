@@ -3,6 +3,7 @@ export type BackOfficeView =
   | 'expert_questions'
   | 'expert_code'
   | 'expert_cohort'
+  | 'backoffice_notifications'
   | 'admin_rl_observability'
   | 'admin_online_rl'
   | 'admin_registry'
@@ -133,6 +134,7 @@ export interface ExpertGoalBlueprintItem {
   description: string
   target_role: string
   primary_domain_slug: string
+  path_mode?: 'se_adaptive' | 'focused_domain'
   goal_nodes: string[]
   goal_subgraph_slugs: string[]
   goal_subgraph_count: number
@@ -147,9 +149,35 @@ export interface ExpertGoalBlueprintPayload {
   description: string
   target_role: string
   primary_domain_slug: string
+  path_mode?: 'se_adaptive' | 'focused_domain'
   goal_nodes: string[]
   default_weekly_minutes: number
   is_published: boolean
+}
+
+export interface ExpertConceptDeleteImpactResponse {
+  domain_slug: string
+  concept_slug: string
+  title: string
+  lifecycle_status: string
+  dependent_child_slugs: string[]
+  referencing_blueprint_slugs: string[]
+  active_learner_count: number
+  requires_deprecate_rewire: boolean
+}
+
+export interface ExpertConceptDeprecatePayload {
+  rewire_edges: Record<string, string[]>
+  reason: string
+}
+
+export interface ExpertConceptDeprecateResponse {
+  domain_slug: string
+  concept_slug: string
+  lifecycle_status: string
+  graph_version: number
+  rewired_children: Record<string, string[]>
+  published_event_id: string
 }
 
 export interface ExpertCopilotDraftResponse {

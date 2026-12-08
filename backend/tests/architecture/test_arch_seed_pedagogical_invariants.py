@@ -219,3 +219,104 @@ def test_arch_depth_rubric_reference_explanations_pass_grader() -> None:
             failures.append(f"{q['concept_slug']} T{q['depth_tier']} ({score}): {ref[:80]}")
     assert checked >= 150
     assert not failures, f"Seed reference_explanation failed DeterministicRubricGrader: {failures}"
+
+
+def _ancestors_of(slug: str, edges_by_node: dict[str, list[str]]) -> set[str]:
+    visited: set[str] = set()
+    stack = list(edges_by_node.get(slug, []))
+    while stack:
+        cur = stack.pop()
+        if cur not in visited:
+            visited.add(cur)
+            stack.extend(edges_by_node.get(cur, []))
+    return visited
+
+
+def test_arch_master_se_dag_ssot_and_zero_cross_domain_contradictions() -> None:
+    """AC-V10-01/02: master_se_dag.json is 33-node acyclic SSoT with 0 cross-domain edge/flag contradictions."""
+    master_path = SEED_DIR / "master_se_dag.json"
+    assert master_path.exists(), "Missing backend/app/seed/master_se_dag.json"
+    master = json.loads(master_path.read_text(encoding="utf-8"))
+    assert master.get("dag_schema_version") == "v6.0"
+
+    canonical = list(master["canonical_concepts"])
+    assert len(canonical) == 33, f"Expected 33 canonical concepts, got {len(canonical)}"
+    core_spine = [c for c in canonical if c.get("is_core_spine")]
+    assert len(core_spine) == 6, f"Expected 6 Core Spine nodes, got {len(core_spine)}"
+    assert {c["slug"] for c in core_spine} == {
+        "net-internet",
+        "os-basics",
+        "web-http",
+        "db-relational",
+        "docker-containers",
+        "api-rest",
+    }
+    assert all(bool(c.get("is_shared")) for c in core_spine)
+
+    canon_edges = {str(c["slug"]): [str(p) for p in c["prerequisites"]] for c in canonical}
+    from app.modules.content.dag_validator import validate_dag_acyclic
+
+    validate_dag_acyclic(
+        list(canon_edges.keys()),
+        [(u, p) for u, ps in canon_edges.items() for p in ps],
+    )
+
+    # Zero-Shot held-out graph must be completely disjoint from all 33 training concepts
+    heldout = master["heldout_graphs"]["heldout_cloud_security_10"]
+    heldout_nodes = list(heldout["nodes"])
+    assert len(heldout_nodes) == 10
+    heldout_slugs = {str(n["slug"]) for n in heldout_nodes}
+    assert heldout_slugs.isdisjoint(canon_edges.keys()), "Zero-Shot heldout graph overlaps training nodes"
+    validate_dag_acyclic(
+        list(heldout_slugs),
+        [(str(n["slug"]), str(p)) for n in heldout_nodes for p in n["prerequisites"]],
+    )
+
+    # Cross-domain seed files must have 0 edge or is_shared contradictions vs master_se_dag.json
+    domain_files = (
+        ("backend", "backend_12_concepts.json"),
+        ("frontend", "frontend_10_concepts.json"),
+        ("devops", "devops_9_concepts.json"),
+        ("data_engineering", "data_engineering_6_concepts.json"),
+        ("testing_qa", "testing_qa_5_concepts.json"),
+    )
+    canon_by_slug = {str(c["slug"]): c for c in canonical}
+    for dom_slug, fname in domain_files:
+        raw = json.loads((SEED_DIR / fname).read_text(encoding="utf-8"))
+        concepts = list(raw["concepts"])
+        id_to_slug = {int(c["action_id"]): str(c["slug"]) for c in concepts if "action_id" in c}
+        dom_slugs = {str(c["slug"]) for c in concepts}
+        dom_edges = {
+            str(c["slug"]): [id_to_slug[x] if isinstance(x, int) else str(x) for x in c.get("prerequisites", [])]
+            for c in concepts
+        }
+        for c in concepts:
+            s = str(c["slug"])
+            assert s in canon_by_slug, f"{dom_slug}:{s} missing from master_se_dag.json"
+            assert bool(c.get("is_shared", False)) == bool(canon_by_slug[s]["is_shared"]), (
+                f"{dom_slug}:{s} is_shared contradicts canonical"
+            )
+            prereqs = dom_edges[s]
+            canon_anc = _ancestors_of(s, canon_edges)
+            for p in prereqs:
+                assert p in canon_anc, (
+                    f"{dom_slug}: edge {p}->{s} is NOT a valid ancestor in master_se_dag.json"
+                )
+            for p in canon_edges[s]:
+                if p in dom_slugs:
+                    dom_anc = _ancestors_of(s, dom_edges)
+                    assert p in prereqs or p in dom_anc, (
+                        f"{dom_slug}: missing canonical prerequisite {p}->{s}"
+                    )
+
+
+def test_arch_se_goal_blueprints_and_se_adaptive_support() -> None:
+    """AC-V10-03: 6 Goal Blueprints cover se_adaptive + all 5 specializations without [backend] mislabel."""
+    bp_raw = json.loads((SEED_DIR / "se_goal_blueprints.json").read_text(encoding="utf-8"))
+    bps = {str(b["slug"]): b for b in bp_raw["blueprints"]}
+    assert len(bps) == 6
+    se_core = bps["fresher-se-core"]
+    assert se_core.get("path_mode") == "se_adaptive"
+    assert {"backend", "frontend", "devops", "data_engineering", "testing_qa"}.issubset(
+        {str(b["primary_domain_slug"]) for b in bps.values()}
+    )

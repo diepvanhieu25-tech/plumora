@@ -52,6 +52,9 @@ export interface BenchmarkReportData {
   episodes: number
   checkpoint_sha256: string
   selected_seed: number
+  scenario_a_se_adaptive?: Record<string, BenchmarkPolicyMetrics>
+  scenario_b_focused_domains?: Record<string, BenchmarkPolicyMetrics>
+  scenario_c_zero_shot_transfer?: Record<string, BenchmarkPolicyMetrics>
   scenario_a_known_domains: Record<string, BenchmarkPolicyMetrics>
   scenario_b_zero_shot_transfer: Record<string, BenchmarkPolicyMetrics>
 }
@@ -102,6 +105,9 @@ export interface BufferTransitionItem {
 
 export interface OnlineRlBufferSummaryResponse {
   total_transitions: number
+  non_demo_samples?: number
+  excluded_demo_samples?: number
+  avg_behavior_prob?: number | null
   by_domain: Record<string, number>
   by_mode: Record<string, number>
   reward_stats: {
@@ -170,11 +176,32 @@ export interface PolicySanityChecksResponse {
 export interface AdminUserItem {
   id: string
   username: string
+  email?: string | null
+  email_verified?: boolean
+  auth_provider?: string
   display_name: string
   role: 'learner' | 'expert' | 'admin'
   cohort_type: 'pilot' | 'standard' | 'demo'
   is_active: boolean
+  last_login_at?: string | null
   created_at: string
+}
+
+export interface ModelDeleteResponse {
+  deleted_model_id: string
+  version_tag: string
+  file_removed: boolean
+}
+
+export interface BlockedCleanupResponse {
+  deleted_count: number
+  deleted_versions: string[]
+  files_removed: number
+}
+
+export interface UserDeleteResponse {
+  deleted_user_id: string
+  username: string
 }
 
 export interface AdminPilotLearnerCase {

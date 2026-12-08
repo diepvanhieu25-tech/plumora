@@ -133,7 +133,7 @@ export function DepthProbeSummaryCard({
             type="button"
             onClick={onOpenTutorDrawer}
             data-testid="summary-open-tutor-btn"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-bright border border-outline-variant text-xs font-medium text-on-surface hover:border-[#111c17] cursor-pointer shrink-0 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-bright border border-outline-variant text-xs font-medium text-on-surface hover:border-brand cursor-pointer shrink-0 transition-colors"
           >
             <MessageSquare className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
             <span>Xem chi tiết nhận xét Gia sư AI</span>
@@ -246,8 +246,8 @@ export function DepthProbeSummaryCard({
               updatedComp.depth_level_norm < 1.0 &&
               hasCodeChallenge &&
               onStartCodeSandbox)
-              ? 'bg-surface-bright border border-outline-variant text-on-surface hover:border-[#111c17]'
-              : 'bg-primary text-on-primary hover:bg-primary-dim'
+              ? 'bg-surface-bright border border-outline-variant text-on-surface hover:border-brand'
+              : 'bg-accent text-on-accent hover:bg-accent-hover'
           }`}
         >
           Quay về Bản đồ Lộ trình
@@ -257,7 +257,7 @@ export function DepthProbeSummaryCard({
             type="button"
             data-testid="depth-probe-restart-practice-btn"
             onClick={onRestartPractice}
-            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:border-[#111c17] cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:border-brand cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Tự luyện lại từ đầu (giữ nguyên điểm đã đạt)</span>

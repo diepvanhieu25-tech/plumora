@@ -260,20 +260,28 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
   })
 
   it('BackOfficeAlertCenter surfaces auto-audit alerts & persistent session errors with 1-click jump', () => {
-    const onNavigateAlert = vi.fn()
+    const onNavigateNotification = vi.fn()
     render(
       <BackOfficeAlertCenter
-        alerts={[
+        notifications={[
           {
             id: 'a1',
+            dedupe_key: 'cms:incomplete:backend:design_pattern',
+            category: 'cms_readiness',
             severity: 'warning',
-            category: 'cms',
             title: 'backend / Design Pattern',
-            detail: 'Thiếu trụ cột: Câu hỏi 5 tầng',
-            actionLabel: 'Mở chủ đề',
-            targetView: 'expert_domains',
-            domainSlug: 'backend',
-            conceptSlug: 'design_pattern',
+            message: 'Thiếu trụ cột: Câu hỏi 5 tầng',
+            target_role: 'expert',
+            target_view: 'expert_domains',
+            target_tab: 'questions',
+            domain_slug: 'backend',
+            concept_slug: 'design_pattern',
+            action_url: '/backoffice/studio/domains/backend',
+            read_at: null,
+            dismissed_at: null,
+            resolved_at: null,
+            created_at: '2026-12-07T02:00:00Z',
+            updated_at: '2026-12-07T02:00:00Z',
           },
         ]}
         sessionEvents={[
@@ -288,7 +296,9 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
         scanning={false}
         lastScannedAt="02:30"
         badgeCount={2}
-        onNavigateAlert={onNavigateAlert}
+        onNavigateNotification={onNavigateNotification}
+        onMarkNotificationRead={vi.fn()}
+        onOpenAllNotifications={vi.fn()}
         onMarkEventsRead={vi.fn()}
         onClearEvents={vi.fn()}
       />,
@@ -297,9 +307,9 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
     expect(screen.getByTestId('bo-alert-badge')).toHaveTextContent('2')
     fireEvent.click(screen.getByTestId('bo-alert-bell-btn'))
     expect(screen.getByTestId('bo-alert-popover')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Mở chủ đề/i }))
-    expect(onNavigateAlert).toHaveBeenCalledWith(
-      expect.objectContaining({ domainSlug: 'backend', conceptSlug: 'design_pattern' }),
+    fireEvent.click(screen.getByRole('button', { name: /Mở xử lý/i }))
+    expect(onNavigateNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ domain_slug: 'backend', concept_slug: 'design_pattern' }),
     )
 
     fireEvent.click(screen.getByTestId('bo-alert-bell-btn'))
@@ -394,7 +404,7 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
     await waitFor(() => {
       expect(screen.getByTestId('expert-subtab-questions')).toBeInTheDocument()
       expect(screen.getByTestId('expert-subtab-code')).toBeInTheDocument()
-      expect(screen.getByTestId('cms-auto-audit-strip')).toBeInTheDocument()
+      expect(screen.queryByTestId('cms-auto-audit-strip')).not.toBeInTheDocument()
       expect(screen.getByTestId('scr16-expert-questions')).toBeInTheDocument()
     })
 

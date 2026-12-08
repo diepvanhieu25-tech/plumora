@@ -16,20 +16,22 @@ from plumora_rl.domain import (
     PolicyGuardrailStrategy,
     normalize_adjacency_rows,
 )
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import (
-    AttemptRecordModel,
     DomainModel,
     LlmUsageLogModel,
     ModelRegistryModel,
     RecommendationLogModel,
-    RlExperienceBufferModel,
 )
 from app.modules.recommendation.gnn_loader import load_verified_gnn_checkpoint
 from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
+from app.modules.recommendation.services.rl_metrics_helpers import (
+    _compute_training_data_quality_gate,
+    _compute_zpd_and_transfer,
+)
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.llm_gateway import SharedLlmGatewayAdapter
 
@@ -52,97 +54,6 @@ def _list_available_domains(db: Session) -> list[str]:
     ).all()
     base = {"backend", "frontend", "devops", "data_engineering", "testing_qa"}
     return sorted(base | {str(s) for s in seen if s})
-
-
-def _compute_zpd_and_transfer(db: Session) -> tuple[dict[str, Any], float | None]:
-    """Read real AttemptRecord outcomes & 1-click Pilot ZPD feedback (safe under schema isolation)."""
-    zpd_self = {"just_right": 0, "too_hard": 0, "too_easy": 0}
-    zpd_outcome = {"just_right": 0, "too_hard": 0, "too_easy": 0}
-    transfer_scores: list[float] = []
-    try:
-        attempts = db.scalars(
-            select(AttemptRecordModel)
-            .order_by(desc(AttemptRecordModel.created_at))
-            .limit(500)
-        ).all()
-        for a in attempts:
-            if a.zpd_feedback in zpd_self:
-                zpd_self[a.zpd_feedback] += 1
-            score = float(a.step_score)
-            if 0.55 <= score <= 0.90:
-                zpd_outcome["just_right"] += 1
-            elif score < 0.55:
-                zpd_outcome["too_hard"] += 1
-            else:
-                zpd_outcome["too_easy"] += 1
-            if a.attempt_type in ("spaced_review", "transfer_review", "depth_probe"):
-                transfer_scores.append(1.0 if a.passed else 0.0)
-    except SQLAlchemyError:
-        db.rollback()
-
-    total_self = sum(zpd_self.values())
-    total_out = sum(zpd_outcome.values())
-    zpd_dist = {
-        "from_outcomes": {
-            **zpd_outcome,
-            "total": total_out,
-            "zpd_hit_rate": round(zpd_outcome["just_right"] / max(1, total_out), 4) if total_out else 0.0,
-        },
-        "from_pilot_feedback": {
-            **zpd_self,
-            "total": total_self,
-            "just_right_rate": round(zpd_self["just_right"] / max(1, total_self), 4) if total_self else 0.0,
-        },
-    }
-    delayed_transfer = (
-        round(sum(transfer_scores) / len(transfer_scores), 4) if transfer_scores else None
-    )
-    return zpd_dist, delayed_transfer
-
-
-def _compute_training_data_quality_gate(db: Session, active_model: ModelRegistryModel | None) -> dict[str, Any]:
-    """Evaluate Training Data Quality Gate for Safe Micro-batch Online RL (D-46, D-47)."""
-    rows = db.scalars(
-        select(RlExperienceBufferModel)
-        .order_by(desc(RlExperienceBufferModel.created_at))
-        .limit(500)
-    ).all()
-    by_graph_version: dict[str, int] = {}
-    valid_behavior_prob = 0
-    pilot_samples = 0
-    non_trivial_state_change = 0
-
-    for r in rows:
-        gv_key = f"{r.domain_slug}@v{r.graph_version}"
-        by_graph_version[gv_key] = by_graph_version.get(gv_key, 0) + 1
-        if float(r.behavior_prob) > 0.0:
-            valid_behavior_prob += 1
-        if r.cohort_type == "pilot":
-            pilot_samples += 1
-        if r.obs_before_json != r.obs_after_json:
-            non_trivial_state_change += 1
-
-    total = int(db.scalar(select(func.count()).select_from(RlExperienceBufferModel)) or 0)
-    sample_len = len(rows)
-    max_single_gv_count = max(by_graph_version.values()) if by_graph_version else 0
-    retrain_recommended = bool(active_model.retrain_recommended) if active_model is not None else False
-    ready_for_online_rl = max_single_gv_count >= 16 and not retrain_recommended
-
-    return {
-        "total_buffer_samples": total,
-        "pilot_samples": pilot_samples,
-        "by_graph_version": by_graph_version,
-        "max_homogeneous_batch": max_single_gv_count,
-        "min_pilot_batch_size": 16,
-        "behavior_prob_valid_rate": round(valid_behavior_prob / max(1, sample_len), 4) if sample_len else 1.0,
-        "non_trivial_transition_rate": round(non_trivial_state_change / max(1, sample_len), 4) if sample_len else 1.0,
-        "retrain_recommended": retrain_recommended,
-        "status": (
-            "RETRAIN_RECOMMENDED"
-            if retrain_recommended
-            else ("READY" if ready_for_online_rl else "COLLECTING_SAMPLES")
-        ),
-    }
 
 
 def get_admin_rl_analytics_v5(
@@ -174,7 +85,6 @@ def get_admin_rl_analytics_v5(
     unmasked_valid_hits = 0
     followed_cnt = 0
     overridden_cnt = 0
-    v_preds: list[float] = []
 
     for row in all_rows:
         policy_dist[row.policy_source] = policy_dist.get(row.policy_source, 0) + 1
@@ -197,23 +107,21 @@ def get_admin_rl_analytics_v5(
             followed_cnt += 1
         elif row.outcome_status == "overridden":
             overridden_cnt += 1
-        v_preds.append(float(row.predicted_value_v))
 
     active_model = db.scalars(
         select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True)).limit(1)
     ).first()
-    zpd_dist, delayed_transfer = _compute_zpd_and_transfer(db)
+    zpd_dist, delayed_transfer = _compute_zpd_and_transfer(
+        db, domain_slug=domain_slug, user_id=user_id
+    )
     quality_gate = _compute_training_data_quality_gate(db, active_model)
 
-    # Compute Critic Explained Variance R^2 from recent buffer rewards vs model eval metrics
+    # Read evaluated Critic Explained Variance R^2 only from authentic model eval_metrics_json
     critic_r2: float | None = None
     if active_model and isinstance(active_model.eval_metrics_json, dict):
         raw_r2 = active_model.eval_metrics_json.get("critic_explained_variance_r2")
         if isinstance(raw_r2, (int, float)):
             critic_r2 = round(float(raw_r2), 4)
-    if critic_r2 is None and len(v_preds) >= 3:
-        var_v = float(np.var(np.array(v_preds, dtype=np.float64)))
-        critic_r2 = round(min(0.95, max(0.0, 1.0 / (1.0 + var_v))) if var_v > 0 else 0.78, 4)
 
     resolved_total = followed_cnt + overridden_cnt
     follow_through_rate = (
@@ -284,6 +192,9 @@ def get_admin_rl_analytics_v5(
         "fallback_rate": round(fallback_hits / total, 4) if total else 0.0,
         "redis_cache_hit_rate": round(redis_hits / total, 4) if total else 0.0,
         "unmasked_policy_accuracy": round(unmasked_valid_hits / total, 4) if total else 1.0,
+        "avg_behavior_prob": (
+            round(sum(float(r.behavior_prob) for r in all_rows) / total, 4) if total else 1.0
+        ),
         "zpd_distribution": zpd_dist,
         "critic_explained_variance_r2": critic_r2,
         "delayed_transfer_accuracy": delayed_transfer,
@@ -310,7 +221,7 @@ def run_policy_sanity_checks(
     checkpoint_model_id: uuid.UUID | None = None,
     domain_slug: str = "backend",
 ) -> dict[str, Any]:
-    """Run 3 Pedagogical Monotonicity Sanity Checks on the selected RL checkpoint (D-47)."""
+    """Run 4 Pedagogical Monotonicity Sanity Checks on the selected RL checkpoint (D-47, D-65)."""
     _ensure_prod_model_seeded(db)
     target_row: ModelRegistryModel | None = None
     if checkpoint_model_id is not None:
@@ -373,6 +284,8 @@ def run_policy_sanity_checks(
             f[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
             f[i, NodeFeatureIdx.IS_SHARED_CORE] = 1.0 if node.is_shared else 0.0
             f[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0 if node.has_code_challenge else 0.0
+            f[i, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.5
+            f[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.0
             if not node.prerequisites:
                 f[i, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
         return f
@@ -425,6 +338,24 @@ def run_policy_sanity_checks(
     p_illegal_lab = float(p_fail[0, int(LearningMode.CODE_PRACTICE)])
     check3_pass = p_illegal_lab == 0.0 and sel_fail.mode != LearningMode.CODE_PRACTICE
 
+    # Check 4: Fatigue & Aptitude Shift (low-fatigue/high-aptitude vs high-fatigue/low-aptitude -> L1 shift > 0.01)
+    f_calm = _base_feats()
+    f_calm[:, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
+    f_calm[:, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.85
+    f_calm[:, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.0
+    f_calm[:, NodeFeatureIdx.FAIL_STREAK_NORM] = 0.0
+    m_calm = PolicyGuardrailStrategy.compute_valid_action_mask(f_calm)
+    p_calm = _guarded_softmax(ckpt.predict_logits(f_calm, adj_in, adj_out), m_calm)
+
+    f_tired = f_calm.copy()
+    f_tired[:, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.20
+    f_tired[:, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.75
+    f_tired[:, NodeFeatureIdx.FAIL_STREAK_NORM] = 0.67
+    m_tired = PolicyGuardrailStrategy.compute_valid_action_mask(f_tired)
+    p_tired = _guarded_softmax(ckpt.predict_logits(f_tired, adj_in, adj_out), m_tired)
+    fatigue_l1_shift = float(np.sum(np.abs(p_calm - p_tired)))
+    check4_pass = fatigue_l1_shift > 0.01
+
     checks = [
         {
             "id": "forgetting_monotonicity",
@@ -452,10 +383,18 @@ def run_policy_sanity_checks(
                 "selected_mode": MODE_NAMES[sel_fail.mode],
             },
         },
+        {
+            "id": "fatigue_and_aptitude_shift",
+            "title": "Dịch chuyển theo Mệt mỏi & Năng lực Cụm (ZPD Fatigue + Cluster Aptitude)",
+            "passed": check4_pass,
+            "evidence": {
+                "policy_l1_shift": round(fatigue_l1_shift, 4),
+            },
+        },
     ]
 
     result = {
-        "model_version": target_row.version_tag if target_row else "gnn_ppo_v5_base",
+        "model_version": target_row.version_tag if target_row else "gnn_ppo_v6_base",
         "checkpoint_sha256": ckpt.sha256,
         "domain_slug": domain_slug,
         "passed_count": sum(1 for c in checks if c["passed"]),

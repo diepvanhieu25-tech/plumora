@@ -14,21 +14,32 @@ from plumora_rl.inference import NumpyGnnPredictor
 
 from app.core.config import REPO_ROOT, settings
 
+_V6_GNN_CKPT_PATH = REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v6_base.zip"
 _V5_GNN_CKPT_PATH = REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v5_base.zip"
 _V2_GNN_CKPT_PATH = REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
-DEFAULT_GNN_MANIFEST_PATH = REPO_ROOT / "rl" / "artifacts" / "manifest_phase3.json"
+_V6_GNN_MANIFEST_PATH = REPO_ROOT / "rl" / "artifacts" / "manifest_v6.json"
+DEFAULT_GNN_MANIFEST_PATH = REPO_ROOT / "rl" / "artifacts" / "manifest_v6.json"
 
 VerifiedGnnPpoCheckpoint = NumpyGnnPredictor
 
 
 def resolve_default_checkpoint_path() -> Path:
     """Single source of truth for resolving the default base GNN-PPO checkpoint path."""
+    if _V6_GNN_CKPT_PATH.exists():
+        return _V6_GNN_CKPT_PATH
     if _V5_GNN_CKPT_PATH.exists():
         return _V5_GNN_CKPT_PATH
     cfg_path = Path(settings.rl_checkpoint_path)
     if cfg_path.exists():
         return cfg_path
     return _V2_GNN_CKPT_PATH
+
+
+def resolve_default_manifest_path() -> Path:
+    """Resolve matching manifest JSON for default base GNN-PPO checkpoint."""
+    if _V6_GNN_CKPT_PATH.exists() and _V6_GNN_MANIFEST_PATH.exists():
+        return _V6_GNN_MANIFEST_PATH
+    return DEFAULT_GNN_MANIFEST_PATH
 
 
 DEFAULT_GNN_CKPT_PATH = resolve_default_checkpoint_path()
@@ -91,17 +102,14 @@ class LRUCheckpointProvider:
                 expected_sha = expected_sha256_override.strip()
                 cache_id = expected_sha
             else:
-                manifest_path = (
-                    _resolve_path(manifest_path_override)
-                    if manifest_path_override
-                    else _resolve_path(settings.rl_manifest_path)
-                )
-                if (
-                    not manifest_path_override
-                    and not manifest_path.exists()
-                    and DEFAULT_GNN_MANIFEST_PATH.exists()
-                ):
-                    manifest_path = DEFAULT_GNN_MANIFEST_PATH
+                if manifest_path_override:
+                    manifest_path = _resolve_path(manifest_path_override)
+                elif _V6_GNN_CKPT_PATH.exists() and ckpt_path == _V6_GNN_CKPT_PATH.resolve() and _V6_GNN_MANIFEST_PATH.exists():
+                    manifest_path = _V6_GNN_MANIFEST_PATH
+                else:
+                    manifest_path = _resolve_path(settings.rl_manifest_path)
+                    if not manifest_path.exists() and DEFAULT_GNN_MANIFEST_PATH.exists():
+                        manifest_path = DEFAULT_GNN_MANIFEST_PATH
                 if not manifest_path.exists():
                     return None
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

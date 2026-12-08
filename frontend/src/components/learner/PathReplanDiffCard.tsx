@@ -129,7 +129,7 @@ export function PathReplanDiffCard({
       {confirmPendingTarget !== null && (
         <div
           data-testid="confirm-override-blueprint-box"
-          className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+          className="rounded-xl border border-tertiary-fixed/45 bg-tertiary-container/80 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-on-tertiary-container"
         >
           <span>
             Bạn đang theo Blueprint <strong>{learningPath?.goal_blueprint_slug}</strong>. Thay đổi
@@ -139,7 +139,7 @@ export function PathReplanDiffCard({
             <button
               type="button"
               onClick={() => setConfirmPendingTarget(null)}
-              className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 cursor-pointer"
+              className="rounded-lg border border-tertiary-fixed bg-surface-bright px-2.5 py-1 font-semibold text-on-tertiary-container cursor-pointer"
             >
               Giữ Blueprint
             </button>
@@ -148,7 +148,7 @@ export function PathReplanDiffCard({
               disabled={saving}
               onClick={() => void executeSaveTarget(confirmPendingTarget)}
               data-testid="confirm-override-blueprint-btn"
-              className="rounded-lg bg-amber-700 px-3 py-1 font-bold text-white cursor-pointer disabled:opacity-50"
+              className="rounded-lg bg-tertiary hover:bg-tertiary-dim px-3 py-1 font-bold text-on-tertiary cursor-pointer disabled:opacity-50"
             >
               Xác nhận đổi nhánh
             </button>

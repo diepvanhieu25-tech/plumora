@@ -309,3 +309,6 @@ class V2RecommendationResponse(BaseModel):
     retention_alert: bool
     checkpoint_sha256: str
     node_features_snapshot: list[list[float]] = []
+    behavior_prob: float = 1.0
+    predicted_value_v: float = 0.0
+    policy_entropy: float = 0.0

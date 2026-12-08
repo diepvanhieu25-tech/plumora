@@ -32,9 +32,9 @@ export function ChartTooltipCard({
       : ''
 
   return (
-    <div className="rounded-2xl bg-[#102E20]/96 border border-white/12 px-3.5 py-2.5 shadow-[0_18px_36px_-12px_rgba(8,30,20,0.55)] backdrop-blur-md text-white min-w-[165px]">
+    <div className="rounded-2xl bg-brand/95 border border-brand-border px-3.5 py-2.5 shadow-xl backdrop-blur-md text-on-brand min-w-[165px]">
       {headerText && (
-        <div className="text-[11px] font-semibold text-[#A7D8BC] pb-1.5 mb-1.5 border-b border-white/10 truncate max-w-[230px]">
+        <div className="text-[11px] font-semibold text-accent pb-1.5 mb-1.5 border-b border-brand-border truncate max-w-[230px]">
           {headerText}
         </div>
       )}
@@ -44,20 +44,20 @@ export function ChartTooltipCard({
           const [formattedVal, formattedLabel] = valueFormatter
             ? valueFormatter(entry.value, rawName, entry)
             : [String(entry.value ?? '--'), rawName]
-          const dotColor = entry.color || '#4FD165'
+          const dotColor = entry.color || 'var(--color-accent)'
           return (
             <div
               key={`${rawName}-${idx}`}
               className="flex items-center justify-between gap-4 text-xs"
             >
-              <span className="inline-flex items-center gap-1.5 text-[#DCEFE3] min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-on-brand-muted min-w-0">
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: dotColor }}
                 />
                 <span className="truncate">{formattedLabel}</span>
               </span>
-              <span className="font-mono font-bold text-white tabular-nums shrink-0">
+              <span className="font-mono font-bold text-on-brand tabular-nums shrink-0">
                 {formattedVal}
               </span>
             </div>

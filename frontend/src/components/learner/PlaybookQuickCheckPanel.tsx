@@ -40,7 +40,7 @@ export function PlaybookQuickCheckPanel({
   return (
     <section
       data-testid="playbook-quick-check-panel"
-      className="rounded-xl border border-outline-variant bg-surface-bright p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6"
+      className="rounded-xl border border-outline-variant bg-surface-bright p-5 shadow-2xs sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant pb-4">
         <div>
@@ -96,14 +96,14 @@ export function PlaybookQuickCheckPanel({
                       data-testid={`micro-check-opt-${mc.id}-${key}`}
                       className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed transition-colors ${
                         active
-                          ? 'border-[#111c17] bg-[#111c17]/[0.04] font-medium text-on-surface ring-1 ring-[#111c17]/15'
-                          : 'border-outline-variant bg-surface-bright text-on-surface-variant hover:border-[#111c17]/40'
+                          ? 'border-brand bg-primary-container/50 font-medium text-on-surface ring-1 ring-brand/15'
+                          : 'border-outline-variant bg-surface-bright text-on-surface-variant hover:border-brand/45'
                       } disabled:cursor-default cursor-pointer`}
                     >
                       <span
                         className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-semibold ${
                           active
-                            ? 'bg-[#111c17] text-white'
+                            ? 'bg-brand text-on-brand'
                             : 'bg-surface-container-low text-on-surface-variant border border-outline-variant'
                         }`}
                       >
@@ -185,7 +185,7 @@ export function PlaybookQuickCheckPanel({
             disabled={!allAnswered || submitting || cooldownSeconds > 0}
             onClick={onSubmit}
             data-testid="complete-playbook-btn"
-            className="inline-flex items-center gap-2 rounded-lg pl-btn-tactile px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" />
             {submitting

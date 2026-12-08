@@ -12,6 +12,9 @@ from fastapi import FastAPI
 from app.db.models import SessionLocal
 from app.modules.recommendation.router_admin import router as admin_v2_router
 from app.modules.recommendation.router_v2 import router as recommendation_v2_router
+from app.modules.recommendation.services.backoffice_notifications import (
+    router as backoffice_notifications_router,
+)
 from app.shared.events.outbox import (
     consume_competency_stream_once,
     consume_domain_events_stream_once,
@@ -57,3 +60,4 @@ register_health_routes(
 )
 app.include_router(recommendation_v2_router)
 app.include_router(admin_v2_router)
+app.include_router(backoffice_notifications_router)

@@ -139,19 +139,19 @@ export function ActiveMissionHero({
           {activePath ? (
             <span
               data-testid="active-goal-badge"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/12 text-[#d7ebe0] text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-soft/70 border border-brand-border text-on-brand-muted text-xs font-medium"
             >
-              <Target className="w-3.5 h-3.5 text-[#4ade80]" aria-hidden="true" />
+              <Target className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>
                 Mục tiêu: {activeBlueprint?.title ?? primaryDomain?.title ?? activePath.domain_slug} ·{' '}
-                <strong className="font-mono text-white">
+                <strong className="font-mono text-on-brand">
                   {activePath.goal_nodes_mastered}/{activePath.goal_nodes_total} ({activePath.progress_pct}%)
                 </strong>
               </span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/12 text-[#d7ebe0] text-xs font-medium">
-              <Compass className="w-3.5 h-3.5 text-[#4ade80]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-soft/70 border border-brand-border text-on-brand-muted text-xs font-medium">
+              <Compass className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Lộ trình Kỹ sư Phần mềm · {domains.length} chuyên ngành</span>
             </span>
           )}
@@ -161,9 +161,9 @@ export function ActiveMissionHero({
               type="button"
               onClick={onOpenGoalChange}
               data-testid="change-active-goal-btn"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/8 hover:bg-white/14 border border-white/15 text-[#eef4f1] text-xs font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-brand-soft/60 hover:bg-brand-soft border border-brand-border text-on-brand text-xs font-medium transition-colors cursor-pointer"
             >
-              <Target className="w-3.5 h-3.5 text-[#4ade80]" aria-hidden="true" />
+              <Target className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Đổi mục tiêu</span>
             </button>
           ) : (
@@ -174,8 +174,8 @@ export function ActiveMissionHero({
                 onClick={onToggleGoals}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                   goalsOpen
-                    ? 'bg-[#34d399] border-[#34d399] text-[#072115]'
-                    : 'bg-white/8 hover:bg-white/14 border-white/15 text-[#eef4f1]'
+                    ? 'bg-accent border-accent text-on-accent font-semibold'
+                    : 'bg-brand-soft/60 hover:bg-brand-soft border-brand-border text-on-brand'
                 }`}
               >
                 <Target className="w-3.5 h-3.5" aria-hidden="true" />
@@ -188,16 +188,16 @@ export function ActiveMissionHero({
         {/* Layer 2: Next Concrete Learning Task */}
         <div className="space-y-2">
           {recAction && modeInfo && (
-            <p className="flex items-center gap-2 text-xs font-medium text-[#86efac]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] shrink-0" aria-hidden="true" />
+            <p className="flex items-center gap-2 text-xs font-medium text-accent">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />
               <span>Bước đề xuất: {modeInfo.label}</span>
-              {primaryDomain && <span className="text-[#a8bdb2]">· {primaryDomain.title}</span>}
+              {primaryDomain && <span className="text-on-brand-muted">· {primaryDomain.title}</span>}
             </p>
           )}
-          <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-[#f5f8f6] leading-tight">
+          <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-on-brand leading-tight">
             {recAction?.title ?? 'Chọn mục tiêu để bắt đầu lộ trình thích ứng'}
           </h1>
-          <p className="text-sm text-[#b7c9c0] leading-relaxed max-w-2xl">
+          <p className="text-sm text-on-brand-muted leading-relaxed max-w-2xl">
             {recAction?.reason_vi ??
               `Hệ thống cá nhân hóa sẽ dẫn dắt bạn qua ${totalNodes} chủ đề cốt lõi kèm mô hình ghi nhớ Ebbinghaus.`}
           </p>
@@ -210,7 +210,7 @@ export function ActiveMissionHero({
               type="button"
               onClick={onStartDiscovery}
               data-testid="hub-start-discovery-btn"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#34d399] hover:bg-[#22c55e] text-[#072115] text-sm font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-sm font-semibold transition-colors cursor-pointer"
             >
               <Compass className="w-4 h-4" aria-hidden="true" />
               <span>Bước 1: Chẩn đoán Lộ trình</span>
@@ -220,7 +220,7 @@ export function ActiveMissionHero({
               type="button"
               onClick={() => onStartPlacement(primaryDomain.slug)}
               data-testid="hero-start-placement-btn"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#34d399] hover:bg-[#22c55e] text-[#072115] text-sm font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-sm font-semibold transition-colors cursor-pointer"
             >
               <Compass className="w-4 h-4" aria-hidden="true" />
               <span>Bước 2: Định vị Đầu vào</span>
@@ -231,7 +231,7 @@ export function ActiveMissionHero({
                 type="button"
                 onClick={handlePrimaryStep}
                 data-testid="hero-primary-next-btn"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#34d399] hover:bg-[#22c55e] text-[#072115] text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-sm font-semibold transition-colors cursor-pointer"
               >
                 <span>{modeInfo ? modeInfo.ctaPrefix : 'Tiếp tục lộ trình'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -244,7 +244,7 @@ export function ActiveMissionHero({
               type="button"
               onClick={() => onSelectDomainRoadmap(primaryDomain.slug)}
               data-testid="hero-open-roadmap-btn"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-[#f1f6f3] text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-brand-soft/60 hover:bg-brand-soft border border-brand-border text-on-brand text-xs sm:text-sm font-medium transition-colors cursor-pointer"
             >
               <span>Xem bản đồ lộ trình</span>
             </button>
@@ -266,14 +266,14 @@ export function ActiveMissionHero({
 
         <div className="flex items-center gap-4 py-1">
           <svg viewBox="0 0 104 104" className="w-24 h-24 shrink-0" aria-hidden="true">
-            <circle cx="52" cy="52" r={ringRadius} fill="none" stroke="#e7ece9" strokeWidth="7" />
+            <circle cx="52" cy="52" r={ringRadius} fill="none" stroke="var(--color-surface-container)" strokeWidth="7" />
             {hasRetentionData && (
               <circle
                 cx="52"
                 cy="52"
                 r={ringRadius}
                 fill="none"
-                stroke={needsReview > 0 ? '#b45309' : '#15803d'}
+                stroke={needsReview > 0 ? 'var(--color-tertiary)' : 'var(--color-primary)'}
                 strokeWidth="7"
                 strokeDasharray={ringCirc}
                 strokeDashoffset={ringOffset}
@@ -285,14 +285,14 @@ export function ActiveMissionHero({
               x="52"
               y="50"
               textAnchor="middle"
-              fill="#111C17"
+              fill="var(--color-on-surface)"
               fontSize="19"
               fontWeight="600"
               fontFamily="JetBrains Mono"
             >
               {retentionPct !== null ? `${retentionPct}%` : '--'}
             </text>
-            <text x="52" y="66" textAnchor="middle" fill="#6C7D75" fontSize="9" fontWeight="500">
+            <text x="52" y="66" textAnchor="middle" fill="var(--color-outline)" fontSize="9" fontWeight="500">
               Độ nhớ TB
             </text>
           </svg>
@@ -326,7 +326,7 @@ export function ActiveMissionHero({
                     ? onStartReview(item.domain_slug, item.concept_slug)
                     : onSelectDomainRoadmap(item.domain_slug)
                 }
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-ai-sunlit-bg hover:bg-[#fae8cc] border border-ai-sunlit-border/35 text-ai-sunlit-text text-xs font-semibold transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-ai-sunlit-bg hover:bg-tertiary-container border border-ai-sunlit-border/35 text-ai-sunlit-text text-xs font-semibold transition-colors cursor-pointer"
               >
                 <span className="truncate flex items-center gap-1.5">
                   <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

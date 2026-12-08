@@ -237,7 +237,7 @@ export function OnboardingDiscoveryPage({
             <button
               type="button"
               onClick={onSkipToHub}
-              className="rounded-lg pl-btn-tactile px-4 py-2 text-xs font-semibold cursor-pointer"
+              className="rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               Về Trung tâm Học tập
             </button>

@@ -32,6 +32,7 @@ from app.modules.assessment.services.competency_helpers import (
 from app.shared.contracts.dtos import DepthQuestionDTO
 from app.shared.contracts.ports import ContentCatalogPort
 from app.shared.ebbinghaus import INITIAL_STABILITY_DAYS, update_stability
+from app.shared.events.internal_client import fetch_user_cohorts_map_internal
 from app.shared.events.outbox import record_outbox_event_in_tx
 
 
@@ -55,6 +56,10 @@ def emit_competency_outbox_event_in_tx(
     obs_after = _build_domain_obs_snapshot(
         db, user_id, domain_slug, catalog, target_concept_slug=concept_slug
     )
+    topo = catalog.get_domain_topology(domain_slug)
+    goal_mastered = check_domain_or_goal_completed(db, user_id, domain_slug, catalog)
+    cohorts = fetch_user_cohorts_map_internal(db)
+    cohort_type = cohorts.get(str(user_id), "standard")
     reward_bd = MultiObjectiveRewardCalculator.compute(
         depth_before=depth_before,
         depth_after=float(comp.depth_level_norm),
@@ -64,7 +69,20 @@ def emit_competency_outbox_event_in_tx(
         code_after=float(comp.code_practice_score),
         mode=rl_mode,
         step_passed=step_passed,
+        goal_mastered=goal_mastered,
+        fail_streak_before=int(getattr(comp, "fail_streak", 0) or 0),
     )
+    node_order = (
+        [str(s) for s in obs_before.get("node_order", [])]
+        if isinstance(obs_before, dict)
+        else []
+    )
+    adj_snapshot = (
+        {"edges": [{"concept": n.concept_slug, "prereqs": list(n.prerequisites)} for n in topo.nodes]}
+        if topo is not None
+        else {}
+    )
+    has_lab_mask = [bool(n.has_code_challenge) for n in topo.nodes] if topo is not None else []
     record_outbox_event_in_tx(
         db,
         event_type="CompetencyUpdatedEvent",
@@ -78,6 +96,13 @@ def emit_competency_outbox_event_in_tx(
             "reward": reward_bd.total_reward,
             "depth_level_norm": round(comp.depth_level_norm, 4),
             "stability_s": round(comp.stability_s, 4),
+            "graph_version": int(topo.graph_version) if topo is not None else 1,
+            "content_version": int(topo.content_version) if topo is not None else 1,
+            "goal_mastered": goal_mastered,
+            "cohort_type": cohort_type,
+            "node_order": node_order,
+            "adj_snapshot": adj_snapshot,
+            "has_lab_mask": has_lab_mask,
             "obs_before": obs_before,
             "obs_after": obs_after,
         },
@@ -136,6 +161,18 @@ def check_domain_or_goal_completed(
         select(UserNodeCompetencyModel).where(UserNodeCompetencyModel.user_id == user_id)
     ).all()
     depth_by_slug = {c.concept_slug: float(c.depth_level_norm) for c in comps}
+    if lp is not None and (
+        getattr(lp, "path_mode", None) == "se_adaptive"
+        or lp.goal_blueprint_slug == "fresher-se-core"
+    ):
+        from app.modules.assessment.services.learning_path import _compute_unified_se_subgraph_slugs
+
+        unified_slugs = _compute_unified_se_subgraph_slugs(
+            catalog, list(lp.target_concept_slugs_json or [])
+        )
+        return bool(unified_slugs) and all(
+            depth_by_slug.get(slug, 0.0) >= 1.0 for slug in unified_slugs
+        )
     check_nodes = [
         n for n in topo.nodes if target_slugs is None or n.concept_slug in target_slugs
     ]

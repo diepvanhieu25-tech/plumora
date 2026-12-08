@@ -1,21 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiAdminGetOnlineRlStatus } from '../api/adminApi'
-import { apiExpertGetDomainReadiness } from '../api/expertApi'
+import {
+  type BackOfficeNotificationItem,
+  apiDismissBackOfficeNotification,
+  apiListBackOfficeNotifications,
+  apiMarkAllBackOfficeNotificationsRead,
+  apiMarkBackOfficeNotificationRead,
+} from '../api/backofficeNotificationsApi'
 import type { BackOfficeView } from '../types/expert'
-import type { DomainListItem } from '../types/learnerV2'
+import type { StudioSubTab } from './useExpertCmsWorkspace'
 import { useAutoRefresh } from './useAutoRefresh'
-
-export interface BackOfficeAuditAlert {
-  id: string
-  severity: 'error' | 'warning' | 'info'
-  category: 'cms' | 'rl'
-  title: string
-  detail: string
-  actionLabel: string
-  targetView: BackOfficeView
-  domainSlug?: string
-  conceptSlug?: string
-}
 
 export interface BackOfficeSessionEvent {
   id: string
@@ -25,22 +18,45 @@ export interface BackOfficeSessionEvent {
   unread: boolean
 }
 
-const SEVERITY_ORDER: Record<BackOfficeAuditAlert['severity'], number> = {
-  error: 0,
-  warning: 1,
-  info: 2,
+export interface NotificationNavTarget {
+  view: BackOfficeView
+  cmsSubTab?: StudioSubTab
+  domainSlug?: string
+  conceptSlug?: string
 }
 
-export function useBackOfficeAlerts({
-  isAdmin,
-  domains,
-  auditTrigger,
-}: {
-  isAdmin: boolean
-  domains: DomainListItem[]
-  auditTrigger: number
-}) {
-  const [alerts, setAlerts] = useState<BackOfficeAuditAlert[]>([])
+export function resolveNotificationTarget(n: BackOfficeNotificationItem): NotificationNavTarget {
+  const domainSlug = n.domain_slug ?? undefined
+  const conceptSlug = n.concept_slug ?? undefined
+  if (n.target_view === 'admin_ai_center') {
+    if (n.target_tab === 'registry') return { view: 'admin_registry' }
+    if (n.target_tab === 'overview') return { view: 'admin_rl_observability' }
+    return { view: 'admin_online_rl' }
+  }
+  if (n.target_view === 'expert_cohort') {
+    return { view: 'expert_cohort', domainSlug }
+  }
+  if (n.target_view === 'expert_domains') {
+    if (n.target_tab === 'questions') {
+      return { view: 'expert_questions', cmsSubTab: 'questions', domainSlug, conceptSlug }
+    }
+    if (n.target_tab === 'code') {
+      return { view: 'expert_code', cmsSubTab: 'code', domainSlug, conceptSlug }
+    }
+    if (n.target_tab === 'diagram') {
+      return { view: 'expert_domains', cmsSubTab: 'diagram', domainSlug, conceptSlug }
+    }
+    if (n.target_tab === 'governance') {
+      return { view: 'expert_domains', cmsSubTab: 'governance', domainSlug, conceptSlug }
+    }
+    return { view: 'expert_domains', cmsSubTab: 'graph', domainSlug, conceptSlug }
+  }
+  return { view: 'expert_domains', domainSlug, conceptSlug }
+}
+
+export function useBackOfficeAlerts({ auditTrigger }: { auditTrigger: number }) {
+  const [notifications, setNotifications] = useState<BackOfficeNotificationItem[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
   const [sessionEvents, setSessionEvents] = useState<BackOfficeSessionEvent[]>([])
   const [scanning, setScanning] = useState(false)
   const [lastScannedAt, setLastScannedAt] = useState<string | null>(null)
@@ -53,128 +69,67 @@ export function useBackOfficeAlerts({
     }
   }, [])
 
-  const domainsKey = useMemo(
-    () => domains.map((d) => `${d.slug}:${d.graph_version}:${d.total_nodes}`).join('|'),
-    [domains],
-  )
-
-  const runAudit = useCallback(async () => {
-    if (domains.length === 0 && !isAdmin) return
+  const refreshNotifications = useCallback(async () => {
     setScanning(true)
-    const collected: BackOfficeAuditAlert[] = []
-
-    const readinessList = await Promise.all(
-      domains.map((d) => apiExpertGetDomainReadiness(d.slug).catch(() => null)),
-    )
-
-    for (const r of readinessList) {
-      if (!r) continue
-      if (!r.dag_valid) {
-        collected.push({
-          id: `cms:dag:${r.domain_slug}`,
-          severity: 'error',
-          category: 'cms',
-          title: `Đồ thị '${r.domain_slug}' lỗi cấu trúc DAG`,
-          detail: r.dag_error || 'Phát hiện chu trình hoặc nút bị cô lập cần xử lý.',
-          actionLabel: 'Mở đồ thị',
-          targetView: 'expert_domains',
-          domainSlug: r.domain_slug,
-        })
+    try {
+      const res = await apiListBackOfficeNotifications()
+      if (mountedRef.current) {
+        setNotifications(res.notifications)
+        setUnreadCount(res.unread_count)
+        setLastScannedAt(
+          new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        )
       }
-
-      let readyDraftCount = 0
-      for (const row of r.matrix) {
-        if (!row.is_ready) {
-          collected.push({
-            id: `cms:incomplete:${r.domain_slug}:${row.concept_slug}`,
-            severity: 'warning',
-            category: 'cms',
-            title: `${r.domain_slug} / ${row.title}`,
-            detail: `Thiếu trụ cột: ${row.missing.join(', ')}`,
-            actionLabel: 'Mở chủ đề',
-            targetView: 'expert_domains',
-            domainSlug: r.domain_slug,
-            conceptSlug: row.concept_slug,
-          })
-        } else if (row.lifecycle_status !== 'published') {
-          readyDraftCount += 1
-        }
-      }
-
-      if (readyDraftCount > 0) {
-        collected.push({
-          id: `cms:ready-drafts:${r.domain_slug}`,
-          severity: 'info',
-          category: 'cms',
-          title: `${readyDraftCount} chủ đề tại '${r.domain_slug}' sẵn sàng đưa lên Learn`,
-          detail: 'Đã đạt đủ 5/5 trụ cột nhưng vẫn đang ở trạng thái Nháp.',
-          actionLabel: 'Kiểm duyệt ngay',
-          targetView: 'expert_domains',
-          domainSlug: r.domain_slug,
-        })
-      }
+    } catch {
+      // Transient polling errors do not overwrite previously loaded alerts
+    } finally {
+      if (mountedRef.current) setScanning(false)
     }
-
-    if (isAdmin) {
-      try {
-        const rl = await apiAdminGetOnlineRlStatus()
-        if (rl.active_model?.retrain_recommended) {
-          collected.push({
-            id: 'rl:retrain-recommended',
-            severity: 'error',
-            category: 'rl',
-            title: 'Mô hình AI khuyến nghị cần tinh chỉnh lại',
-            detail: 'Cấu trúc đồ thị đã thay đổi khiến hiệu suất Zero-Shot giảm dưới ngưỡng an toàn.',
-            actionLabel: 'Mở Online RL',
-            targetView: 'admin_online_rl',
-          })
-        }
-        const blockedCount = rl.models.filter((m) => m.gate_verdict === 'BLOCKED').length
-        if (blockedCount > 0) {
-          collected.push({
-            id: 'rl:blocked-models',
-            severity: 'warning',
-            category: 'rl',
-            title: `${blockedCount} phiên bản AI ứng viên bị chặn bởi Cổng An toàn`,
-            detail: 'Kiểm tra chi tiết tiêu chí KL/Reward hoặc loại bỏ phiên bản không đạt.',
-            actionLabel: 'Xem Kiểm duyệt AI',
-            targetView: 'admin_registry',
-          })
-        }
-        if (rl.buffer_count >= 128) {
-          collected.push({
-            id: 'rl:buffer-ready',
-            severity: 'info',
-            category: 'rl',
-            title: `Kho dữ liệu thật đã đạt ${rl.buffer_count} mẫu`,
-            detail: 'Đủ kích thước lô tiêu chuẩn (128) để chạy tinh chỉnh Online RL.',
-            actionLabel: 'Tinh chỉnh AI',
-            targetView: 'admin_online_rl',
-          })
-        }
-      } catch {
-        // Ignore transient RL polling failure so CMS audit still renders
-      }
-    }
-
-    collected.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
-    if (mountedRef.current) {
-      setAlerts(collected)
-      setLastScannedAt(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))
-      setScanning(false)
-    }
-  }, [domains, isAdmin])
+  }, [])
 
   useEffect(() => {
-    void runAudit()
-  }, [domainsKey, auditTrigger, runAudit])
+    void refreshNotifications()
+  }, [auditTrigger, refreshNotifications])
 
   useAutoRefresh(
     () => {
-      void runAudit()
+      void refreshNotifications()
     },
     { intervalMs: 30_000 },
   )
+
+  const markRead = useCallback(async (notificationId: string) => {
+    try {
+      const updated = await apiMarkBackOfficeNotificationRead(notificationId)
+      if (!mountedRef.current) return
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === notificationId ? updated : item)),
+      )
+      setUnreadCount((prev) => Math.max(0, prev - 1))
+    } catch {
+      // Best-effort mark read
+    }
+  }, [])
+
+  const markAllRead = useCallback(async () => {
+    await apiMarkAllBackOfficeNotificationsRead()
+    if (!mountedRef.current) return
+    const nowIso = new Date().toISOString()
+    setNotifications((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? nowIso })))
+    setUnreadCount(0)
+  }, [])
+
+  const dismissNotification = useCallback(async (notificationId: string) => {
+    await apiDismissBackOfficeNotification(notificationId)
+    if (!mountedRef.current) return
+    setNotifications((prev) => {
+      const target = prev.find((i) => i.id === notificationId)
+      if (target && !target.read_at) {
+        setUnreadCount((c) => Math.max(0, c - 1))
+      }
+      return prev.filter((item) => item.id !== notificationId)
+    })
+  }, [])
 
   const pushSessionEvent = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
     if (!message.trim()) return
@@ -200,22 +155,22 @@ export function useBackOfficeAlerts({
     setSessionEvents([])
   }, [])
 
-  const urgentAuditCount = useMemo(
-    () => alerts.filter((a) => a.severity === 'error' || a.severity === 'warning').length,
-    [alerts],
-  )
   const unreadErrorCount = useMemo(
     () => sessionEvents.filter((e) => e.unread).length,
     [sessionEvents],
   )
 
   return {
-    alerts,
+    notifications,
+    unreadCount,
     sessionEvents,
     scanning,
     lastScannedAt,
-    badgeCount: urgentAuditCount + unreadErrorCount,
-    runAudit,
+    badgeCount: unreadCount + unreadErrorCount,
+    refreshNotifications,
+    markRead,
+    markAllRead,
+    dismissNotification,
     pushSessionEvent,
     markSessionEventsRead,
     clearSessionEvents,

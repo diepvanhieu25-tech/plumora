@@ -60,6 +60,7 @@ class SeGoalBlueprintItem(BaseModel):
     description: str
     target_role: str
     primary_domain_slug: str
+    path_mode: str = "focused_domain"
     goal_nodes: list[str]
     default_weekly_minutes: int
 

@@ -114,6 +114,7 @@ def _domain_dto_from_bundle(bundle: dict[str, Any]) -> DomainTopologyDTO:
         title=str(dom["title"]),
         description=str(dom.get("description", "")),
         graph_version=int(dom.get("graph_version", 1)),
+        content_version=int(dom.get("content_version", 1)),
         nodes=nodes,
         questions=questions,
     )
@@ -215,6 +216,7 @@ class SqlContentCatalogAdapter:
             title=dom.title,
             description=dom.description,
             graph_version=dom.graph_version,
+            content_version=dom.content_version,
             nodes=node_dtos,
             questions=tuple(question_dtos),
         )

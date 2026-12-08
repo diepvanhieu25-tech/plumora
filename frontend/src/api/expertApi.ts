@@ -3,6 +3,9 @@ import type {
   ExpertCodeChallengeWritePayload,
   ExpertCodeChallengeWriteResponse,
   ExpertCodeChallengesListResponse,
+  ExpertConceptDeleteImpactResponse,
+  ExpertConceptDeprecatePayload,
+  ExpertConceptDeprecateResponse,
   ExpertCopilotDraftResponse,
   ExpertDomainCreatePayload,
   ExpertDomainCreateResponse,
@@ -286,5 +289,28 @@ export async function apiExpertPatchDiagram(
     `/api/v2/expert/concepts/${encodeURIComponent(conceptSlug)}/diagram`,
     { method: 'PATCH', body: JSON.stringify({ diagram_dsl_json: diagramDslJson }) },
     'Không thể lưu sơ đồ kiến trúc động (DSL)',
+  )
+}
+
+export async function apiExpertGetDeleteImpact(
+  domainSlug: string,
+  conceptSlug: string,
+): Promise<ExpertConceptDeleteImpactResponse> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/concepts/${encodeURIComponent(conceptSlug)}/delete-impact`,
+    { method: 'GET' },
+    'Không thể kiểm tra tác động khi xóa khái niệm',
+  )
+}
+
+export async function apiExpertDeprecateConcept(
+  domainSlug: string,
+  conceptSlug: string,
+  payload: ExpertConceptDeprecatePayload,
+): Promise<ExpertConceptDeprecateResponse> {
+  return requestJson(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}/concepts/${encodeURIComponent(conceptSlug)}/deprecate`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Không thể ngưng dùng (deprecate) và nối lại cạnh tiên quyết cho khái niệm',
   )
 }

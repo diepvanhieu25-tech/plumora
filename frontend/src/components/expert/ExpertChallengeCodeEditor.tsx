@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CheckCircle2, Code2 } from 'lucide-react'
 
 export interface ExpertChallengeCodeEditorProps {
@@ -15,8 +15,13 @@ export function ExpertChallengeCodeEditor({
   onSolutionCodeChange,
 }: ExpertChallengeCodeEditorProps) {
   const [activeEditorTab, setActiveEditorTab] = useState<'starter' | 'solution'>('starter')
+  const gutterRef = useRef<HTMLDivElement>(null)
   const activeCode = activeEditorTab === 'starter' ? starterCode : solutionCode
   const lineCount = Math.max(10, activeCode.split('\n').length)
+
+  const syncScroll = (scrollTop: number) => {
+    if (gutterRef.current) gutterRef.current.scrollTop = scrollTop
+  }
 
   return (
     <div className="lg:col-span-6 bg-surface-bright rounded-xl border border-outline-variant overflow-hidden">
@@ -51,7 +56,8 @@ export function ExpertChallengeCodeEditor({
 
       <div className="bg-obsidian p-4 flex font-mono text-xs leading-6">
         <div
-          className="select-none text-obsidian-muted text-right pr-3 border-r border-obsidian-border"
+          ref={gutterRef}
+          className="select-none text-obsidian-muted text-right pr-3 border-r border-obsidian-border max-h-[304px] overflow-hidden"
           aria-hidden="true"
         >
           {Array.from({ length: lineCount }, (_, i) => (
@@ -64,8 +70,9 @@ export function ExpertChallengeCodeEditor({
             rows={12}
             value={starterCode}
             onChange={(e) => onStarterCodeChange(e.target.value)}
+            onScroll={(e) => syncScroll(e.currentTarget.scrollTop)}
             spellCheck={false}
-            className="flex-1 w-full bg-transparent text-obsidian-ink pl-3 font-mono text-xs leading-6 focus:outline-none resize-y"
+            className="flex-1 w-full h-[304px] overflow-y-auto bg-transparent text-obsidian-ink pl-3 font-mono text-xs leading-6 focus:outline-none resize-none"
           />
         ) : (
           <textarea
@@ -73,8 +80,9 @@ export function ExpertChallengeCodeEditor({
             rows={12}
             value={solutionCode}
             onChange={(e) => onSolutionCodeChange(e.target.value)}
+            onScroll={(e) => syncScroll(e.currentTarget.scrollTop)}
             spellCheck={false}
-            className="flex-1 w-full bg-transparent text-obsidian-accent pl-3 font-mono text-xs leading-6 focus:outline-none resize-y"
+            className="flex-1 w-full h-[304px] overflow-y-auto bg-transparent text-obsidian-accent pl-3 font-mono text-xs leading-6 focus:outline-none resize-none"
           />
         )}
       </div>

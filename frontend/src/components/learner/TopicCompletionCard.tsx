@@ -59,7 +59,7 @@ export function TopicCompletionCard({
         <button
           type="button"
           onClick={onBackToRoadmap}
-          className="rounded-lg pl-btn-tactile-ghost px-4 py-2 text-xs font-semibold cursor-pointer"
+          className="rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2 text-xs font-semibold cursor-pointer"
         >
           Về bản đồ lộ trình
         </button>
@@ -85,7 +85,7 @@ export function TopicCompletionCard({
                   <button
                     type="button"
                     onClick={() => onOpenConcept(item.slug)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg pl-btn-tactile px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
                     Học ngay
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

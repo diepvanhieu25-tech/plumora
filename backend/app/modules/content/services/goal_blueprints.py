@@ -61,6 +61,10 @@ def _serialize_blueprint(db: Session, bp: SeGoalBlueprintModel) -> dict[str, Any
         "description": bp.description,
         "target_role": bp.target_role,
         "primary_domain_slug": bp.primary_domain_slug,
+        "path_mode": str(
+            getattr(bp, "path_mode", None)
+            or ("se_adaptive" if bp.slug == "fresher-se-core" else "focused_domain")
+        ),
         "goal_nodes": goal_nodes,
         "goal_subgraph_slugs": subgraph,
         "goal_subgraph_count": len(subgraph),
@@ -119,6 +123,7 @@ def create_expert_goal_blueprint(
         description=payload.description,
         target_role=payload.target_role,
         primary_domain_slug=payload.primary_domain_slug,
+        path_mode=payload.path_mode,
         goal_nodes_json=list(dict.fromkeys(payload.goal_nodes)),
         default_weekly_minutes=payload.default_weekly_minutes,
         is_published=payload.is_published,
@@ -168,6 +173,7 @@ def update_expert_goal_blueprint(
     bp.description = payload.description
     bp.target_role = payload.target_role
     bp.primary_domain_slug = payload.primary_domain_slug
+    bp.path_mode = payload.path_mode
     bp.goal_nodes_json = list(dict.fromkeys(payload.goal_nodes))
     bp.default_weekly_minutes = payload.default_weekly_minutes
     bp.is_published = payload.is_published

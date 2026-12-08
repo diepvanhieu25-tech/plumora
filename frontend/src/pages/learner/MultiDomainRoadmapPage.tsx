@@ -365,7 +365,7 @@ export function MultiDomainRoadmapPage({
               <button
                 type="button"
                 onClick={onBackToHub}
-                className="inline-flex items-center gap-1.5 rounded-lg pl-btn-tactile px-4 py-2 text-xs font-semibold shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-4 py-2 text-xs font-semibold shrink-0 cursor-pointer"
               >
                 <Compass className="w-4 h-4" aria-hidden="true" />
                 <span>Chọn mục tiêu tiếp theo</span>
@@ -385,7 +385,7 @@ export function MultiDomainRoadmapPage({
                 onClick={() => setFilterMode('all')}
                 className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                   filterMode === 'all'
-                    ? 'bg-[#111c17] text-white font-semibold'
+                    ? 'bg-brand text-on-brand font-semibold'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
@@ -397,11 +397,11 @@ export function MultiDomainRoadmapPage({
                   onClick={() => setFilterMode('recommended')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                     filterMode === 'recommended'
-                      ? 'bg-[#111c17] text-white font-semibold'
+                      ? 'bg-brand text-on-brand font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <Compass className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                  <Compass className={`w-3.5 h-3.5 ${filterMode === 'recommended' ? 'text-accent' : 'text-primary'}`} aria-hidden="true" />
                   <span>AI Đề xuất (1)</span>
                 </button>
               )}
@@ -410,7 +410,7 @@ export function MultiDomainRoadmapPage({
                 onClick={() => setFilterMode('review')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                   filterMode === 'review'
-                    ? 'bg-[#111c17] text-white font-semibold'
+                    ? 'bg-brand text-on-brand font-semibold'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
@@ -422,7 +422,7 @@ export function MultiDomainRoadmapPage({
                 onClick={() => setFilterMode('shared')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                   filterMode === 'shared'
-                    ? 'bg-[#111c17] text-white font-semibold'
+                    ? 'bg-brand text-on-brand font-semibold'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >

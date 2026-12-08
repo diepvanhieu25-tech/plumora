@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Cpu } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import {
   apiAdminGetBufferSummary,
   apiAdminGetOnlineRlStatus,
@@ -10,6 +10,7 @@ import { AiRegistryTab } from '../../components/admin/AiRegistryTab'
 import { AiTrainingTab } from '../../components/admin/AiTrainingTab'
 import { SubTabBar } from '../../components/ui/SubTabBar'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
+import { getCached, invalidateCache, setCached } from '../../utils/backofficeCache'
 import type {
   AdminRlAnalyticsResponse,
   OnlineRlBufferSummaryResponse,
@@ -41,7 +42,22 @@ export function AdminAiCenterPage({
 
   const loadAll = useCallback(
     async (silent = false) => {
-      if (!silent) setLoading(true)
+      const cacheKey = `ai-center:${domainFilter || 'all'}`
+      const cached = !silent
+        ? getCached<{
+            analytics: AdminRlAnalyticsResponse
+            status: OnlineRlStatusResponse
+            bufferSummary: OnlineRlBufferSummaryResponse | null
+          }>(cacheKey)
+        : null
+      if (cached) {
+        setAnalytics(cached.analytics)
+        setStatus(cached.status)
+        setBufferSummary(cached.bufferSummary)
+        setLoading(false)
+      } else if (!silent) {
+        setLoading(true)
+      }
       setErr(null)
       try {
         const [analyticsRes, statusRes, bufRes] = await Promise.all([
@@ -49,18 +65,28 @@ export function AdminAiCenterPage({
           apiAdminGetOnlineRlStatus(),
           apiAdminGetBufferSummary(10).catch(() => null),
         ])
+        setCached(cacheKey, {
+          analytics: analyticsRes,
+          status: statusRes,
+          bufferSummary: bufRes,
+        })
         setAnalytics(analyticsRes)
         setStatus(statusRes)
         setBufferSummary(bufRes)
       } catch (e) {
         const msg = e instanceof Error ? e.message : 'Không thể tải dữ liệu Trung tâm AI Khuyến nghị'
-        if (!silent) setErr(msg)
+        if (!silent && !cached) setErr(msg)
       } finally {
         if (!silent) setLoading(false)
       }
     },
     [domainFilter],
   )
+
+  const handleMutatedReload = useCallback(async () => {
+    invalidateCache('ai-center:')
+    await loadAll(false)
+  }, [loadAll])
 
   useEffect(() => {
     void loadAll(false)
@@ -77,26 +103,55 @@ export function AdminAiCenterPage({
       className="w-full space-y-5 text-on-surface"
       data-testid="admin-ai-center-page"
     >
-      <div className="rounded-[24px] bg-[#143C29] text-[#F1FAF5] px-6 py-5 shadow-[0_14px_30px_-16px_rgba(14,47,35,0.42)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-full bg-[#30BE5B]/20 text-[#4FD165] flex items-center justify-center shrink-0">
-              <Cpu className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <span>Trung tâm AI Khuyến nghị</span>
-          </h1>
-          <p className="text-xs text-[#BCE3CB]">
-            Theo dõi hiệu quả gợi ý lộ trình, cập nhật mô hình từ dữ liệu học thật và kiểm duyệt an toàn trước khi kích hoạt.
-          </p>
-        </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <SubTabBar<AiCenterTab>
+          ariaLabel="Khu vực Trung tâm AI Khuyến nghị"
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            {
+              id: 'overview',
+              label: 'Hiệu quả & Kiểm thử',
+              testId: 'bo-ai-tab-overview',
+            },
+            {
+              id: 'training',
+              label: 'Cập nhật AI (Online RL)',
+              badge: status?.buffer_count ?? undefined,
+              testId: 'bo-ai-tab-training',
+            },
+            {
+              id: 'registry',
+              label: 'Kiểm duyệt & Phiên bản',
+              badge: status?.models.length ?? undefined,
+              testId: 'bo-ai-tab-registry',
+            },
+          ]}
+        />
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="px-3 py-1.5 rounded-full bg-[#30BE5B] text-[#082414] font-semibold">
-            An toàn · Đã kiểm duyệt
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span
+            data-testid="ai-center-dynamic-health-badge"
+            className={`px-2.5 py-1 rounded-full font-semibold border ${
+              activeModel?.retrain_recommended
+                ? 'bg-ai-sunlit-bg text-ai-sunlit-text border-ai-sunlit-border/50'
+                : activeModel?.gate_verdict === 'PASSED'
+                  ? 'bg-primary-container text-on-primary-container border-outline-variant'
+                  : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
+            }`}
+          >
+            {activeModel?.retrain_recommended
+              ? 'Cảnh báo · Đề xuất Retrain'
+              : activeModel
+                ? `An toàn · ${activeModel.gate_verdict}`
+                : 'Đang tải trạng thái...'}
           </span>
           {activeModel && (
-            <div className="px-3.5 py-1.5 rounded-full bg-[#158AE2] text-white font-mono tabular-nums shadow-xs">
-              Đang chạy: <strong>{activeModel.version_tag}</strong>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand text-on-brand font-mono text-xs tabular-nums shadow-xs">
+              <span className="w-2 h-2 rounded-full bg-accent shrink-0" aria-hidden="true" />
+              <span>
+                Active: <strong>{activeModel.version_tag}</strong>
+              </span>
             </div>
           )}
         </div>
@@ -121,59 +176,36 @@ export function AdminAiCenterPage({
         </div>
       )}
 
-      <SubTabBar<AiCenterTab>
-        ariaLabel="Khu vực Trung tâm AI Khuyến nghị"
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          {
-            id: 'overview',
-            label: 'Hiệu quả & Kiểm thử',
-            testId: 'bo-ai-tab-overview',
-          },
-          {
-            id: 'training',
-            label: 'Cập nhật AI (Online RL)',
-            badge: status?.buffer_count ?? undefined,
-            testId: 'bo-ai-tab-training',
-          },
-          {
-            id: 'registry',
-            label: 'Kiểm duyệt & Phiên bản',
-            badge: status?.models.length ?? undefined,
-            testId: 'bo-ai-tab-registry',
-          },
-        ]}
-      />
+      <div key={activeTab} className="bo-panel-enter">
+        {activeTab === 'overview' && (
+          <AiOverviewTab
+            analytics={analytics}
+            domainFilter={domainFilter}
+            onDomainFilterChange={setDomainFilter}
+            onNotify={onNotify}
+          />
+        )}
 
-      {activeTab === 'overview' && (
-        <AiOverviewTab
-          analytics={analytics}
-          domainFilter={domainFilter}
-          onDomainFilterChange={setDomainFilter}
-          onNotify={onNotify}
-        />
-      )}
+        {activeTab === 'training' && (
+          <AiTrainingTab
+            status={status}
+            bufferSummary={bufferSummary}
+            loading={loading}
+            onTrained={handleMutatedReload}
+            onOpenRegistryTab={() => setActiveTab('registry')}
+            onNotify={onNotify}
+          />
+        )}
 
-      {activeTab === 'training' && (
-        <AiTrainingTab
-          status={status}
-          bufferSummary={bufferSummary}
-          loading={loading}
-          onTrained={() => loadAll(false)}
-          onOpenRegistryTab={() => setActiveTab('registry')}
-          onNotify={onNotify}
-        />
-      )}
-
-      {activeTab === 'registry' && (
-        <AiRegistryTab
-          status={status}
-          loading={loading}
-          onChanged={() => loadAll(false)}
-          onNotify={onNotify}
-        />
-      )}
+        {activeTab === 'registry' && (
+          <AiRegistryTab
+            status={status}
+            loading={loading}
+            onChanged={handleMutatedReload}
+            onNotify={onNotify}
+          />
+        )}
+      </div>
     </section>
   )
 }

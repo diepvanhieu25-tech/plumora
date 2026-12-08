@@ -1,26 +1,31 @@
 import {
   AlertTriangle,
   Bot,
-  CheckCircle2,
-  Network,
+  GitBranch,
+  Layers,
   Plus,
   RotateCcw,
   Save,
+  ShieldCheck,
 } from 'lucide-react'
 import type { DagCycleAnalysis } from '../../hooks/useDagTopologyEditor'
+import type { StudioSubTab } from '../../hooks/useExpertCmsWorkspace'
 import type { DomainListItem } from '../../types/learnerV2'
 
 interface ExpertDomainsToolbarProps {
+  activeSubTab: StudioSubTab
   domains: DomainListItem[]
   selectedDomain: string
   graphVersion: number
   nodesCount: number
   edgesCount: number
   sharedNodesCount: number
+  readinessSummary?: string
   submitting: boolean
   isDirty: boolean
   cycleAnalysis: DagCycleAnalysis
   onSelectDomain: (slug: string) => void
+  onSelectSubTab: (tab: 'graph' | 'governance' | 'blueprints') => void
   onOpenCopilot: () => void
   onDiscardChanges: () => void
   onSaveGraph: () => void
@@ -28,126 +33,176 @@ interface ExpertDomainsToolbarProps {
 }
 
 export function ExpertDomainsToolbar({
+  activeSubTab,
   domains,
   selectedDomain,
   graphVersion,
   nodesCount,
   edgesCount,
   sharedNodesCount,
+  readinessSummary,
   submitting,
   isDirty,
   cycleAnalysis,
   onSelectDomain,
+  onSelectSubTab,
   onOpenCopilot,
   onDiscardChanges,
   onSaveGraph,
   onOpenCreateDomain,
 }: ExpertDomainsToolbarProps) {
+  const domainTabs: ReadonlyArray<{
+    id: 'graph' | 'governance' | 'blueprints'
+    label: string
+    badge?: string | number
+    testId: string
+    icon: typeof GitBranch
+  }> = [
+    { id: 'graph', label: 'Bản đồ DAG', badge: nodesCount, testId: 'expert-subtab-graph', icon: GitBranch },
+    { id: 'governance', label: 'Kiểm duyệt', badge: readinessSummary, testId: 'expert-subtab-governance', icon: ShieldCheck },
+    { id: 'blueprints', label: 'Khuôn mẫu Mục tiêu', testId: 'expert-subtab-blueprints', icon: Layers },
+  ]
 
   return (
-    <div className="rounded-[24px] bg-[#143C29] text-[#F1FAF5] px-6 py-4 shadow-[0_14px_30px_-16px_rgba(14,47,35,0.42)] space-y-3">
+    <div className="pl-surface-card px-4 py-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto min-w-0">
-          <span className="w-8 h-8 rounded-full bg-[#30BE5B]/20 text-[#4FD165] flex items-center justify-center shrink-0">
-            <Network className="w-4 h-4" aria-hidden="true" />
-          </span>
-
+        {/* Left: Compact Domain Switcher + Create Domain + Graph Meta */}
+        <div className="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
           <select
             aria-label="Chọn lĩnh vực DAG"
+            data-testid="expert-domain-switcher"
             value={selectedDomain}
             onChange={(e) => onSelectDomain(e.target.value)}
-            className="rounded-full bg-white text-on-surface px-4 py-1.5 text-xs font-bold shadow-2xs focus:outline-none cursor-pointer w-full sm:w-auto max-w-full min-w-0 truncate"
+            className="w-full sm:w-auto max-w-full sm:max-w-[210px] min-w-0 truncate rounded-lg border border-outline-variant bg-surface-container-low px-2.5 py-1.5 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
           >
             {domains.map((d) => (
               <option key={d.slug} value={d.slug}>
-                {d.title} ({d.slug})
+                {d.title}
               </option>
             ))}
           </select>
-
-          <span className="px-3 py-1 rounded-full bg-white/12 font-mono text-[11px] text-[#D7F0E0] shrink-0 tabular-nums">
-            v{graphVersion} · {nodesCount} nodes · {edgesCount} edges
-          </span>
 
           <button
             type="button"
             onClick={onOpenCreateDomain}
             data-testid="expert-open-create-domain-btn"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
+            title="Thêm lĩnh vực mới"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5 text-[#4FD165]" aria-hidden="true" />
-            <span>Tạo Lĩnh vực Mới</span>
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Lĩnh vực</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenCopilot}
-            data-testid="expert-open-copilot-btn"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
+          <span
+            title={`${sharedNodesCount} chủ đề Core / Shared đa lĩnh vực`}
+            className="hidden xl:inline-flex items-center px-1.5 py-1 rounded-md font-mono text-[11px] text-outline tabular-nums whitespace-nowrap shrink-0"
           >
-            <Bot className="w-3.5 h-3.5 text-[#53C6FF]" aria-hidden="true" />
-            <span>AI Copilot Draft</span>
-          </button>
+            v{graphVersion} · {nodesCount} nút · {edgesCount} cạnh
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isDirty && (
+        {/* Center: 3 Domain-Level Tabs */}
+        <div
+          role="tablist"
+          aria-label="Phân khu Cấp Lĩnh vực"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-surface-container-low p-1 border border-outline-variant"
+        >
+          {domainTabs.map((tab) => {
+            const Icon = tab.icon
+            const active = activeSubTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={tab.testId}
+                onClick={() => onSelectSubTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-brand text-on-brand shadow-xs font-semibold'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-accent' : 'text-outline'}`} aria-hidden="true" />
+                <span>{tab.label}</span>
+                {tab.badge !== undefined && (
+                  <span className={`font-mono text-[11px] tabular-nums ${active ? 'text-on-brand-muted' : 'text-outline'}`}>
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Right: Graph Actions (strictly scoped to Bản đồ DAG) */}
+        {activeSubTab === 'graph' ? (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={onDiscardChanges}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
+              onClick={onOpenCopilot}
+              data-testid="expert-open-copilot-btn"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-border bg-brand hover:bg-brand-soft text-on-brand text-xs font-semibold transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Hoàn tác</span>
+              <Bot className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+              <span>AI Copilot</span>
             </button>
-          )}
-          <button
-            type="button"
-            disabled={submitting || nodesCount === 0 || cycleAnalysis.hasCycle}
-            onClick={onSaveGraph}
-            title="Lưu bản nháp đồ thị và bài giảng lên Studio (chủ đề mới vẫn giữ trạng thái Nháp, chưa đẩy lên Learn)"
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#158AE2] hover:bg-[#0E6CB5] active:scale-[0.98] text-white shadow-[0_8px_20px_-10px_rgba(21,138,226,0.55)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-all cursor-pointer"
-            data-testid="expert-publish-dag-btn"
-          >
-            <Save className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>
-              {submitting
-                ? 'Đang lưu bản nháp...'
-                : cycleAnalysis.hasCycle
-                  ? 'Đang có chu trình'
-                  : isDirty
-                    ? 'Lưu bản nháp Đồ thị *'
-                    : 'Lưu bản nháp Đồ thị'}
-            </span>
-          </button>
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
-        {cycleAnalysis.hasCycle ? (
-          <div
-            role="alert"
-            data-testid="live-dag-cycle-alert"
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF1F2] text-[#BE123C] font-bold"
-          >
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Phát hiện chu trình DAG: {cycleAnalysis.cyclePath.join(' -> ')}</span>
+            {isDirty && (
+              <button
+                type="button"
+                onClick={onDiscardChanges}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-on-surface text-xs font-medium transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Hoàn tác</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={submitting || nodesCount === 0 || cycleAnalysis.hasCycle}
+              onClick={onSaveGraph}
+              title="Lưu cấu trúc đồ thị lên Studio"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold transition-colors cursor-pointer"
+              data-testid="expert-publish-dag-btn"
+            >
+              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {submitting
+                  ? 'Đang lưu...'
+                  : cycleAnalysis.hasCycle
+                    ? 'Đang có chu trình'
+                    : isDirty
+                      ? 'Lưu Đồ thị *'
+                      : 'Lưu Đồ thị'}
+              </span>
+            </button>
           </div>
         ) : (
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#30BE5B]/18 text-[#BCEFD0] font-semibold">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#4FD165]" aria-hidden="true" />
-            <span>
-              Đồ thị hợp lệ (Không chu trình) • {sharedNodesCount} khái niệm liên thông đa lĩnh vực
-            </span>
-          </div>
-        )}
-
-        {isDirty && (
-          <span className="px-3 py-1 rounded-full bg-[#FEF4E4] text-[#9A5B13] text-[11px] font-semibold">
-            Có thay đổi chưa lưu lên máy chủ
-          </span>
+          <div aria-hidden="true" className="hidden xl:block" />
         )}
       </div>
+
+      {(cycleAnalysis.hasCycle || (activeSubTab === 'graph' && isDirty)) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs border-t border-outline-variant/80">
+          {cycleAnalysis.hasCycle ? (
+            <div
+              role="alert"
+              data-testid="live-dag-cycle-alert"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-error-container text-error font-semibold"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Phát hiện chu trình DAG: {cycleAnalysis.cyclePath.join(' -> ')}</span>
+            </div>
+          ) : (
+            <span className="px-2.5 py-0.5 rounded-md bg-ai-sunlit-bg text-ai-sunlit-text text-[11px] font-medium">
+              Có thay đổi nháp chưa lưu lên máy chủ — bấm Lưu Đồ thị để đồng bộ.
+            </span>
+          )}
+        </div>
+      )}
     </div>
   )
 }

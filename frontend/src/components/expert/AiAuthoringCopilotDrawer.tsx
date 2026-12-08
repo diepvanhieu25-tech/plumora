@@ -75,6 +75,17 @@ export function AiAuthoringCopilotDrawer({
     typeof result?.draft.engineering_lab?.title === 'string'
       ? result.draft.engineering_lab.title
       : null
+  const microChecksCount = Array.isArray(result?.draft.diagram_dsl_json?.micro_checks)
+    ? result.draft.diagram_dsl_json.micro_checks.length
+    : 0
+  const tierCoverageLabel = Array.isArray(result?.draft.questions)
+    ? [1, 2, 3, 4, 5]
+        .filter((t) =>
+          result.draft.questions.some((q) => Number((q as Record<string, unknown>).depth_tier) === t),
+        )
+        .map((t) => `T${t}`)
+        .join('/')
+    : ''
 
   return (
     <div
@@ -159,7 +170,7 @@ export function AiAuthoringCopilotDrawer({
               type="submit"
               disabled={loading || !title.trim()}
               data-testid="copilot-generate-btn"
-              className="w-full rounded-xl pl-btn-tactile px-4 py-2 text-sm font-bold disabled:opacity-45 cursor-pointer"
+              className="w-full rounded-xl bg-primary hover:bg-primary-dim text-on-primary transition-colors px-4 py-2 text-sm font-bold disabled:opacity-45 cursor-pointer"
             >
               {loading ? 'Đang tạo bản nháp...' : 'Sinh bản nháp Draft'}
             </button>
@@ -173,12 +184,12 @@ export function AiAuthoringCopilotDrawer({
 
           {result && (
             <div className="space-y-3 rounded-xl border border-primary/25 bg-primary-container/35 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-on-primary-container">
                   Bản nháp sẵn sàng ({result.draft.concept_slug})
                 </span>
-                <span className="rounded-full bg-surface-bright px-2 py-0.5 text-on-surface-variant border border-outline-variant">
-                  Nguồn: {result.source} ({result.latency_ms}ms)
+                <span className="rounded-full bg-surface-bright px-2 py-0.5 text-on-surface-variant border border-outline-variant font-mono text-[11px]">
+                  {result.source} · {result.latency_ms}ms
                 </span>
               </div>
 
@@ -188,10 +199,10 @@ export function AiAuthoringCopilotDrawer({
                   Playbook: {result.draft.lesson_markdown.length} ký tự
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-surface-bright border border-outline-variant px-2 py-0.5 font-medium text-on-surface">
-                  Sơ đồ DSL: {diagramNodesCount} nodes
+                  Sơ đồ DSL: {diagramNodesCount} nodes · {microChecksCount} micro-checks
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-surface-bright border border-outline-variant px-2 py-0.5 font-medium text-on-surface">
-                  Câu hỏi gợi ý: {result.draft.questions.length} câu
+                  Câu hỏi gợi ý: {result.draft.questions.length} câu {tierCoverageLabel ? `(${tierCoverageLabel})` : ''}
                 </span>
                 {labTitle && (
                   <span className="inline-flex items-center gap-1 rounded-md bg-surface-bright border border-outline-variant px-2 py-0.5 font-medium text-on-surface truncate max-w-xs">
@@ -226,13 +237,13 @@ export function AiAuthoringCopilotDrawer({
                     type="button"
                     data-testid="copilot-apply-overwrite-btn"
                     onClick={() => {
-                      onApplyDraft(result.draft, 'overwrite_selected')
+                      onApplyDraft(result.draft, 'overwrite_selected', { includeQuestionsAndLab })
                       onClose()
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile-ghost px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-bright px-3.5 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Ghi đè Playbook &amp; DSL vào &ldquo;{selectedConceptSlug}&rdquo;</span>
+                    <span>Ghi đè nội dung vào &ldquo;{selectedConceptSlug}&rdquo;</span>
                   </button>
                 )}
                 <button
@@ -242,7 +253,7 @@ export function AiAuthoringCopilotDrawer({
                     onApplyDraft(result.draft, 'create_node', { includeQuestionsAndLab })
                     onClose()
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile px-4 py-2 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary px-4 py-2 text-xs font-bold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Tạo khái niệm Nháp từ bản nháp</span>

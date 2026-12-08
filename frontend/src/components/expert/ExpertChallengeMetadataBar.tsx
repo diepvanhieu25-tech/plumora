@@ -17,6 +17,7 @@ interface ExpertChallengeMetadataBarProps {
   matchingConcepts: Array<{ slug: string; title: string; tier: number }>
   labType: EngineeringLabType
   onLabTypeChange: (next: EngineeringLabType) => void
+  allowSandboxFallback?: boolean
   language: CodeLanguage
   onLanguageChange: (lang: CodeLanguage) => void
   timeoutMs: number
@@ -47,6 +48,7 @@ export function ExpertChallengeMetadataBar({
   matchingConcepts,
   labType,
   onLabTypeChange,
+  allowSandboxFallback = false,
   language,
   onLanguageChange,
   timeoutMs,
@@ -64,67 +66,80 @@ export function ExpertChallengeMetadataBar({
   setupSql,
   onSetupSqlChange,
 }: ExpertChallengeMetadataBarProps) {
+  const showSandboxConfig =
+    labType === 'code_fix' || labType === 'pr_audit' || allowSandboxFallback
+
+  const topGridCols = showSandboxConfig
+    ? embedded
+      ? 'lg:grid-cols-4'
+      : 'lg:grid-cols-7'
+    : embedded
+      ? 'lg:grid-cols-2'
+      : 'lg:grid-cols-4'
+
   return (
     <div className="pb-4 border-b border-outline-variant space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {embedded ? (
-          <p className="text-xs text-on-surface-variant">
-            Thiết kế &amp; kiểm chứng bài tập Engineering Lab (Code Sandbox / PR Review / Incident Triage) cho chủ đề ({selectedDomain}).
-          </p>
-        ) : (
-          <div>
-            <h1 className="text-xl font-bold text-on-surface tracking-tight">
-              Thiết kế Engineering Lab &amp; Code Sandbox
-            </h1>
-            <p className="text-xs text-on-surface-variant mt-0.5">
-              Hỗ trợ đồng bộ cả Code Sandbox (Python/SQL/JS), PR Review Lab và Incident Triage Lab.
-            </p>
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={onResetNew}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-container/50 border border-primary/30 text-on-primary-container text-xs font-bold cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Tạo bản mới</span>
-        </button>
-      </div>
+      {(!embedded || Boolean(onResetNew)) && (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          {embedded ? (
+            <span className="text-xs text-on-surface-variant font-medium">
+              Cấu hình bài tập Engineering Lab (Code Sandbox / PR Review / Incident Triage)
+            </span>
+          ) : (
+            <div>
+              <h1 className="text-xl font-bold text-on-surface tracking-tight">
+                Thiết kế Engineering Lab &amp; Code Sandbox
+              </h1>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Hỗ trợ đồng bộ cả Code Sandbox (Python/SQL/JS), PR Review Lab và Incident Triage Lab.
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onResetNew}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container/50 border border-primary/30 text-on-primary-container text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Tạo bản mới</span>
+          </button>
+        </div>
+      )}
 
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${embedded ? 'lg:grid-cols-6' : 'lg:grid-cols-7'} gap-3`}>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${topGridCols} gap-3`}>
         {!embedded && (
-          <div>
-            <label htmlFor="scr17-domain-select" className="block text-[11px] font-bold text-outline mb-1">
-              Lĩnh vực
-            </label>
-            <select
-              id="scr17-domain-select"
-              value={selectedDomain}
-              onChange={(e) => onSelectDomain(e.target.value)}
-              className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-bold"
-            >
-              {domains.map((d) => (
-                <option key={d.slug} value={d.slug}>
-                  {d.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+          <>
+            <div>
+              <label htmlFor="scr17-domain-select" className="block text-[11px] font-bold text-outline mb-1">
+                Lĩnh vực
+              </label>
+              <select
+                id="scr17-domain-select"
+                value={selectedDomain}
+                onChange={(e) => onSelectDomain(e.target.value)}
+                className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-bold"
+              >
+                {domains.map((d) => (
+                  <option key={d.slug} value={d.slug}>
+                    {d.title}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div className="lg:col-span-2">
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <label htmlFor="scr17-concept-select" className="text-[11px] font-bold text-outline">
-              Khái niệm (Node)
-            </label>
-            <div className="relative w-36">
-              <Search className="w-3 h-3 text-outline absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              <input
-                type="search"
-                value={conceptQuery}
-                onChange={(e) => onConceptQueryChange(e.target.value)}
-                data-testid="expert-code-concept-search"
-                placeholder="Tìm chủ đề..."
+            <div className="lg:col-span-2">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="scr17-concept-select" className="text-[11px] font-bold text-outline">
+                  Khái niệm (Node)
+                </label>
+                <div className="relative w-36">
+                  <Search className="w-3 h-3 text-outline absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={conceptQuery}
+                    onChange={(e) => onConceptQueryChange(e.target.value)}
+                    data-testid="expert-code-concept-search"
+                    placeholder="Tìm chủ đề..."
                 aria-label="Tìm nhanh chủ đề"
                 className="w-full pl-6 pr-1.5 py-0.5 rounded border border-outline-variant bg-surface-bright text-[11px] focus:border-primary focus:outline-none"
               />
@@ -143,6 +158,8 @@ export function ExpertChallengeMetadataBar({
             ))}
           </select>
         </div>
+          </>
+        )}
 
         <div>
           <label htmlFor="scr17-lab-type-select" className="block text-[11px] font-bold text-outline mb-1">
@@ -156,59 +173,68 @@ export function ExpertChallengeMetadataBar({
             className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-bold"
           >
             <option value="code_fix">Code Sandbox (Fix)</option>
-            <option value="pr_audit">PR Audit &amp; Bug Fix</option>
             <option value="pr_review">PR Review Lab</option>
             <option value="incident_triage">Incident Triage Lab</option>
+            {labType === 'pr_audit' && (
+              <option value="pr_audit">PR Audit (Legacy)</option>
+            )}
+            {labType === 'architecture_debug' && (
+              <option value="architecture_debug">Architecture Debug (Legacy)</option>
+            )}
           </select>
         </div>
 
-        <div>
-          <label htmlFor="scr17-language-select" className="block text-[11px] font-bold text-outline mb-1">
-            Ngôn ngữ thực thi
-          </label>
-          <select
-            id="scr17-language-select"
-            value={language}
-            onChange={(e) => onLanguageChange(e.target.value as CodeLanguage)}
-            className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono font-bold"
-          >
-            <option value="python">Python 3.12</option>
-            <option value="sql">SQL (SQLite)</option>
-            <option value="javascript">JavaScript (Node)</option>
-          </select>
-        </div>
+        {showSandboxConfig && (
+          <>
+            <div>
+              <label htmlFor="scr17-language-select" className="block text-[11px] font-bold text-outline mb-1">
+                Ngôn ngữ thực thi
+              </label>
+              <select
+                id="scr17-language-select"
+                value={language}
+                onChange={(e) => onLanguageChange(e.target.value as CodeLanguage)}
+                className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono font-bold"
+              >
+                <option value="python">Python 3.12</option>
+                <option value="sql">SQL (SQLite)</option>
+                <option value="javascript">JavaScript (Node)</option>
+              </select>
+            </div>
 
-        <div>
-          <label htmlFor="scr17-timeout-input" className="block text-[11px] font-bold text-outline mb-1">
-            Timeout (200–3000ms)
-          </label>
-          <input
-            id="scr17-timeout-input"
-            type="number"
-            min={200}
-            max={3000}
-            step={100}
-            value={timeoutMs}
-            onChange={(e) => onTimeoutChange(Number(e.target.value))}
-            className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono"
-          />
-        </div>
+            <div>
+              <label htmlFor="scr17-timeout-input" className="block text-[11px] font-bold text-outline mb-1">
+                Timeout (200–3000ms)
+              </label>
+              <input
+                id="scr17-timeout-input"
+                type="number"
+                min={200}
+                max={3000}
+                step={100}
+                value={timeoutMs}
+                onChange={(e) => onTimeoutChange(Number(e.target.value))}
+                className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono"
+              />
+            </div>
 
-        <div>
-          <label htmlFor="scr17-memory-input" className="block text-[11px] font-bold text-outline mb-1">
-            RAM (32–128MB)
-          </label>
-          <input
-            id="scr17-memory-input"
-            type="number"
-            min={32}
-            max={128}
-            step={16}
-            value={memoryLimitMb}
-            onChange={(e) => onMemoryChange(Number(e.target.value))}
-            className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono"
-          />
-        </div>
+            <div>
+              <label htmlFor="scr17-memory-input" className="block text-[11px] font-bold text-outline mb-1">
+                RAM (32–128MB)
+              </label>
+              <input
+                id="scr17-memory-input"
+                type="number"
+                min={32}
+                max={128}
+                step={16}
+                value={memoryLimitMb}
+                onChange={(e) => onMemoryChange(Number(e.target.value))}
+                className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-2 text-xs font-mono"
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {existingChallenges.length > 0 && (
@@ -249,17 +275,18 @@ export function ExpertChallengeMetadataBar({
           <label htmlFor="scr17-prompt-textarea" className="block text-xs font-bold text-on-surface mb-1">
             Đề bài &amp; Yêu cầu nghiệm thu
           </label>
-          <input
+          <textarea
             id="scr17-prompt-textarea"
+            rows={3}
             value={prompt}
             onChange={(e) => onPromptChange(e.target.value)}
             placeholder="Mô tả lỗi cần sửa hoặc phạm vi cần review..."
-            className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs focus:bg-surface-bright focus:border-primary focus:outline-none"
+            className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
           />
         </div>
       </div>
 
-      {language === 'sql' && labType !== 'pr_review' && labType !== 'incident_triage' && (
+      {language === 'sql' && showSandboxConfig && (
         <div className="space-y-1.5" data-testid="setup-sql-editor">
           <label
             htmlFor="scr17-setup-sql"

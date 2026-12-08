@@ -77,10 +77,10 @@ export function DomainHubCard({
       data-testid={`domain-card-${d.slug}`}
       className={`group rounded-2xl p-5 flex items-center gap-4 border transition-colors duration-150 ${
         isActiveGoal
-          ? 'bg-surface-bright border-primary/50 border-l-[3px] border-l-primary shadow-[0_1px_3px_rgba(17,28,23,0.06)]'
+          ? 'bg-surface-bright border-primary/50 border-l-[3px] border-l-primary shadow-xs'
           : isLockedByGoal
             ? 'bg-surface-container-low/75 border-outline-variant opacity-90'
-            : 'bg-surface-bright border-outline-variant hover:border-[#111c17]/35 shadow-[0_1px_2px_rgba(17,28,23,0.04)]'
+            : 'bg-surface-bright border-outline-variant hover:border-brand/40 shadow-xs'
       }`}
     >
       <DomainClusterArt slug={d.slug} />
@@ -173,7 +173,7 @@ export function DomainHubCard({
               className={`group/btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                 isActiveGoal || learnedCount > 0
                   ? 'bg-primary hover:bg-primary-dim text-on-primary'
-                  : 'bg-surface-bright border border-outline-variant hover:border-[#111c17] text-on-surface'
+                  : 'bg-surface-bright border border-outline-variant hover:border-brand text-on-surface'
               }`}
             >
               <span>

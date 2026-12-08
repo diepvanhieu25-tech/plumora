@@ -41,6 +41,7 @@ export type ActiveView =
   | 'expert_questions'
   | 'expert_code'
   | 'cohort_analytics'
+  | 'backoffice_notifications'
   | 'admin_rl_observability'
   | 'admin_online_rl'
   | 'admin_registry'

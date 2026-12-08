@@ -1,0 +1,343 @@
+"""DB-backed Back-Office Notifications Service & API Router (AC-V10-08, D-62)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import desc, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.models import (
+    BackOfficeNotificationModel,
+    DbSession,
+    ModelRegistryModel,
+    RlExperienceBufferModel,
+    UserModel,
+)
+from app.modules.auth.rbac import require_roles
+from app.shared.events.internal_client import fetch_cms_readiness_gaps_internal
+
+BackOfficeStaff = Annotated[UserModel, Depends(require_roles("admin", "expert"))]
+router = APIRouter(prefix="/api/v2/backoffice/notifications", tags=["backoffice_notifications"])
+
+
+def _infer_cms_target_tab(missing_items: list[str]) -> str:
+    joined = " ".join(missing_items).lower()
+    if "câu hỏi" in joined or "rubric" in joined or "tier" in joined:
+        return "questions"
+    if "lab" in joined or "code" in joined:
+        return "code"
+    if "sơ đồ" in joined or "diagram" in joined:
+        return "diagram"
+    return "graph"
+
+
+def _serialize_notif(n: BackOfficeNotificationModel) -> dict[str, Any]:
+    return {
+        "id": str(n.id),
+        "dedupe_key": n.dedupe_key,
+        "category": n.category,
+        "severity": n.severity,
+        "title": n.title,
+        "message": n.message,
+        "target_role": n.target_role,
+        "target_view": n.target_view,
+        "target_tab": n.target_tab,
+        "domain_slug": n.domain_slug,
+        "concept_slug": n.concept_slug,
+        "action_url": n.action_url,
+        "read_at": n.read_at.isoformat() if n.read_at else None,
+        "dismissed_at": n.dismissed_at.isoformat() if n.dismissed_at else None,
+        "resolved_at": n.resolved_at.isoformat() if n.resolved_at else None,
+        "created_at": n.created_at.isoformat(),
+        "updated_at": n.updated_at.isoformat(),
+    }
+
+
+def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
+    """Collect active system/CMS/RL alerts with deterministic dedupe_key & deep-link targets."""
+    candidates: list[dict[str, Any]] = []
+
+    # 1. Active RL alerts
+    active_model = db.scalars(
+        select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True)).limit(1)
+    ).first()
+    if active_model is not None and bool(active_model.retrain_recommended):
+        candidates.append(
+            {
+                "dedupe_key": "rl:retrain_recommended",
+                "category": "rl_ops",
+                "severity": "warning",
+                "title": "Đề xuất tinh chỉnh / huấn luyện lại mô hình RL",
+                "message": (
+                    f"Mô hình {active_model.version_tag} đang đánh dấu cần tinh chỉnh (drift hoặc cập nhật DAG mới)."
+                ),
+                "target_role": "admin",
+                "target_view": "admin_ai_center",
+                "target_tab": "training",
+                "domain_slug": None,
+                "concept_slug": None,
+                "action_url": "/backoffice/ai-center?tab=training",
+            }
+        )
+
+    cutoff_7d = datetime.now(UTC) - timedelta(days=7)
+    blocked_cand = db.scalars(
+        select(ModelRegistryModel)
+        .where(
+            ModelRegistryModel.gate_verdict == "BLOCKED",
+            ModelRegistryModel.created_at >= cutoff_7d,
+        )
+        .order_by(desc(ModelRegistryModel.created_at))
+        .limit(1)
+    ).first()
+    if blocked_cand is not None:
+        candidates.append(
+            {
+                "dedupe_key": f"rl:blocked:{blocked_cand.version_tag}",
+                "category": "rl_ops",
+                "severity": "critical",
+                "title": f"Ứng viên {blocked_cand.version_tag} bị Safety Gate chặn (BLOCKED)",
+                "message": "Mô hình ứng viên không vượt qua Cổng Kiểm định An toàn (KL hoặc độ chính xác chưa đạt).",
+                "target_role": "admin",
+                "target_view": "admin_ai_center",
+                "target_tab": "registry",
+                "domain_slug": None,
+                "concept_slug": None,
+                "action_url": "/backoffice/ai-center?tab=registry",
+            }
+        )
+
+    non_demo_buf = db.scalars(
+        select(RlExperienceBufferModel)
+        .where(RlExperienceBufferModel.cohort_type != "demo")
+        .order_by(desc(RlExperienceBufferModel.created_at))
+        .limit(200)
+    ).all()
+    by_gv: dict[str, int] = {}
+    for row in non_demo_buf:
+        k = f"{row.domain_slug}@v{row.graph_version}"
+        by_gv[k] = by_gv.get(k, 0) + 1
+    if max(by_gv.values(), default=0) >= 16 and not (active_model and active_model.retrain_recommended):
+        candidates.append(
+            {
+                "dedupe_key": "rl:online_ready",
+                "category": "rl_ops",
+                "severity": "info",
+                "title": "Bộ đệm Online RL đã đủ mẫu đồng nhất sẵn sàng tinh chỉnh",
+                "message": f"Đã tích lũy {max(by_gv.values())} mẫu hợp lệ cùng phiên bản đồ thị để chạy micro-batch.",
+                "target_role": "admin",
+                "target_view": "admin_ai_center",
+                "target_tab": "training",
+                "domain_slug": None,
+                "concept_slug": None,
+                "action_url": "/backoffice/ai-center?tab=training",
+            }
+        )
+
+    # 2. CMS readiness gaps (bounded to 12 actionable concepts)
+    for gap in fetch_cms_readiness_gaps_internal(db)[:12]:
+        d_slug = str(gap["domain_slug"])
+        c_slug = str(gap["concept_slug"])
+        missing = [str(m) for m in gap["missing_items"]]
+        tab = _infer_cms_target_tab(missing)
+        candidates.append(
+            {
+                "dedupe_key": f"cms:gap:{d_slug}:{c_slug}",
+                "category": "cms_readiness",
+                "severity": "warning",
+                "title": f"[{d_slug}] Chủ đề '{gap['title']}' chưa đủ 5 trụ cột",
+                "message": f"Còn thiếu: {', '.join(missing)}. Bấm để mở đúng tab biên soạn.",
+                "target_role": "all",
+                "target_view": "expert_domains",
+                "target_tab": tab,
+                "domain_slug": d_slug,
+                "concept_slug": c_slug,
+                "action_url": f"/backoffice/cms?domain={d_slug}&concept={c_slug}&tab={tab}",
+            }
+        )
+    return candidates
+
+
+def sync_and_list_backoffice_notifications(
+    db: Session,
+    *,
+    role: str,
+    category: str | None = None,
+    unread_only: bool = False,
+) -> dict[str, Any]:
+    """Synchronize server-derived alert states via dedupe_key and list active Back-Office notices."""
+    now = datetime.now(UTC)
+    candidates = _build_live_alert_candidates(db)
+    active_keys = {c["dedupe_key"] for c in candidates}
+
+    existing_rows = db.scalars(
+        select(BackOfficeNotificationModel).where(BackOfficeNotificationModel.dedupe_key.is_not(None))
+    ).all()
+    by_key = {str(r.dedupe_key): r for r in existing_rows if r.dedupe_key}
+
+    for key, row in by_key.items():
+        if key not in active_keys and row.resolved_at is None:
+            row.resolved_at = now
+            row.updated_at = now
+
+    for cand in candidates:
+        key = str(cand["dedupe_key"])
+        existing_row = by_key.get(key)
+        if existing_row is None:
+            db.add(
+                BackOfficeNotificationModel(
+                    id=uuid.uuid4(),
+                    dedupe_key=key,
+                    category=str(cand["category"]),
+                    severity=str(cand["severity"]),
+                    title=str(cand["title"])[:200],
+                    message=str(cand["message"]),
+                    target_role=str(cand["target_role"]),
+                    target_view=str(cand["target_view"]),
+                    target_tab=cand.get("target_tab"),
+                    domain_slug=cand.get("domain_slug"),
+                    concept_slug=cand.get("concept_slug"),
+                    action_url=cand.get("action_url"),
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        else:
+            existing_row.title = str(cand["title"])[:200]
+            existing_row.message = str(cand["message"])
+            existing_row.severity = str(cand["severity"])
+            existing_row.target_tab = cand.get("target_tab")
+            existing_row.action_url = cand.get("action_url")
+            if existing_row.resolved_at is not None:
+                existing_row.resolved_at = None
+                existing_row.dismissed_at = None
+                existing_row.read_at = None
+            existing_row.updated_at = now
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+
+    allowed_roles = ("all", "admin", "expert") if role == "admin" else ("all", "expert")
+    stmt = (
+        select(BackOfficeNotificationModel)
+        .where(
+            BackOfficeNotificationModel.target_role.in_(allowed_roles),
+            BackOfficeNotificationModel.dismissed_at.is_(None),
+            BackOfficeNotificationModel.resolved_at.is_(None),
+        )
+        .order_by(desc(BackOfficeNotificationModel.created_at))
+        .limit(100)
+    )
+    rows = db.scalars(stmt).all()
+    unread_count = sum(1 for r in rows if r.read_at is None)
+    filtered = [
+        r
+        for r in rows
+        if (not category or category == "all" or r.category == category)
+        and (not unread_only or r.read_at is None)
+    ]
+    return {
+        "notifications": [_serialize_notif(r) for r in filtered],
+        "unread_count": unread_count,
+        "total": len(filtered),
+    }
+
+
+@router.get("")
+def get_backoffice_notifications(
+    user: BackOfficeStaff,
+    db: DbSession,
+    category: str | None = Query(default=None),
+    unread_only: bool = Query(default=False),
+) -> dict[str, Any]:
+    """List synced persistent Back-Office notifications scoped by role (Admin/Expert)."""
+    return sync_and_list_backoffice_notifications(
+        db,
+        role=user.role,
+        category=category,
+        unread_only=unread_only,
+    )
+
+
+def _assert_notification_role_access(row: BackOfficeNotificationModel, role: str) -> None:
+    allowed_roles = ("all", "admin", "expert") if role == "admin" else ("all", "expert")
+    if row.target_role not in allowed_roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error_code": "FORBIDDEN_ROLE",
+                "message": "Bạn không có quyền thao tác trên thông báo này.",
+            },
+        )
+
+
+@router.post("/{notification_id}/read")
+def post_mark_notification_read(
+    notification_id: uuid.UUID,
+    user: BackOfficeStaff,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Mark one Back-Office notification as read (persists across reload)."""
+    row = db.get(BackOfficeNotificationModel, notification_id)
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "NOTIFICATION_NOT_FOUND", "message": "Notification not found."},
+        )
+    _assert_notification_role_access(row, user.role)
+    if row.read_at is None:
+        now = datetime.now(UTC)
+        row.read_at = now
+        row.updated_at = now
+        db.commit()
+    return _serialize_notif(row)
+
+
+@router.post("/read-all")
+def post_mark_all_notifications_read(
+    user: BackOfficeStaff,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Mark all visible Back-Office notifications as read for current role."""
+    now = datetime.now(UTC)
+    allowed_roles = ("all", "admin", "expert") if user.role == "admin" else ("all", "expert")
+    rows = db.scalars(
+        select(BackOfficeNotificationModel).where(
+            BackOfficeNotificationModel.target_role.in_(allowed_roles),
+            BackOfficeNotificationModel.read_at.is_(None),
+            BackOfficeNotificationModel.dismissed_at.is_(None),
+        )
+    ).all()
+    for r in rows:
+        r.read_at = now
+        r.updated_at = now
+    db.commit()
+    return {"marked_count": len(rows)}
+
+
+@router.post("/{notification_id}/dismiss")
+def post_dismiss_notification(
+    notification_id: uuid.UUID,
+    user: BackOfficeStaff,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Dismiss a Back-Office notification cleanly in DB."""
+    row = db.get(BackOfficeNotificationModel, notification_id)
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "NOTIFICATION_NOT_FOUND", "message": "Notification not found."},
+        )
+    _assert_notification_role_access(row, user.role)
+    now = datetime.now(UTC)
+    row.dismissed_at = now
+    row.read_at = row.read_at or now
+    row.updated_at = now
+    db.commit()
+    return _serialize_notif(row)

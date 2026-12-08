@@ -41,6 +41,7 @@ export interface SeGoalBlueprint {
   description: string
   target_role: string
   primary_domain_slug: string
+  path_mode?: 'se_adaptive' | 'focused_domain'
   goal_nodes: string[]
   default_weekly_minutes: number
 }
@@ -49,6 +50,7 @@ export interface UserLearningPathResponse {
   domain_slug: string
   goal_blueprint_slug: string | null
   goal_type: 'full_domain' | 'target_concept' | string
+  path_mode?: 'se_adaptive' | 'focused_domain'
   target_concept_slugs: string[]
   goal_subgraph_slugs: string[]
   weekly_minutes: number

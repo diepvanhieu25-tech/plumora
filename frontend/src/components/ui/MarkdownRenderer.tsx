@@ -10,7 +10,7 @@ function renderInlineMarkdown(rawText: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-[#eef2f0] border border-[#dce3df] font-mono text-[12.5px] text-on-surface font-medium"
+          className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-[12.5px] text-on-surface font-medium"
         >
           {part.slice(1, -1)}
         </code>
@@ -309,7 +309,7 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
             <li key={idx} className="text-sm sm:text-[15px] text-on-surface-variant leading-relaxed">
               <div className="flex items-start gap-2.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2.5 shrink-0" />
-                <span>{renderInlineMarkdown(item.text)}</span>
+                <span className="min-w-0 break-words">{renderInlineMarkdown(item.text)}</span>
               </div>
               {item.children.length > 0 && (
                 <ul data-nested-list="true" className="mt-1.5 ml-6 space-y-1.5">
@@ -319,7 +319,7 @@ export function MarkdownRenderer({ markdown, className = '' }: MarkdownRendererP
                       className="text-xs sm:text-sm text-on-surface-variant leading-relaxed flex items-start gap-2"
                     >
                       <span className="w-1.5 h-1.5 rounded-full border border-primary mt-2 shrink-0" />
-                      <span>{renderInlineMarkdown(sub)}</span>
+                      <span className="min-w-0 break-words">{renderInlineMarkdown(sub)}</span>
                     </li>
                   ))}
                 </ul>

@@ -2,13 +2,13 @@ interface DomainClusterArtProps {
   slug: string
 }
 
-/** Distinct SE specialty icon badge per domain (server/API, UI window, CI/CD container, ETL warehouse, QA shield). */
+/** Distinct SE specialty icon badge per domain using unified brand & chart tokens. */
 export function DomainClusterArt({ slug }: DomainClusterArtProps) {
   if (slug === 'backend') {
     return (
       <div
         aria-hidden="true"
-        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#0D7AE0] to-[#075985] text-white shadow-[0_8px_18px_-8px_rgba(13,122,224,0.55)] flex items-center justify-center shrink-0"
+        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-brand text-accent shadow-sm flex items-center justify-center shrink-0"
       >
         <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="6" rx="1.5" />
@@ -23,7 +23,7 @@ export function DomainClusterArt({ slug }: DomainClusterArtProps) {
     return (
       <div
         aria-hidden="true"
-        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#1FA356] to-[#15803D] text-white shadow-[0_8px_18px_-8px_rgba(31,163,86,0.55)] flex items-center justify-center shrink-0"
+        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-primary text-on-primary shadow-sm flex items-center justify-center shrink-0"
       >
         <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
@@ -37,7 +37,7 @@ export function DomainClusterArt({ slug }: DomainClusterArtProps) {
     return (
       <div
         aria-hidden="true"
-        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#334155] to-[#0F172A] text-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.55)] flex items-center justify-center shrink-0"
+        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-brand-soft text-on-brand shadow-sm flex items-center justify-center shrink-0"
       >
         <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 12a8 8 0 0 1 13.7-5.6L19 8" />
@@ -52,7 +52,7 @@ export function DomainClusterArt({ slug }: DomainClusterArtProps) {
     return (
       <div
         aria-hidden="true"
-        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white shadow-[0_8px_18px_-8px_rgba(13,148,136,0.55)] flex items-center justify-center shrink-0"
+        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-chart-4 text-on-brand shadow-sm flex items-center justify-center shrink-0"
       >
         <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <ellipse cx="12" cy="5.5" rx="7.5" ry="2.5" />
@@ -66,7 +66,7 @@ export function DomainClusterArt({ slug }: DomainClusterArtProps) {
   return (
     <div
       aria-hidden="true"
-      className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#D97706] to-[#B45309] text-white shadow-[0_8px_18px_-8px_rgba(217,119,6,0.5)] flex items-center justify-center shrink-0"
+      className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-tertiary text-on-tertiary shadow-sm flex items-center justify-center shrink-0"
     >
       <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 3l7 3.5v5c0 4.5-3 8.2-7 9.5-4-1.3-7-5-7-9.5v-5L12 3z" />

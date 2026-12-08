@@ -11,9 +11,21 @@ const POLICY_LABELS: Record<string, string> = {
   heuristic_b3: 'Heuristic B3 + Ebbinghaus',
   dqn_mlp_unmasked: 'DQN MLP (Không lớp bảo vệ)',
   dqn_mlp_masked: 'DQN MLP (Có lớp bảo vệ)',
+  ppo_mlp_unmasked: 'PPO MLP (Không lớp bảo vệ)',
+  ppo_mlp_masked: 'PPO MLP (Có lớp bảo vệ)',
+  gnn_ppo_unmasked: 'GNN-PPO (Không lớp bảo vệ)',
+  gnn_ppo_masked: 'GNN-PPO v6.0 (Plumora AI)',
   gnn_ppo: 'GNN-PPO (Plumora AI)',
   gnn_ppo_v5_base: 'GNN-PPO v5.0 (Plumora AI)',
+  gnn_ppo_v6_base: 'GNN-PPO v6.0 (Plumora AI)',
 }
+
+const HIGHLIGHTED_GNN_POLICIES = new Set([
+  'gnn_ppo_masked',
+  'gnn_ppo_v6_base',
+  'gnn_ppo_v5_base',
+  'gnn_ppo',
+])
 
 function MetricRows({
   title,
@@ -40,7 +52,7 @@ function MetricRows({
           </thead>
           <tbody>
             {rows.map(([name, m]) => {
-              const isGnn = name.toLowerCase().includes('gnn')
+              const isGnn = HIGHLIGHTED_GNN_POLICIES.has(name)
               const completionPct = Math.round(m.completion_rate * 1000) / 10
               const invalidPct = m.invalid_action_rate * 100
               const maskedPct = m.masked_violation_rate * 100
@@ -52,7 +64,7 @@ function MetricRows({
                         {POLICY_LABELS[name] ?? name}
                       </span>
                       {isGnn && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#28B857] text-white text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-bold">
                           Tốt nhất
                         </span>
                       )}
@@ -65,20 +77,17 @@ function MetricRows({
                   </td>
                   <td>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-16 h-1.5 rounded-full bg-[#E8F1EC] overflow-hidden shrink-0">
+                      <div className="w-16 h-1.5 rounded-full bg-surface-container-low overflow-hidden shrink-0">
                         <div
-                          className="h-full rounded-full"
+                          className={`h-full rounded-full ${isGnn ? 'bg-primary' : 'bg-secondary'}`}
                           style={{
                             width: `${Math.max(0, Math.min(100, completionPct))}%`,
-                            background: isGnn
-                              ? 'linear-gradient(90deg, #4FD165, #1FA356)'
-                              : 'linear-gradient(90deg, #53C6FF, #0D7AE0)',
                           }}
                         />
                       </div>
                       <span
                         className={`font-mono font-semibold ${
-                          isGnn ? 'text-[#15803D]' : 'text-[#0D7AE0]'
+                          isGnn ? 'text-primary' : 'text-secondary'
                         }`}
                       >
                         {completionPct.toFixed(1)}%
@@ -89,10 +98,10 @@ function MetricRows({
                     <span
                       className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         invalidPct === 0
-                          ? 'bg-white text-[#15803D]'
+                          ? 'bg-primary-container text-primary'
                           : invalidPct < 5
-                            ? 'bg-[#FEF4E4] text-[#C25E08]'
-                            : 'bg-[#FFF1F2] text-[#BE123C]'
+                            ? 'bg-ai-sunlit-bg text-ai-sunlit-text'
+                            : 'bg-error-container text-error'
                       }`}
                     >
                       {invalidPct.toFixed(1)}%
@@ -102,8 +111,8 @@ function MetricRows({
                     <span
                       className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         maskedPct === 0
-                          ? 'bg-white text-[#15803D]'
-                          : 'bg-[#FFF1F2] text-[#BE123C]'
+                          ? 'bg-primary-container text-primary'
+                          : 'bg-error-container text-error'
                       }`}
                     >
                       {maskedPct.toFixed(1)}%
@@ -128,28 +137,47 @@ export function Benchmark4TierTable({ report }: Benchmark4TierTableProps) {
       className="pl-surface-card p-6 space-y-5"
       data-testid="admin-benchmark-4tier-table"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E4EFE9]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-outline-variant">
         <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-full bg-[#E3F2FD] text-[#158AE2] flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-full bg-secondary-container text-secondary flex items-center justify-center shrink-0">
             <Award className="h-4 w-4" aria-hidden="true" />
           </span>
           <h3 className="text-sm font-bold text-on-surface">
             Bảng đối sánh khoa học 4 cấp (In-Domain &amp; Zero-Shot)
           </h3>
         </div>
-        <span className="px-3 py-1 rounded-full bg-[#F3F8F5] text-xs text-outline font-mono">
+        <span className="px-3 py-1 rounded-full bg-surface-container-low text-xs text-outline font-mono">
           Seed {report.eval_seed} • {report.episodes} episodes • SHA-256:{' '}
           <code className="font-mono text-on-surface">{report.checkpoint_sha256.slice(0, 10)}</code>
         </span>
       </div>
-      <MetricRows
-        title="Kịch bản A — Đồ thị đã biết (In-Domain)"
-        entries={report.scenario_a_known_domains ?? {}}
-      />
-      <MetricRows
-        title="Kịch bản B — Chuyển giao Zero-Shot (Unseen Graph)"
-        entries={report.scenario_b_zero_shot_transfer ?? {}}
-      />
+      {report.scenario_a_se_adaptive ? (
+        <>
+          <MetricRows
+            title="Kịch bản A — Master Unified SE DAG (Adaptive 33 nút)"
+            entries={report.scenario_a_se_adaptive}
+          />
+          <MetricRows
+            title="Kịch bản B — 5 Lĩnh vực Chuyên sâu (Focused Domains)"
+            entries={report.scenario_b_focused_domains ?? {}}
+          />
+          <MetricRows
+            title="Kịch bản C — Chuyển giao Zero-Shot (Unseen Cloud & Security Graph)"
+            entries={report.scenario_c_zero_shot_transfer ?? {}}
+          />
+        </>
+      ) : (
+        <>
+          <MetricRows
+            title="Kịch bản A — Đồ thị đã biết (In-Domain)"
+            entries={report.scenario_a_known_domains ?? {}}
+          />
+          <MetricRows
+            title="Kịch bản B — Chuyển giao Zero-Shot (Unseen Graph)"
+            entries={report.scenario_b_zero_shot_transfer ?? {}}
+          />
+        </>
+      )}
     </section>
   )
 }

@@ -41,7 +41,7 @@ def test_pl3_guard_01_v2_recommendations_serves_gnn_ppo_with_guardrail() -> None
         assert "node_features_snapshot" in last_body
         snap = last_body["node_features_snapshot"]
         assert isinstance(snap, list) and len(snap) == 10
-        assert len(snap[0]) == 12
+        assert len(snap[0]) == 14
 
         latencies_ms.sort()
         p95 = latencies_ms[int(0.95 * len(latencies_ms)) - 1]

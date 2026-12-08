@@ -26,6 +26,7 @@ from app.modules.content.models import (
     SeGoalBlueprintModel,
 )
 from app.modules.recommendation.models import (
+    BackOfficeNotificationModel,
     LlmUsageLogModel,
     ModelRegistryModel,
     OnlineEvalRunModel,
@@ -37,6 +38,7 @@ from app.shared.events.models import ConsumedEventModel, OutboxEventModel
 __all__ = [
     "AssessmentSessionModel",
     "AttemptRecordModel",
+    "BackOfficeNotificationModel",
     "Base",
     "CodeChallengeModel",
     "ConsumedEventModel",

@@ -4,35 +4,41 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  Check,
   CheckCircle2,
   Info,
   Trash2,
 } from 'lucide-react'
-import type { BackOfficeAuditAlert, BackOfficeSessionEvent } from '../../hooks/useBackOfficeAlerts'
+import type { BackOfficeNotificationItem } from '../../api/backofficeNotificationsApi'
+import type { BackOfficeSessionEvent } from '../../hooks/useBackOfficeAlerts'
 
 interface BackOfficeAlertCenterProps {
-  alerts: BackOfficeAuditAlert[]
+  notifications: BackOfficeNotificationItem[]
   sessionEvents: BackOfficeSessionEvent[]
   scanning: boolean
   lastScannedAt: string | null
   badgeCount: number
-  onNavigateAlert: (alert: BackOfficeAuditAlert) => void
+  onNavigateNotification: (notification: BackOfficeNotificationItem) => void
+  onMarkNotificationRead: (id: string) => void
+  onOpenAllNotifications: () => void
   onMarkEventsRead: () => void
   onClearEvents: () => void
 }
 
 export function BackOfficeAlertCenter({
-  alerts,
+  notifications,
   sessionEvents,
   scanning,
   lastScannedAt,
   badgeCount,
-  onNavigateAlert,
+  onNavigateNotification,
+  onMarkNotificationRead,
+  onOpenAllNotifications,
   onMarkEventsRead,
   onClearEvents,
 }: BackOfficeAlertCenterProps) {
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<'audit' | 'logs'>('audit')
+  const [tab, setTab] = useState<'notifications' | 'logs'>('notifications')
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -54,18 +60,20 @@ export function BackOfficeAlertCenter({
     }
   }, [open, onMarkEventsRead])
 
+  const previewItems = notifications.slice(0, 5)
+
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         data-testid="bo-alert-bell-btn"
-        aria-label={`Trung tâm Thông báo & Kiểm duyệt (${badgeCount} vấn đề cần chú ý)`}
+        aria-label={`Trung tâm Thông báo Back-Office (${badgeCount} thông báo cần chú ý)`}
         aria-expanded={open}
         className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-semibold text-on-surface cursor-pointer transition-colors"
       >
         <Bell className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-        <span className="hidden sm:inline">Cảnh báo</span>
+        <span className="hidden sm:inline">Thông báo</span>
         {badgeCount > 0 && (
           <span
             data-testid="bo-alert-badge"
@@ -79,17 +87,17 @@ export function BackOfficeAlertCenter({
       {open && (
         <div
           role="dialog"
-          aria-label="Trung tâm Thông báo & Kiểm duyệt Back-Office"
+          aria-label="Trung tâm Thông báo Back-Office"
           data-testid="bo-alert-popover"
-          className="fixed sm:absolute right-3 sm:right-0 top-14 sm:top-full sm:mt-2 w-[calc(100vw-24px)] sm:w-[420px] max-h-[78vh] flex flex-col rounded-2xl border border-outline-variant bg-surface-bright shadow-2xl z-50 overflow-hidden"
+          className="fixed sm:absolute right-3 sm:right-0 top-14 sm:top-full sm:mt-2 w-[calc(100vw-24px)] sm:w-[420px] max-h-[78vh] flex flex-col rounded-xl border border-outline-variant bg-surface-bright shadow-xl z-50 overflow-hidden"
         >
           <div className="px-4 py-3 border-b border-outline-variant bg-surface-container-low flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-bold text-on-surface">
-                Trung tâm Cảnh báo &amp; Nhật ký
+                Thông báo Vận hành &amp; Học liệu
               </div>
               <div className="text-[11px] text-outline">
-                {lastScannedAt ? `Quét tự động lúc ${lastScannedAt}` : 'Đang khởi tạo quét tự động...'}
+                {lastScannedAt ? `Đồng bộ từ CSDL lúc ${lastScannedAt}` : 'Đang đồng bộ từ CSDL...'}
               </div>
             </div>
             <span className="rounded-md bg-surface-bright border border-outline-variant px-2 py-1 text-[10px] font-semibold text-on-surface-variant">
@@ -100,15 +108,15 @@ export function BackOfficeAlertCenter({
           <div className="grid grid-cols-2 border-b border-outline-variant bg-background text-xs font-semibold">
             <button
               type="button"
-              onClick={() => setTab('audit')}
-              data-testid="bo-alert-tab-audit"
+              onClick={() => setTab('notifications')}
+              data-testid="bo-alert-tab-notifications"
               className={`py-2 px-3 text-center border-b-2 transition-colors cursor-pointer ${
-                tab === 'audit'
+                tab === 'notifications'
                   ? 'border-primary text-primary bg-surface-bright'
                   : 'border-transparent text-outline hover:text-on-surface'
               }`}
             >
-              Kiểm duyệt tự động ({alerts.length})
+              Thông báo ({notifications.length})
             </button>
             <button
               type="button"
@@ -120,56 +128,74 @@ export function BackOfficeAlertCenter({
                   : 'border-transparent text-outline hover:text-on-surface'
               }`}
             >
-              Nhật ký thông báo ({sessionEvents.length})
+              Nhật ký phiên ({sessionEvents.length})
             </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
-            {tab === 'audit' ? (
-              alerts.length === 0 ? (
+            {tab === 'notifications' ? (
+              previewItems.length === 0 ? (
                 <div className="py-8 px-4 text-center text-xs text-outline space-y-1.5">
                   <CheckCircle2 className="w-6 h-6 text-secondary mx-auto" aria-hidden="true" />
                   <p className="font-semibold text-on-surface">
-                    Hệ thống học liệu và AI đang sạch, chưa phát hiện vấn đề nào.
+                    Hệ thống học liệu và AI đang sạch, chưa có thông báo mới.
                   </p>
                 </div>
               ) : (
-                alerts.map((a) => (
+                previewItems.map((n) => (
                   <div
-                    key={a.id}
+                    key={n.id}
                     className={`rounded-xl border p-3 text-xs space-y-1.5 ${
-                      a.severity === 'error'
+                      n.severity === 'critical'
                         ? 'border-error/35 bg-error-container/35'
-                        : a.severity === 'warning'
+                        : n.severity === 'warning'
                           ? 'border-ai-sunlit-border/60 bg-ai-sunlit-bg/80'
                           : 'border-outline-variant bg-background'
                     }`}
                   >
                     <div className="flex items-start gap-2">
-                      {a.severity === 'error' ? (
+                      {n.severity === 'critical' ? (
                         <AlertCircle className="w-4 h-4 text-error shrink-0 mt-0.5" aria-hidden="true" />
-                      ) : a.severity === 'warning' ? (
+                      ) : n.severity === 'warning' ? (
                         <AlertTriangle className="w-4 h-4 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
                       ) : (
                         <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-on-surface">{a.title}</div>
+                        <div className="font-bold text-on-surface flex items-center gap-1.5">
+                          {!n.read_at && (
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"
+                              aria-label="Chưa đọc"
+                            />
+                          )}
+                          <span className="truncate">{n.title}</span>
+                        </div>
                         <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
-                          {a.detail}
+                          {n.message}
                         </p>
                       </div>
                     </div>
-                    <div className="flex justify-end">
+                    <div className="flex items-center justify-end gap-2">
+                      {!n.read_at && (
+                        <button
+                          type="button"
+                          onClick={() => onMarkNotificationRead(n.id)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-outline-variant bg-surface-bright text-[11px] font-medium text-on-surface-variant hover:text-primary cursor-pointer"
+                        >
+                          <Check className="w-3 h-3" aria-hidden="true" />
+                          <span>Đã đọc</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
-                          onNavigateAlert(a)
+                          onNavigateNotification(n)
                           setOpen(false)
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-bright border border-outline-variant hover:border-primary text-[11px] font-bold text-primary cursor-pointer"
                       >
-                        <span>{a.actionLabel}</span>
+                        <span>Mở xử lý</span>
                         <ArrowRight className="w-3 h-3" aria-hidden="true" />
                       </button>
                     </div>
@@ -178,7 +204,7 @@ export function BackOfficeAlertCenter({
               )
             ) : sessionEvents.length === 0 ? (
               <div className="py-8 px-4 text-center text-xs text-outline">
-                Chưa có thông báo hay lỗi thao tác nào trong phiên làm việc hiện tại.
+                Chưa có thông báo thao tác nào trong phiên làm việc hiện tại.
               </div>
             ) : (
               <>
@@ -216,6 +242,24 @@ export function BackOfficeAlertCenter({
                 ))}
               </>
             )}
+          </div>
+
+          <div className="px-3 py-2.5 border-t border-outline-variant bg-surface-container-low flex justify-between items-center">
+            <span className="text-[11px] text-outline">
+              Hiển thị {previewItems.length}/{notifications.length} thông báo
+            </span>
+            <button
+              type="button"
+              data-testid="bo-alert-view-all-btn"
+              onClick={() => {
+                onOpenAllNotifications()
+                setOpen(false)
+              }}
+              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"
+            >
+              <span>Xem tất cả thông báo</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}

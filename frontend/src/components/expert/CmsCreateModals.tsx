@@ -180,7 +180,7 @@ export function CreateDomainModal({ isOpen, onClose, onCreate }: CreateDomainMod
               type="submit"
               disabled={submitting || !title.trim()}
               data-testid="create-domain-submit-btn"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl pl-btn-tactile disabled:opacity-45 text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-dim text-on-primary transition-colors disabled:opacity-45 text-xs font-bold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{submitting ? 'Đang tạo...' : 'Tạo lĩnh vực'}</span>
@@ -401,7 +401,7 @@ export function CreateConceptModal({
                 type="submit"
                 disabled={!title.trim()}
                 data-testid="create-concept-submit-btn"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl pl-btn-tactile-emerald disabled:opacity-45 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-dim text-on-primary transition-colors disabled:opacity-45 text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Thêm vào đồ thị nháp</span>

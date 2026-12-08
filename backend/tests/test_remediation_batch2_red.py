@@ -348,7 +348,7 @@ def test_f06_microservices_end_to_end_with_isolated_db_roles() -> None:
 
             adm_login = client.post(
                 "/api/v1/auth/login",
-                json={"username": "admin_demo", "password": "PlumoraDemo#2026", "portal": "admin"},
+                json={"username": "admin", "password": "PlumoraDemo#2026", "portal": "admin"},
             )
             assert adm_login.status_code == 200, f"Gateway admin login failed: {adm_login.text}"
             adm_health = client.get("/api/v2/admin/system-health")

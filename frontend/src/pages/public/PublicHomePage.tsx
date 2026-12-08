@@ -17,7 +17,7 @@ const EDITORIAL_STORY_CARDS = [
     summary: 'Nhận diện kiến thức đã vững để mở sẵn, tập trung đúng khoảng trống cốt lõi.',
     image: '/images/story-sprout-water.jpg',
     alt: 'Chồi cây xanh nảy mầm trong ly nước tinh khiết',
-    tint: 'from-[#0A291D]/95 via-[#0E3628]/70 to-transparent',
+    tint: 'from-brand-deep/95 via-brand/75 to-transparent',
     icon: Sprout,
     path: '/how-it-works',
   },
@@ -28,7 +28,7 @@ const EDITORIAL_STORY_CARDS = [
     summary: 'Nhìn thấu cơ chế hoạt động và rèn lập luận kỹ thuật qua câu hỏi gợi mở 5 tầng.',
     image: '/images/pub-story-dialogue.jpg',
     alt: 'Người học ghi chú và phân tích bài toán kỹ thuật trên sổ tay cạnh laptop',
-    tint: 'from-[#072B47]/95 via-[#0A3A5E]/68 to-transparent',
+    tint: 'from-brand/95 via-brand-soft/75 to-transparent',
     icon: Layers,
     path: '/how-it-works',
   },
@@ -39,7 +39,7 @@ const EDITORIAL_STORY_CARDS = [
     summary: 'Mỗi chủ đề khép lại bằng bài toán thực tế cô lập, rèn phản xạ sửa lỗi bền vững.',
     image: '/images/pub-story-practice.jpg',
     alt: 'Bàn tay lập trình viên thực hành viết mã trên bàn làm việc',
-    tint: 'from-[#0D3428]/95 via-[#134535]/70 to-transparent',
+    tint: 'from-brand-deep/95 via-brand-soft/70 to-transparent',
     icon: Compass,
     path: '/curriculum',
   },
@@ -56,7 +56,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
     <div ref={pageRef} data-testid="pub01-home-page" className="w-full">
       {/* SECTION 1: FULL-BLEED ROUNDED HERO WITH NESTED FLOATING PILL NAVBAR SPACE */}
       <section className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-3 pb-14 lg:pb-16">
-        <div className="relative overflow-hidden rounded-[30px] min-h-[600px] lg:min-h-[660px] pt-24 sm:pt-28 pb-10 sm:pb-14 px-6 sm:px-10 lg:px-14 shadow-[0_28px_64px_-26px_rgba(14,47,35,0.4)] flex flex-col justify-end">
+        <div className="relative overflow-hidden rounded-[30px] min-h-[600px] lg:min-h-[660px] pt-24 sm:pt-28 pb-10 sm:pb-14 px-6 sm:px-10 lg:px-14 shadow-2xl flex flex-col justify-end">
           <img
             src="/images/pub-hero-editorial.jpg"
             alt="Kỹ sư phần mềm làm việc tập trung với laptop và cây xanh bên cửa sổ nắng sáng"
@@ -64,37 +64,33 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(96deg, rgba(9, 34, 24, 0.93) 0%, rgba(12, 46, 33, 0.78) 44%, rgba(14, 47, 35, 0.16) 100%)',
-            }}
+            className="absolute inset-0 bg-gradient-to-r from-brand-deep/95 via-brand/80 to-brand/20"
           />
 
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-            <div className="lg:col-span-7 space-y-6 text-white">
+            <div className="lg:col-span-7 space-y-6 text-on-brand">
               <div
                 data-anim="hero-stagger"
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/14 backdrop-blur-sm border border-white/20 text-xs font-medium text-[#BFF5CC]"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-soft/80 backdrop-blur-sm border border-brand-border text-xs font-medium text-accent-soft"
               >
-                <span className="w-2 h-2 rounded-full bg-[#4FD165]" />
+                <span className="w-2 h-2 rounded-full bg-accent" />
                 <span>Học Kỹ sư Phần mềm thích ứng từ nền tảng</span>
               </div>
 
               <h1
                 data-anim="hero-stagger"
-                className="text-3xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.025em] leading-[1.08] text-white"
+                className="text-3xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.025em] leading-[1.08] text-on-brand"
               >
                 Học lập trình từ gốc rễ,
                 <br />
-                <span className="font-editorial italic font-normal text-[#A8F2B8]">
+                <span className="font-editorial italic font-normal text-accent">
                   lớn lên theo nhịp riêng.
                 </span>
               </h1>
 
               <p
                 data-anim="hero-stagger"
-                className="text-sm sm:text-[17px] text-[#DCEFE3] leading-relaxed max-w-xl"
+                className="text-sm sm:text-[17px] text-on-brand-muted leading-relaxed max-w-xl"
               >
                 Không ép đọc lại những gì bạn đã biết, cũng không để bạn nhảy cóc qua phần nền móng.
                 Plumora dẫn dắt từng chặng bằng trực quan dòng chảy, đối thoại gợi mở và thực hành cô lập.
@@ -108,10 +104,10 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                   type="button"
                   data-testid="pub-hero-cta-register"
                   onClick={() => onNavigatePath('/register')}
-                  className="inline-flex items-center gap-3 pl-6 pr-2 py-2 min-h-[48px] rounded-full pl-pill-cta-sprout text-sm sm:text-base font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-3 pl-6 pr-2 py-2 min-h-[48px] rounded-full pl-cta-lizard text-sm sm:text-base font-semibold cursor-pointer"
                 >
                   <span>Bắt đầu hành trình học</span>
-                  <span className="w-8 h-8 rounded-full bg-[#0E2F23] text-white flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-full bg-brand text-accent flex items-center justify-center shrink-0">
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </span>
                 </button>
@@ -120,7 +116,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                   type="button"
                   data-testid="pub-hero-cta-how-it-works"
                   onClick={() => onNavigatePath('/how-it-works')}
-                  className="inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-white/95 hover:text-[#A8F2B8] underline underline-offset-4 decoration-white/40 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-on-brand hover:text-accent underline underline-offset-4 decoration-on-brand-muted/50 transition-colors cursor-pointer"
                 >
                   <span>Xem phương pháp học</span>
                   <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -130,11 +126,11 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
 
             {/* Bottom-right Subtle Frosted Path Preview Pill Card */}
             <div className="lg:col-span-5 flex lg:justify-end" data-anim="hero-stagger">
-              <div className="w-full sm:w-[340px] rounded-2xl bg-[#0A241A]/75 backdrop-blur-md border border-white/15 p-4 text-white space-y-3 shadow-2xl">
-                <div className="flex items-center justify-between text-[11px] text-[#B7E4C7]">
+              <div className="w-full sm:w-[340px] rounded-2xl bg-brand-deep/85 backdrop-blur-md border border-brand-border p-4 text-on-brand space-y-3 shadow-2xl">
+                <div className="flex items-center justify-between text-[11px] text-on-brand-muted">
                   <span className="font-medium">Mạch học thích ứng</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[#7DD3FC]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#4FD165]" />
+                  <span className="inline-flex items-center gap-1 font-mono text-accent">
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                     <span>Vững từng chặng</span>
                   </span>
                 </div>
@@ -142,9 +138,9 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                 <svg viewBox="0 0 300 58" className="w-full h-auto block" aria-hidden="true">
                   <defs>
                     <linearGradient id="heroPathGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#53C6FF" />
-                      <stop offset="55%" stopColor="#38BDF8" />
-                      <stop offset="100%" stopColor="#4FD165" />
+                      <stop offset="0%" stopColor="var(--color-primary)" />
+                      <stop offset="55%" stopColor="var(--color-chart-3)" />
+                      <stop offset="100%" stopColor="var(--color-accent)" />
                     </linearGradient>
                   </defs>
                   <path
@@ -161,14 +157,20 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                   ].map((pt, i) => (
                     <g key={i}>
                       {pt.active && (
-                        <circle cx={pt.cx} cy={pt.cy} r="9" fill="rgba(79,209,101,0.28)" />
+                        <circle
+                          cx={pt.cx}
+                          cy={pt.cy}
+                          r="9"
+                          fill="var(--color-accent)"
+                          fillOpacity={0.28}
+                        />
                       )}
                       <circle
                         cx={pt.cx}
                         cy={pt.cy}
                         r={pt.active ? '5' : '3.8'}
-                        fill={pt.active ? '#4FD165' : '#53C6FF'}
-                        stroke="#FFFFFF"
+                        fill={pt.active ? 'var(--color-accent)' : 'var(--color-on-brand-muted)'}
+                        stroke="var(--color-on-brand)"
                         strokeWidth="1.5"
                       />
                     </g>
@@ -183,8 +185,8 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                       onClick={() => setHeroStageIdx(idx)}
                       className={`px-2 py-1 rounded-full font-medium truncate transition-colors cursor-pointer ${
                         heroStageIdx === idx
-                          ? 'bg-[#4FD165] text-[#092317] font-semibold'
-                          : 'bg-white/10 text-[#DCEFE3] hover:bg-white/20'
+                          ? 'bg-accent text-on-accent font-semibold'
+                          : 'bg-brand-soft/60 text-on-brand-muted hover:bg-brand-soft'
                       }`}
                     >
                       {lbl}
@@ -228,10 +230,10 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
               <button
                 type="button"
                 onClick={() => onNavigatePath('/curriculum')}
-                className="inline-flex items-center gap-2.5 pl-5 pr-2 py-1.5 min-h-[42px] rounded-full pl-pill-cta-sprout text-sm font-semibold cursor-pointer"
+                className="inline-flex items-center gap-2.5 pl-5 pr-2 py-1.5 min-h-[42px] rounded-full pl-cta-lizard text-sm font-semibold cursor-pointer"
               >
                 <span>Khám phá 5 lộ trình</span>
-                <span className="w-7 h-7 rounded-full bg-[#0E2F23] text-white flex items-center justify-center">
+                <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center">
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
               </button>
@@ -277,7 +279,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
             return (
               <article
                 key={card.id}
-                className="group relative overflow-hidden rounded-[26px] min-h-[410px] flex flex-col justify-between p-6 text-white shadow-[0_18px_42px_-22px_rgba(14,47,35,0.35)]"
+                className="group relative overflow-hidden rounded-[26px] min-h-[410px] flex flex-col justify-between p-6 text-on-brand shadow-xl"
               >
                 <img
                   src={card.image}
@@ -290,26 +292,26 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                 />
 
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <span className="px-3 py-1 rounded-full bg-white/18 backdrop-blur-sm border border-white/25 text-[11px] font-semibold">
+                  <span className="px-3 py-1 rounded-full bg-brand-soft/80 backdrop-blur-sm border border-brand-border text-[11px] font-semibold text-on-brand">
                     {card.badge}
                   </span>
-                  <span className="w-9 h-9 rounded-full bg-white text-[#0E2F23] flex items-center justify-center shadow-sm">
+                  <span className="w-9 h-9 rounded-full bg-surface-bright text-brand flex items-center justify-center shadow-sm">
                     <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                 </div>
 
                 <div className="relative z-10 space-y-3 pt-20">
                   <h3 className="text-xl font-semibold leading-snug">{card.title}</h3>
-                  <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-on-brand-muted leading-relaxed">
                     {card.summary}
                   </p>
                   <button
                     type="button"
                     onClick={() => onNavigatePath(card.path)}
-                    className="inline-flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full bg-white text-[#0E2F23] hover:bg-[#E4F7EB] text-xs font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full bg-accent text-on-accent hover:bg-accent-hover text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <span>Khám phá</span>
-                    <span className="w-6 h-6 rounded-full bg-[#0E2F23] text-white flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-brand text-accent flex items-center justify-center">
                       <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </button>
@@ -383,30 +385,30 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
       <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-20">
         <div
           data-anim="reveal"
-          className="rounded-[30px] bg-obsidian text-obsidian-ink overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center shadow-[0_22px_50px_-24px_rgba(14,47,35,0.45)]"
+          className="rounded-[30px] pl-brand-panel overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center"
         >
           <div className="lg:col-span-7 p-8 sm:p-12 space-y-5">
-            <p className="text-xs font-medium text-[#4FD165]">
+            <p className="text-xs font-medium text-accent">
               Bắt đầu nhẹ nhàng chỉ trong vài phút
             </p>
             <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight leading-[1.15]">
               Hãy để buổi học đầu tiên bắt đầu{' '}
-              <span className="font-editorial italic font-normal text-[#A8F2B8]">
+              <span className="font-editorial italic font-normal text-accent">
                 đúng với năng lực hiện tại
               </span>{' '}
               của bạn.
             </h2>
-            <p className="text-sm sm:text-base text-obsidian-muted leading-relaxed max-w-xl">
+            <p className="text-sm sm:text-base text-on-brand-muted leading-relaxed max-w-xl">
               Tạo tài khoản miễn phí, làm bài khám phá đầu vào ngắn gọn và nhận ngay bản đồ học tập riêng cho hướng đi bạn lựa chọn.
             </p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => onNavigatePath('/register')}
-                className="inline-flex items-center justify-center gap-3 pl-6 pr-2 py-2 min-h-[46px] rounded-full pl-pill-cta-sprout text-sm font-semibold cursor-pointer"
+                className="inline-flex items-center justify-center gap-3 pl-6 pr-2 py-2 min-h-[46px] rounded-full pl-cta-lizard text-sm font-semibold cursor-pointer"
               >
                 <span>Tạo tài khoản miễn phí</span>
-                <span className="w-7 h-7 rounded-full bg-[#0E2F23] text-white flex items-center justify-center">
+                <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center">
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
               </button>

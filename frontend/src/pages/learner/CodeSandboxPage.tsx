@@ -321,7 +321,7 @@ export function CodeSandboxPage({
                   onClick={() => setLeftTab('spec')}
                   className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
                     leftTab === 'spec'
-                      ? 'bg-surface-bright text-on-surface border-[#111c17]'
+                      ? 'bg-surface-bright text-on-surface border-brand'
                       : 'text-on-surface-variant border-transparent hover:text-on-surface'
                   }`}
                 >
@@ -333,7 +333,7 @@ export function CodeSandboxPage({
                     onClick={() => setLeftTab('tests')}
                     className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
                       leftTab === 'tests'
-                        ? 'bg-surface-bright text-on-surface border-[#111c17]'
+                        ? 'bg-surface-bright text-on-surface border-brand'
                         : 'text-on-surface-variant border-transparent hover:text-on-surface'
                     }`}
                   >
@@ -366,13 +366,13 @@ export function CodeSandboxPage({
                           <div className="font-mono text-[11px] text-on-surface-variant space-y-1">
                             <div>
                               <span className="text-outline">Đầu vào: </span>
-                              <code className="bg-[#eef2f0] px-1.5 py-0.5 rounded text-on-surface font-medium border border-[#dce3df] break-words">
+                              <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-on-surface font-medium border border-outline-variant break-words">
                                 {formatTestInputCall(tc.call, challenge.language) ?? tc.call}
                               </code>
                             </div>
                             <div>
                               <span className="text-outline">Kỳ vọng: </span>
-                              <code className="bg-[#eef2f0] px-1.5 py-0.5 rounded text-primary font-medium border border-[#dce3df] break-words">
+                              <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-primary font-medium border border-outline-variant break-words">
                                 {formatTestValue(tc.expected)}
                               </code>
                             </div>

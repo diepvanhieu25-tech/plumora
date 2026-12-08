@@ -89,7 +89,19 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
                 },
                 "correct_key": "B",
                 "explanation": "Timeout cứng + Circuit Breaker giúp cắt lỗi nhanh và bảo vệ luồng xử lý chính.",
-            }
+            },
+            {
+                "id": f"mc-{slug}-2",
+                "prompt": f"Trong vận hành thực tế của {title}, tiêu chí nào giúp giữ hệ thống ổn định?",
+                "options": {
+                    "A": "Kiểm tra điều kiện biên đầu vào và theo dõi độ trễ p95/p99",
+                    "B": "Bỏ qua bước kiểm thử tự động khi triển khai gấp",
+                    "C": "Dùng một kết nối cơ sở dữ liệu duy nhất cho mọi tiến trình",
+                    "D": "Tắt mọi cơ chế cảnh báo lỗi hệ thống",
+                },
+                "correct_key": "A",
+                "explanation": "Xác thực biên dữ liệu kết hợp giám sát p95/p99 giúp phát hiện sớm suy giảm trước khi lan rộng.",
+            },
         ],
     }
 
@@ -211,9 +223,9 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
     ]
 
     engineering_lab = {
-        "title": f"PR Audit: Chống lỗi biên cho {title}",
+        "title": f"Code Fix & Bảo vệ biên: {title}",
         "language": "python",
-        "lab_type": "pr_audit",
+        "lab_type": "code_fix",
         "prompt": (
             f"Một PR triển khai tiện ích cho {title} quên kiểm tra đầu vào rỗng và giới hạn timeout. "
             "Hãy sửa hàm `validate_and_normalize(items, timeout_ms)` để xử lý an toàn."
@@ -269,8 +281,9 @@ def draft_concept_with_copilot(
         "You are a Senior Software Engineering Curriculum Architect. "
         "Return ONLY valid JSON with keys: lesson_markdown (string, 5 sections in Vietnamese), "
         "diagram_dsl_json (object with title, nodes, edges, steps [{step, active_nodes, caption}], "
-        "failure_scenario {trigger_label, failed_node, impact, mitigation}, micro_checks [{id, prompt, options, correct_key, explanation}]), "
-        "questions (array of 2 items: tier 1 mcq + tier 3 troubleshooting with rubric weights summing to 1.0). "
+        "failure_scenario {trigger_label, failed_node, impact, mitigation}, micro_checks (array of 2 MCQs with id, prompt, options A-D, correct_key, explanation)), "
+        "questions (array of 5 items covering depth_tier 1..5: T1-T2 MCQ, T3 troubleshooting, T4 constraint_shifting, T5 teach_back, each T3-T5 with rubric weights summing to 1.0), "
+        "engineering_lab (object with title, language, lab_type in [code_fix, pr_review, incident_triage], prompt, buggy_starter_code, solution_code, test_cases). "
         "Never include markdown fences."
     )
     user_payload = {
@@ -298,6 +311,8 @@ def draft_concept_with_copilot(
             draft["diagram_dsl_json"] = parsed["diagram_dsl_json"]
         if isinstance(parsed.get("questions"), list) and parsed["questions"]:
             draft["questions"] = parsed["questions"]
+        if isinstance(parsed.get("engineering_lab"), dict):
+            draft["engineering_lab"] = parsed["engineering_lab"]
         source = "llm"
 
     return {

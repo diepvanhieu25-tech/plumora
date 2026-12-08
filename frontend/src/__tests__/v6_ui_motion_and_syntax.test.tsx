@@ -158,13 +158,10 @@ describe('Plumora v6.1 UI, Motion, Interactive Diagrams & Syntax Highlighting (D
     const chart = screen.getByTestId('admin-rl-learning-curve')
     expect(chart).toBeInTheDocument()
     expect(chart.textContent).toContain('Max Reward: 65.25')
-
-    const hitTargets = chart.querySelectorAll('circle[fill="transparent"]')
-    expect(hitTargets.length).toBe(3)
-    fireEvent.mouseEnter(hitTargets[2])
-    const tooltip = screen.getByTestId('rl-curve-tooltip')
-    expect(tooltip.textContent).toContain('65.25')
-    expect(tooltip.textContent).toContain('91.0%')
-    expect(tooltip.textContent).toContain('0.957')
+    expect(chart.textContent).toContain('Hoàn thành: 91.0%')
+    expect(chart.textContent).toContain('Critic R²: 0.957')
+    // Zero-CLS hover: no floating bottom obsidian bar injected into DOM
+    expect(screen.queryByTestId('rl-curve-tooltip')).toBeNull()
+    expect(chart.querySelector('.recharts-wrapper')).not.toBeNull()
   })
 })

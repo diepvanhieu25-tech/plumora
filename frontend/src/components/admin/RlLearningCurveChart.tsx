@@ -45,7 +45,6 @@ export function RlLearningCurveChart({
     ? (trainingHistory.points as LearningCurvePoint[])
     : []
 
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const [viewMode, setViewMode] = useState<CurveViewMode>('reward_completion')
 
   if (rawPoints.length < 2) {
@@ -89,7 +88,6 @@ export function RlLearningCurveChart({
   const hasR2 = chartData.some((p) => p.critic_r2 !== undefined)
   const lastCompletion = [...chartData].reverse().find((p) => p.completionPct !== null)?.completionPct
   const lastR2 = [...chartData].reverse().find((p) => p.critic_r2 !== undefined)?.critic_r2
-  const activePt = hoveredIdx !== null ? chartData[hoveredIdx] ?? null : null
   const activeView = viewMode === 'critic_r2' && hasR2 ? 'critic_r2' : 'reward_completion'
 
   return (
@@ -106,16 +104,16 @@ export function RlLearningCurveChart({
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
-            <span className="px-2.5 py-0.5 rounded-full bg-[#E3F2FD] text-[#0D62AB] font-semibold">
+            <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-secondary font-semibold">
               Max Reward: {maxR.toFixed(2)}
             </span>
             {lastCompletion != null && (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#E4F7EB] text-[#15803D] font-semibold">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-semibold">
                 Hoàn thành: {lastCompletion.toFixed(1)}%
               </span>
             )}
             {lastR2 !== undefined && (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#F3F8F5] text-on-surface-variant font-semibold">
+              <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-semibold">
                 Critic R²: {lastR2.toFixed(3)}
               </span>
             )}
@@ -124,16 +122,16 @@ export function RlLearningCurveChart({
 
         {hasR2 && (
           <div
-            className="inline-flex items-center rounded-full bg-[#F1F6F3] p-1 border border-[#E4EFE9] text-[11px] font-semibold"
+            className="inline-flex items-center rounded-full bg-surface-container-low p-1 border border-outline-variant text-[11px] font-semibold"
             role="group"
             aria-label="Chọn chỉ số đường cong huấn luyện"
           >
             <button
               type="button"
               onClick={() => setViewMode('reward_completion')}
-              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
                 activeView === 'reward_completion'
-                  ? 'bg-[#143C29] text-white shadow-2xs'
+                  ? 'bg-primary text-on-primary'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -142,9 +140,9 @@ export function RlLearningCurveChart({
             <button
               type="button"
               onClick={() => setViewMode('critic_r2')}
-              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
                 activeView === 'critic_r2'
-                  ? 'bg-[#143C29] text-white shadow-2xs'
+                  ? 'bg-primary text-on-primary'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -158,19 +156,19 @@ export function RlLearningCurveChart({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-on-surface-variant">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#158AE2]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-secondary" />
               <span>Reward trung bình (trục trái)</span>
             </span>
             {hasCompletion && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#28B857]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-primary" />
                 <span>Tỷ lệ hoàn thành % (trục phải)</span>
               </span>
             )}
           </div>
 
           <div
-            className="w-full h-[225px] rounded-2xl bg-[#F8FBF9] px-2 pt-3 pb-1"
+            className="w-full h-[225px] rounded-2xl bg-background border border-outline-variant/60 px-2 pt-3 pb-1"
             role="img"
             aria-label={`Biểu đồ Learning Curve cho ${versionTag}`}
           >
@@ -214,12 +212,15 @@ export function RlLearningCurveChart({
                   />
                 )}
                 <Tooltip
-                  wrapperStyle={{ zIndex: 30 }}
+                  wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
+                  cursor={{ stroke: CHART_COLORS.sprout, strokeDasharray: '3 3', strokeOpacity: 0.45 }}
                   content={
                     <ChartTooltipCard
                       labelFormatter={(_lbl, pl) => {
-                        const step = (pl[0]?.payload as ChartCurvePoint | undefined)?.step
-                        return step !== undefined ? `Bước ${step.toLocaleString()} steps` : ''
+                        const pt = pl[0]?.payload as ChartCurvePoint | undefined
+                        if (!pt) return ''
+                        const r2Note = pt.critic_r2 !== undefined ? ` · R² ${pt.critic_r2.toFixed(3)}` : ''
+                        return `Bước ${pt.step.toLocaleString()} steps${r2Note}`
                       }}
                       valueFormatter={(val, name) => {
                         if (name === 'completionPct' || name === 'Hoàn thành') {
@@ -239,8 +240,8 @@ export function RlLearningCurveChart({
                     stroke={CHART_COLORS.sprout}
                     strokeWidth={2.25}
                     fill="url(#curveSproutGrad)"
-                    dot={{ r: 3.25, fill: '#FFFFFF', stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
-                    activeDot={{ r: 5, fill: '#FFFFFF', stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
+                    dot={{ r: 3.25, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
                     isAnimationActive={false}
                   />
                 )}
@@ -253,38 +254,10 @@ export function RlLearningCurveChart({
                   strokeWidth={2.35}
                   fill="url(#curveWaterGrad)"
                   isAnimationActive={false}
-                  dot={(dotProps) => {
-                    const { cx, cy, index } = dotProps
-                    if (typeof cx !== 'number' || typeof cy !== 'number') {
-                      return <g key={`empty-${index}`} />
-                    }
-                    const isHovered = hoveredIdx === index
-                    return (
-                      <g key={`dot-${index}`}>
-                        <circle
-                          data-curve-dot=""
-                          cx={cx}
-                          cy={cy}
-                          r={isHovered ? 5 : 3.5}
-                          fill="#FFFFFF"
-                          stroke={isHovered ? CHART_COLORS.sprout : CHART_COLORS.water}
-                          strokeWidth={2}
-                        />
-                        <circle
-                          cx={cx}
-                          cy={cy}
-                          r={10}
-                          fill="transparent"
-                          className="cursor-pointer"
-                          onMouseEnter={() => setHoveredIdx(index)}
-                          onMouseLeave={() => setHoveredIdx(null)}
-                        />
-                      </g>
-                    )
-                  }}
+                  dot={{ r: 3.25, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.water, strokeWidth: 2 }}
                   activeDot={{
                     r: 5,
-                    fill: '#FFFFFF',
+                    fill: CHART_COLORS.surfaceBright,
                     stroke: CHART_COLORS.sprout,
                     strokeWidth: 2,
                   }}
@@ -295,7 +268,7 @@ export function RlLearningCurveChart({
         </div>
       ) : (
         <div
-          className="w-full h-[225px] rounded-2xl bg-[#F8FBF9] px-2 pt-3 pb-1"
+          className="w-full h-[225px] rounded-2xl bg-background border border-outline-variant/60 px-2 pt-3 pb-1"
           role="img"
           aria-label={`Biểu đồ Critic R² cho ${versionTag}`}
         >
@@ -330,7 +303,8 @@ export function RlLearningCurveChart({
                 }}
               />
               <Tooltip
-                wrapperStyle={{ zIndex: 30 }}
+                wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
+                cursor={{ stroke: CHART_COLORS.sprout, strokeDasharray: '3 3', strokeOpacity: 0.45 }}
                 content={
                   <ChartTooltipCard
                     labelFormatter={(_lbl, pl) => {
@@ -348,27 +322,11 @@ export function RlLearningCurveChart({
                 stroke={CHART_COLORS.sprout}
                 strokeWidth={2.35}
                 fill="url(#rlR2RechartsFill)"
-                dot={{ r: 3.5, fill: '#FFFFFF', stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
+                dot={{ r: 3.5, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
-      )}
-
-      {activePt && (
-        <div
-          data-testid="rl-curve-tooltip"
-          className="px-3.5 py-2 rounded-xl bg-obsidian text-obsidian-ink border border-obsidian-border text-xs font-mono flex flex-wrap items-center gap-4 tabular-nums"
-        >
-          <span>Step: <strong>{activePt.step.toLocaleString()}</strong></span>
-          <span>Reward: <strong className="text-obsidian-accent">{activePt.reward.toFixed(2)}</strong></span>
-          {activePt.completion_rate !== undefined && (
-            <span>Completion: <strong>{(activePt.completion_rate * 100).toFixed(1)}%</strong></span>
-          )}
-          {activePt.critic_r2 !== undefined && (
-            <span>Critic R²: <strong>{activePt.critic_r2.toFixed(3)}</strong></span>
-          )}
         </div>
       )}
     </div>

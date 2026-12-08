@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowUpRight,
-  BarChart3,
   History,
   Layers,
   ShieldAlert,
@@ -14,6 +13,7 @@ import { CohortConceptMatrixTable } from '../../components/expert/CohortConceptM
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
+import { getCached, setCached } from '../../utils/backofficeCache'
 import type { BackOfficeView, CohortAnalyticsResponse } from '../../types/expert'
 import type { DomainListItem } from '../../types/learnerV2'
 
@@ -50,16 +50,23 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
   }, [studio])
 
   const loadAnalytics = useCallback(async (domainSlug: string, silent = false) => {
-    if (!silent) {
+    const cacheKey = `cohort:${domainSlug}`
+    const cached = !silent ? getCached<CohortAnalyticsResponse>(cacheKey) : null
+    if (cached) {
+      setAnalytics(cached)
+      setLoading(false)
+      setError(null)
+    } else if (!silent) {
       setLoading(true)
       setError(null)
     }
     try {
       const data = await apiExpertGetCohortAnalytics(domainSlug)
+      setCached(cacheKey, data)
       setAnalytics(data)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích đoàn hệ'
-      if (!silent) {
+      if (!silent && !cached) {
         setError(msg)
         onNotify?.(msg, 'error')
         setAnalytics(null)
@@ -115,18 +122,9 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
       className="w-full space-y-6 text-on-surface"
       data-testid="backoffice-cohort-analytics"
     >
-      {/* Deep Emerald-Pine Header Banner & Domain Switcher */}
-      <div className="rounded-[24px] bg-[#143C29] text-[#F1FAF5] px-6 py-5 shadow-[0_14px_30px_-16px_rgba(14,47,35,0.42)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-full bg-[#30BE5B]/20 text-[#4FD165] flex items-center justify-center shrink-0">
-              <BarChart3 className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <span>Phân tích Đoàn hệ Học viên &amp; Suy giảm Trí nhớ</span>
-          </h1>
-          <p className="text-xs text-[#BCE3CB]">
-            Theo dõi phân bố năng lực 4 bậc, phát hiện điểm nghẽn sư phạm và cảnh báo ôn tập theo thời gian thực.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs font-medium text-outline">
+          Dữ liệu theo dõi 30 ngày gần nhất và cảnh báo suy giảm trí nhớ Ebbinghaus
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto min-w-0">
@@ -134,7 +132,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
             aria-label="Chọn lĩnh vực phân tích đoàn hệ"
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
-            className="w-full sm:w-auto max-w-full min-w-0 rounded-full bg-white px-4 py-2 text-xs font-semibold text-on-surface shadow-2xs border border-black/5 focus:border-primary focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg bg-surface-bright px-3.5 py-1.5 text-xs font-medium text-on-surface border border-outline-variant focus:border-primary focus:outline-none cursor-pointer"
           >
             {domains.map((d) => (
               <option key={d.slug} value={d.slug}>
@@ -175,56 +173,52 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
         analytics && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="pl-surface-card p-5 space-y-2">
-                <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                  <span className="font-semibold">Học viên đang hoạt động</span>
-                  <span className="w-9 h-9 rounded-full bg-[#E3F2FD] text-[#158AE2] flex items-center justify-center shrink-0">
+              <div className="pl-bo-spotlight p-5 space-y-2.5">
+                <div className="flex items-center justify-between text-xs text-on-brand-muted">
+                  <span className="font-medium">Học viên đang hoạt động</span>
+                  <span className="w-8 h-8 rounded-lg bg-brand-soft border border-brand-border text-accent flex items-center justify-center shrink-0">
                     <Users className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                 </div>
-                <div className="text-2xl font-semibold font-mono text-on-surface tabular-nums">
+                <div className="text-2xl font-semibold font-mono text-on-brand tabular-nums">
                   <AnimatedCounter value={analytics.total_active_learners} />
                 </div>
-                <p className="text-[11px] text-outline">Có dữ liệu năng lực trong lĩnh vực này</p>
               </div>
 
-              <div className="pl-surface-card p-5 space-y-2">
+              <div className="pl-surface-card p-5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                  <span className="font-semibold">Lượt đạt Hiểu bản chất / Làm chủ</span>
-                  <span className="w-9 h-9 rounded-full bg-[#E4F7EB] text-[#28B857] flex items-center justify-center shrink-0">
+                  <span className="font-medium">Hiểu bản chất / Làm chủ</span>
+                  <span className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
                     <Layers className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                 </div>
-                <div className="text-2xl font-semibold font-mono text-[#28B857] tabular-nums">
+                <div className="text-2xl font-semibold font-mono text-primary tabular-nums">
                   <AnimatedCounter value={totalDeepOrMastery} />
                 </div>
-                <p className="text-[11px] text-outline">Tổng hồ sơ node đạt ngưỡng &ge; 75%</p>
               </div>
 
-              <div className="pl-surface-card p-5 space-y-2">
+              <div className="pl-surface-card p-5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                  <span className="font-semibold">Điểm nghẽn Sư phạm</span>
-                  <span className="w-9 h-9 rounded-full bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0">
+                  <span className="font-medium">Điểm nghẽn Sư phạm</span>
+                  <span className="w-8 h-8 rounded-lg bg-error-container text-error flex items-center justify-center shrink-0">
                     <ShieldAlert className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                 </div>
-                <div className="text-2xl font-semibold font-mono text-[#DC2626] tabular-nums">
+                <div className={`text-2xl font-semibold font-mono tabular-nums ${bottlenecks.length > 0 ? 'text-error' : 'text-on-surface'}`}>
                   <AnimatedCounter value={bottlenecks.length} />
                 </div>
-                <p className="text-[11px] text-outline">Khái niệm có học viên chạm trần hiểu biết</p>
               </div>
 
-              <div className="pl-surface-card p-5 space-y-2">
+              <div className="pl-surface-card p-5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                  <span className="font-semibold">Cảnh báo Suy giảm Trí nhớ</span>
-                  <span className="w-9 h-9 rounded-full bg-[#FEF4E4] text-[#C25E08] flex items-center justify-center shrink-0">
+                  <span className="font-medium">Cảnh báo Suy giảm Trí nhớ</span>
+                  <span className="w-8 h-8 rounded-lg bg-tertiary-container text-tertiary flex items-center justify-center shrink-0">
                     <History className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   </span>
                 </div>
-                <div className="text-2xl font-semibold font-mono text-[#C25E08] tabular-nums">
+                <div className={`text-2xl font-semibold font-mono tabular-nums ${analytics.total_needs_review_nodes > 0 ? 'text-tertiary' : 'text-on-surface'}`}>
                   <AnimatedCounter value={analytics.total_needs_review_nodes} />
                 </div>
-                <p className="text-[11px] text-outline">Lượt node có R(t) &lt; 60% cần ôn tập</p>
               </div>
             </div>
 
@@ -242,7 +236,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono text-outline">
-                  Nguồn: phiên đánh giá ceiling_reached / insufficient_evidence
+                  Cửa sổ 30 ngày gần nhất · ceiling_reached chưa đạt &ge; 75%
                 </span>
               </div>
 
