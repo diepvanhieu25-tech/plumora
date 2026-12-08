@@ -6,15 +6,16 @@ import json
 import logging
 import uuid
 from datetime import datetime
+from functools import lru_cache
 from typing import Any
 
 import redis
-from sqlalchemy import select, text
+from sqlalchemy import desc, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
-from app.db.models import RecommendationLogModel
+from app.core.config import REPO_ROOT, settings
+from app.db.models import AttemptRecordModel, RecommendationLogModel
 from app.db.redis_pool import get_redis_client
 from app.modules.assessment.schemas_v2 import (
     V2RecommendationResponse,
@@ -30,6 +31,89 @@ from app.shared.contracts.ports import CompetencyReaderPort
 logger = logging.getLogger(__name__)
 ACTIVE_MODEL_REDIS_KEY = "plumora:model_registry:active"
 ACTIVE_MODEL_REDIS_TTL_SECONDS = 300
+
+
+@lru_cache(maxsize=1)
+def _load_concept_cluster_map() -> dict[str, str]:
+    """Load canonical concept_slug -> cluster mapping from master_se_dag.json."""
+    seed_path = REPO_ROOT / "backend" / "app" / "seed" / "master_se_dag.json"
+    if not seed_path.exists():
+        return {}
+    try:
+        raw = json.loads(seed_path.read_text(encoding="utf-8"))
+        return {
+            str(item["slug"]): str(item.get("cluster") or "core")
+            for item in raw.get("canonical_concepts", [])
+            if item.get("slug")
+        }
+    except (OSError, json.JSONDecodeError, KeyError, TypeError):
+        return {}
+
+
+def compute_live_cluster_and_fatigue_signals(
+    db: Session,
+    user_id: uuid.UUID,
+    topology: DomainTopologyDTO,
+) -> tuple[dict[str, float], float]:
+    """Compute zero-leakage observed cluster_pass_rate map & last-4-attempts session_fatigue_signal."""
+    default_rates = {n.concept_slug: 0.5 for n in topology.nodes}
+    if not hasattr(db, "scalars"):
+        return default_rates, 0.0
+    cluster_map = _load_concept_cluster_map()
+    try:
+        bind = db.get_bind() if hasattr(db, "get_bind") else None
+        if bind is not None and bind.dialect.name == "postgresql":
+            has_tbl = bool(
+                db.execute(text("SELECT to_regclass('attempt_records') IS NOT NULL")).scalar()
+            )
+            if not has_tbl:
+                return default_rates, 0.0
+        ctx = db.begin_nested() if hasattr(db, "begin_nested") else None
+        if ctx is not None:
+            with ctx:
+                rows = db.scalars(
+                    select(AttemptRecordModel)
+                    .where(AttemptRecordModel.user_id == user_id)
+                    .order_by(desc(AttemptRecordModel.created_at))
+                    .limit(120)
+                ).all()
+        else:
+            rows = db.scalars(
+                select(AttemptRecordModel)
+                .where(AttemptRecordModel.user_id == user_id)
+                .order_by(desc(AttemptRecordModel.created_at))
+                .limit(120)
+            ).all()
+    except Exception:  # noqa: BLE001
+        return default_rates, 0.0
+
+    if not rows:
+        return default_rates, 0.0
+
+    last4 = rows[:4]
+    fails_last4 = sum(1 for r in last4 if not bool(r.passed))
+    fatigue = min(1.0, max(0.0, float(fails_last4) / 4.0))
+
+    cluster_counts: dict[str, tuple[int, int]] = {}
+    all_pass = 0
+    all_total = 0
+    for r in rows:
+        all_total += 1
+        p_inc = 1 if bool(r.passed) else 0
+        all_pass += p_inc
+        c_key = cluster_map.get(str(r.concept_slug), topology.domain_slug)
+        prev_p, prev_t = cluster_counts.get(c_key, (0, 0))
+        cluster_counts[c_key] = (prev_p + p_inc, prev_t + 1)
+
+    rates: dict[str, float] = {}
+    for n in topology.nodes:
+        c_key = cluster_map.get(n.concept_slug, topology.domain_slug)
+        if c_key == "core":
+            p_cnt, t_cnt = all_pass, all_total
+        else:
+            p_cnt, t_cnt = cluster_counts.get(c_key, (0, 0))
+        rates[n.concept_slug] = round(float((p_cnt + 1.0) / (t_cnt + 2.0)), 6)
+    return rates, round(fatigue, 6)
 
 
 def _raw_comp_redis_key(user_id: uuid.UUID, domain_slug: str) -> str:

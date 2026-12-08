@@ -76,14 +76,14 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
       const revealEls = root.querySelectorAll<HTMLElement>('[data-anim="reveal"]')
       revealEls.forEach((el) => {
         g.from(el, {
-          opacity: 0,
-          y: 18,
-          duration: 0.48,
+          y: 12,
+          duration: 0.45,
           ease: 'power2.out',
-          clearProps: 'transform,opacity',
+          immediateRender: false,
+          clearProps: 'transform',
           scrollTrigger: {
             trigger: el,
-            start: 'top 88%',
+            start: 'top 90%',
             toggleActions: 'play none none none',
           },
         })

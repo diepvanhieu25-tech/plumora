@@ -126,7 +126,6 @@ describe('Plumora v5.0 Stage 2 Back-Office UI', () => {
         readiness={incomplete}
         loading={false}
         publishing={false}
-        onRefresh={vi.fn()}
         onPublish={vi.fn()}
       />,
     )
@@ -137,7 +136,6 @@ describe('Plumora v5.0 Stage 2 Back-Office UI', () => {
         readiness={{ ...incomplete, ready_nodes_count: 1, readiness_pct: 100, can_publish: true, missing_items: [] }}
         loading={false}
         publishing={false}
-        onRefresh={vi.fn()}
         onPublish={vi.fn()}
       />,
     )

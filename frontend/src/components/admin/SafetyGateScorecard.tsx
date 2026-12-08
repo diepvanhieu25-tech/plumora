@@ -1,5 +1,6 @@
 import { Check, CheckCircle2, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react'
 import type { ModelRegistryItem } from '../../types/admin'
+import { InfoTooltip } from '../ui/InfoTooltip'
 
 function translateBlockReasons(model: ModelRegistryItem, klTargetMax: number): string[] {
   const m = model.eval_metrics
@@ -119,25 +120,21 @@ export function SafetyGateScorecard({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-full bg-[#E4F7EB] text-[#1FA356] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-brand text-accent flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
             </span>
-            <div>
-              <h2 className="text-sm font-bold text-on-surface">
-                So sánh an toàn trước khi đưa vào sử dụng
-              </h2>
-              <p className="text-[11px] text-outline">
-                Đối chiếu 4 tiêu chí kiểm định giữa phiên bản đang chọn và bản AI hiện hành trên 200 kịch bản học tập.
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-on-surface flex items-center gap-1.5">
+              <span>So sánh an toàn trước khi đưa vào sử dụng</span>
+              <InfoTooltip text="Đối chiếu 4 tiêu chí kiểm định giữa phiên bản đang chọn và bản AI hiện hành trên 200 kịch bản học tập." />
+            </h2>
           </div>
 
           {selectedCandidate && (
             <span
               className={`px-3 py-1 rounded-full font-mono text-xs font-bold ${
                 isPassed
-                  ? 'bg-[#E4F7EB] text-[#15803D]'
-                  : 'bg-[#FFF1F2] text-[#BE123C]'
+                  ? 'bg-primary-container text-primary'
+                  : 'bg-error-container text-error'
               }`}
             >
               {isPassed ? 'ĐẠT CHUẨN AN TOÀN' : 'BỊ CHẶN'}
@@ -183,12 +180,12 @@ export function SafetyGateScorecard({
                         <div className="flex items-start gap-2">
                           {row.passed ? (
                             <CheckCircle2
-                              className="w-4 h-4 text-[#1FA356] shrink-0 mt-0.5"
+                              className="w-4 h-4 text-primary shrink-0 mt-0.5"
                               aria-hidden="true"
                             />
                           ) : (
                             <XCircle
-                              className="w-4 h-4 text-[#BE123C] shrink-0 mt-0.5"
+                              className="w-4 h-4 text-error shrink-0 mt-0.5"
                               aria-hidden="true"
                             />
                           )}
@@ -205,7 +202,7 @@ export function SafetyGateScorecard({
                       </td>
                       <td
                         className={`font-mono font-bold ${
-                          row.passed ? 'text-[#15803D]' : 'text-[#BE123C]'
+                          row.passed ? 'text-primary' : 'text-error'
                         }`}
                       >
                         {row.candVal}
@@ -214,8 +211,8 @@ export function SafetyGateScorecard({
                         <span
                           className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                             row.passed
-                              ? 'bg-white text-[#15803D]'
-                              : 'bg-white text-[#BE123C]'
+                              ? 'bg-surface-bright text-primary'
+                              : 'bg-surface-bright text-error'
                           }`}
                         >
                           {row.passed ? 'Đạt' : 'Không đạt'}
@@ -230,7 +227,7 @@ export function SafetyGateScorecard({
             {selectedCandidate.gate_verdict === 'BLOCKED' && blockReasons.length > 0 && (
               <div
                 role="alert"
-                className="p-4 rounded-2xl bg-[#FFF1F2] border border-[#FECDD3] space-y-1.5 text-xs text-[#9F1239]"
+                className="p-4 rounded-2xl bg-error-container border border-error/25 space-y-1.5 text-xs text-on-error-container"
               >
                 <div className="font-semibold flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -251,7 +248,7 @@ export function SafetyGateScorecard({
                   disabled={busyAction !== null || selectedCandidate.gate_verdict !== 'PASSED'}
                   onClick={() => onRequestActivate(selectedCandidate)}
                   data-testid="activate-candidate-btn"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#15803D] hover:bg-[#116832] active:scale-[0.98] text-white shadow-[0_8px_20px_-10px_rgba(21,128,61,0.45)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
@@ -264,7 +261,7 @@ export function SafetyGateScorecard({
             )}
           </>
         ) : (
-          <div className="p-6 text-center text-xs text-[#57534E]">
+          <div className="p-6 text-center text-xs text-outline">
             Chưa có phiên bản AI nào trong kho lưu trữ.
           </div>
         )}

@@ -865,3 +865,17 @@ flowchart TB
    - **Đồng bộ `_BUNDLE_CACHE` đa worker:** Mọi thao tác CRUD của `Expert` trên `content-kg-service` tăng `graph_version`, ghi `DomainGraphUpdatedEvent` vào `content_svc.outbox_events` và tăng khóa `plumora:kg:epoch` trên Redis để toàn bộ các worker của `assessment-grader-service` và `recommendation-ai-service` làm mới bộ đệm ngay lập tức.
    - **3 Internal APIs Liên Service (`X-Service-Token`):** `POST /api/v2/internal/analytics/cohort` (trên `assessment-grader-service` phục vụ `Cohort Analytics`), `GET /api/v2/internal/outbox/pending-count` (trả số đếm theo `event_type` trên cả `assessment` và `content`) và `POST /api/v2/internal/outbox/relay` (điều phối từ `Admin Console`).
    - **Kiểm tra Cô lập Schema & Outbox Consumer:** `get_system_health_status` truy vấn `pg_catalog.pg_namespace` / `pg_catalog.pg_class` / `pg_catalog.pg_roles` (không bị ẩn bởi phân quyền của `information_schema`); `outbox.py` định danh consumer động `{hostname}-{pid}` và bắt riêng `IntegrityError` để `XACK` an toàn chống kẹt PEL.
+
+---
+
+## 10. Bổ sung Kiến trúc `v10.0` & Phục vụ `RL v6.0` (`D-61`..`D-65`)
+
+1. **Alembic Migration `0004_v10_backoffice_and_dag` (`backend/app/db/v10_schema_upgrade.py`):**
+   - Tạo bảng `rec_ai_svc.backoffice_notifications` (lưu bền vững cảnh báo CMS, Safety Gate RL `BLOCKED`, đủ mẫu buffer và điểm nghẽn lớp học kèm `read_at`, `dismissed_at`, `target_tab`, `dedupe_key`).
+   - Thêm cột `auth_svc.users.last_login_at` (`TIMESTAMPTZ NULL`) cập nhật khi đăng nhập để Admin theo dõi trạng thái hoạt động thực tế.
+   - Thêm cột `content_svc.se_goal_blueprints.path_mode` (`VARCHAR(24) NOT NULL DEFAULT 'focused_domain'`) phân biệt `se_adaptive` (`fresher-se-core`) với `focused_domain` trong `learning_path.py` (mở khóa thích ứng toàn 5 cụm khi chọn `se_adaptive`).
+2. **Đường ống Sự kiện & Bảo toàn Dữ liệu `Online RL` (`outbox.py`, `completion_helpers.py`, `model_registry.py`):**
+   - `emit_competency_outbox_event_in_tx` truyền đủ `graph_version`, `content_version`, `behavior_prob`, `goal_mastered`, `cohort_type` và observation `14` chiều; `persist_competency_experience_in_tx` lọc bỏ `cohort_type == "demo"` khỏi `rl_experience_buffer`.
+   - `model_registry.py` (`_ensure_prod_model_seeded`) tự động nâng cấp con trỏ mặc định từ base cũ (`gnn_ppo_v2_base` / `gnn_ppo_v5_base`) sang `gnn_ppo_v6_base` (`SHA-256 = 9876e87b...8322d`) đồng thời lưu `previous_active_model_id` hỗ trợ `1-Click Rollback` và giữ nguyên mọi candidate đã được Admin kích hoạt thủ công.
+3. **Phân tách Sạch Bounded Context & Ngân sách `<= 550 LOC/file`:**
+   - Backend (`app/modules/*`, `app/shared/*`, `services/*`), RL (`rl/src/*`) và Frontend (`frontend/src/*`) toàn bộ đều giữ nghiêm `<= 550 LOC/file` (tối đa `550 LOC` ở `adapters.py`) với `ruff`, `eslint`, `mypy`, `tsc` đều đạt `0` lỗi.

@@ -79,7 +79,7 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                   onClick={() => setSelectedSlug(track.slug)}
                   className={`px-4 py-2 min-h-[40px] rounded-full text-sm font-semibold transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#103325] text-white shadow-xs'
+                      ? 'bg-brand text-on-brand shadow-xs'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
@@ -183,8 +183,8 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                     onClick={() => setBridgeId(topic.id)}
                     className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-[#0E6BA8] border-[#38BDF8] text-white font-semibold'
-                        : 'bg-obsidian/50 border-obsidian-border text-obsidian-muted hover:text-obsidian-ink'
+                        ? 'bg-accent border-accent text-on-accent font-semibold'
+                        : 'bg-brand-deep/60 border-brand-border text-on-brand-muted hover:text-on-brand'
                     }`}
                   >
                     {topic.label}
@@ -205,13 +205,13 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                     key={t.slug}
                     className={`px-3.5 py-2.5 rounded-xl border text-xs flex items-center gap-2 transition-colors ${
                       connected
-                        ? 'bg-[#114B29]/70 border-[#6EE7B7] text-[#EEF6F2] font-semibold'
-                        : 'bg-obsidian/40 border-obsidian-border text-obsidian-muted opacity-55'
+                        ? 'bg-brand-soft border-accent text-on-brand font-semibold'
+                        : 'bg-brand-deep/40 border-brand-border text-on-brand-muted opacity-55'
                     }`}
                   >
                     <CheckCircle2
                       className={`w-3.5 h-3.5 shrink-0 ${
-                        connected ? 'text-[#6EE7B7]' : 'text-obsidian-muted'
+                        connected ? 'text-accent' : 'text-on-brand-muted'
                       }`}
                       aria-hidden="true"
                     />
@@ -238,10 +238,10 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
           <button
             type="button"
             onClick={() => onNavigatePath('/register')}
-            className="inline-flex items-center gap-2.5 pl-6 pr-2 py-2 min-h-[46px] rounded-full bg-[#103325] hover:bg-[#174633] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2.5 pl-6 pr-2 py-2 min-h-[46px] rounded-full pl-cta-lizard text-sm font-semibold cursor-pointer shrink-0"
           >
             <span>Làm bài khám phá đầu vào</span>
-            <span className="w-7 h-7 rounded-full bg-[#4FD165] text-[#0A2518] flex items-center justify-center">
+            <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center">
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
           </button>

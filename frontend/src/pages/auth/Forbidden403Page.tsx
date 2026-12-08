@@ -23,29 +23,29 @@ export function Forbidden403Page({
     userRole === 'admin' ? 'Admin' : userRole === 'expert' ? 'Chuyên gia' : 'Học viên'
 
   return (
-    <div className="min-h-[72vh] flex items-center justify-center p-4 sm:p-6">
+    <div data-portal="learner" className="min-h-[72vh] flex items-center justify-center p-4 sm:p-6">
       <section
-        className="w-full max-w-lg rounded-[24px] bg-white border border-[#DCE7E0] shadow-[0_20px_50px_-24px_rgba(20,60,41,0.16)] overflow-hidden text-center"
+        className="w-full max-w-lg rounded-[24px] bg-surface-bright border border-outline-variant shadow-xl overflow-hidden text-center"
         data-testid="forbidden-403-page"
         role="alert"
       >
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#E11D48] via-[#FB7185] to-[#143C29]" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-error via-tertiary to-brand" />
 
         <div className="p-7 sm:p-9 space-y-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#FFF1F2] border border-[#FECDD3] flex items-center justify-center mx-auto text-[#BE123C]">
+          <div className="w-14 h-14 rounded-2xl bg-error-container border border-error/25 flex items-center justify-center mx-auto text-error">
             <ShieldAlert className="w-7 h-7" aria-hidden="true" />
           </div>
 
           <div className="space-y-2.5">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-semibold bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-semibold bg-error-container text-on-error-container border border-error/25">
               HTTP 403 · FORBIDDEN_ROLE
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0F241A]">
+            <h1 className="text-2xl font-bold tracking-tight text-on-surface">
               Không có quyền truy cập khu vực này
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Tài khoản hiện tại có vai trò <strong className="text-[#0F241A]">{roleName}</strong>{' '}
-              nên không được phép truy cập <strong className="text-[#0F241A]">{portalName}</strong>
+            <p className="text-sm text-outline leading-relaxed">
+              Tài khoản hiện tại có vai trò <strong className="text-on-surface">{roleName}</strong>{' '}
+              nên không được phép truy cập <strong className="text-on-surface">{portalName}</strong>
               . Hệ thống phân tách nghiêm ngặt các cổng theo quy tắc RBAC.
             </p>
           </div>
@@ -53,7 +53,7 @@ export function Forbidden403Page({
           <button
             type="button"
             onClick={onReturnToPortal}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl pl-btn-tactile text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent transition-colors text-sm font-semibold cursor-pointer"
             data-testid="return-to-own-portal-btn"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />

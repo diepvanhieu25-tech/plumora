@@ -62,8 +62,8 @@ export function CohortConceptMatrixTable({
     sortBy !== col
       ? <ArrowUpDown className="w-3 h-3 opacity-45" aria-hidden="true" />
       : sortDir === 'asc'
-        ? <ArrowUp className="w-3 h-3 text-[#143C29]" aria-hidden="true" />
-        : <ArrowDown className="w-3 h-3 text-[#143C29]" aria-hidden="true" />
+        ? <ArrowUp className="w-3 h-3 text-on-surface" aria-hidden="true" />
+        : <ArrowDown className="w-3 h-3 text-on-surface" aria-hidden="true" />
 
   return (
     <div className="pl-surface-card p-6 space-y-4">
@@ -76,7 +76,7 @@ export function CohortConceptMatrixTable({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex items-center rounded-full bg-[#F1F6F3] p-1 border border-[#E4EFE9] text-[11px] font-semibold"
+            className="inline-flex items-center rounded-lg bg-surface-container-low p-1 border border-outline-variant text-[11px] font-semibold"
             role="group"
             aria-label="Lọc nhanh bảng phân tích khái niệm"
           >
@@ -89,9 +89,9 @@ export function CohortConceptMatrixTable({
                 key={pill.id}
                 type="button"
                 onClick={() => setTableFilter(pill.id)}
-                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
                   tableFilter === pill.id
-                    ? 'bg-[#143C29] text-white shadow-2xs'
+                    ? 'bg-primary text-on-primary'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
@@ -108,7 +108,7 @@ export function CohortConceptMatrixTable({
               data-testid="cohort-concept-search"
               placeholder="Tìm chủ đề..."
               aria-label="Tìm chủ đề trong bảng"
-              className="rounded-full border border-black/5 bg-[#F4F8F6] pl-8 pr-3.5 py-1.5 text-xs w-48 focus:bg-white focus:border-primary focus:outline-none transition-colors"
+              className="rounded-full border border-outline-variant bg-surface-container-low pl-8 pr-3.5 py-1.5 text-xs w-48 focus:bg-surface-bright focus:border-primary focus:outline-none transition-colors"
             />
           </div>
         </div>
@@ -165,7 +165,7 @@ export function CohortConceptMatrixTable({
                   >
                     <td>
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#EDF4F0] text-[#143C29] font-mono text-[10px] font-bold shrink-0">
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-surface-container-low text-on-surface font-mono text-[10px] font-bold shrink-0">
                           T{c.tier}
                         </span>
                         <div className="min-w-0">
@@ -176,20 +176,20 @@ export function CohortConceptMatrixTable({
                     </td>
                     <td>
                       <div className="space-y-1.5">
-                        <div className="h-2 w-full rounded-full bg-[#EDF4F0] overflow-hidden flex gap-0.5">
+                        <div className="h-2 w-full rounded-full bg-surface-container overflow-hidden flex gap-0.5">
                           {total > 0 && (
                             <>
                               {c.surface_count > 0 && (
-                                <div style={{ width: `${(c.surface_count / total) * 100}%`, backgroundColor: '#CBD5E1' }} />
+                                <div style={{ width: `${(c.surface_count / total) * 100}%`, backgroundColor: 'var(--color-outline-variant)' }} />
                               )}
                               {c.applied_count > 0 && (
-                                <div style={{ width: `${(c.applied_count / total) * 100}%`, backgroundColor: '#53C6FF' }} />
+                                <div style={{ width: `${(c.applied_count / total) * 100}%`, backgroundColor: 'var(--color-chart-3)' }} />
                               )}
                               {c.deep_count > 0 && (
-                                <div style={{ width: `${(c.deep_count / total) * 100}%`, backgroundColor: '#158AE2' }} />
+                                <div style={{ width: `${(c.deep_count / total) * 100}%`, backgroundColor: 'var(--color-chart-4)' }} />
                               )}
                               {c.mastery_count > 0 && (
-                                <div style={{ width: `${(c.mastery_count / total) * 100}%`, backgroundColor: '#28B857' }} />
+                                <div style={{ width: `${(c.mastery_count / total) * 100}%`, backgroundColor: 'var(--color-primary)' }} />
                               )}
                             </>
                           )}
@@ -201,7 +201,7 @@ export function CohortConceptMatrixTable({
                     </td>
                     <td className="text-center font-mono">
                       {strongPct !== null ? (
-                        <span className={`font-bold ${strongPct >= 60 ? 'text-[#15803D]' : 'text-[#0D7AE0]'}`}>
+                        <span className={`font-bold ${strongPct >= 60 ? 'text-primary' : 'text-secondary'}`}>
                           {strongPct}%
                         </span>
                       ) : (
@@ -210,23 +210,23 @@ export function CohortConceptMatrixTable({
                     </td>
                     <td className="text-center">
                       {c.needs_review_count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF4E4] text-[#9A5B13] font-mono text-[11px] font-semibold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#E08A2E]" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-ai-sunlit-bg text-ai-sunlit-text font-mono text-[11px] font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
                           {c.needs_review_count} cần ôn
                         </span>
                       ) : (
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#EBF9F0] text-[#15803D] text-[11px] font-medium">
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-primary-container text-primary text-[11px] font-medium">
                           Ổn định
                         </span>
                       )}
                     </td>
                     <td className="text-center font-mono">
                       {c.bottleneck_events > 0 ? (
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-white text-[#BE123C] text-[11px] font-bold">
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-error-container text-error text-[11px] font-bold">
                           Tầng {c.bottleneck_tier ?? 1} · {c.bottleneck_events} lượt
                         </span>
                       ) : (
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#F4F8F6] text-outline text-[11px]">
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-container-low text-outline text-[11px]">
                           Không nghẽn
                         </span>
                       )}
@@ -235,7 +235,7 @@ export function CohortConceptMatrixTable({
                       <button
                         type="button"
                         onClick={() => onJumpToConceptStudio(c.concept_slug)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EDF5F1] text-[#143C29] hover:bg-[#143C29] hover:text-white font-semibold transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-surface-container-low text-on-surface hover:bg-primary hover:text-on-primary font-semibold transition-colors cursor-pointer"
                       >
                         <span>Studio</span>
                         <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />

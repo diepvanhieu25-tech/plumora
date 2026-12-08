@@ -64,18 +64,19 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
 
   return (
     <main
-      className="min-h-screen bg-[#F4F8F5] text-on-surface flex items-center justify-center p-4 sm:p-6 bg-[radial-gradient(circle_at_top_left,rgba(20,60,41,0.06),transparent_45%),radial-gradient(circle_at_bottom_right,rgba(14,165,233,0.05),transparent_45%)]"
+      data-portal="learner"
+      className="min-h-screen bg-background text-on-surface flex items-center justify-center p-4 sm:p-6"
       data-testid="verify-email-page"
     >
-      <div className="max-w-md w-full rounded-[24px] bg-white border border-[#DCE7E0] shadow-[0_24px_60px_-24px_rgba(20,60,41,0.16)] overflow-hidden">
-        <div className="bg-[#143C29] px-6 py-4 flex items-center justify-between text-white">
+      <div className="max-w-md w-full rounded-[24px] bg-surface-bright border border-outline-variant shadow-xl overflow-hidden">
+        <div className="bg-brand px-6 py-4 flex items-center justify-between text-on-brand">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-full bg-surface-bright flex items-center justify-center shrink-0">
               <img src="/Logo_Secondary.webp" alt="Logo Plumora" className="w-5 h-5 object-contain" />
             </div>
             <span className="text-sm font-semibold tracking-tight">Plumora Learning</span>
           </div>
-          <span className="rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-100">
+          <span className="rounded-full bg-brand-soft border border-brand-border px-2.5 py-0.5 text-[11px] font-medium text-accent">
             Xác thực Email
           </span>
         </div>
@@ -85,10 +86,10 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
             <div
               className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
                 status === 'success'
-                  ? 'bg-[#E4F7EB] border-[#BDE8CC] text-[#15803D]'
+                  ? 'bg-primary-container border-primary-fixed text-primary'
                   : status === 'error'
-                    ? 'bg-[#FFF1F2] border-[#FECDD3] text-[#BE123C]'
-                    : 'bg-[#E6F4FE] border-[#BAE2FC] text-[#0D7AE0]'
+                    ? 'bg-error-container border-error/25 text-error'
+                    : 'bg-surface-container-low border-outline-variant text-brand'
               }`}
             >
               {status === 'verifying' && (
@@ -98,25 +99,25 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
               {status === 'error' && <XCircle className="w-5 h-5" aria-hidden="true" />}
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold tracking-tight text-[#0F241A]">
+              <h1 className="text-xl font-bold tracking-tight text-on-surface">
                 {status === 'verifying'
                   ? 'Đang xác thực Email'
                   : status === 'success'
                     ? 'Tài khoản đã được kích hoạt'
                     : 'Liên kết xác thực không hợp lệ'}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-1">{message}</p>
+              <p className="text-xs sm:text-sm text-outline leading-relaxed mt-1">{message}</p>
             </div>
           </div>
 
           {status === 'error' && (
             <form
               onSubmit={handleResend}
-              className="space-y-3 pt-4 border-t border-[#E4EFE9]"
+              className="space-y-3 pt-4 border-t border-outline-variant"
             >
               <label
                 htmlFor="resend-email-input"
-                className="block text-xs font-semibold text-[#0F241A]"
+                className="block text-xs font-semibold text-on-surface"
               >
                 Gửi lại liên kết xác thực mới
               </label>
@@ -127,10 +128,10 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
                 value={resendEmail}
                 onChange={(e) => setResendEmail(e.target.value)}
                 placeholder="Nhập địa chỉ email đã đăng ký"
-                className="w-full rounded-xl border border-[#D8E2DC] bg-[#F8FAF9] px-3.5 py-2.5 text-sm text-[#0F241A] placeholder:text-slate-400 focus:border-[#143C29] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#143C29]/10 transition-all"
+                className="w-full rounded-xl border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary/10 transition-colors"
               />
               {resendNotice && (
-                <p className="text-xs font-medium text-[#15803D] flex items-center gap-1.5">
+                <p className="text-xs font-medium text-primary flex items-center gap-1.5">
                   <MailCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{resendNotice}</span>
                 </p>
@@ -138,7 +139,7 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
               <button
                 type="submit"
                 disabled={resending}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl pl-btn-tactile text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-accent hover:bg-accent-hover text-on-accent transition-colors text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`}
@@ -152,7 +153,7 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
           <button
             type="button"
             onClick={onBackToLogin}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl border border-[#DCE7E0] bg-[#F4F8F5] hover:bg-[#EBF4EE] text-[#143C29] text-xs font-semibold transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors cursor-pointer"
           >
             <span>Quay về trang Đăng nhập</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

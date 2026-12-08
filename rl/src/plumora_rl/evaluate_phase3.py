@@ -32,6 +32,7 @@ from plumora_rl.gnn_ppo import (
     train_gnn_ppo_with_history,
 )
 from plumora_rl.multidomain_sim import (
+    MAX_NODES_PAD,
     TRAIN_DOMAINS,
     MultiDomainStudentSimulatorEnv,
     PaddedFlatEnvWrapper,
@@ -79,7 +80,7 @@ def evaluate_policy(
             elif policy_name == "heuristic_b3":
                 action = _heuristic_b3_greedy_action(obs)
             elif policy_name in ("dqn_mlp", "ppo_mlp"):
-                padded = np.zeros((16, NODE_FEAT_DIM), dtype=np.float32)
+                padded = np.zeros((MAX_NODES_PAD, NODE_FEAT_DIM), dtype=np.float32)
                 padded[:n_nodes] = obs["node_features"]
                 flat_obs = padded.reshape(-1)
                 if masked:

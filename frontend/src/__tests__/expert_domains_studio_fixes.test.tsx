@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ConceptPublishChecklistCard } from '../components/expert/ConceptPublishChecklistCard'
+import { ConceptAuthoringStepper } from '../components/expert/ConceptAuthoringStepper'
 import { DiagramDslEditor } from '../components/expert/DiagramDslEditor'
 import { GoalBlueprintEditor } from '../components/expert/GoalBlueprintEditor'
 import { BackOfficeAlertCenter } from '../components/ui/BackOfficeAlertCenter'
 import { mapGraphItemsToEditable, useDagTopologyEditor } from '../hooks/useDagTopologyEditor'
 import { ExpertDomainsPage } from '../pages/expert/ExpertDomainsPage'
 import { BackOfficeStudioProvider } from '../shells/BackOfficeStudioContext'
+import { clearBackofficeCache } from '../utils/backofficeCache'
 import * as api from '../api'
 import * as expertApi from '../api/expertApi'
 
@@ -20,6 +21,8 @@ vi.mock('../api', async () => {
     apiExpertGetDomainReadiness: vi.fn(),
     apiExpertListDomains: vi.fn(),
     apiExpertListGoalBlueprints: vi.fn(),
+    apiExpertPatchPlaybook: vi.fn(),
+    apiExpertPatchDiagram: vi.fn(),
   }
 })
 
@@ -31,10 +34,13 @@ vi.mock('../api/expertApi', async () => {
     apiExpertGetDomainReadiness: vi.fn(),
     apiExpertListDomains: vi.fn(),
     apiExpertListGoalBlueprints: vi.fn(),
+    apiExpertPatchPlaybook: vi.fn(),
+    apiExpertPatchDiagram: vi.fn(),
   }
 })
 
 afterEach(() => {
+  clearBackofficeCache()
   cleanup()
   vi.clearAllMocks()
 })
@@ -171,12 +177,14 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
       />,
     )
 
-    const textarea = screen.getByLabelText(/JSON Sơ đồ Kiến trúc Động/i) as HTMLTextAreaElement
-    expect(textarea.value).toContain('Vòng đời DNS -> TLS -> HTTP')
-    expect(textarea.value).not.toContain('Core Service')
     const preview = screen.getByTestId('diagram-dsl-live-preview')
     expect(preview).toBeInTheDocument()
     expect(within(preview).getByText(/Phân giải tên miền/)).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Vòng đời DNS -> TLS -> HTTP')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('diagram-mode-raw-btn'))
+    const textarea = screen.getByLabelText(/JSON Sơ đồ Kiến trúc Động/i) as HTMLTextAreaElement
+    expect(textarea.value).toContain('Vòng đời DNS -> TLS -> HTTP')
+    expect(textarea.value).not.toContain('Core Service')
   })
 
   it('GoalBlueprintEditor preserves primary_domain_slug, filters cross-domain concepts, and surfaces save errors', async () => {
@@ -263,8 +271,9 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('expert-subtab-graph')).toBeInTheDocument()
-      expect(screen.getByTestId('expert-subtab-diagram')).toBeInTheDocument()
       expect(screen.getByTestId('expert-subtab-governance')).toBeInTheDocument()
+      expect(screen.getByTestId('expert-subtab-blueprints')).toBeInTheDocument()
+      expect(screen.queryByTestId('expert-subtab-diagram')).toBeNull()
     })
 
     // Open Copilot drawer on empty domain & create draft node (Playbook + DSL only -> stays Draft)
@@ -283,15 +292,25 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
     fireEvent.click(screen.getByTestId('copilot-apply-create-btn'))
 
     await waitFor(() => {
-      expect(screen.getAllByText('idempotency-keys').length).toBeGreaterThanOrEqual(2)
+      expect(screen.getByTestId('cms-studio-concept-select')).toHaveValue('idempotency-keys')
+      expect(screen.getAllByText('idempotency-keys').length).toBeGreaterThanOrEqual(1)
     })
     // Unsaved draft node disables Quick Save Playbook & Publish Concept to prevent 404/leakage
     expect(screen.getByTestId('quick-save-playbook-btn')).toBeDisabled()
     expect(screen.getByTestId('publish-concept-btn')).toBeDisabled()
     expect(screen.getByTestId('concept-lifecycle-badge')).toHaveTextContent(/Nháp/i)
+
+    // Unsaved draft node blocks Questions & Code sub-tabs from mutating stale server concept
+    fireEvent.click(screen.getByTestId('expert-subtab-questions'))
+    expect(screen.getByTestId('cms-questions-unsaved-placeholder')).toBeInTheDocument()
+    expect(screen.queryByTestId('scr16-expert-questions')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('expert-subtab-code'))
+    expect(screen.getByTestId('cms-code-unsaved-placeholder')).toBeInTheDocument()
+    expect(screen.queryByTestId('scr17-expert-code')).toBeNull()
   })
 
-  it('ConceptPublishChecklistCard enforces all 5 pillars before enabling publish', () => {
+  it('ConceptAuthoringStepper enforces all 5 pillars before enabling publish', () => {
     const partialRow = {
       concept_slug: 'design_pattern',
       title: 'Design Pattern',
@@ -306,16 +325,22 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
       is_ready: false,
       missing: ['Câu hỏi 5 tầng (2/5 tầng)'],
     }
+    const baseNode = {
+      slug: 'design_pattern',
+      title: 'Design Pattern',
+      tier: 3,
+      lifecycle_status: 'draft',
+    }
     const { rerender } = render(
-      <ConceptPublishChecklistCard
-        conceptSlug="design_pattern"
-        lifecycleStatus="draft"
+      <ConceptAuthoringStepper
+        domainTitle="Backend"
+        activeSubTab="playbook"
+        selectedNode={baseNode}
+        nodes={[baseNode]}
         isPersistedOnServer
         readinessRow={partialRow}
-        onOpenLessonTab={vi.fn()}
-        onOpenDiagramTab={vi.fn()}
-        onOpenQuestions={vi.fn()}
-        onOpenCodeLab={vi.fn()}
+        onSelectStep={vi.fn()}
+        onSelectConcept={vi.fn()}
         onPublishConcept={vi.fn()}
         onUnpublishConcept={vi.fn()}
       />,
@@ -323,9 +348,11 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
     expect(screen.getByTestId('publish-concept-btn')).toBeDisabled()
 
     rerender(
-      <ConceptPublishChecklistCard
-        conceptSlug="design_pattern"
-        lifecycleStatus="draft"
+      <ConceptAuthoringStepper
+        domainTitle="Backend"
+        activeSubTab="playbook"
+        selectedNode={baseNode}
+        nodes={[baseNode]}
         isPersistedOnServer
         readinessRow={{
           ...partialRow,
@@ -336,10 +363,8 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
           is_ready: true,
           missing: [],
         }}
-        onOpenLessonTab={vi.fn()}
-        onOpenDiagramTab={vi.fn()}
-        onOpenQuestions={vi.fn()}
-        onOpenCodeLab={vi.fn()}
+        onSelectStep={vi.fn()}
+        onSelectConcept={vi.fn()}
         onPublishConcept={vi.fn()}
         onUnpublishConcept={vi.fn()}
       />,
@@ -437,12 +462,14 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
   it('BackOfficeAlertCenter uses automatic sync indicator instead of manual Quét lại button', () => {
     render(
       <BackOfficeAlertCenter
-        alerts={[]}
+        notifications={[]}
         sessionEvents={[]}
         scanning={false}
         lastScannedAt="04:00"
         badgeCount={0}
-        onNavigateAlert={vi.fn()}
+        onNavigateNotification={vi.fn()}
+        onMarkNotificationRead={vi.fn()}
+        onOpenAllNotifications={vi.fn()}
         onMarkEventsRead={vi.fn()}
         onClearEvents={vi.fn()}
       />,
@@ -450,5 +477,81 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
     fireEvent.click(screen.getByTestId('bo-alert-bell-btn'))
     expect(screen.getByText('Tự động đồng bộ')).toBeInTheDocument()
     expect(screen.queryByTestId('bo-alert-rescan-btn')).not.toBeInTheDocument()
+  })
+
+  it('Quick Save Playbook persists both Playbook markdown and Diagram Micro Checks', async () => {
+    vi.mocked(api.apiGetDomains).mockResolvedValue({
+      domains: [{ slug: 'backend', title: 'Backend', description: 'API & DB' }],
+    } as never)
+    vi.mocked(api.apiExpertGetDomainGraph).mockResolvedValue({
+      domain_slug: 'backend',
+      graph_version: 2,
+      edges: [],
+      nodes: [
+        {
+          slug: 'http-protocol',
+          title: 'HTTP Protocol',
+          tier: 2,
+          is_shared: false,
+          lifecycle_status: 'draft',
+          lesson_markdown: '## HTTP Protocol\n\nNội dung chi tiết tối thiểu bốn mươi ký tự để lưu Playbook.',
+          diagram_dsl_json: {
+            title: 'HTTP Flow',
+            nodes: [{ id: 'c', label: 'Client' }],
+            edges: [],
+            steps: [],
+            micro_checks: [
+              {
+                id: 'mc-1',
+                prompt: 'Method nào idempotent?',
+                options: { A: 'GET', B: 'POST' },
+                correct_answer: 'A',
+                explanation: 'GET không thay đổi tài nguyên.',
+              },
+            ],
+          },
+          prerequisites: [],
+          question_counts_by_tier: { '1': 1, '2': 1, '3': 1, '4': 1, '5': 1 },
+          has_code_challenge: true,
+        },
+      ],
+    } as never)
+    vi.mocked(api.apiExpertGetDomainReadiness).mockResolvedValue({
+      domain_slug: 'backend',
+      ready_count: 1,
+      total_count: 1,
+      can_publish: false,
+      missing_items: [],
+      matrix: [],
+    } as never)
+    vi.mocked(api.apiExpertPatchPlaybook).mockResolvedValue({
+      concept_slug: 'http-protocol',
+      markdown_length: 70,
+      updated_domains_count: 1,
+    } as never)
+    vi.mocked(api.apiExpertPatchDiagram).mockResolvedValue({
+      concept_slug: 'http-protocol',
+    } as never)
+
+    render(<ExpertDomainsPage onNavigate={vi.fn()} onNotify={vi.fn()} />)
+    const openStudioBtn = await screen.findByTestId('open-concept-studio-btn')
+    fireEvent.click(openStudioBtn)
+    const saveBtn = await screen.findByTestId('quick-save-playbook-btn')
+    fireEvent.click(saveBtn)
+
+    await waitFor(() => {
+      expect(api.apiExpertPatchPlaybook).toHaveBeenCalledWith(
+        'http-protocol',
+        expect.stringContaining('HTTP Protocol'),
+      )
+      expect(api.apiExpertPatchDiagram).toHaveBeenCalledWith(
+        'http-protocol',
+        expect.objectContaining({
+          micro_checks: expect.arrayContaining([
+            expect.objectContaining({ id: 'mc-1' }),
+          ]),
+        }),
+      )
+    })
   })
 })

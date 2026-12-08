@@ -38,9 +38,7 @@
       "tier": 2,
       "is_shared": true,
       "sdlc_cluster": "core",
-      "prerequisites": [
-        "web-http"
-      ],
+      "prerequisites": [],
       "implicit_review_weights": {
         "web-http": 0.25
       },

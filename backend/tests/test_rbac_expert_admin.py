@@ -19,12 +19,23 @@ from app.db.models import (
 from app.main import app
 
 
+def _register_learner(client: TestClient) -> str:
+    uname = f"rbac_lrn_{uuid.uuid4().hex[:8]}"
+    res = client.post(
+        "/api/v1/auth/register",
+        json={"username": uname, "display_name": "RBAC Test Learner", "password": "PlumoraDemo#2026"},
+    )
+    assert res.status_code in (200, 201), res.text
+    client.cookies.clear()
+    return uname
+
+
 def _login(client: TestClient, username: str) -> None:
     portal = (
         "admin"
-        if username == "admin_demo"
+        if username == "admin"
         else "expert"
-        if username == "expert_demo"
+        if username == "expert"
         else "learner"
     )
     res = client.post(
@@ -37,12 +48,13 @@ def _login(client: TestClient, username: str) -> None:
 def test_pl3_role_01_rbac_matrix_blocks_unauthorized_roles_with_403() -> None:
     """Learner cannot access Expert/Admin; Expert cannot access Admin (403 FORBIDDEN_ROLE)."""
     with TestClient(app) as client:
-        _login(client, "learner_new")
+        learner_uname = _register_learner(client)
+        _login(client, learner_uname)
         assert client.post("/api/v2/expert/domains", json={"slug": "xx", "title": "XX"}).status_code == 403
         assert client.get("/api/v2/admin/online-rl/status").status_code == 403
         assert client.get("/api/v2/admin/system-health").status_code == 403
 
-        _login(client, "expert_demo")
+        _login(client, "expert")
         assert client.get("/api/v2/admin/online-rl/status").status_code == 403
         assert client.post("/api/v2/admin/models/rollback", json={"reason": "test"}).status_code == 403
 
@@ -50,37 +62,38 @@ def test_pl3_role_01_rbac_matrix_blocks_unauthorized_roles_with_403() -> None:
 def test_portal_login_rejects_wrong_role_with_403() -> None:
     """Wrong-role portal login must be rejected with 403 FORBIDDEN_ROLE."""
     with TestClient(app) as client:
+        learner_uname = _register_learner(client)
         r1 = client.post(
             "/api/v1/auth/login",
-            json={"username": "learner_new", "password": "PlumoraDemo#2026", "portal": "admin"},
+            json={"username": learner_uname, "password": "PlumoraDemo#2026", "portal": "admin"},
         )
         assert r1.status_code == 403
         assert r1.json()["error_code"] == "FORBIDDEN_ROLE"
 
         r2 = client.post(
             "/api/v1/auth/login",
-            json={"username": "learner_new", "password": "PlumoraDemo#2026", "portal": "expert"},
+            json={"username": learner_uname, "password": "PlumoraDemo#2026", "portal": "expert"},
         )
         assert r2.status_code == 403
         assert r2.json()["error_code"] == "FORBIDDEN_ROLE"
 
         r3 = client.post(
             "/api/v1/auth/login",
-            json={"username": "expert_demo", "password": "PlumoraDemo#2026", "portal": "admin"},
+            json={"username": "expert", "password": "PlumoraDemo#2026", "portal": "admin"},
         )
         assert r3.status_code == 403
         assert r3.json()["error_code"] == "FORBIDDEN_ROLE"
 
         r4 = client.post(
             "/api/v1/auth/login",
-            json={"username": "admin_demo", "password": "PlumoraDemo#2026", "portal": "learner"},
+            json={"username": "admin", "password": "PlumoraDemo#2026", "portal": "learner"},
         )
         assert r4.status_code == 403
         assert r4.json()["error_code"] == "FORBIDDEN_ROLE"
 
         r_ok = client.post(
             "/api/v1/auth/login",
-            json={"username": "admin_demo", "password": "PlumoraDemo#2026", "portal": "admin"},
+            json={"username": "admin", "password": "PlumoraDemo#2026", "portal": "admin"},
         )
         assert r_ok.status_code == 200
 
@@ -90,7 +103,7 @@ def test_pl3_role_01_expert_dag_cycle_and_rubric_weight_validation() -> None:
     slug = f"exp_{uuid.uuid4().hex[:6]}"
     try:
         with TestClient(app) as client:
-            _login(client, "expert_demo")
+            _login(client, "expert")
             r_dom = client.post(
                 "/api/v2/expert/domains",
                 json={"slug": slug, "title": "Expert Test Domain", "description": "Test"},
@@ -148,7 +161,7 @@ def test_inv_online_rl_01_safety_gate_blocks_bad_candidate_and_allows_rollback()
 
     try:
         with TestClient(app) as client:
-            _login(client, "admin_demo")
+            _login(client, "admin")
             st = client.get("/api/v2/admin/online-rl/status")
             assert st.status_code == 200
 
@@ -232,7 +245,7 @@ def test_expert_graph_update_preserves_existing_lesson_markdown() -> None:
     published_event_ids: list[uuid.UUID] = []
     try:
         with TestClient(app) as client:
-            _login(client, "expert_demo")
+            _login(client, "expert")
             assert (
                 client.post(
                     "/api/v2/expert/domains",
@@ -298,7 +311,7 @@ def test_expert_mcq_question_creation_with_options() -> None:
     created_item_id: uuid.UUID | None = None
     try:
         with TestClient(app) as client:
-            _login(client, "expert_demo")
+            _login(client, "expert")
             r = client.post(
                 "/api/v2/expert/concepts/net-internet/questions",
                 json={

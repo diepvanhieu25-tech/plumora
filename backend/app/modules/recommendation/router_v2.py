@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
+import redis
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
+from app.core.config import settings
+from app.db.redis_pool import get_redis_client
 from app.dependencies import CurrentUser, DbSession, require_internal_service
 from app.modules.assessment.schemas_v2 import V2RecommendationRequest, V2RecommendationResponse
-from app.modules.recommendation.models import ModelRegistryModel
+from app.modules.recommendation.models import (
+    ModelRegistryModel,
+    RecommendationLogModel,
+    RlExperienceBufferModel,
+)
 from app.modules.recommendation.service_v2 import recommend_gnn_ppo_v2
 
 router = APIRouter(prefix="/api/v2", tags=["recommendation_v2"])
@@ -36,3 +44,26 @@ def post_mark_retrain_recommended_internal(db: DbSession) -> dict[str, Any]:
         db.commit()
         return {"flagged": True, "version_tag": active_model.version_tag}
     return {"flagged": False, "version_tag": None}
+
+
+@router.post("/internal/users/{user_id}/purge", dependencies=[Depends(require_internal_service)])
+def post_purge_recommendation_user_internal(user_id: uuid.UUID, db: DbSession) -> dict[str, Any]:
+    """Internal endpoint purging rec_ai_svc logs/buffer & Redis features for a deleted user (D-66 P1)."""
+    counts: dict[str, int] = {}
+    with db.begin_nested():
+        rec_tables: tuple[tuple[str, Any], ...] = (
+            ("recommendation_logs", RecommendationLogModel),
+            ("rl_experience_buffer", RlExperienceBufferModel),
+        )
+        for name, tbl in rec_tables:
+            res = db.execute(delete(tbl).where(tbl.user_id == user_id))
+            counts[name] = int(getattr(res, "rowcount", 0) or 0)
+    db.commit()
+    try:
+        r_client = get_redis_client(settings.redis_url, decode_responses=True, socket_timeout=0.2)
+        feat_keys = list(r_client.scan_iter(match=f"plumora:features:{user_id}:*", count=100))
+        if feat_keys:
+            r_client.delete(*feat_keys)
+    except (redis.RedisError, OSError):
+        pass
+    return {"purged": True, "counts": counts}

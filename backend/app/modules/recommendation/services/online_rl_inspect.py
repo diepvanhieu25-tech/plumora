@@ -135,7 +135,7 @@ def inspect_policy_for_admin(
     *,
     default_user_id: uuid.UUID,
 ) -> dict[str, Any]:
-    """Admin-only Policy Inspector with N x 12 features, raw & guarded action probabilities, and What-If clock."""
+    """Admin-only Policy Inspector with N x 14 features, raw & guarded action probabilities, and What-If clock."""
     c_port = get_content_catalog_port(db)
     u_port = get_competency_reader_port(db)
 

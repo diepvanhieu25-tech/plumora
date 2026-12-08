@@ -43,6 +43,7 @@ class SeGoalBlueprintModel(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     target_role: Mapped[str] = mapped_column(String(64), nullable=False, default="Software Engineer")
     primary_domain_slug: Mapped[str] = mapped_column(String(64), nullable=False, default="backend")
+    path_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="focused_domain")
     goal_nodes_json: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=False,

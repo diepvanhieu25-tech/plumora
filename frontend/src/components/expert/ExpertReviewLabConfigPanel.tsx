@@ -24,6 +24,7 @@ export interface ExpertReviewLabConfigPanelProps {
   submitting: boolean
   onDryRun: () => void
   onPublish: () => void
+  hideActionFooter?: boolean
 }
 
 function asLines(raw: unknown): string[] {
@@ -69,6 +70,7 @@ export function ExpertReviewLabConfigPanel({
   submitting,
   onDryRun,
   onPublish,
+  hideActionFooter = false,
 }: ExpertReviewLabConfigPanelProps) {
   const artifactFilename =
     typeof labConfig.artifact_filename === 'string' ? labConfig.artifact_filename : 'review_target.py'
@@ -392,53 +394,57 @@ export function ExpertReviewLabConfigPanel({
         </div>
       </div>
 
-      {errorMsg && (
-        <div role="alert" className="p-3 rounded-xl bg-error/10 border border-error/40 text-xs font-bold text-error flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-      {statusMsg && (
-        <div className="p-3 rounded-xl bg-primary-container/50 border border-primary/40 text-xs font-bold text-on-primary-container flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>{statusMsg}</span>
-        </div>
-      )}
-      {verificationResults.length > 0 && (
-        <div className="space-y-1 text-xs">
-          {verificationResults.map((vr, idx) => (
-            <div key={idx} className="px-3 py-1.5 rounded bg-surface-container-low flex justify-between">
-              <span>{vr.name}</span>
-              <strong className={vr.passed ? 'text-primary' : 'text-error'}>
-                {vr.passed ? 'PASS' : vr.error || 'FAIL'}
-              </strong>
+      {!hideActionFooter && (
+        <>
+          {errorMsg && (
+            <div role="alert" className="p-3 rounded-xl bg-error/10 border border-error/40 text-xs font-bold text-error flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{errorMsg}</span>
             </div>
-          ))}
-        </div>
-      )}
+          )}
+          {statusMsg && (
+            <div className="p-3 rounded-xl bg-primary-container/50 border border-primary/40 text-xs font-bold text-on-primary-container flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+              <span>{statusMsg}</span>
+            </div>
+          )}
+          {verificationResults.length > 0 && (
+            <div className="space-y-1 text-xs">
+              {verificationResults.map((vr, idx) => (
+                <div key={idx} className="px-3 py-1.5 rounded bg-surface-container-low flex justify-between">
+                  <span>{vr.name}</span>
+                  <strong className={vr.passed ? 'text-primary' : 'text-error'}>
+                    {vr.passed ? 'PASS' : vr.error || 'FAIL'}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          )}
 
-      <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-outline-variant/50">
-        <button
-          type="button"
-          disabled={dryRunning || submitting}
-          onClick={onDryRun}
-          data-testid="review-lab-dry-run-btn"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-primary text-primary text-xs font-bold hover:bg-primary-container/40 cursor-pointer disabled:opacity-45"
-        >
-          {dryRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
-          <span>Chạy thử Kiểm định</span>
-        </button>
-        <button
-          type="button"
-          disabled={submitting || dryRunning}
-          onClick={onPublish}
-          data-testid="review-lab-publish-btn"
-          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-dim cursor-pointer disabled:opacity-45"
-        >
-          {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Send className="w-3.5 h-3.5" aria-hidden="true" />}
-          <span>Xuất bản Engineering Lab</span>
-        </button>
-      </div>
+          <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-outline-variant/50">
+            <button
+              type="button"
+              disabled={dryRunning || submitting}
+              onClick={onDryRun}
+              data-testid="review-lab-dry-run-btn"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-primary text-primary text-xs font-bold hover:bg-primary-container/40 cursor-pointer disabled:opacity-45"
+            >
+              {dryRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span>Chạy thử Kiểm định</span>
+            </button>
+            <button
+              type="button"
+              disabled={submitting || dryRunning}
+              onClick={onPublish}
+              data-testid="review-lab-publish-btn"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-dim cursor-pointer disabled:opacity-45"
+            >
+              {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Send className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span>Xuất bản Engineering Lab</span>
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }

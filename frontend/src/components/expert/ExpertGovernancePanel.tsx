@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, ShieldCheck } from 'lucide-react'
+import { Activity, Layers, ShieldCheck } from 'lucide-react'
 import {
   apiExpertCreateGoalBlueprint,
   apiExpertGetDomainReadiness,
@@ -15,11 +15,13 @@ import type {
   ExpertShadowCheckResponse,
 } from '../../types/expert'
 import { type CrossDomainConceptOption, GoalBlueprintEditor } from './GoalBlueprintEditor'
+import { InfoTooltip } from '../ui/InfoTooltip'
 import { ReadinessMatrixTable } from './ReadinessMatrixTable'
 import { ShadowTopologyCheckModal } from './ShadowTopologyCheckModal'
 
 interface ExpertGovernancePanelProps {
   domainSlug: string
+  mode?: 'readiness' | 'blueprints'
   nodes: Array<{ slug: string; title: string }>
   readiness?: ExpertDomainReadinessResponse | null
   loadingReadiness?: boolean
@@ -34,6 +36,7 @@ interface ExpertGovernancePanelProps {
 
 export function ExpertGovernancePanel({
   domainSlug,
+  mode,
   nodes,
   readiness: externalReadiness,
   loadingReadiness: externalLoading,
@@ -45,6 +48,7 @@ export function ExpertGovernancePanel({
   onGraphChanged,
   onFeedback,
 }: ExpertGovernancePanelProps) {
+  const [govView, setGovView] = useState<'readiness' | 'blueprints'>('readiness')
   const [localReadiness, setLocalReadiness] = useState<ExpertDomainReadinessResponse | null>(null)
   const [localLoading, setLocalLoading] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -132,52 +136,100 @@ export function ExpertGovernancePanel({
     await loadBlueprints()
   }
 
+  const activeGovView = mode ?? govView
+
   return (
     <div className="space-y-5" data-testid="expert-v5-governance-panel">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-bright px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <h3 className="text-xs font-bold text-on-surface">
-              Kiểm duyệt đủ 5 trụ cột &amp; An toàn RL ({domainSlug})
-            </h3>
-            <p className="text-[11px] text-outline">
-              Mỗi chủ đề phải đủ Playbook + Sơ đồ DSL + 5 tầng Câu hỏi + Rubric + Engineering Lab mới được mở lên Learn.
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void handleRunShadow()}
-          data-testid="expert-open-shadow-check-btn"
-          className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile-ghost px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+      {!mode && (
+        <div
+          role="tablist"
+          aria-label="Phân khu Kiểm duyệt và Blueprints"
+          className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-bright p-1 text-xs"
         >
-          <Activity className="h-3.5 w-3.5 text-primary" />
-          <span>Shadow Topology Check (30 ep)</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeGovView === 'readiness'}
+            data-testid="gov-submode-readiness"
+            onClick={() => setGovView('readiness')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+              activeGovView === 'readiness'
+                ? 'bg-primary text-on-primary'
+                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Kiểm duyệt 5 trụ cột ({domainSlug})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeGovView === 'blueprints'}
+            data-testid="gov-submode-blueprints"
+            onClick={() => setGovView('blueprints')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+              activeGovView === 'blueprints'
+                ? 'bg-primary text-on-primary'
+                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Khuôn mẫu Mục tiêu SE (Toàn hệ thống)</span>
+          </button>
+        </div>
+      )}
 
-      <ReadinessMatrixTable
-        readiness={readiness}
-        loading={loadingReady}
-        publishing={publishing}
-        onRefresh={handleRefresh}
-        onPublish={() => void handlePublish()}
-        onSelectConcept={onSelectConcept}
-        onPublishConcept={onPublishConcept}
-      />
+      {activeGovView === 'readiness' ? (
+        <>
+          <div className="pl-surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant text-primary flex items-center justify-center shrink-0">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <h3 className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
+                <span>Kiểm duyệt đủ 5 trụ cột &amp; An toàn RL ({domainSlug})</span>
+                <InfoTooltip text="Mỗi chủ đề phải đủ Playbook + Sơ đồ DSL + 5 tầng Câu hỏi + Rubric + Engineering Lab trước khi mở lên Learn." />
+              </h3>
+            </div>
 
-      <GoalBlueprintEditor
-        blueprints={blueprints}
-        availableConcepts={nodes.map((n) => ({ slug: n.slug, title: n.title }))}
-        allDomains={allDomains}
-        allConcepts={allConcepts}
-        currentDomainSlug={domainSlug}
-        onSaveBlueprint={handleSaveBlueprint}
-      />
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleRunShadow()}
+                data-testid="expert-open-shadow-check-btn"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-on-surface transition-colors px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <Activity className="h-3.5 w-3.5 text-primary" />
+                <span>Shadow Topology Check (30 ep)</span>
+              </button>
+              <InfoTooltip
+                text="Mô phỏng nhanh 30 lộ trình học viên trên cấu trúc DAG hiện tại bằng chính sách GNN-PPO đang chạy để kiểm tra tỷ lệ hợp lệ trước khi tái huấn luyện (chỉ đọc)."
+                align="right"
+              />
+            </div>
+          </div>
+
+          <ReadinessMatrixTable
+            readiness={readiness}
+            loading={loadingReady}
+            publishing={publishing}
+            onPublish={() => void handlePublish()}
+            onSelectConcept={onSelectConcept}
+            onPublishConcept={onPublishConcept}
+          />
+        </>
+      ) : (
+        <div className="space-y-4">
+          <GoalBlueprintEditor
+            blueprints={blueprints}
+            availableConcepts={nodes.map((n) => ({ slug: n.slug, title: n.title }))}
+            allDomains={allDomains}
+            allConcepts={allConcepts}
+            currentDomainSlug={domainSlug}
+            onSaveBlueprint={handleSaveBlueprint}
+          />
+        </div>
+      )}
 
       <ShadowTopologyCheckModal
         open={shadowOpen}

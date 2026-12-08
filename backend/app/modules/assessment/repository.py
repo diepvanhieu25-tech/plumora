@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -70,19 +71,30 @@ class AssessmentRepository:
     def aggregate_cohort_bottlenecks(self, slugs: list[str]) -> list[tuple[str, int, int]]:
         if not slugs:
             return []
-        rows = self.db.execute(
-            select(
-                AssessmentSessionModel.concept_slug,
-                AssessmentSessionModel.current_depth_tier,
-                func.count(),
-            )
+        cutoff = datetime.now(UTC) - timedelta(days=30)
+        sessions = self.db.scalars(
+            select(AssessmentSessionModel)
             .where(
                 AssessmentSessionModel.concept_slug.in_(slugs),
                 AssessmentSessionModel.status.in_(["ceiling_reached", "insufficient_evidence"]),
+                AssessmentSessionModel.updated_at >= cutoff,
             )
-            .group_by(AssessmentSessionModel.concept_slug, AssessmentSessionModel.current_depth_tier)
+            .limit(3000)
         ).all()
-        return [(str(c_slug), int(tier_num), int(cnt)) for c_slug, tier_num, cnt in rows if c_slug]
+        from app.shared.events.internal_client import fetch_user_cohorts_map_internal
+
+        cohorts = fetch_user_cohorts_map_internal(self.db)
+        comp_rows = self.list_cohort_competencies(slugs, limit=5000)
+        depth_by_uc = {(c.user_id, c.concept_slug): float(c.depth_level_norm) for c in comp_rows}
+        counts: dict[tuple[str, int], int] = {}
+        for s in sessions:
+            if cohorts.get(str(s.user_id)) == "demo":
+                continue
+            if not s.concept_slug or depth_by_uc.get((s.user_id, str(s.concept_slug)), 0.0) >= 0.75:
+                continue
+            key = (str(s.concept_slug), int(s.current_depth_tier))
+            counts[key] = counts.get(key, 0) + 1
+        return [(c_slug, tier_num, cnt) for (c_slug, tier_num), cnt in counts.items()]
 
     def count_pending_outbox(self) -> tuple[int, dict[str, int]]:
         cnt = int(

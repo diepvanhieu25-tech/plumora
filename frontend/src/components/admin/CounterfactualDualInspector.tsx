@@ -33,6 +33,10 @@ function summarizeCheckEvidence(id: string, evidence: Record<string, unknown>, p
     const shift = Number(evidence.policy_l1_shift ?? 0)
     return `Gợi ý đổi theo mục tiêu nghề nghiệp (độ dịch chuyển ${shift.toFixed(2)}).`
   }
+  if (id === 'fatigue_and_aptitude_shift') {
+    const shift = Number(evidence.policy_l1_shift ?? 0)
+    return `Phân phối gợi ý thích nghi theo tín hiệu mệt mỏi & năng lực cụm (độ dịch chuyển ${shift.toFixed(3)}).`
+  }
   return passed
     ? 'Không gợi ý nhảy cóc bài thực hành Code khi học viên chưa vững nền tảng (0%).'
     : 'Phát hiện gợi ý vượt cấp khi học viên chưa đạt điều kiện.'
@@ -147,7 +151,7 @@ export function CounterfactualDualInspector({
             className="inline-flex items-center gap-1.5 rounded-lg border border-secondary bg-secondary-container px-3 py-1.5 text-xs font-semibold text-secondary hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
-            {runningSanity ? 'Đang kiểm thử...' : 'Kiểm tra 3 nguyên tắc sư phạm'}
+            {runningSanity ? 'Đang kiểm thử...' : 'Kiểm tra 4 nguyên tắc sư phạm'}
           </button>
           <button
             type="button"
@@ -236,7 +240,7 @@ export function CounterfactualDualInspector({
             </span>
             <span className="font-mono text-[11px] text-outline">{sanity.model_version}</span>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {sanity.checks.map((c) => (
               <div
                 key={c.id}

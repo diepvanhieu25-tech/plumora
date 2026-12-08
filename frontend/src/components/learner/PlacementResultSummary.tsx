@@ -39,7 +39,7 @@ export function PlacementLockedCard({
           type="button"
           onClick={() => onFinished(domainSlug)}
           data-testid="placement-locked-roadmap-btn"
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg pl-btn-tactile text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors text-xs font-semibold cursor-pointer"
         >
           <span>Mở Lộ trình học tập</span>
           <ArrowRight className="w-4 h-4" />
@@ -47,7 +47,7 @@ export function PlacementLockedCard({
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2.5 rounded-lg pl-btn-tactile-ghost text-xs font-medium cursor-pointer"
+          className="px-4 py-2.5 rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-medium cursor-pointer"
         >
           Về Trung tâm Học tập
         </button>

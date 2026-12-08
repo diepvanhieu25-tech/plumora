@@ -37,10 +37,16 @@ from app.modules.recommendation.service_v2 import (
 
 logger = logging.getLogger(__name__)
 
+def _version_tag_for_ckpt(ckpt_path: Path) -> str:
+    if ckpt_path.name == "gnn_ppo_v6_base.zip":
+        return "gnn_ppo_v6_base"
+    if ckpt_path.name == "gnn_ppo_v5_base.zip":
+        return "gnn_ppo_v5_base"
+    return "gnn_ppo_v2_base"
+
+
 BASE_CKPT_PATH = resolve_default_checkpoint_path()
-BASE_VERSION_TAG = (
-    "gnn_ppo_v5_base" if BASE_CKPT_PATH.name == "gnn_ppo_v5_base.zip" else "gnn_ppo_v2_base"
-)
+BASE_VERSION_TAG = _version_tag_for_ckpt(BASE_CKPT_PATH)
 WORKER_HEARTBEAT_KEY = "plumora:worker:rec_ai_cg"
 COMPETENCY_STREAM_NAME = "plumora:competency_events"
 DOMAIN_STREAM_NAME = "plumora:stream:domain_events"
@@ -57,6 +63,28 @@ def _load_json_artifact(filename: str) -> dict[str, Any]:
         return {}
 
 
+def _load_rl_artifacts_for_version(version_tag: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    if version_tag == "gnn_ppo_v6_base":
+        hist = _load_json_artifact("training_history_v6.json") or _load_json_artifact("training_history.json")
+        bench = _load_json_artifact("evaluation_v6_report.json") or _load_json_artifact("evaluation_phase3_report.json")
+        return hist, bench
+    return _load_json_artifact("training_history.json"), _load_json_artifact("evaluation_phase3_report.json")
+
+
+def _extract_initial_eval_metrics(bench_json: dict[str, Any]) -> dict[str, Any]:
+    unmasked_block = (
+        bench_json.get("scenario_b_focused_domains", {}).get("gnn_ppo_unmasked", {})
+        or bench_json.get("scenario_a_known_domains", {}).get("gnn_ppo_unmasked", {})
+    )
+    return {
+        "invalid_action_rate_unmasked": unmasked_block.get("invalid_action_rate", 0.0),
+        "masked_violation_rate": 0.0,
+        "mean_reward_ratio_vs_prod": 1.0,
+        "critic_explained_variance_r2": bench_json.get("critic_explained_variance_r2", 0.78),
+        "block_reasons": [],
+    }
+
+
 def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
     ckpt_file = resolve_default_checkpoint_path()
     rel_ckpt_path = (
@@ -65,12 +93,10 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
         else str(ckpt_file)
     )
     sha = hashlib.sha256(ckpt_file.read_bytes()).hexdigest() if ckpt_file.exists() else "0" * 64
-    version_tag = (
-        "gnn_ppo_v5_base" if ckpt_file.name == "gnn_ppo_v5_base.zip" else "gnn_ppo_v2_base"
-    )
+    version_tag = _version_tag_for_ckpt(ckpt_file)
 
     # Non-destructive lookup: query specifically for current version_tag so any historical
-    # gnn_ppo_v2_base audit/rollback row is preserved untouched.
+    # gnn_ppo_v2_base / gnn_ppo_v5_base audit/rollback row is preserved untouched.
     base_row = db.scalars(
         select(ModelRegistryModel).where(ModelRegistryModel.version_tag == version_tag)
     ).first()
@@ -81,8 +107,12 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
         needs_artifacts = not base_row.training_history_json or not base_row.benchmark_4tier_json
         if sha_changed or needs_artifacts:
             _acquire_model_registry_lock(db)
-            hist_json = _load_json_artifact("training_history.json")
-            bench_json = _load_json_artifact("evaluation_phase3_report.json")
+            base_row = db.scalars(
+                select(ModelRegistryModel).where(ModelRegistryModel.version_tag == version_tag)
+            ).first()
+            if base_row is None:
+                return None
+            hist_json, bench_json = _load_rl_artifacts_for_version(version_tag)
             if sha_changed:
                 base_row.checkpoint_path = rel_ckpt_path
                 base_row.checkpoint_sha256 = sha
@@ -90,37 +120,35 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
                 base_row.training_history_json = hist_json
             if bench_json and (sha_changed or not base_row.benchmark_4tier_json):
                 base_row.benchmark_4tier_json = bench_json
-                base_row.eval_metrics_json = {
-                    "invalid_action_rate_unmasked": bench_json.get(
-                        "scenario_a_known_domains", {}
-                    )
-                    .get("gnn_ppo_unmasked", {})
-                    .get("invalid_action_rate", 0.0),
-                    "masked_violation_rate": 0.0,
-                    "mean_reward_ratio_vs_prod": 1.0,
-                    "critic_explained_variance_r2": bench_json.get(
-                        "critic_explained_variance_r2", 0.78
-                    ),
-                    "block_reasons": [],
-                }
+                base_row.eval_metrics_json = _extract_initial_eval_metrics(bench_json)
             db.commit()
             if base_row.is_active:
+                invalidate_active_model_cache()
                 publish_active_model_pointer(str(base_row.checkpoint_path), sha)
         return base_row
 
     _acquire_model_registry_lock(db)
-    # Re-check under advisory lock to prevent duplicate cold-start seeding
     existing = db.scalars(
         select(ModelRegistryModel).where(ModelRegistryModel.version_tag == version_tag)
     ).first()
     if existing is not None:
         return existing
 
-    hist_json = _load_json_artifact("training_history.json")
-    bench_json = _load_json_artifact("evaluation_phase3_report.json")
-    any_active = db.scalars(
-        select(ModelRegistryModel.id).where(ModelRegistryModel.is_active.is_(True)).limit(1)
+    hist_json, bench_json = _load_rl_artifacts_for_version(version_tag)
+    active_row = db.scalars(
+        select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True)).limit(1)
     ).first()
+    upgrade_legacy_base = active_row is not None and active_row.version_tag in (
+        "gnn_ppo_v2_base",
+        "gnn_ppo_v5_base",
+    )
+    should_activate = active_row is None or upgrade_legacy_base
+    eval_metrics = _extract_initial_eval_metrics(bench_json)
+    if upgrade_legacy_base and active_row is not None:
+        eval_metrics["previous_active_model_id"] = str(active_row.id)
+        active_row.is_active = False
+        db.flush()
+
     prod = ModelRegistryModel(
         id=uuid.uuid4(),
         version_tag=version_tag,
@@ -128,23 +156,18 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
         checkpoint_sha256=sha,
         kl_divergence=0.0,
         gate_verdict="PASSED",
-        is_active=any_active is None,
-        eval_metrics_json={
-            "invalid_action_rate_unmasked": bench_json.get("scenario_a_known_domains", {})
-            .get("gnn_ppo_unmasked", {})
-            .get("invalid_action_rate", 0.0),
-            "masked_violation_rate": 0.0,
-            "mean_reward_ratio_vs_prod": 1.0,
-            "critic_explained_variance_r2": bench_json.get("critic_explained_variance_r2", 0.78),
-            "block_reasons": [],
-        },
+        is_active=should_activate,
+        eval_metrics_json=eval_metrics,
         training_history_json=hist_json,
         benchmark_4tier_json=bench_json,
-        activated_at=datetime.now(UTC),
+        activated_at=datetime.now(UTC) if should_activate else None,
     )
     db.add(prod)
     db.commit()
     db.refresh(prod)
+    if should_activate:
+        invalidate_active_model_cache()
+        publish_active_model_pointer(rel_ckpt_path, sha)
     return prod
 
 
@@ -173,7 +196,9 @@ def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusRespo
     buf_count = repo.count_experience_buffer()
     models = repo.list_models(limit=limit)
     active = repo.get_active_model()
-    report_path = REPO_ROOT / "rl" / "artifacts" / "evaluation_phase3_report.json"
+    v6_report_path = REPO_ROOT / "rl" / "artifacts" / "evaluation_v6_report.json"
+    v5_report_path = REPO_ROOT / "rl" / "artifacts" / "evaluation_phase3_report.json"
+    report_path = v6_report_path if v6_report_path.exists() else v5_report_path
     benchmark_report: dict[str, Any] | None = None
     if report_path.exists():
         try:
@@ -181,9 +206,17 @@ def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusRespo
         except (OSError, json.JSONDecodeError):
             benchmark_report = None
 
+    kl_target_val = 0.02
+    for candidate in ([active] if active else []) + list(models):
+        metrics = dict(candidate.eval_metrics_json or {}) if candidate is not None else {}
+        raw_kl_target = metrics.get("kl_target_max")
+        if isinstance(raw_kl_target, (int, float)) and float(raw_kl_target) > 0.0:
+            kl_target_val = round(float(raw_kl_target), 4)
+            break
+
     return OnlineRlStatusResponse(
         buffer_count=buf_count,
-        kl_target_max=0.02,
+        kl_target_max=kl_target_val,
         active_model=_serialize_model(active) if active else None,
         models=[_serialize_model(m) for m in models],
         benchmark_report=benchmark_report,
@@ -253,9 +286,11 @@ def activate_candidate_model(
     model_id: uuid.UUID,
     *,
     reason: str = "Admin activation",
+    actor_id: str = "admin",
 ) -> dict[str, Any]:
     """Activate a PASSED candidate model, verify SHA-256, and sync Redis active pointer."""
     t0 = time.monotonic()
+    _acquire_model_registry_lock(db)
     _ensure_prod_model_seeded(db)
     _acquire_model_registry_lock(db)
     cand = db.get(ModelRegistryModel, model_id)
@@ -293,10 +328,11 @@ def activate_candidate_model(
         "last_activation_reason": reason,
     }
     db.commit()
+    invalidate_active_model_cache()
     publish_active_model_pointer(str(cand.checkpoint_path), str(cand.checkpoint_sha256))
     emit_audit_event(
         action="admin.model_activate",
-        actor_id="admin",
+        actor_id=actor_id,
         role="admin",
         resource=f"model_registry:{cand.id}",
         outcome="success",
@@ -318,9 +354,11 @@ def rollback_active_model(
     db: Session,
     *,
     reason: str = "1-Click Rollback",
+    actor_id: str = "admin",
 ) -> dict[str, Any]:
     """1-Click Rollback (< 2000ms) to the actual previously active PASSED checkpoint."""
     t0 = time.monotonic()
+    _acquire_model_registry_lock(db)
     _ensure_prod_model_seeded(db)
     _acquire_model_registry_lock(db)
     curr = db.scalars(
@@ -395,7 +433,7 @@ def rollback_active_model(
     publish_active_model_pointer(str(target.checkpoint_path), str(target.checkpoint_sha256))
     emit_audit_event(
         action="admin.model_rollback",
-        actor_id="admin",
+        actor_id=actor_id,
         role="admin",
         resource=f"model_registry:{target.id}",
         outcome="success",

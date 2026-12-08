@@ -20,10 +20,10 @@ from app.core.config import settings
 from app.db.models import (
     ConsumedEventModel,
     OutboxEventModel,
-    RecommendationLogModel,
     RlExperienceBufferModel,
 )
 from app.db.redis_pool import get_redis_client
+from app.modules.recommendation.repository import persist_competency_experience_in_tx
 from app.shared.events.internal_client import bump_kg_cache_epoch, invalidate_bundle_cache
 
 logger = logging.getLogger(__name__)
@@ -143,43 +143,7 @@ def consume_competency_event_idempotent(
                 consumed_at=datetime.now(UTC),
             )
         )
-        db.add(
-            RlExperienceBufferModel(
-                id=uuid.uuid4(),
-                event_id=event_id,
-                user_id=uuid.UUID(str(payload["user_id"])),
-                domain_slug=str(payload["domain_slug"]),
-                concept_slug=str(payload["concept_slug"]),
-                action_mode=str(payload["action_mode"]),
-                reward=float(payload["reward"]),
-                obs_before_json=payload.get("obs_before", {}),
-                obs_after_json=payload.get("obs_after", {}),
-            )
-        )
-        try:
-            with db.begin_nested():
-                uid_val = uuid.UUID(str(payload["user_id"]))
-                dom_val = str(payload["domain_slug"])
-                c_val = str(payload["concept_slug"])
-                mode_val = str(payload["action_mode"])
-                pending_rec = db.scalars(
-                    select(RecommendationLogModel)
-                    .where(
-                        RecommendationLogModel.user_id == uid_val,
-                        RecommendationLogModel.domain_slug == dom_val,
-                        RecommendationLogModel.outcome_status == "pending",
-                    )
-                    .order_by(RecommendationLogModel.created_at.desc())
-                    .limit(1)
-                ).first()
-                if pending_rec is not None:
-                    matched = (
-                        pending_rec.recommended_concept_slug == c_val
-                        and pending_rec.recommended_mode == mode_val
-                    )
-                    pending_rec.outcome_status = "followed" if matched else "overridden"
-        except SQLAlchemyError:
-            pass
+        persist_competency_experience_in_tx(db, event_id, payload)
         db.commit()
         return True
     except IntegrityError:
@@ -313,6 +277,7 @@ def consume_competency_stream_once(
                         approximate=True,
                     )
                     client.xack(stream_name, consumer_group, msg_id)
+                    acked += 1
                     dlq += 1
                 except (SQLAlchemyError, redis.RedisError, OSError, TimeoutError, ConnectionError) as exc:
                     # Transient DB/infra error: leave pending in PEL for xautoclaim retry, never DLQ

@@ -186,10 +186,10 @@ export function RoadmapDagCanvas({
           >
             <defs>
               <marker id="dag-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#cbd5d0" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--color-outline-variant)" />
               </marker>
               <marker id="dag-arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--color-primary)" />
               </marker>
             </defs>
             {layout.edges.map((e) => {
@@ -200,7 +200,7 @@ export function RoadmapDagCanvas({
                   key={`${e.from}-${e.to}`}
                   d={d}
                   fill="none"
-                  stroke={e.active ? '#15803d' : '#cbd5d0'}
+                  stroke={e.active ? 'var(--color-primary)' : 'var(--color-outline-variant)'}
                   strokeWidth={e.active ? 2 : 1.5}
                   strokeDasharray={e.active ? undefined : '4 4'}
                   markerEnd={e.active ? 'url(#dag-arrow-active)' : 'url(#dag-arrow)'}
@@ -220,42 +220,42 @@ export function RoadmapDagCanvas({
                 type="button"
                 onClick={() => setSelectedSlug(node.slug)}
                 style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
-                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-[0_1px_2px_rgba(17,28,23,0.05)] ${
+                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-xs ${
                   isRec
-                    ? `bg-[#111e19] text-[#f5f8f6] border ${
-                        isSelected ? 'border-[#34d399] ring-2 ring-[#34d399]/35' : 'border-[#34d399]/60'
+                    ? `bg-brand text-on-brand border ${
+                        isSelected ? 'border-accent ring-2 ring-accent/40' : 'border-accent/65'
                       }`
                     : isSelected
-                      ? 'bg-surface-bright border-2 border-[#111c17]'
+                      ? 'bg-surface-bright border-2 border-brand'
                       : node.depth_level_norm >= 0.75
                         ? 'bg-surface-bright border border-primary/45 border-l-[3px] border-l-primary'
                         : node.is_eligible
-                          ? 'bg-surface-bright border border-outline-variant hover:border-[#111c17]/45'
+                          ? 'bg-surface-bright border border-outline-variant hover:border-brand/45'
                           : 'bg-surface-container-low border border-outline-variant/70 opacity-70'
                 } ${!inGoal && !isRec ? 'opacity-50' : ''}`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
                     className={`text-[10px] font-mono font-semibold ${
-                      isRec ? 'text-[#86efac]' : 'text-outline'
+                      isRec ? 'text-accent' : 'text-outline'
                     }`}
                   >
                     T{node.tier} {isRec ? '· AI Đề xuất' : ''}
                   </span>
                   {node.depth_level_norm >= 0.75 ? (
                     <CheckCircle2
-                      className={`w-3.5 h-3.5 shrink-0 ${isRec ? 'text-[#4ade80]' : 'text-primary'}`}
+                      className={`w-3.5 h-3.5 shrink-0 ${isRec ? 'text-accent' : 'text-primary'}`}
                       aria-hidden="true"
                     />
                   ) : !node.is_eligible ? (
                     <Lock className="w-3 h-3 text-outline shrink-0" aria-hidden="true" />
                   ) : (
-                    <span className={`text-[10px] font-mono font-semibold tabular-nums ${isRec ? 'text-[#d7ebe0]' : 'text-on-surface-variant'}`}>
+                    <span className={`text-[10px] font-mono font-semibold tabular-nums ${isRec ? 'text-on-brand-muted' : 'text-on-surface-variant'}`}>
                       {pct}%
                     </span>
                   )}
                 </div>
-                <p className={`text-xs font-semibold line-clamp-2 leading-tight ${isRec ? 'text-white' : 'text-on-surface'}`}>
+                <p className={`text-xs font-semibold line-clamp-2 leading-tight ${isRec ? 'text-on-brand' : 'text-on-surface'}`}>
                   {node.title}
                 </p>
               </button>
@@ -273,7 +273,7 @@ export function RoadmapDagCanvas({
                 <div className="flex items-center gap-1.5">
                   <DepthBadge depthNorm={selectedNode.depth_level_norm} isEligible={selectedNode.is_eligible} />
                   {selectedNode.slug === recommendedSlug && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111e19] text-[#86efac] text-[10px] font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand text-accent text-[10px] font-semibold">
                       <Compass className="w-3 h-3" aria-hidden="true" />
                       AI Đề xuất
                     </span>

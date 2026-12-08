@@ -138,7 +138,12 @@ export function ColdStartGoalWizard({
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-surface-container">
         <p className="text-xs text-on-surface-variant">
           Cụm khởi điểm đề xuất:{' '}
-          <strong className="text-on-surface">{activeBp.primary_domain_slug}</strong> • Mục tiêu:{' '}
+          <strong className="text-on-surface">
+            {activeBp.path_mode === 'se_adaptive' || activeBp.slug === 'fresher-se-core'
+              ? 'SE Toàn diện · 5 cụm (Adaptive)'
+              : activeBp.primary_domain_slug}
+          </strong>{' '}
+          • Mục tiêu:{' '}
           <strong className="text-primary">{activeBp.title}</strong>
         </p>
         <div className="flex flex-wrap items-center gap-2.5">

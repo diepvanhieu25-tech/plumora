@@ -70,6 +70,7 @@ class UserLearningPathModel(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     domain_slug: Mapped[str] = mapped_column(String(64), nullable=False, default="backend")
     goal_blueprint_slug: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
+    path_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="focused_domain")
     goal_type: Mapped[str] = mapped_column(String(24), nullable=False, default="full_domain")
     target_concept_slugs_json: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),

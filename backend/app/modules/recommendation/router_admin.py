@@ -19,6 +19,8 @@ from app.modules.recommendation.admin_schemas import (
 )
 from app.modules.recommendation.admin_service import (
     activate_candidate_model,
+    cleanup_blocked_models,
+    delete_candidate_model,
     export_admin_pilot_csv,
     get_admin_llm_monitor,
     get_admin_pilot_summary,
@@ -151,22 +153,43 @@ def post_admin_micro_batch(
 @router.post("/models/{model_id}/activate")
 def post_admin_activate_model(
     model_id: uuid.UUID,
-    _user: AdminUser,
+    user: AdminUser,
     payload: ModelActionRequest,
     db: DbSession,
 ) -> dict[str, Any]:
     """Activate a PASSED candidate model (422 if BLOCKED)."""
-    return activate_candidate_model(db, model_id, reason=payload.reason)
+    return activate_candidate_model(
+        db, model_id, reason=payload.reason, actor_id=str(user.id)
+    )
 
 
 @router.post("/models/rollback")
 def post_admin_rollback_model(
-    _user: AdminUser,
+    user: AdminUser,
     payload: ModelActionRequest,
     db: DbSession,
 ) -> dict[str, Any]:
     """Execute 1-Click Rollback (< 2000ms) to previous PASSED checkpoint."""
-    return rollback_active_model(db, reason=payload.reason)
+    return rollback_active_model(db, reason=payload.reason, actor_id=str(user.id))
+
+
+@router.post("/models/cleanup-blocked")
+def post_admin_cleanup_blocked_models(
+    user: AdminUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Delete all non-active BLOCKED candidate models and resolve their alerts (D-66)."""
+    return cleanup_blocked_models(db, actor_id=str(user.id))
+
+
+@router.delete("/models/{model_id}")
+def delete_admin_candidate_model(
+    model_id: uuid.UUID,
+    user: AdminUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Delete a non-active, non-base candidate model and candidate artifact (D-66)."""
+    return delete_candidate_model(db, model_id, actor_id=str(user.id))
 
 
 @router.post("/outbox/relay")

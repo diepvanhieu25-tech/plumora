@@ -1,17 +1,29 @@
 import type { CSSProperties } from 'react'
 
-/** Shared fine-craft Recharts visual tokens for Plumora v8.0 (Sprout Green x Water Blue). */
+/** Single-source semantic chart visual tokens bound to index.css CSS variables. */
 export const CHART_COLORS = {
-  sprout: '#1FA356',
-  sproutLight: '#4FD165',
-  water: '#0D7AE0',
-  waterLight: '#38BDF8',
-  amber: '#D97706',
-  mutedLine: '#8FA79A',
-  gridStroke: '#DFECE5',
-  axisInk: '#567063',
-  forestPanel: '#143C29',
+  brand: 'var(--color-brand)',
+  accent: 'var(--color-accent)',
+  sprout: 'var(--color-primary)',
+  water: 'var(--color-chart-4)',
+  waterLight: 'var(--color-chart-3)',
+  amber: 'var(--color-chart-5)',
+  gridStroke: 'var(--color-chart-grid)',
+  axisInk: 'var(--color-outline)',
+  surfaceBright: 'var(--color-surface-bright)',
+  error: 'var(--color-error)',
 } as const
+
+export const DOMAIN_PALETTE: Record<
+  string,
+  { color: string; tint: string; label: string }
+> = {
+  backend: { color: 'var(--color-chart-1)', tint: 'var(--color-chart-tint-1)', label: 'Backend' },
+  frontend: { color: 'var(--color-chart-2)', tint: 'var(--color-chart-tint-2)', label: 'Frontend' },
+  devops: { color: 'var(--color-chart-4)', tint: 'var(--color-chart-tint-4)', label: 'DevOps' },
+  data_engineering: { color: 'var(--color-chart-3)', tint: 'var(--color-chart-tint-3)', label: 'Data Engineering' },
+  testing_qa: { color: 'var(--color-chart-5)', tint: 'var(--color-chart-tint-5)', label: 'Testing & QA' },
+}
 
 export const CHART_AXIS_TICK = {
   fontSize: 11,
@@ -20,12 +32,12 @@ export const CHART_AXIS_TICK = {
 } as const
 
 export const CHART_TOOLTIP_STYLE: CSSProperties = {
-  backgroundColor: '#143C29',
-  border: '1px solid #235940',
-  borderRadius: '14px',
-  color: '#F1FAF5',
+  backgroundColor: 'var(--color-brand)',
+  border: '1px solid var(--color-brand-border)',
+  borderRadius: '12px',
+  color: 'var(--color-on-brand)',
   fontSize: '12px',
-  boxShadow: '0 14px 30px -12px rgba(14, 47, 35, 0.45)',
+  boxShadow: '0 10px 24px -10px color-mix(in srgb, var(--color-brand) 38%, transparent)',
   padding: '10px 14px',
 }
 

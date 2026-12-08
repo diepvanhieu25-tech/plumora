@@ -34,6 +34,7 @@ from app.modules.content.expert_service import (
     draft_concept_with_copilot,
     dry_run_expert_code_challenge,
     dry_run_expert_rubric,
+    get_concept_delete_impact,
     get_domain_readiness,
     get_expert_cohort_analytics,
     get_expert_domain_graph,
@@ -112,6 +113,17 @@ def patch_expert_concept_unpublish(
 ) -> dict[str, Any]:
     """Revert a Published concept back to Draft (hidden from Learn)."""
     return unpublish_expert_concept(db, slug, concept_slug, user.id)
+
+
+@router.get("/domains/{slug}/concepts/{concept_slug}/delete-impact")
+def get_expert_concept_delete_impact(
+    slug: str,
+    concept_slug: str,
+    _user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Inspect downstream dependents, blueprints & learner impact before removing/archiving a concept."""
+    return get_concept_delete_impact(db, slug, concept_slug)
 
 
 @router.post("/domains/{slug}/concepts/{concept_slug}/deprecate")

@@ -87,6 +87,10 @@ def _fetch_published_blueprints(db: Session) -> list[dict[str, Any]]:
             "description": r.description,
             "target_role": r.target_role,
             "primary_domain_slug": r.primary_domain_slug,
+            "path_mode": str(
+                getattr(r, "path_mode", None)
+                or ("se_adaptive" if r.slug == "fresher-se-core" else "focused_domain")
+            ),
             "goal_nodes": list(r.goal_nodes_json or []),
             "default_weekly_minutes": int(r.default_weekly_minutes or 180),
         }
@@ -286,8 +290,8 @@ def submit_discovery_diagnostic(
             s_interest = 1.0 if ("unsure_core" in interests or not interests or core_readiness < 0.5) else 0.55
         elif primary_domain in interests:
             s_interest = 1.0
-        elif slug == "quality-devops-sre" and "devops" in interests:
-            s_interest = 0.95
+        elif slug == "quality-devops-sre" and "testing_qa" in interests:
+            s_interest = 1.0
         elif slug == "backend-system-design" and "backend" in interests:
             s_interest = 1.0
         else:
@@ -341,6 +345,7 @@ def submit_discovery_diagnostic(
                 "title": bp["title"],
                 "description": bp.get("description", ""),
                 "primary_domain_slug": primary_domain,
+                "path_mode": str(bp.get("path_mode") or ("se_adaptive" if slug == "fresher-se-core" else "focused_domain")),
                 "goal_nodes": goal_nodes,
                 "subgraph_size": total_nodes,
                 "estimated_weeks": est_weeks,

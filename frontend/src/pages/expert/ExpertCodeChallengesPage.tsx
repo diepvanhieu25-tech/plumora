@@ -46,7 +46,7 @@ export function ExpertCodeChallengesPage({
     conceptQuery,
     setConceptQuery,
     matchingConcepts,
-  } = useExpertDomainConcepts('net-internet')
+  } = useExpertDomainConcepts('net-internet', embedded)
   const [existingChallenges, setExistingChallenges] = useState<ExpertCodeChallengeItem[]>([])
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null)
 
@@ -276,6 +276,7 @@ export function ExpertCodeChallengesPage({
         onConceptQueryChange={setConceptQuery}
         matchingConcepts={matchingConcepts}
         labType={labType}
+        allowSandboxFallback={Boolean(labConfig.allow_code_sandbox_fallback)}
         onLabTypeChange={(nextType) => {
           setLabType(nextType)
           if (
@@ -315,6 +316,7 @@ export function ExpertCodeChallengesPage({
           submitting={submitting}
           onDryRun={() => void handleDryRun()}
           onPublish={() => void handlePublish()}
+          hideActionFooter={Boolean(labConfig.allow_code_sandbox_fallback)}
         />
       )}
 

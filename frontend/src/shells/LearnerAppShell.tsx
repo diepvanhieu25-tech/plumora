@@ -144,7 +144,7 @@ export function LearnerAppShell({
                   onClick={() => onNavigate('onboarding_discover')}
                   className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                     activeView === 'onboarding_discover'
-                      ? 'bg-[#DFF0FF] text-[#09559C] font-semibold'
+                      ? 'bg-primary-container text-on-primary-container font-semibold'
                       : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                   }`}
                   data-testid="nav-discovery-btn"

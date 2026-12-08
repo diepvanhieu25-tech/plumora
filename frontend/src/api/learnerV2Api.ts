@@ -277,6 +277,7 @@ export interface DiscoveryBlueprintRecommendation {
   title: string
   description: string
   primary_domain_slug: string
+  path_mode?: 'se_adaptive' | 'focused_domain'
   goal_nodes: string[]
   subgraph_size: number
   estimated_weeks: number

@@ -100,6 +100,7 @@ class DomainTopologyDTO(BaseModel):
     title: str
     description: str = ""
     graph_version: int = 1
+    content_version: int = 1
     nodes: tuple[ConceptNodeDTO, ...] = ()
     questions: tuple[DepthQuestionDTO, ...] = ()
 

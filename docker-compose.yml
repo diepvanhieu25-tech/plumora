@@ -70,6 +70,7 @@ services:
       FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-3000}
       CONTENT_SERVICE_URL: http://content-kg-service:8002
       ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

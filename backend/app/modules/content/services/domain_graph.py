@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.observability import emit_audit_event
@@ -16,6 +17,8 @@ from app.db.models import (
     DepthQuestionModel,
     DomainConceptMapModel,
     DomainModel,
+    SeGoalBlueprintModel,
+    UserNodeCompetencyModel,
 )
 from app.modules.assessment.rubric_grader import (
     DeterministicRubricGrader,
@@ -31,6 +34,7 @@ from app.modules.content.expert_schemas import (
 )
 from app.shared.events.internal_client import (
     bump_kg_cache_epoch,
+    fetch_cohort_analytics_data_internal,
 )
 from app.shared.events.outbox import record_outbox_event_in_tx, relay_pending_outbox_events
 
@@ -264,16 +268,43 @@ def update_expert_domain_graph(
     existing_rows = db.scalars(
         select(DomainConceptMapModel).where(DomainConceptMapModel.domain_slug == domain_slug)
     ).all()
+    incoming_slugs = {n.slug for n in payload.nodes}
+    deleted_published = [
+        r.concept_slug
+        for r in existing_rows
+        if r.lifecycle_status == "published" and r.concept_slug not in incoming_slugs
+    ]
+    if deleted_published:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "PUBLISHED_CONCEPT_DELETE_BLOCKED",
+                "message": (
+                    f"Không thể xóa trực tiếp chủ đề đã xuất bản ({', '.join(deleted_published)}). "
+                    "Hãy dùng quy trình Ngừng kích hoạt & Nối lại cạnh tiên quyết."
+                ),
+                "blocked_slugs": deleted_published,
+            },
+        )
     existing_lessons = {r.concept_slug: r.lesson_markdown for r in existing_rows}
     existing_diagrams = {r.concept_slug: r.diagram_dsl_json for r in existing_rows}
     existing_weights = {r.concept_slug: dict(r.implicit_review_weights_json or {}) for r in existing_rows}
     existing_clusters = {r.concept_slug: r.sdlc_cluster for r in existing_rows}
     existing_status = {r.concept_slug: r.lifecycle_status for r in existing_rows}
     existing_idx_map = {r.concept_slug: r.node_idx for r in existing_rows}
-    used_indices: set[int] = set()
-    next_new_idx = (max(existing_idx_map.values()) + 1) if existing_idx_map else 0
+    active_existing = [r for r in existing_rows if r.lifecycle_status != "archived"]
+    used_indices: set[int] = {
+        r.node_idx for r in existing_rows if r.lifecycle_status == "archived"
+    }
+    next_new_idx = (max((r.node_idx for r in existing_rows), default=-1) + 1)
 
-    db.execute(delete(DomainConceptMapModel).where(DomainConceptMapModel.domain_slug == domain_slug))
+    db.execute(
+        delete(DomainConceptMapModel).where(
+            DomainConceptMapModel.domain_slug == domain_slug,
+            DomainConceptMapModel.lifecycle_status != "archived",
+        )
+    )
+    _ = active_existing
     for n in payload.nodes:
         if n.slug in existing_idx_map and existing_idx_map[n.slug] not in used_indices:
             stable_idx = existing_idx_map[n.slug]
@@ -421,6 +452,70 @@ def patch_expert_concept_diagram(
         "updated_domains_count": len(rows),
         "affected_domains": sorted({r.domain_slug for r in rows}),
         "nodes_count": len(diagram_dsl_json.get("nodes", [])) if isinstance(diagram_dsl_json, dict) else 0,
+    }
+
+
+def get_concept_delete_impact(
+    db: Session,
+    domain_slug: str,
+    concept_slug: str,
+) -> dict[str, Any]:
+    """Inspect downstream dependents, blueprints & active learner impact before deleting/archiving."""
+    nodes = db.scalars(
+        select(DomainConceptMapModel).where(DomainConceptMapModel.domain_slug == domain_slug)
+    ).all()
+    target = next((n for n in nodes if n.concept_slug == concept_slug), None)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error_code": "CONCEPT_NOT_FOUND",
+                "message": f"Concept '{concept_slug}' not found in domain '{domain_slug}'.",
+            },
+        )
+    dependent_children = sorted(
+        n.concept_slug
+        for n in nodes
+        if n.concept_slug != concept_slug
+        and n.lifecycle_status != "archived"
+        and concept_slug in (n.prerequisites_json or [])
+    )
+    bps = db.scalars(select(SeGoalBlueprintModel)).all()
+    ref_blueprints = sorted(
+        bp.slug for bp in bps if concept_slug in (bp.goal_nodes_json or [])
+    )
+    active_learners = 0
+    try:
+        with db.begin_nested():
+            active_learners = int(
+                db.scalar(
+                    select(func.count(func.distinct(UserNodeCompetencyModel.user_id)))
+                    .where(
+                        UserNodeCompetencyModel.concept_slug == concept_slug,
+                        UserNodeCompetencyModel.depth_level_norm >= 0.25,
+                    )
+                )
+                or 0
+            )
+    except SQLAlchemyError:
+        remote = fetch_cohort_analytics_data_internal([concept_slug])
+        if remote and isinstance(remote.get("competencies"), list):
+            active_learners = len(
+                {
+                    str(c.get("user_id"))
+                    for c in remote["competencies"]
+                    if float(c.get("depth_level_norm", 0.0)) >= 0.25 and c.get("user_id")
+                }
+            )
+    return {
+        "domain_slug": domain_slug,
+        "concept_slug": concept_slug,
+        "title": target.title,
+        "lifecycle_status": target.lifecycle_status,
+        "dependent_child_slugs": dependent_children,
+        "referencing_blueprint_slugs": ref_blueprints,
+        "active_learner_count": active_learners,
+        "requires_deprecate_rewire": target.lifecycle_status == "published",
     }
 
 

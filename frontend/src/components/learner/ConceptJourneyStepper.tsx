@@ -67,7 +67,7 @@ export function ConceptJourneyStepper({
                   onClick={() => clickable && onSelectStep?.(step.id)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                     isCurrent
-                      ? 'bg-[#111c17] text-white font-semibold'
+                      ? 'bg-brand text-on-brand font-semibold'
                       : step.done
                         ? 'bg-surface-container-low text-primary border border-primary/25 font-semibold'
                         : 'bg-transparent text-outline'

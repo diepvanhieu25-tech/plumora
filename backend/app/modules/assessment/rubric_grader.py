@@ -302,8 +302,27 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             raw_score,
             hide_missing_keywords=hide_missing_keywords,
         )
+        weight_sum = sum(max(0.0, float(c.get("weight", 0.0))) for c in crit_results)
+        if weight_sum > 0.0:
+            recomputed_score = round(
+                min(
+                    1.0,
+                    max(
+                        0.0,
+                        sum(
+                            max(0.0, float(c.get("weight", 0.0))) * float(c.get("score", 0.0))
+                            for c in crit_results
+                        )
+                        / weight_sum,
+                    ),
+                ),
+                4,
+            )
+        else:
+            recomputed_score = round(raw_score, 4)
+
         if (
-            raw_score < 0.75
+            recomputed_score < 0.75
             and not _looks_like_rubric_copy_paste(written_explanation, criteria)
             and _matches_reference_explanation(written_explanation, reference_explanation)
         ):
@@ -316,7 +335,7 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             )
             if det_score >= 0.75:
                 return det_score, det_summary, det_crit, "deterministic_fallback"
-        return round(raw_score, 4), tutor_summary, crit_results, "llm_rubric"
+        return recomputed_score, tutor_summary, crit_results, "llm_rubric"
 
 
 def _as_str_list(val: Any) -> list[str]:

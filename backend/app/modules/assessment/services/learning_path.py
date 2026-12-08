@@ -17,6 +17,72 @@ from app.modules.assessment.schemas_v2 import V2RecommendationResponse, V2Recomm
 from app.shared.contracts.adapters import get_competency_reader_port, get_content_catalog_port
 from app.shared.contracts.dtos import DomainTopologyDTO
 
+SE_CORE_DOMAINS: tuple[str, ...] = (
+    "backend",
+    "frontend",
+    "devops",
+    "data_engineering",
+    "testing_qa",
+)
+
+
+def _resolve_blueprint_path_mode(db: Session, goal_blueprint_slug: str | None) -> str:
+    """Resolve persisted blueprint path_mode ('se_adaptive' vs 'focused_domain') without cross-context leakage."""
+    if not goal_blueprint_slug:
+        return "focused_domain"
+    from app.modules.assessment.services.onboarding_discovery import _fetch_published_blueprints
+
+    for bp in _fetch_published_blueprints(db):
+        if str(bp.get("slug", "")) == goal_blueprint_slug:
+            mode = str(bp.get("path_mode", "")).strip()
+            if mode in ("se_adaptive", "focused_domain"):
+                return mode
+    return "se_adaptive" if goal_blueprint_slug == "fresher-se-core" else "focused_domain"
+
+
+def _is_se_adaptive_row(row: UserLearningPathModel | None, resolved_mode: str | None = None) -> bool:
+    if resolved_mode in ("se_adaptive", "focused_domain"):
+        return resolved_mode == "se_adaptive"
+    if row is None:
+        return False
+    row_mode = getattr(row, "path_mode", None)
+    if row_mode in ("se_adaptive", "focused_domain"):
+        return bool(row_mode == "se_adaptive")
+    return row.goal_blueprint_slug == "fresher-se-core"
+
+
+def _compute_unified_se_subgraph_slugs(
+    c_port: Any,
+    target_slugs: list[str],
+) -> list[str]:
+    """Compute deduplicated cross-domain ancestor closure across the unified 33-node SE DAG."""
+    prereqs_by_slug: dict[str, set[str]] = {}
+    ordered_slugs: list[str] = []
+    seen_order: set[str] = set()
+    for dom in SE_CORE_DOMAINS:
+        topo = c_port.get_domain_topology(dom)
+        if topo is None:
+            continue
+        for node in sorted(topo.nodes, key=lambda x: x.node_idx):
+            if node.concept_slug not in seen_order:
+                seen_order.add(node.concept_slug)
+                ordered_slugs.append(node.concept_slug)
+            prereqs_by_slug.setdefault(node.concept_slug, set()).update(node.prerequisites)
+
+    valid_targets = [s for s in target_slugs if s in seen_order]
+    if not valid_targets:
+        return ordered_slugs
+
+    visited: set[str] = set(valid_targets)
+    queue: deque[str] = deque(valid_targets)
+    while queue:
+        curr = queue.popleft()
+        for prereq in prereqs_by_slug.get(curr, set()):
+            if prereq in seen_order and prereq not in visited:
+                visited.add(prereq)
+                queue.append(prereq)
+    return [s for s in ordered_slugs if s in visited]
+
 
 def compute_goal_subgraph_slugs(
     topology: DomainTopologyDTO,
@@ -69,9 +135,19 @@ def get_user_learning_path_for_domain(
 
     goal_type = row.goal_type if row is not None else "full_domain"
     goal_bp = row.goal_blueprint_slug if row is not None else None
+    resolved_mode = (
+        getattr(row, "path_mode", None)
+        if row is not None and getattr(row, "path_mode", None) in ("se_adaptive", "focused_domain")
+        else _resolve_blueprint_path_mode(db, goal_bp)
+    )
+    is_se_adaptive = _is_se_adaptive_row(row, resolved_mode)
     target_slugs = list(row.target_concept_slugs_json or []) if row is not None else []
     weekly_minutes = int(row.weekly_minutes) if row is not None else 180
-    subgraph = compute_goal_subgraph_slugs(topology, target_slugs)
+    subgraph = (
+        _compute_unified_se_subgraph_slugs(c_port, target_slugs)
+        if is_se_adaptive
+        else compute_goal_subgraph_slugs(topology, target_slugs)
+    )
 
     mastered_cnt = sum(
         1
@@ -88,6 +164,7 @@ def get_user_learning_path_for_domain(
     return {
         "domain_slug": domain_slug,
         "goal_blueprint_slug": goal_bp,
+        "path_mode": "se_adaptive" if is_se_adaptive else "focused_domain",
         "goal_type": goal_type,
         "target_concept_slugs": target_slugs,
         "goal_subgraph_slugs": subgraph,
@@ -120,7 +197,14 @@ def upsert_user_learning_path(
             detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
         )
 
+    resolved_mode = _resolve_blueprint_path_mode(db, goal_blueprint_slug)
+    is_adaptive = resolved_mode == "se_adaptive"
     valid_node_slugs = {n.concept_slug for n in topology.nodes}
+    if is_adaptive:
+        for dom in SE_CORE_DOMAINS:
+            other_topo = c_port.get_domain_topology(dom)
+            if other_topo is not None:
+                valid_node_slugs.update(n.concept_slug for n in other_topo.nodes)
     resolved_targets = list(target_concept_slugs or [])
     if goal_type == "target_concept":
         resolved_targets = [s for s in resolved_targets if s in valid_node_slugs]
@@ -156,6 +240,7 @@ def upsert_user_learning_path(
                 user_id=user_id,
                 domain_slug=domain_slug,
                 goal_blueprint_slug=goal_blueprint_slug,
+                path_mode=resolved_mode,
                 goal_type=goal_type,
                 target_concept_slugs_json=resolved_targets,
                 weekly_minutes=max(30, min(1200, int(weekly_minutes))),
@@ -167,6 +252,7 @@ def upsert_user_learning_path(
             db.add(row)
         else:
             row.goal_blueprint_slug = goal_blueprint_slug
+            row.path_mode = resolved_mode
             row.goal_type = goal_type
             row.target_concept_slugs_json = resolved_targets
             row.weekly_minutes = max(30, min(1200, int(weekly_minutes)))
@@ -198,6 +284,8 @@ def enforce_active_goal_domain(
         .limit(1)
     ).first()
     if active_row is None:
+        return
+    if _is_se_adaptive_row(active_row) and domain_slug in SE_CORE_DOMAINS:
         return
     if active_row.domain_slug != domain_slug:
         raise HTTPException(

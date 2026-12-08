@@ -7,10 +7,18 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.dependencies import CurrentUser, DbSession, require_internal_service
-from app.modules.assessment.models import UserNodeCompetencyModel
+from app.modules.assessment.models import (
+    AssessmentSessionModel,
+    AttemptRecordModel,
+    LearnerDiscoveryProfileModel,
+    UserLearningPathModel,
+    UserNodeCompetencyModel,
+    UserNotificationModel,
+)
 from app.modules.assessment.repository import AssessmentRepository
 from app.modules.assessment.schemas_v2 import (
     AssessmentAbandonResponse,
@@ -402,6 +410,26 @@ def get_outbox_pending_count_internal(db: DbSession) -> dict[str, Any]:
 def post_outbox_relay_internal(db: DbSession) -> dict[str, int]:
     """Internal endpoint triggering immediate outbox relay on assess_svc."""
     return {"relayed": relay_pending_outbox_events(db)}
+
+
+@router.post("/internal/users/{user_id}/purge", dependencies=[Depends(require_internal_service)])
+def post_purge_assessment_user_internal(user_id: uuid.UUID, db: DbSession) -> dict[str, Any]:
+    """Internal endpoint purging all assess_svc records belonging to a deleted user (D-66 P1)."""
+    counts: dict[str, int] = {}
+    with db.begin_nested():
+        assess_tables: tuple[tuple[str, Any], ...] = (
+            ("attempt_records", AttemptRecordModel),
+            ("assessment_sessions", AssessmentSessionModel),
+            ("user_node_competency", UserNodeCompetencyModel),
+            ("user_learning_paths", UserLearningPathModel),
+            ("learner_discovery_profiles", LearnerDiscoveryProfileModel),
+            ("user_notifications", UserNotificationModel),
+        )
+        for name, tbl in assess_tables:
+            res = db.execute(delete(tbl).where(tbl.user_id == user_id))
+            counts[name] = int(getattr(res, "rowcount", 0) or 0)
+    db.commit()
+    return {"purged": True, "counts": counts}
 
 
 @router.get("/onboarding/discover/status")

@@ -274,6 +274,10 @@ def list_se_goal_blueprints(db: Session) -> SeGoalBlueprintsResponse:
                 description=r.description,
                 target_role=r.target_role,
                 primary_domain_slug=r.primary_domain_slug,
+                path_mode=str(
+                    getattr(r, "path_mode", None)
+                    or ("se_adaptive" if r.slug == "fresher-se-core" else "focused_domain")
+                ),
                 goal_nodes=list(r.goal_nodes_json or []),
                 default_weekly_minutes=r.default_weekly_minutes,
             )

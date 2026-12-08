@@ -133,6 +133,14 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
   if (clean === '/backoffice/studio/code-challenges' || clean === '/expert/code-challenges') {
     return { portal: 'expert', view: 'expert_code', isLoginPath: false, isRegisterPath: false }
   }
+  if (clean === '/backoffice/notifications') {
+    return {
+      portal: 'expert',
+      view: 'backoffice_notifications',
+      isLoginPath: false,
+      isRegisterPath: false,
+    }
+  }
   if (clean === '/backoffice/cohort' || clean === '/expert/cohort') {
     return { portal: 'expert', view: 'cohort_analytics', isLoginPath: false, isRegisterPath: false }
   }
@@ -327,6 +335,8 @@ export function pathForView(
       return '/backoffice/studio/code-challenges'
     case 'cohort_analytics':
       return '/backoffice/cohort'
+    case 'backoffice_notifications':
+      return '/backoffice/notifications'
     case 'admin_rl_observability':
       return '/backoffice/mlops/observability'
     case 'admin_online_rl':

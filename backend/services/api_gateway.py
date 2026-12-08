@@ -210,7 +210,7 @@ def _resolve_upstream(path: str) -> str | None:
         and "/learning-path" not in path
     ):
         return CONTENT_URL
-    if path.startswith(("/api/v2/recommendations", "/api/v2/admin")):
+    if path.startswith(("/api/v2/recommendations", "/api/v2/admin", "/api/v2/backoffice")):
         return REC_URL
     if path.startswith(
         (

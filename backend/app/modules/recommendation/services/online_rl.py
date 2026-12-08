@@ -42,6 +42,7 @@ from app.modules.recommendation.services.online_rl_eval import (
     _evaluate_candidate_against_active,
     _load_domain_topology_for_rl,
 )
+from app.shared.rl_checkpoint import is_allowed_checkpoint_path, resolve_default_manifest_path
 
 logger = logging.getLogger(__name__)
 WORKER_HEARTBEAT_KEY = "plumora:worker:rec_ai_cg"
@@ -50,7 +51,7 @@ DOMAIN_STREAM_NAME = "plumora:stream:domain_events"
 
 
 def _extract_feature_matrix(obs_raw: Any, expected_node_order: list[str]) -> np.ndarray | None:
-    """Extract (N, 8) finite float32 feature matrix strictly validating node_order and bounds (C04)."""
+    """Extract (N, 14) finite float32 feature matrix strictly validating node_order and bounds (C04)."""
     n_nodes = len(expected_node_order)
     if not isinstance(obs_raw, dict):
         return None
@@ -63,10 +64,12 @@ def _extract_feature_matrix(obs_raw: Any, expected_node_order: list[str]) -> np.
 
     rows: list[list[float]] = []
     for entry in nodes:
-        if isinstance(entry, dict) and isinstance(entry.get("features"), list) and len(entry["features"]) in (8, 12):
+        if isinstance(entry, dict) and isinstance(entry.get("features"), list) and len(entry["features"]) in (8, 12, 14):
             vec = [float(x) for x in entry["features"]]
             if len(vec) == 8:
-                vec.extend([0.0, 0.0, 0.0, 1.0])
+                vec.extend([0.0, 0.0, 0.0, 1.0, 0.5, 0.0])
+            elif len(vec) == 12:
+                vec.extend([0.5, 0.0])
         elif isinstance(entry, dict):
             vec = [
                 float(entry.get("mastery", 0.0)),
@@ -81,6 +84,8 @@ def _extract_feature_matrix(obs_raw: Any, expected_node_order: list[str]) -> np.
                 float(entry.get("fail_streak_norm", 0.0)),
                 float(entry.get("hint_latency_friction", 0.0)),
                 1.0 if entry.get("has_lab", True) else 0.0,
+                float(entry.get("cluster_pass_rate", 0.5)),
+                float(entry.get("session_fatigue_signal", 0.0)),
             ]
         else:
             return None
@@ -194,14 +199,26 @@ def _derive_candidate_checkpoint(
     samples: list[RlExperienceBufferModel] | None = None,
     *,
     kl_target_max: float = 0.02,
+    expected_sha256: str | None = None,
 ) -> tuple[str, str, dict[str, Any]]:
     """Derive a candidate checkpoint via KL-regularized NumpyGnnPredictor.micro_batch_ppo_update & 200-scenario eval."""
+    if not is_allowed_checkpoint_path(base_ckpt_path):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "MODEL_ARTIFACT_INVALID",
+                "message": "Baseline checkpoint path is outside allowed RL artifact directories.",
+            },
+        )
     env_cand_dir = os.environ.get("PLUMORA_CANDIDATES_DIR", "").strip()
     candidates_dir = Path(env_cand_dir) if env_cand_dir else (base_ckpt_path.parent / "candidates")
     candidates_dir.mkdir(parents=True, exist_ok=True)
     cand_file = candidates_dir / f"{version_tag}.zip"
 
-    base_model = NumpyGnnPredictor.from_checkpoint_zip(base_ckpt_path)
+    base_model = NumpyGnnPredictor.from_checkpoint_zip(
+        base_ckpt_path,
+        expected_sha256=expected_sha256,
+    )
     cand_weights = {k: v.copy() for k, v in base_model.w.items()}
 
     valid_transition_count = 0
@@ -271,18 +288,26 @@ def run_micro_batch_online_rl(
 ) -> dict[str, Any]:
     """Run KL-constrained micro-batch update, write real checkpoint zip, and run 200-scenario Safety Gate."""
     _ensure_prod_model_seeded(db)
-    buf_count = int(db.scalar(select(func.count()).select_from(RlExperienceBufferModel)) or 0)
+    buf_count = int(
+        db.scalar(
+            select(func.count())
+            .select_from(RlExperienceBufferModel)
+            .where(RlExperienceBufferModel.cohort_type != "demo")
+        )
+        or 0
+    )
     if buf_count < payload.batch_size:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "error_code": "INSUFFICIENT_BUFFER_SAMPLES",
-                "message": f"Buffer has {buf_count} samples, requires >= {payload.batch_size}.",
+                "message": f"Buffer has {buf_count} eligible non-demo samples, requires >= {payload.batch_size}.",
             },
         )
 
     samples = db.scalars(
         select(RlExperienceBufferModel)
+        .where(RlExperienceBufferModel.cohort_type != "demo")
         .order_by(RlExperienceBufferModel.created_at.desc())
         .limit(payload.batch_size)
     ).all()
@@ -298,11 +323,27 @@ def run_micro_batch_online_rl(
         .limit(1)
     ).first()
     baseline_path = BASE_CKPT_PATH
+    baseline_sha: str | None = None
+    manifest_p = resolve_default_manifest_path()
+    if manifest_p.exists():
+        try:
+            baseline_sha = str(json.loads(manifest_p.read_text(encoding="utf-8")).get("checkpoint_sha256", "")).strip() or None
+        except (OSError, json.JSONDecodeError):
+            baseline_sha = None
     if active_row is not None and active_row.checkpoint_path:
         raw_p = Path(active_row.checkpoint_path)
-        resolved_p = raw_p if raw_p.is_absolute() else (REPO_ROOT / raw_p)
+        resolved_p = (raw_p if raw_p.is_absolute() else (REPO_ROOT / raw_p)).resolve()
+        if not is_allowed_checkpoint_path(resolved_p):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "error_code": "MODEL_ARTIFACT_INVALID",
+                    "message": "Active checkpoint path is outside allowed RL artifact directories.",
+                },
+            )
         if resolved_p.exists():
             baseline_path = resolved_p
+            baseline_sha = str(active_row.checkpoint_sha256 or "").strip() or baseline_sha
 
     if baseline_path.exists():
         try:
@@ -313,6 +354,7 @@ def run_micro_batch_online_rl(
                 mean_buf_reward,
                 samples=list(samples),
                 kl_target_max=payload.kl_target_max,
+                expected_sha256=baseline_sha,
             )
         except ValueError as exc:
             raise HTTPException(
@@ -358,6 +400,7 @@ def run_micro_batch_online_rl(
         "invalid_action_rate_unmasked": invalid_unmasked,
         "masked_violation_rate": masked_violation,
         "mean_reward_ratio_vs_prod": reward_ratio,
+        "kl_target_max": round(float(payload.kl_target_max), 4),
         "block_reasons": block_reasons,
         "eval_source": "checkpoint_disk_eval_200",
     }

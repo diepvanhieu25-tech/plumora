@@ -52,7 +52,7 @@ def test_rem02_auth_logout_secure_host_cookie_backoffice_msg_and_zero_v1_writes(
         # Staff logging into learner portal must be directed to /backoffice/login (not /admin/login)
         staff_login = client.post(
             "/api/v1/auth/login",
-            json={"username": "admin_demo", "password": "PlumoraDemo#2026", "portal": "learner"},
+            json={"username": "admin", "password": "PlumoraDemo#2026", "portal": "learner"},
         )
         assert staff_login.status_code == 403
         msg = staff_login.json()["message"]
@@ -409,7 +409,7 @@ def test_rem03_policy_inspector_model_version_matches_actual_loaded_checkpoint()
             db.add(ghost)
             db.commit()
 
-            admin_user = db.scalar(select(UserModel).where(UserModel.username == "admin_demo"))
+            admin_user = db.scalar(select(UserModel).where(UserModel.username == "admin"))
             assert admin_user is not None
             res = inspect_policy_for_admin(
                 db,
@@ -419,7 +419,9 @@ def test_rem03_policy_inspector_model_version_matches_actual_loaded_checkpoint()
             assert res["model_version"] != ghost_tag, (
                 "Policy Inspector lied about model_version when active checkpoint fell back to base!"
             )
-            assert res["model_version"] == "gnn_ppo_v5_base"
+            from app.shared.rl_checkpoint import resolve_default_checkpoint_path
+
+            assert res["model_version"] == resolve_default_checkpoint_path().stem
         finally:
             db.rollback()
             g_del = db.get(ModelRegistryModel, ghost_id)
@@ -617,10 +619,18 @@ def test_rem03_playbook_complete_invalidates_redis_cache_after_commit(
 
     monkeypatch.setattr(code_sandbox_service, "_invalidate_user_competency_cache", _tracked_inv)
 
-    with TestClient(app), SessionLocal() as db:
+    with TestClient(app) as client:
+        uname = f"rem_cache_{uuid.uuid4().hex[:8]}"
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={"username": uname, "display_name": "Cache Test", "password": "StrongPassword!123"},
+        )
+        assert reg.status_code in (200, 201), reg.text
+
+    with SessionLocal() as db:
         from app.shared.contracts.adapters import get_content_catalog_port
 
-        user = db.scalar(select(UserModel).where(UserModel.username == "learner_new"))
+        user = db.scalar(select(UserModel).where(UserModel.username == uname))
         assert user is not None
         bundle = get_content_catalog_port(db).get_concept_bundle("fe-dom-events")
         qc_ans = [

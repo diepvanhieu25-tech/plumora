@@ -179,3 +179,13 @@ Tuân thủ bất biến `INV-DEPTH-01` (không dùng điểm số thô chưa ki
 3. **Cổng Kiểm định Tự động (`Automated Safety Evaluation Gate`):** Bản ứng viên $\pi_{\text{cand}}$ bắt buộc chạy qua bộ 200 kịch bản kiểm định chuẩn:
    - Điều kiện đạt (`PASS`): `invalid_action_rate_unmasked < 5.0%`, `masked_violation_rate == 0.0%`, và `mean_episodic_reward >= 0.98 * mean_reward(prod)`.
 4. **Phê duyệt của `Admin` & `1-Click Rollback` (`SCR-19`):** Chỉ khi đạt `Safety Evaluation Gate`, `Admin` mới có thể bấm **Activate** để chuyển con trỏ serving sang `checkpoint_cand.zip` (kèm mã băm `SHA-256` mới); mọi checkpoint trước đó được lưu trong `model_registry` để hỗ trợ **Rollback 1-Click** tức thời ($< 2000\text{ms}$).
+
+---
+
+### 6. Bổ sung Chuẩn hóa `RL v6.0` (14 Chiều Zero-Leakage, SSoT DAG & 8 Cổng Thoát Cứng — `D-64`, `D-65`)
+
+1. **SSoT Đồ thị Thống nhất (`backend/app/seed/master_se_dag.json`):** `domain_graphs.py` nạp trực tiếp SSoT `33` khái niệm canonical (`6` Core Foundation Spine `is_shared=True` + `5` cụm chuyên sâu, `dag_sha256 = bf49a83672f40fff81ecdb7a3b72af28e1ba071144bd73671e3ef8b3b69b4b0e`) và đồ thị giữ ngoài Zero-Shot mới `heldout_cloud_security_10` (10 nút tách biệt hoàn toàn); `MAX_NODES_PAD = 40`.
+2. **Vector quan sát 14 chiều thuần quan sát (`NODE_FEAT_DIM = 14`):** Mở rộng 12 chiều `v5.0` thêm chiều `12: cluster_pass_rate` (Laplace pass rate theo cụm từ `attempt_records`, mặc định `0.50`) và `13: session_fatigue_signal` (tỷ lệ trượt gần nhất), 0% rò rỉ tham số ẩn ($\vec{\alpha}, \beta_{\text{code}}, \lambda_{\text{forget}}, \gamma_{\text{load}}, \text{frustration}$).
+3. **Dedicated 3-Layer Critic GNN & Peak Calibration:** `GnnActorCritic` và lõi Zero-Torch `NumpyGnnPredictor` bổ sung nhánh Critic 3 tầng tách biệt (vẫn tương thích ngược `v2`/`v5`), kết hợp hiệu chuẩn Critic trên peak checkpoint (`progress >= 0.85`), đưa `Critic R²` lên `[0.9783, 0.9606, 0.9470]` trên cả 3 seeds.
+4. **Huấn luyện `3 × 350,000` steps & 8 Cổng Thoát Cứng (`evaluate_v6.py`, `eval_v6_gates.py`):** Bắt buộc đạt trọn vẹn **8/8 Cổng Thoát Cứng** qua cả **Kịch bản A** (`se_adaptive` 33 nút), **Kịch bản B** (5 cụm chuyên sâu), **Kịch bản C** (`heldout_cloud_security_10`), **4/4 Sanity Checks**, và Parity `<= 1e-5` (kết quả chính thức tại [RL_EXPERIMENTAL_REPORT.md](../defense/RL_EXPERIMENTAL_REPORT.md)).
+5. **Telemetry Online RL đầy đủ:** `CompetencyUpdatedEvent` và `rl_experience_buffer` ghi đủ `graph_version`, `content_version`, `behavior_prob`, `goal_mastered`, `cohort_type` và `graph_obs_before/after` (`14` chiều), lọc bỏ 100% mẫu tài khoản `demo`.

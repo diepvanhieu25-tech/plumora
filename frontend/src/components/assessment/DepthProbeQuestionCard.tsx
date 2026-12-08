@@ -143,8 +143,8 @@ export function DepthProbeQuestionCard({
                     mcqFeedback || submitting ? 'cursor-default opacity-90' : 'cursor-pointer'
                   } ${
                     isSelected
-                      ? 'border-[#111c17] bg-[#111c17]/[0.03] ring-1 ring-[#111c17]/15'
-                      : 'border-outline-variant bg-surface-bright hover:border-[#111c17]/40'
+                      ? 'border-brand bg-primary-container/50 ring-1 ring-brand/15'
+                      : 'border-outline-variant bg-surface-bright hover:border-brand/45'
                   }`}
                 >
                   <input
@@ -154,12 +154,12 @@ export function DepthProbeQuestionCard({
                     disabled={Boolean(mcqFeedback) || submitting}
                     checked={isSelected}
                     onChange={() => onSelectOption(k)}
-                    className="mt-1 accent-[#111c17] shrink-0 cursor-pointer"
+                    className="mt-1 accent-brand shrink-0 cursor-pointer"
                   />
                   <span
                     className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-semibold ${
                       isSelected
-                        ? 'bg-[#111c17] text-white'
+                        ? 'bg-brand text-on-brand'
                         : 'bg-surface-container-low text-on-surface-variant border border-outline-variant'
                     }`}
                   >
@@ -242,7 +242,7 @@ export function DepthProbeQuestionCard({
             value={writtenExplanation}
             onChange={(e) => onWrittenExplanationChange(e.target.value)}
             placeholder="Gợi ý cấu trúc trả lời:&#10;1. Nguyên nhân gốc / Cơ chế hoạt động&#10;2. Tác động lên hiệu năng / bảo mật / độ tin cậy&#10;3. Phương án xử lý & đánh đổi kiến trúc..."
-            className="w-full p-4 rounded-lg bg-surface-bright border border-[#cbd5d0] text-sm text-on-surface focus:outline-none focus:border-[#111c17] focus:ring-2 focus:ring-[#111c17]/10 leading-relaxed disabled:opacity-60"
+            className="w-full p-4 rounded-lg bg-surface-bright border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 leading-relaxed disabled:opacity-60"
           />
           {showValidationHint && (
             <p
@@ -264,7 +264,7 @@ export function DepthProbeQuestionCard({
               type="button"
               disabled={submitting}
               onClick={onRequestAbandon}
-              className="w-full sm:w-auto px-4 py-2 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-[#111c17] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
+              className="w-full sm:w-auto px-4 py-2 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
               data-testid="abandon-assessment-btn"
             >
               <LogOut className="w-4 h-4 text-outline" aria-hidden="true" />

@@ -42,6 +42,35 @@ def get_internal_goal_blueprints(db: DbSession) -> SeGoalBlueprintsResponse:
     return list_se_goal_blueprints(db)
 
 
+@router.get(
+    "/internal/readiness-summary",
+    dependencies=[Depends(require_internal_service)],
+)
+def get_internal_readiness_summary(db: DbSession) -> dict[str, Any]:
+    """Internal CMS readiness gap summary across all domains for backoffice_notifications sync."""
+    from app.modules.content.services.domain_graph import list_expert_domains
+    from app.modules.content.services.readiness_gate import get_domain_readiness
+
+    doms = list_expert_domains(db).get("domains", [])
+    gaps: list[dict[str, Any]] = []
+    for d in doms:
+        d_slug = str(d["slug"])
+        r = get_domain_readiness(db, d_slug)
+        for item in r.get("concepts", []):
+            missing = list(item.get("missing_items") or [])
+            if not item.get("ready") and missing:
+                gaps.append(
+                    {
+                        "domain_slug": d_slug,
+                        "concept_slug": str(item["concept_slug"]),
+                        "title": str(item["title"]),
+                        "missing_items": missing,
+                        "lifecycle_status": str(item.get("lifecycle_status", "draft")),
+                    }
+                )
+    return {"gaps": gaps}
+
+
 @router.get("/domains", response_model=DomainsListResponse)
 def get_domains(user: CurrentUser, db: DbSession) -> DomainsListResponse:
     """List multi-domain Knowledge Graphs with user summary."""
@@ -99,6 +128,7 @@ def get_domain_bundle_internal(slug: str, db: DbSession) -> dict[str, Any]:
             "title": dom.title,
             "description": dom.description,
             "graph_version": dom.graph_version,
+            "content_version": dom.content_version,
         },
         "nodes": [
             {

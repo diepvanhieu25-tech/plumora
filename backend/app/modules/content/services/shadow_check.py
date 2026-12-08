@@ -119,6 +119,8 @@ def run_shadow_topology_check(
                 feats[i, NodeFeatureIdx.CODE_SCORE] = code_score[i]
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
                 feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
+                feats[i, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.5
+                feats[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.0
 
             logits = ckpt.predict_logits(feats, adj_in, adj_out)
             valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats)

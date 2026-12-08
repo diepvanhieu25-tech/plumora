@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -18,11 +17,7 @@ from app.db.models import (
     DomainModel,
     GradingRubricModel,
     SeGoalBlueprintModel,
-    UserModel,
-    UserNodeCompetencyModel,
 )
-from app.modules.assessment.depth_state_machine import depth_label_for_norm
-from app.modules.auth import PRESET_COMPETENCY_MAPS
 from app.modules.content.dag_validator import validate_dag_acyclic
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
@@ -92,6 +87,55 @@ def _default_diagram_dsl(
     }
 
 
+def _reconcile_canonical_dag_invariants(
+    db: Session,
+    slug: str,
+    nodes_data: list[dict[str, Any]],
+    *,
+    is_expert_modified: bool = False,
+) -> None:
+    """Reconcile canonical v6.0 DAG edges/is_shared on existing seeded rows without clobbering custom edits."""
+    changed = False
+    legacy_fixes = {
+        ("testing_qa", "docker-containers"): (["web-http"], []),
+        ("data_engineering", "db-relational"): ([], ["os-basics"]),
+    }
+    for n in nodes_data:
+        c_slug = str(n["slug"])
+        row = db.get(DomainConceptMapModel, (slug, c_slug))
+        if row is None:
+            continue
+        if bool(n.get("is_shared")) and not row.is_shared:
+            row.is_shared = True
+            changed = True
+        target_prereqs = [str(p) for p in n.get("prerequisites", [])]
+        cur_prereqs = list(row.prerequisites_json or [])
+        if not is_expert_modified:
+            if cur_prereqs != target_prereqs:
+                row.prerequisites_json = target_prereqs
+                changed = True
+            if row.tier != int(n["tier"]):
+                row.tier = int(n["tier"])
+                changed = True
+            if row.is_shared != bool(n.get("is_shared", False)):
+                row.is_shared = bool(n.get("is_shared", False))
+                changed = True
+            continue
+        fix = legacy_fixes.get((slug, c_slug))
+        if fix and cur_prereqs == fix[0]:
+            row.prerequisites_json = target_prereqs
+            changed = True
+        if (slug, c_slug) == ("data_engineering", "db-relational") and row.tier == 1:
+            row.tier = int(n["tier"])
+            row.prerequisites_json = target_prereqs
+            changed = True
+    if changed:
+        db.flush()
+        from app.shared.events.internal_client import bump_kg_cache_epoch
+
+        bump_kg_cache_epoch([slug])
+
+
 def _upsert_domain_and_nodes(
     db: Session,
     slug: str,
@@ -124,7 +168,8 @@ def _upsert_domain_and_nodes(
         db.add(domain)
         db.flush()
     elif domain.graph_version > 1:
-        # Expert has published graph updates in Studio -> never overwrite edits, only backfill missing v5 diagram DSL & canonical shared flags
+        # Expert has published graph updates in Studio -> never overwrite edits, only backfill missing v5 diagram DSL & canonical v6 invariants
+        _reconcile_canonical_dag_invariants(db, slug, nodes_data, is_expert_modified=True)
         for n in nodes_data:
             c_slug = str(n["slug"])
             row = db.get(DomainConceptMapModel, (slug, c_slug))
@@ -203,68 +248,6 @@ def _upsert_domain_and_nodes(
             row.sdlc_cluster = sdlc_cluster
 
 
-def _seed_demo_learner_competencies_once(db: Session) -> None:
-    """Seed initial v2/v5 UserNodeCompetencyModel rows for demo learners & mark demo cohort_type."""
-    now = datetime.now(UTC)
-    for demo_uname in (
-        "learner_new",
-        "learner_foundation",
-        "learner_api_stage",
-        "expert_demo",
-        "admin_demo",
-    ):
-        u_row = db.scalar(select(UserModel).where(UserModel.username == demo_uname))
-        if u_row is not None and u_row.cohort_type == "standard":
-            u_row.cohort_type = "demo"
-
-    decay_slugs = {"net-internet", "os-basics"}
-    for username, preset_key in (
-        ("learner_foundation", "foundation_ready"),
-        ("learner_api_stage", "api_stage_ready"),
-    ):
-        user = db.scalar(select(UserModel).where(UserModel.username == username))
-        if user is None:
-            continue
-        existing_cnt = int(
-            db.scalar(
-                select(func.count())
-                .select_from(UserNodeCompetencyModel)
-                .where(UserNodeCompetencyModel.user_id == user.id)
-            )
-            or 0
-        )
-        if existing_cnt > 0:
-            continue
-        comp_map = PRESET_COMPETENCY_MAPS.get(preset_key, {})
-        for c_slug, depth in comp_map.items():
-            if depth <= 0.0:
-                continue
-            # Backdate 2 foundation nodes on learner_foundation by 4 days to expose real Ebbinghaus decay
-            practiced_at = (
-                now - timedelta(days=4)
-                if username == "learner_foundation" and c_slug in decay_slugs
-                else now
-            )
-            eff_mastery = round(depth * (0.48 if practiced_at < now else 1.0), 4)
-            db.add(
-                UserNodeCompetencyModel(
-                    user_id=user.id,
-                    concept_slug=c_slug,
-                    depth_level_norm=depth,
-                    peak_depth_level_norm=depth,
-                    effective_mastery=eff_mastery,
-                    uncertainty=0.15 if depth >= 0.75 else 0.35,
-                    depth_label=depth_label_for_norm(depth),
-                    confidence=0.95 if depth >= 1.0 else (0.85 if depth >= 0.75 else 0.65),
-                    stability_s=5.4 if depth >= 0.75 else 3.0,
-                    last_practiced_at=practiced_at,
-                    playbook_completed_at=practiced_at,
-                    code_practice_score=1.0 if depth >= 1.0 else 0.0,
-                    updated_at=now,
-                )
-            )
-
-
 def seed_phase3_v2_data(db: Session) -> None:
     """Idempotently seed 5-cluster SE KG (33 unique concepts), goal blueprints, diagrams, questions & labs."""
     be_raw = json.loads((SEED_DIR / "backend_12_concepts.json").read_text(encoding="utf-8"))
@@ -332,12 +315,16 @@ def seed_phase3_v2_data(db: Session) -> None:
             diagrams_by_slug=diagrams_by_slug,
             micro_checks_by_slug=micro_checks_by_slug,
         )
+    _reconcile_canonical_dag_invariants(db, "backend", be_nodes)
+    for raw_dom in (fe_raw, do_raw, de_raw, qa_raw):
+        _reconcile_canonical_dag_invariants(db, str(raw_dom["domain"]["slug"]), raw_dom["concepts"])
 
-    # Seed SE Goal Blueprints (D-44)
+    # Seed SE Goal Blueprints (D-44, D-61: 6 canonical blueprints incl. se_adaptive + devops)
     bp_raw = json.loads((SEED_DIR / "se_goal_blueprints.json").read_text(encoding="utf-8"))
     for bp in bp_raw.get("blueprints", []):
         bp_slug = str(bp["slug"])
-        if db.get(SeGoalBlueprintModel, bp_slug) is None:
+        existing_bp = db.get(SeGoalBlueprintModel, bp_slug)
+        if existing_bp is None:
             db.add(
                 SeGoalBlueprintModel(
                     slug=bp_slug,
@@ -345,11 +332,19 @@ def seed_phase3_v2_data(db: Session) -> None:
                     description=str(bp.get("description", "")),
                     target_role=str(bp.get("target_role", "Software Engineer")),
                     primary_domain_slug=str(bp.get("primary_domain_slug", "backend")),
+                    path_mode=str(bp.get("path_mode", "focused_domain")),
                     goal_nodes_json=[str(x) for x in bp.get("goal_nodes", [])],
                     default_weekly_minutes=int(bp.get("default_weekly_minutes", 180)),
                     is_published=bool(bp.get("is_published", True)),
                 )
             )
+        elif bp_slug == "fresher-se-core" and "k8s-orchestration" not in (existing_bp.goal_nodes_json or []):
+            existing_bp.title = str(bp["title"])
+            existing_bp.description = str(bp.get("description", ""))
+            existing_bp.target_role = str(bp.get("target_role", "Software Engineer"))
+            existing_bp.path_mode = str(bp.get("path_mode", "se_adaptive"))
+            existing_bp.goal_nodes_json = [str(x) for x in bp.get("goal_nodes", [])]
+            existing_bp.default_weekly_minutes = int(bp.get("default_weekly_minutes", 240))
     db.flush()
 
     # Seed depth questions and rubrics strictly once per ID (both v4 220 + v5 55 = 275 questions)
@@ -449,5 +444,4 @@ def seed_phase3_v2_data(db: Session) -> None:
             existing_ch.lab_type = resolved_lab_type
             existing_ch.lab_config_json = resolved_lab_cfg
 
-    _seed_demo_learner_competencies_once(db)
     db.commit()

@@ -89,4 +89,5 @@ def serialize_user(user: UserModel) -> dict[str, Any]:
         "display_name": user.display_name,
         "role": getattr(user, "role", "learner"),
         "state_version": user.state_version,
+        "last_login_at": user.last_login_at.isoformat() if user.last_login_at is not None else None,
     }

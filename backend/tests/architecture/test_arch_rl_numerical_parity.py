@@ -21,8 +21,8 @@ from plumora_rl.domain import (
 )
 from plumora_rl.inference import NumpyGnnPredictor
 
-from app.modules.recommendation.gnn_loader import load_verified_gnn_checkpoint
 from app.modules.recommendation.guardrail import select_guarded_action_from_obs
+from app.shared.rl_checkpoint import load_verified_gnn_checkpoint, resolve_default_checkpoint_path
 
 
 def test_arch_backend_imports_plumora_rl_without_torch() -> None:
@@ -97,7 +97,7 @@ def test_arch_rl_kernel_and_backend_guardrail_numerical_parity() -> None:
     obs = GraphObservationBuilder.build(nodes, extra_edges=edges)
 
     # 1. Row-degree normalized adjacency check (non-zero rows sum to 1.0)
-    assert obs.node_features.shape == (3, 12)
+    assert obs.node_features.shape == (3, 14)
     for mat in (obs.adj_in, obs.adj_out):
         row_sums = mat.sum(axis=1)
         for s in row_sums:
@@ -156,8 +156,7 @@ def test_arch_rl_kernel_and_backend_guardrail_numerical_parity() -> None:
     assert pos_r.total_reward > neg_r.total_reward
 
     # 5. Loaded production checkpoint forward pass via NumpyGnnPredictor matches backend loader
-    repo_root = Path(__file__).resolve().parents[3]
-    ckpt_zip = repo_root / "rl" / "artifacts" / "gnn_ppo_v5_base.zip"
+    ckpt_zip = resolve_default_checkpoint_path()
     if ckpt_zip.exists():
         pred = NumpyGnnPredictor.from_checkpoint_zip(ckpt_zip)
         loaded = load_verified_gnn_checkpoint()

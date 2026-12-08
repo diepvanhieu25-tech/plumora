@@ -201,6 +201,7 @@ class ExpertGoalBlueprintRequest(BaseModel):
     description: str = ""
     target_role: str = Field(default="Software Engineer", min_length=2, max_length=64)
     primary_domain_slug: str = Field(default="backend", min_length=2, max_length=64)
+    path_mode: str = Field(default="focused_domain", pattern=r"^(focused_domain|se_adaptive)$")
     goal_nodes: list[str] = Field(min_length=1)
     default_weekly_minutes: int = Field(default=180, ge=30, le=2400)
     is_published: bool = True

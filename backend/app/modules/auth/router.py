@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Any
 from urllib.parse import quote
 
@@ -35,6 +36,7 @@ from app.modules.auth.security import (
 )
 from app.modules.auth.services import (
     AdminPatchUserRequest,
+    delete_admin_user,
     list_admin_users,
     patch_admin_user,
 )
@@ -279,6 +281,8 @@ def oauth_callback(
         return RedirectResponse(url=f"{origin}/login?oauth_error={quote(msg)}", status_code=302)
 
     token = create_access_token(user.id, user.username, role=user.role)
+    user.last_login_at = datetime.now(UTC)
+    db.commit()
     emit_audit_event(
         action="auth.oauth_login",
         actor_id=str(user.id),
@@ -368,6 +372,8 @@ def login_user(
         )
 
     token = create_access_token(user.id, user.username, role=user.role)
+    user.last_login_at = datetime.now(UTC)
+    db.commit()
     emit_audit_event(
         action="auth.login",
         actor_id=str(user.id),
@@ -461,3 +467,13 @@ def update_admin_user(
 ) -> dict[str, Any]:
     """Update a user's role, cohort_type, or is_active flag with audit logging (admin only)."""
     return patch_admin_user(db, target_user_id=user_id, actor_id=admin.id, payload=payload)
+
+
+@admin_users_router.delete("/{user_id}")
+def remove_admin_user(
+    user_id: uuid.UUID,
+    admin: AdminUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Delete any non-admin user account (excluding self) cleanly (admin only)."""
+    return delete_admin_user(db, target_user_id=user_id, actor_id=admin.id)

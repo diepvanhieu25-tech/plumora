@@ -134,7 +134,7 @@ export function ExpertRubricEditorPanel({
             <button
               type="button"
               onClick={onResetToNew}
-              className="text-xs font-semibold text-[#15803D] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-primary hover:underline cursor-pointer"
             >
               Chuyển sang tạo câu mới
             </button>
@@ -145,7 +145,7 @@ export function ExpertRubricEditorPanel({
         <div>
           <label
             htmlFor="scr16-prompt-textarea"
-            className="block text-xs font-bold text-[#14241B] mb-1.5"
+            className="block text-xs font-bold text-on-surface mb-1.5"
           >
             Nội dung câu hỏi / Tình huống kỹ thuật
           </label>
@@ -155,19 +155,19 @@ export function ExpertRubricEditorPanel({
             value={prompt}
             onChange={(e) => onPromptChange(e.target.value)}
             placeholder="Nhập câu hỏi, tình huống sự cố, đoạn code cần review hoặc yêu cầu giải thích..."
-            className="w-full rounded-xl border border-[#D8E2D8] bg-[#F6F8F5] p-3 text-xs text-[#14241B] focus:bg-white focus:border-[#15803D] focus:outline-none leading-relaxed"
+            className="w-full rounded-xl border border-outline-variant bg-background p-3 text-xs text-on-surface focus:bg-surface-bright focus:border-primary focus:outline-none leading-relaxed"
           />
         </div>
 
         {taskType === 'mcq' ? (
-          <div className="p-4 rounded-xl bg-[#F6F8F5] border border-[#D8E2D8] space-y-3">
+          <div className="p-4 rounded-xl bg-background border border-outline-variant space-y-3">
             <div className="flex items-center justify-between gap-2 text-xs font-bold">
               <span className="inline-flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
                 <span>4 Phương án Trắc nghiệm (A, B, C, D)</span>
               </span>
               <div className="flex items-center gap-2">
-                <label htmlFor="mcq-correct-key" className="text-[#57534E]">
+                <label htmlFor="mcq-correct-key" className="text-outline">
                   Đáp án đúng:
                 </label>
                 <select
@@ -176,7 +176,7 @@ export function ExpertRubricEditorPanel({
                   onChange={(e) =>
                     onCorrectOptionKeyChange(e.target.value as 'A' | 'B' | 'C' | 'D')
                   }
-                  className="rounded-lg border border-[#D8E2D8] bg-white px-2.5 py-1 text-xs font-mono font-bold text-[#15803D]"
+                  className="rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1 text-xs font-mono font-bold text-primary"
                 >
                   {(['A', 'B', 'C', 'D'] as const).map((k) => (
                     <option key={k} value={k}>
@@ -191,15 +191,15 @@ export function ExpertRubricEditorPanel({
               {(['A', 'B', 'C', 'D'] as const).map((k) => (
                 <div
                   key={k}
-                  className={`flex items-center gap-2 p-2.5 rounded-xl border bg-white ${
-                    correctOptionKey === k ? 'border-[#15803D]' : 'border-[#D8E2D8]'
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border bg-surface-bright ${
+                    correctOptionKey === k ? 'border-primary' : 'border-outline-variant'
                   }`}
                 >
                   <span
                     className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
                       correctOptionKey === k
-                        ? 'bg-[#15803D] text-white'
-                        : 'bg-[#F6F8F5] text-[#14241B]'
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-background text-on-surface'
                     }`}
                   >
                     {k}
@@ -219,11 +219,11 @@ export function ExpertRubricEditorPanel({
         ) : (
           <div className="space-y-4">
             {/* Reference Explanation placed ABOVE Rubric table to prevent copying Rubric hints by mistake */}
-            <div className="p-3.5 rounded-xl bg-[#F0FDF4]/75 border border-[#86EFAC] space-y-1.5">
+            <div className="p-3.5 rounded-xl bg-primary-container/40 border border-primary/30 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="scr16-ref-exp"
-                  className="block text-xs font-bold text-[#14532D]"
+                  className="block text-xs font-bold text-on-primary-container"
                 >
                   Đáp án mẫu chuẩn (Reference Answer — dùng để chấm đối chiếu)
                 </label>
@@ -233,7 +233,7 @@ export function ExpertRubricEditorPanel({
                       type="button"
                       data-testid="copy-ref-answer-btn"
                       onClick={handleCopyReference}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#15803D] text-white text-[11px] font-bold hover:bg-[#166534] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-on-primary text-[11px] font-bold hover:bg-primary-dim cursor-pointer"
                     >
                       {copiedRef ? (
                         <Check className="w-3 h-3" aria-hidden="true" />
@@ -246,14 +246,14 @@ export function ExpertRubricEditorPanel({
                       type="button"
                       data-testid="copy-ref-to-dry-run-btn"
                       onClick={() => setSampleAnswer(refExp.trim())}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-[#86EFAC] text-[11px] font-bold text-[#15803D] hover:bg-[#DCFCE7] cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-surface-bright border border-primary/30 text-[11px] font-bold text-primary hover:bg-primary-container cursor-pointer"
                     >
                       Dán vào ô Chạy thử Bộ chấm
                     </button>
                   </div>
                 )}
               </div>
-              <p className="text-[11px] text-[#3F5247]">
+              <p className="text-[11px] text-on-surface-variant">
                 Dùng nội dung ô này khi cần kiểm thử đáp án chuẩn (không sao chép bảng tiêu chí/gợi ý bên dưới vì AI sẽ đánh dấu keyword stuffing).
               </p>
               <textarea
@@ -262,17 +262,17 @@ export function ExpertRubricEditorPanel({
                 value={refExp}
                 onChange={(e) => onRefExpChange(e.target.value)}
                 placeholder="Nhập lời giải thích kỹ thuật hoàn chỉnh dùng làm đáp án mẫu chuẩn..."
-                className="w-full rounded-xl border border-[#86EFAC] bg-white p-2.5 text-xs focus:border-[#15803D] focus:outline-none"
+                className="w-full rounded-xl border border-primary/35 bg-surface-bright p-2.5 text-xs focus:border-primary focus:outline-none"
               />
             </div>
 
             {/* Structured Rubric Criteria */}
-            <div className="p-4 rounded-xl bg-[#F6F8F5] border border-[#D8E2D8] space-y-3">
+            <div className="p-4 rounded-xl bg-background border border-outline-variant space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                 <span>Bảng Tiêu chí Rubric (Tổng trọng số = 1.0)</span>
                 <div className="flex items-center gap-3">
                   <span
-                    className={`font-mono ${isWeightValid ? 'text-[#15803D]' : 'text-[#9F1239]'}`}
+                    className={`font-mono ${isWeightValid ? 'text-primary' : 'text-error'}`}
                   >
                     Tổng: {totalWeight}
                   </span>
@@ -289,7 +289,7 @@ export function ExpertRubricEditorPanel({
                         })),
                       )
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F0FDF4] border border-[#86EFAC] text-[#14532D] text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-container border border-primary/30 text-on-primary-container text-[11px] font-bold cursor-pointer"
                   >
                     <span>Tự cân bằng = 1.0</span>
                   </button>
@@ -301,7 +301,7 @@ export function ExpertRubricEditorPanel({
                         { name: `Tiêu chí ${prev.length + 1}`, weight: 0, keywords: '', socratic_hint: '' },
                       ])
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#D8E2D8] text-[#15803D] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-bright border border-outline-variant text-primary cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Thêm tiêu chí</span>
@@ -313,7 +313,7 @@ export function ExpertRubricEditorPanel({
                 {criteria.map((row, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-xl bg-white border border-[#D8E2D8] space-y-2 text-xs"
+                    className="p-3 rounded-xl bg-surface-bright border border-outline-variant space-y-2 text-xs"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                       <input
@@ -324,7 +324,7 @@ export function ExpertRubricEditorPanel({
                           )
                         }
                         placeholder="Tên tiêu chí đánh giá"
-                        className="sm:col-span-7 rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-1.5"
+                        className="sm:col-span-7 rounded-lg border border-outline-variant bg-background px-2.5 py-1.5"
                       />
                       <input
                         type="number"
@@ -340,7 +340,7 @@ export function ExpertRubricEditorPanel({
                           )
                         }
                         aria-label={`Trọng số tiêu chí ${idx + 1}`}
-                        className="sm:col-span-3 rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-1.5 font-mono"
+                        className="sm:col-span-3 rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 font-mono"
                       />
                       <div className="sm:col-span-2 flex justify-end">
                         <button
@@ -349,7 +349,7 @@ export function ExpertRubricEditorPanel({
                           onClick={() =>
                             onCriteriaChange((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          className="p-1.5 rounded-lg text-[#9F1239] hover:bg-[#FFF1F2] disabled:opacity-30 cursor-pointer"
+                          className="p-1.5 rounded-lg text-error hover:bg-error-container disabled:opacity-30 cursor-pointer"
                           title="Xóa tiêu chí"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -366,7 +366,7 @@ export function ExpertRubricEditorPanel({
                         )
                       }
                       placeholder="Từ khóa bắt buộc (phân tách bằng dấu phẩy, vd: index, b-tree, scan)"
-                      className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-1.5 font-mono text-[11px]"
+                      className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 font-mono text-[11px]"
                     />
                     <input
                       value={row.socratic_hint}
@@ -378,7 +378,7 @@ export function ExpertRubricEditorPanel({
                         )
                       }
                       placeholder="Gợi ý Socratic khi học viên thiếu tiêu chí này (tùy chọn)"
-                      className="w-full rounded-lg border border-[#D8E2D8] bg-[#F6F8F5] px-2.5 py-1.5 text-[11px]"
+                      className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-[11px]"
                     />
                   </div>
                 ))}
@@ -387,7 +387,7 @@ export function ExpertRubricEditorPanel({
 
             {/* Live Rubric Dry-Run Tool */}
             <div
-              className="p-4 rounded-xl bg-[#F0FDF4]/70 border border-[#BBF7D0] space-y-3"
+              className="p-4 rounded-xl bg-primary-container/40 border border-primary/30 space-y-3"
               data-testid="live-rubric-dry-run-panel"
             >
               <div className="flex items-center justify-between gap-2">
@@ -398,7 +398,7 @@ export function ExpertRubricEditorPanel({
                   type="button"
                   disabled={dryRunning || !sampleAnswer.trim() || !isWeightValid || !hasAllKeywords}
                   onClick={() => void handleDryRunRubric()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-dim disabled:opacity-45 text-on-primary text-xs font-bold cursor-pointer"
                 >
                   {dryRunning ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -414,35 +414,41 @@ export function ExpertRubricEditorPanel({
                 value={sampleAnswer}
                 onChange={(e) => setSampleAnswer(e.target.value)}
                 placeholder="Nhập thử câu trả lời mẫu của học viên để kiểm tra điểm số và từ khóa khớp..."
-                className="w-full rounded-lg border border-[#BBF7D0] bg-white p-2.5 text-xs focus:border-[#15803D] focus:outline-none"
+                className="w-full rounded-lg border border-primary/30 bg-surface-bright p-2.5 text-xs focus:border-primary focus:outline-none"
               />
 
-              {dryRunResult && (
-                <div className="p-3 rounded-lg bg-white border border-[#D8E2D8] space-y-2 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold">
-                      Điểm chấm thử:{' '}
-                      <span
-                        className={`font-mono ${
-                          dryRunResult.passed ? 'text-[#15803D]' : 'text-[#9F1239]'
-                        }`}
-                      >
-                        {Math.round(dryRunResult.rubric_score * 100)}% (
-                        {dryRunResult.passed ? 'ĐẠT >= 75%' : 'CHƯA ĐẠT'})
+              {dryRunResult && (() => {
+                const tierThresholdPct = depthTier >= 5 ? 75 : depthTier === 4 ? 65 : 60
+                const scorePct = Math.round(dryRunResult.rubric_score * 100)
+                const passedByTier = scorePct >= tierThresholdPct
+                return (
+                  <div className="p-3 rounded-lg bg-white border border-outline-variant space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold">
+                        Điểm chấm thử:{' '}
+                        <span
+                          className={`font-mono ${
+                            passedByTier ? 'text-primary' : 'text-error'
+                          }`}
+                        >
+                          {scorePct}% (
+                          {passedByTier
+                            ? `ĐẠT >= ${tierThresholdPct}%`
+                            : `CHƯA ĐẠT (< ${tierThresholdPct}%)`})
+                        </span>
                       </span>
-                    </span>
-                    <span className="font-mono text-[11px] text-[#57534E]">
-                      Nguồn: {dryRunResult.grader_source}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#3F5247]">{dryRunResult.tutor_summary}</p>
+                      <span className="font-mono text-[11px] text-outline">
+                        Nguồn: {dryRunResult.grader_source} · Ngưỡng Tầng {depthTier}: {tierThresholdPct}%
+                      </span>
+                    </div>
+                  <p className="text-[11px] text-on-surface-variant">{dryRunResult.tutor_summary}</p>
                   <div className="space-y-1">
                     {dryRunResult.criteria_results.map((cr, idx) => (
                       <div
                         key={idx}
-                        className="p-2 rounded bg-[#F6F8F5] flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                        className="p-2 rounded bg-surface-container-low flex flex-wrap items-center justify-between gap-2 text-[11px]"
                       >
-                        <span className="font-semibold text-[#14241B]">{cr.name}</span>
+                        <span className="font-semibold text-on-surface">{cr.name}</span>
                         <span className="font-mono">
                           Điểm: {Math.round((cr.score ?? 0) * 100)}% | Khớp:{' '}
                           {(cr.matched_keywords ?? []).join(', ') || 'Không'} | Thiếu:{' '}
@@ -452,7 +458,8 @@ export function ExpertRubricEditorPanel({
                     ))}
                   </div>
                 </div>
-              )}
+                )
+              })()}
             </div>
           </div>
         )}
@@ -460,7 +467,7 @@ export function ExpertRubricEditorPanel({
         {errorMsg && (
           <div
             role="alert"
-            className="p-3 rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] text-xs font-bold text-[#9F1239] flex items-center gap-2"
+            className="p-3 rounded-xl bg-error-container border border-error/30 text-xs font-bold text-error flex items-center gap-2"
           >
             <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{errorMsg}</span>
@@ -468,15 +475,15 @@ export function ExpertRubricEditorPanel({
         )}
 
         {statusMsg && (
-          <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#86EFAC] text-xs font-bold text-[#14532D] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+          <div className="p-3 rounded-xl bg-primary-container border border-primary/25 text-xs font-bold text-on-primary-container flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <span>{statusMsg}</span>
           </div>
         )}
 
         {/* Save Footer */}
-        <div className="pt-3 border-t border-[#E7EFE7] flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-[#57534E]">
+        <div className="pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-outline">
             {isWeightValid && isMcqValid && hasAllKeywords
               ? 'Cấu trúc câu hỏi hợp lệ để xuất bản.'
               : 'Vui lòng điền đủ đề bài, phương án hoặc từ khóa Rubric (tổng trọng số = 1.0).'}
@@ -491,7 +498,7 @@ export function ExpertRubricEditorPanel({
               !hasAllKeywords
             }
             onClick={onSave}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim disabled:opacity-45 text-on-primary text-xs font-bold cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
             <span>

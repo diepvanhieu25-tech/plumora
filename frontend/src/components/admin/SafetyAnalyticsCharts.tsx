@@ -57,8 +57,8 @@ function renderLollipopShape(rawProps: unknown) {
     ? CHART_COLORS.water
     : isPassed
       ? CHART_COLORS.sprout
-      : '#E11D48'
-  const stemColor = isActive ? '#93C5FD' : isPassed ? '#A7F3D0' : '#FDA4AF'
+      : CHART_COLORS.error
+  const stemColor = isActive ? CHART_COLORS.accent : isPassed ? 'var(--color-primary-fixed)' : 'var(--color-error-container)'
   const valueLabel =
     payload?.activeMetric === 'reward'
       ? Number(payload.rewardRatio ?? 1).toFixed(3)
@@ -92,7 +92,7 @@ function renderLollipopShape(rawProps: unknown) {
         cx={cx}
         cy={dotY}
         r={6.5}
-        fill={isActive ? CHART_COLORS.water : '#FFFFFF'}
+        fill={isActive ? CHART_COLORS.water : CHART_COLORS.surfaceBright}
         stroke={strokeColor}
         strokeWidth={2.25}
       />
@@ -100,7 +100,7 @@ function renderLollipopShape(rawProps: unknown) {
         x={cx}
         y={Math.max(12, dotY - 12)}
         textAnchor="middle"
-        fill="#334E42"
+        fill={CHART_COLORS.brand}
         fontSize={9.5}
         fontWeight={600}
         fontFamily="JetBrains Mono, ui-monospace, monospace"
@@ -112,6 +112,7 @@ function renderLollipopShape(rawProps: unknown) {
 }
 
 function formatShortVersion(tag: string, idx: number): string {
+  if (tag.includes('v6_base')) return 'v6_base'
   if (tag.includes('v5_base')) return 'v5_base'
   const parts = tag.split('_')
   const tail = parts[parts.length - 1]
@@ -189,7 +190,7 @@ export function SafetyAnalyticsCharts({
       <div className="lg:col-span-7 pl-surface-card p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingDown className="w-4 h-4 text-[#158AE2]" aria-hidden="true" />
+            <TrendingDown className="w-4 h-4 text-secondary" aria-hidden="true" />
             <div>
               <h3 className="text-sm font-bold text-on-surface">
                 {metric === 'kl'
@@ -202,7 +203,7 @@ export function SafetyAnalyticsCharts({
                     ? `Zoom tự động theo giá trị thực (Max ${maxKl.toFixed(4)})`
                     : 'So sánh tỷ lệ phần thưởng trung bình trên 200 kịch bản'}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-[#EBF9F0] text-[#15803D] font-mono text-[10px] font-semibold">
+                <span className="px-2 py-0.5 rounded-full bg-primary-container text-primary font-mono text-[10px] font-semibold">
                   {metric === 'kl' ? `Ngưỡng an toàn <= ${klMax.toFixed(3)}` : 'Ngưỡng đạt >= 0.980'}
                 </span>
               </p>
@@ -210,16 +211,16 @@ export function SafetyAnalyticsCharts({
           </div>
 
           <div
-            className="inline-flex items-center rounded-full bg-[#F1F6F3] p-1 border border-[#E4EFE9] text-[11px] font-semibold"
+            className="inline-flex items-center rounded-lg bg-surface-container-low p-1 border border-outline-variant text-[11px] font-semibold"
             role="group"
             aria-label="Chọn chỉ số so sánh các phiên bản AI"
           >
             <button
               type="button"
               onClick={() => setMetric('kl')}
-              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
                 metric === 'kl'
-                  ? 'bg-[#143C29] text-white shadow-2xs'
+                  ? 'bg-primary text-on-primary'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -228,9 +229,9 @@ export function SafetyAnalyticsCharts({
             <button
               type="button"
               onClick={() => setMetric('reward')}
-              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
                 metric === 'reward'
-                  ? 'bg-[#143C29] text-white shadow-2xs'
+                  ? 'bg-primary text-on-primary'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -240,12 +241,12 @@ export function SafetyAnalyticsCharts({
         </div>
 
         {lollipopData.length === 0 ? (
-          <div className="rounded-2xl bg-[#F4F8F6] p-6 text-center text-xs text-outline">
+          <div className="rounded-xl bg-surface-container-low p-6 text-center text-xs text-outline">
             Chưa có phiên bản AI nào để vẽ biểu đồ.
           </div>
         ) : (
           <div
-            className="w-full h-[200px] rounded-2xl bg-[#F8FBF9] px-2 pt-3 pb-1"
+            className="w-full h-[200px] rounded-2xl bg-background border border-outline-variant/60 px-2 pt-3 pb-1"
             role="img"
             aria-label="Biểu đồ Lollipop kiểm định các phiên bản mô hình AI"
           >
@@ -273,13 +274,13 @@ export function SafetyAnalyticsCharts({
                 {metric === 'kl' && maxKl >= klMax * 0.45 && (
                   <ReferenceLine
                     y={klMax}
-                    stroke="#D97706"
+                    stroke={CHART_COLORS.amber}
                     strokeDasharray="4 4"
                     strokeWidth={1.5}
                     label={{
                       value: `Ngưỡng ${klMax.toFixed(2)}`,
                       position: 'insideTopRight',
-                      fill: '#D97706',
+                      fill: CHART_COLORS.amber,
                       fontSize: 10,
                       fontFamily: 'JetBrains Mono',
                     }}
@@ -288,13 +289,13 @@ export function SafetyAnalyticsCharts({
                 {metric === 'reward' && (
                   <ReferenceLine
                     y={0.98}
-                    stroke="#D97706"
+                    stroke={CHART_COLORS.amber}
                     strokeDasharray="4 4"
                     strokeWidth={1.5}
                     label={{
                       value: 'Ngưỡng 0.980',
                       position: 'insideTopRight',
-                      fill: '#D97706',
+                      fill: CHART_COLORS.amber,
                       fontSize: 10,
                       fontFamily: 'JetBrains Mono',
                     }}
@@ -302,7 +303,7 @@ export function SafetyAnalyticsCharts({
                 )}
                 <Tooltip
                   wrapperStyle={{ zIndex: 30 }}
-                  cursor={{ fill: 'rgba(21, 138, 226, 0.05)' }}
+                  cursor={{ fill: 'var(--color-primary-container)', fillOpacity: 0.45 }}
                   content={
                     <ChartTooltipCard
                       labelFormatter={(_lbl, pl) =>
@@ -335,7 +336,7 @@ export function SafetyAnalyticsCharts({
       <div className="lg:col-span-5 pl-surface-card p-6 flex flex-col justify-between gap-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#28B857]" aria-hidden="true" />
+            <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" />
             <h3 className="text-sm font-bold text-on-surface">
               Cổng Kiểm định An toàn
             </h3>
@@ -364,7 +365,7 @@ export function SafetyAnalyticsCharts({
             <div
               key={c.id}
               className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 ${
-                c.ok ? 'bg-[#EBF9F0] text-[#15803D]' : 'bg-[#FFF1F2] text-[#BE123C]'
+                c.ok ? 'bg-primary-container text-primary' : 'bg-error-container text-error'
               }`}
             >
               <span className="font-semibold truncate">{c.label}</span>

@@ -161,6 +161,7 @@ type EditorAction =
   | { type: 'SELECT_NODE'; slug: string | null }
   | { type: 'ADD_NODE'; node: EditableGraphNode }
   | { type: 'REMOVE_NODE'; slug: string }
+  | { type: 'RESTORE_NODES'; nodes: EditableGraphNode[]; selectedSlug?: string | null }
   | { type: 'UPDATE_NODE_FIELD'; slug: string; patch: Partial<EditableGraphNode> }
   | { type: 'SYNC_SERVER_NODE'; slug: string; patch: Partial<EditableGraphNode> }
   | { type: 'TOGGLE_PREREQ'; targetSlug: string; prereqSlug: string }
@@ -229,6 +230,12 @@ function editorReducer(state: EditorState, action: EditorAction): EditorState {
         selectedSlug: nextSelected,
       }
     }
+    case 'RESTORE_NODES':
+      return {
+        ...state,
+        draftNodes: cloneNodes(action.nodes),
+        selectedSlug: action.selectedSlug ?? state.selectedSlug,
+      }
     case 'UPDATE_NODE_FIELD':
       return {
         ...state,
@@ -326,6 +333,10 @@ export function useDagTopologyEditor() {
     dispatch({ type: 'REMOVE_NODE', slug })
   }, [])
 
+  const restoreNodes = useCallback((snapshot: EditableGraphNode[], preferredSlug?: string | null) => {
+    dispatch({ type: 'RESTORE_NODES', nodes: snapshot, selectedSlug: preferredSlug })
+  }, [])
+
   const updateNode = useCallback((slug: string, patch: Partial<EditableGraphNode>) => {
     dispatch({ type: 'UPDATE_NODE_FIELD', slug, patch })
   }, [])
@@ -398,6 +409,7 @@ export function useDagTopologyEditor() {
     selectNode,
     addNode,
     removeNode,
+    restoreNodes,
     updateNode,
     syncNodeSnapshot,
     togglePrereq,

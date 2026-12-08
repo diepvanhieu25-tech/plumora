@@ -11,17 +11,17 @@ interface ModeShareItem {
 }
 
 const MODE_COLORS: Record<string, string> = {
-  Learn_New: CHART_COLORS.water,
-  Spaced_Review: '#E08A2E',
+  Learn_New: CHART_COLORS.brand,
+  Spaced_Review: CHART_COLORS.amber,
   Code_Practice: CHART_COLORS.sprout,
-  Deep_Probe: '#2FB5E8',
+  Deep_Probe: CHART_COLORS.water,
 }
 
 const MODE_GRADIENTS: Record<string, string> = {
-  Learn_New: 'donutWaterGrad',
+  Learn_New: 'donutBrandGrad',
   Spaced_Review: 'donutAmberGrad',
   Code_Practice: 'donutSproutGrad',
-  Deep_Probe: 'donutSkyGrad',
+  Deep_Probe: 'donutWaterGrad',
 }
 
 const MODE_LABELS: Record<string, string> = {
@@ -32,18 +32,20 @@ const MODE_LABELS: Record<string, string> = {
 }
 
 export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
+  const donutUid = useId().replace(/:/g, '')
   const total = items.reduce((acc, i) => acc + i.count, 0)
   const [hoveredMode, setHoveredMode] = useState<string | null>(null)
 
   const segments = items.map((item) => {
     const ratio = total > 0 ? item.count / total : 0
     const pct = item.share_pct ?? Math.round((item.ratio ?? ratio) * 1000) / 10
+    const gradName = MODE_GRADIENTS[item.mode]
     return {
       ...item,
       label: MODE_LABELS[item.mode] ?? item.mode,
       share_pct: pct,
-      color: MODE_COLORS[item.mode] ?? '#64748B',
-      fillUrl: MODE_GRADIENTS[item.mode] ? `url(#${MODE_GRADIENTS[item.mode]})` : '#64748B',
+      color: MODE_COLORS[item.mode] ?? CHART_COLORS.axisInk,
+      fillUrl: gradName ? `url(#${donutUid}-${gradName})` : CHART_COLORS.axisInk,
     }
   })
 
@@ -56,33 +58,42 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
       <div className="relative w-[148px] h-[148px] shrink-0">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-2 rounded-full border border-dashed border-[#DCE8E2]"
+          className="pointer-events-none absolute inset-2 rounded-full border border-dashed border-outline-variant"
         />
         <ResponsiveContainer width={148} height={148} initialDimension={{ width: 148, height: 148 }}>
           <PieChart>
             <defs>
-              <linearGradient id="donutWaterGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#38BDF8" />
-                <stop offset="100%" stopColor="#0D7AE0" />
+              <linearGradient id={`${donutUid}-donutBrandGrad`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--color-brand-soft)" />
+                <stop offset="100%" stopColor="var(--color-brand)" />
               </linearGradient>
-              <linearGradient id="donutSproutGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#6EE7B7" />
-                <stop offset="100%" stopColor="#1FA356" />
+              <linearGradient id={`${donutUid}-donutSproutGrad`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--color-accent)" />
+                <stop offset="100%" stopColor="var(--color-primary)" />
               </linearGradient>
-              <linearGradient id="donutSkyGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#7DD3FC" />
-                <stop offset="100%" stopColor="#0284C7" />
+              <linearGradient id={`${donutUid}-donutWaterGrad`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--color-chart-3)" />
+                <stop offset="100%" stopColor="var(--color-chart-4)" />
               </linearGradient>
-              <linearGradient id="donutAmberGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#FBBF24" />
-                <stop offset="100%" stopColor="#D97706" />
+              <linearGradient id={`${donutUid}-donutAmberGrad`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--color-tertiary-fixed)" />
+                <stop offset="100%" stopColor="var(--color-tertiary)" />
               </linearGradient>
             </defs>
             <Pie
               data={
                 total > 0
                   ? segments
-                  : [{ mode: 'empty', label: 'Chưa có', count: 1, share_pct: 0, fillUrl: '#E8F1EC', color: '#E8F1EC' }]
+                  : [
+                      {
+                        mode: 'empty',
+                        label: 'Chưa có',
+                        count: 1,
+                        share_pct: 0,
+                        fillUrl: 'var(--color-surface-container)',
+                        color: 'var(--color-surface-container)',
+                      },
+                    ]
               }
               dataKey="count"
               nameKey="label"
@@ -102,7 +113,7 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
               }}
               onMouseLeave={() => setHoveredMode(null)}
             >
-              {(total > 0 ? segments : [{ mode: 'empty', fillUrl: '#E8F1EC' }]).map((seg) => (
+              {(total > 0 ? segments : [{ mode: 'empty', fillUrl: 'var(--color-surface-container)' }]).map((seg) => (
                 <Cell
                   key={seg.mode}
                   fill={seg.fillUrl}
@@ -129,7 +140,7 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-          <span className="font-mono text-lg font-bold text-[#0C2218] tabular-nums leading-none">
+          <span className="font-mono text-lg font-bold text-on-surface tabular-nums leading-none">
             {total > 0 ? `${centerPct}%` : '0%'}
           </span>
           <span className="mt-1 text-[10px] font-medium text-outline truncate max-w-[78px]">
@@ -147,7 +158,7 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
               onMouseEnter={() => setHoveredMode(seg.mode)}
               onMouseLeave={() => setHoveredMode(null)}
               className={`rounded-xl px-2.5 py-1.5 transition-colors space-y-1 cursor-default ${
-                isHighlighted ? 'bg-[#ECF6F0]' : 'hover:bg-[#F4F8F6]'
+                isHighlighted ? 'bg-primary-container' : 'hover:bg-surface-container-low'
               }`}
             >
               <div className="flex items-center justify-between gap-3">
@@ -162,12 +173,12 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
                   {seg.count} ({seg.share_pct}%)
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-[#EDF4F0] overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all duration-300"
+                  className="h-full rounded-full transition-[width] duration-300"
                   style={{
                     width: `${Math.max(0, Math.min(100, seg.share_pct))}%`,
-                    background: `linear-gradient(90deg, ${seg.color}, ${seg.color}CC)`,
+                    backgroundColor: seg.color,
                   }}
                 />
               </div>
@@ -215,10 +226,10 @@ export function SemiGaugeChart({
 
   const gradColors =
     tone === 'rose'
-      ? { start: '#FDA4AF', end: '#E11D48' }
+      ? { start: 'var(--color-error-container)', end: 'var(--color-error)' }
       : tone === 'water'
-        ? { start: '#53C6FF', end: '#0D7AE0' }
-        : { start: '#6EE7B7', end: '#1FA356' }
+        ? { start: 'var(--color-chart-3)', end: 'var(--color-chart-4)' }
+        : { start: 'var(--color-accent)', end: 'var(--color-primary)' }
 
   return (
     <div className={`mx-auto flex flex-col items-center ${size === 'sm' ? 'w-[170px]' : 'w-[220px]'}`}>
@@ -237,7 +248,7 @@ export function SemiGaugeChart({
             y1={t.y1}
             x2={t.x2}
             y2={t.y2}
-            stroke={t.major ? '#9BB8AE' : '#D5E4DC'}
+            stroke={t.major ? 'var(--color-chart-muted)' : 'var(--color-outline-variant)'}
             strokeWidth={t.major ? 1.8 : 1.1}
             strokeLinecap="round"
           />
@@ -246,7 +257,7 @@ export function SemiGaugeChart({
         <path
           d={`M ${cx - arcR} ${cy} A ${arcR} ${arcR} 0 0 1 ${cx + arcR} ${cy}`}
           fill="none"
-          stroke="#E6F0EA"
+          stroke="var(--color-surface-container)"
           strokeWidth="12"
           strokeLinecap="round"
         />
@@ -267,7 +278,7 @@ export function SemiGaugeChart({
           x={cx}
           y={cy - 18}
           textAnchor="middle"
-          fill="#0C2218"
+          fill="var(--color-on-surface)"
           fontSize={size === 'sm' ? '20' : '24'}
           fontWeight="700"
           fontFamily="JetBrains Mono, ui-monospace, monospace"
@@ -278,7 +289,7 @@ export function SemiGaugeChart({
           x={cx}
           y={cy - 1}
           textAnchor="middle"
-          fill="#567063"
+          fill="var(--color-outline)"
           fontSize="10.5"
           fontWeight="600"
           fontFamily="Be Vietnam Pro, sans-serif"

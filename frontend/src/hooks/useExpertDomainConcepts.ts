@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiExpertGetDomainGraph, apiGetDomains } from '../api'
 import { useOptionalBackOfficeStudio } from './useBackOfficeStudio'
 import type { ExpertGraphNodeItem } from '../types/expert'
 import type { DomainListItem } from '../types/learnerV2'
 
-export function useExpertDomainConcepts(defaultConceptSlug = 'net-internet') {
+export function useExpertDomainConcepts(
+  defaultConceptSlug = 'net-internet',
+  skipGraphFetch = false,
+) {
   const studio = useOptionalBackOfficeStudio()
   const [localDomains, setLocalDomains] = useState<DomainListItem[]>([])
   const [localDomain, setLocalDomain] = useState('backend')
@@ -17,6 +20,8 @@ export function useExpertDomainConcepts(defaultConceptSlug = 'net-internet') {
   const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalDomain
   const conceptSlug = studio ? studio.selectedConceptSlug : localConcept
   const setConceptSlug = studio ? studio.setSelectedConceptSlug : setLocalConcept
+  const conceptSlugRef = useRef(conceptSlug)
+  conceptSlugRef.current = conceptSlug
 
   useEffect(() => {
     if (studio) return
@@ -32,19 +37,19 @@ export function useExpertDomainConcepts(defaultConceptSlug = 'net-internet') {
   }, [studio])
 
   useEffect(() => {
-    if (!selectedDomain) return
+    if (!selectedDomain || skipGraphFetch) return
     void (async () => {
       try {
         const graph = await apiExpertGetDomainGraph(selectedDomain)
         setConcepts(graph.nodes)
-        if (graph.nodes.length > 0 && !graph.nodes.some((n) => n.slug === conceptSlug)) {
+        if (graph.nodes.length > 0 && !graph.nodes.some((n) => n.slug === conceptSlugRef.current)) {
           setConceptSlug(graph.nodes[0].slug)
         }
       } catch {
         setConcepts([])
       }
     })()
-  }, [selectedDomain, conceptSlug, setConceptSlug])
+  }, [selectedDomain, setConceptSlug, skipGraphFetch])
 
   const matchingConcepts = useMemo(() => {
     const q = conceptQuery.trim().toLowerCase()

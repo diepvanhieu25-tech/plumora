@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="440" viewBox="0 0 880 440" role="img" aria-label="Fig 3. GNN-PPO Ablation Study: Sample Budget &amp; Message-Passing Depth">
   <rect width="880" height="440" rx="12" fill="#FAFAF9" stroke="#E7E5E4"/>
   <text x="36" y="38" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#1C1917">Fig 3. GNN-PPO Ablation Study: Sample Budget &amp; Message-Passing Depth</text>
-  <text x="36" y="60" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#57534E">Selected seed=202 | 500 evaluation episodes</text>
+  <text x="36" y="60" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#57534E">Selected seed=101 | 500 evaluation episodes</text>
 <text x="65" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#15803D">A. Sample Budget Curve (Known Domains)</text>
   <line x1="65" y1="350" x2="415" y2="350" stroke="#A8A29E"/>
-  <circle cx="105.0" cy="160.1" r="5" fill="#15803D"/>
-  <text x="105.0" y="150.1" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">57.6</text>
-  <text x="105.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">30000 steps</text>
-  <circle cx="240.0" cy="144.8" r="5" fill="#15803D"/>
-  <text x="240.0" y="134.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">62.3</text>
-  <text x="240.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">60000 steps</text>
+  <circle cx="105.0" cy="158.0" r="5" fill="#15803D"/>
+  <text x="105.0" y="148.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">64.4</text>
+  <text x="105.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">87500 steps</text>
+  <circle cx="240.0" cy="144.1" r="5" fill="#15803D"/>
+  <text x="240.0" y="134.1" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">69.1</text>
+  <text x="240.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">175000 steps</text>
   <circle cx="375.0" cy="135.0" r="5" fill="#15803D"/>
-  <text x="375.0" y="125.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">65.2</text>
-  <text x="375.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">120000 steps</text>
-  <polyline fill="none" stroke="#15803D" stroke-width="2.5" points="105.0,160.1 240.0,144.8 375.0,135.0"/>
+  <text x="375.0" y="125.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">72.1</text>
+  <text x="375.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">350000 steps</text>
+  <polyline fill="none" stroke="#15803D" stroke-width="2.5" points="105.0,158.0 240.0,144.1 375.0,135.0"/>
   <text x="480" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0D9488">B. Encoder Depth (Zero-shot Transfer)</text>
   <line x1="480" y1="350" x2="830" y2="350" stroke="#A8A29E"/>
-  <rect x="515" y="255.8" width="64" height="94.2" rx="4" fill="#78716C"/>
-  <text x="547.0" y="247.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">31.1</text>
+  <rect x="515" y="226.6" width="64" height="123.4" rx="4" fill="#78716C"/>
+  <text x="547.0" y="218.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">42.1</text>
   <text x="547.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#44403C">MLP-PPO</text>
-  <rect x="620" y="137.9" width="64" height="212.1" rx="4" fill="#0D9488"/>
-  <text x="652.0" y="129.9" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">70.1</text>
+  <rect x="620" y="148.4" width="64" height="201.6" rx="4" fill="#0D9488"/>
+  <text x="652.0" y="140.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">68.8</text>
   <text x="652.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#44403C">1-Layer GNN</text>
   <rect x="725" y="135.0" width="64" height="215.0" rx="4" fill="#15803D"/>
-  <text x="757.0" y="127.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">71.1</text>
+  <text x="757.0" y="127.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1C1917">73.3</text>
   <text x="757.0" y="372" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#44403C">3-Layer GNN</text>
 </svg>

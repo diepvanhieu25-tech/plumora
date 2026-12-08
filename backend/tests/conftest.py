@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 
 _TEST_DB_NAME = os.environ.get("PLUMORA_TEST_DB_NAME", "plumora_test")
 _PG_HOST = os.environ.get("PLUMORA_TEST_PG_HOST", "127.0.0.1")
@@ -37,7 +38,12 @@ def _ensure_isolated_test_database() -> None:
                 "SELECT 1 FROM pg_database WHERE datname = %s", (_TEST_DB_NAME,)
             )
             if cur.fetchone() is None:
-                conn.execute(f'CREATE DATABASE "{_TEST_DB_NAME}" OWNER "{_PG_USER}"')
+                conn.execute(
+                    sql.SQL("CREATE DATABASE {} OWNER {}").format(
+                        sql.Identifier(_TEST_DB_NAME),
+                        sql.Identifier(_PG_USER),
+                    )
+                )
     except psycopg.Error:
         pass
 
@@ -50,5 +56,19 @@ _TEST_ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def pytest_sessionfinish(session: object, exitstatus: int) -> None:
-    """Clean temporary test candidate artifacts after test session."""
+    """Clean temporary test candidate artifacts and ephemeral buffer rows in plumora_test."""
     shutil.rmtree(_TEST_ARTIFACTS_DIR.parent, ignore_errors=True)
+    if _TEST_DB_NAME == "plumora_test" and os.environ.get("DATABASE_URL", "").endswith("/plumora_test"):
+        try:
+            with psycopg.connect(
+                host=_PG_HOST,
+                port=_PG_PORT,
+                user=_PG_USER,
+                password=_PG_PASS,
+                dbname=_TEST_DB_NAME,
+                autocommit=True,
+                connect_timeout=2,
+            ) as conn:
+                conn.execute("TRUNCATE rec_ai_svc.rl_experience_buffer;")
+        except psycopg.Error:
+            pass

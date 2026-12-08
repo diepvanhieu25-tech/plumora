@@ -181,6 +181,12 @@ class GraphObservationBuilder:
                 0.0, min(1.0, float(n.hint_latency_friction))
             )
             feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0 if n.has_code_challenge else 0.0
+            feats[i, NodeFeatureIdx.CLUSTER_PASS_RATE] = max(
+                0.0, min(1.0, float(n.cluster_pass_rate))
+            )
+            feats[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = max(
+                0.0, min(1.0, float(n.session_fatigue_signal))
+            )
             has_code[i] = bool(n.has_code_challenge)
 
         return GraphObservation(

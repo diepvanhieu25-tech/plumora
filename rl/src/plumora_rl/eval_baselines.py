@@ -97,28 +97,53 @@ def _summarize_episodes(
     redundant_steps: int,
     total_steps: int,
     completed: int,
+    *,
+    dropouts: int = 0,
+    aligned_episodes: int | None = None,
+    core_retentions: list[float] | None = None,
+    completed_steps_list: list[int] | None = None,
+    censored_steps_list: list[int] | None = None,
 ) -> dict[str, Any]:
     arr = np.array(rewards, dtype=np.float64)
     q75, q25 = np.percentile(arr, [75, 25])
-    steps_arr = np.array(steps_list, dtype=np.float64)
-    sq75, sq25 = np.percentile(steps_arr, [75, 25])
+    all_steps_arr = np.array(steps_list, dtype=np.float64)
+    eval_steps_arr = (
+        np.array(censored_steps_list, dtype=np.float64)
+        if censored_steps_list
+        else all_steps_arr
+    )
+    sq75, sq25 = np.percentile(eval_steps_arr, [75, 25])
     denom = max(1, total_steps)
-    return {
+    n_eps = max(1, len(rewards))
+    comp_only_mean = (
+        round(float(np.mean(completed_steps_list)), 4)
+        if completed_steps_list
+        else round(float(np.max(all_steps_arr)), 4)
+    )
+    out: dict[str, Any] = {
         "episodes": len(rewards),
         "mean_reward": round(float(arr.mean()), 4),
         "std_reward": round(float(arr.std()), 4),
         "median_reward": round(float(np.median(arr)), 4),
         "iqr_reward": round(float(q75 - q25), 4),
-        "steps_to_completion": round(float(steps_arr.mean()), 4),
-        "std_steps_to_completion": round(float(steps_arr.std()), 4),
-        "median_steps_to_completion": round(float(np.median(steps_arr)), 4),
+        "steps_to_completion": round(float(eval_steps_arr.mean()), 4),
+        "completed_only_mean_steps": comp_only_mean,
+        "all_episodes_mean_steps": round(float(all_steps_arr.mean()), 4),
+        "std_steps_to_completion": round(float(eval_steps_arr.std()), 4),
+        "median_steps_to_completion": round(float(np.median(eval_steps_arr)), 4),
         "iqr_steps_to_completion": round(float(sq75 - sq25), 4),
         "invalid_action_rate": round(invalid_steps / denom, 6),
         "prerequisite_violation_rate": round(prereq_steps / denom, 6),
         "redundant_action_rate": round(redundant_steps / denom, 6),
         "masked_violation_rate": 0.0,
-        "completion_rate": round(completed / max(1, len(rewards)), 4),
+        "completion_rate": round(completed / n_eps, 4),
+        "dropout_rate": round(dropouts / n_eps, 4),
     }
+    if aligned_episodes is not None:
+        out["aptitude_branch_alignment_rate"] = round(aligned_episodes / n_eps, 4)
+    if core_retentions:
+        out["core_retention_mean"] = round(float(np.mean(core_retentions)), 4)
+    return out
 
 
 def apply_policy_guardrail(

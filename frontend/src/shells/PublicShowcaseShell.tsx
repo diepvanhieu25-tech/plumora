@@ -66,10 +66,13 @@ export function PublicShowcaseShell({
       : 'Vào không gian học tập'
 
   return (
-    <div className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-hidden w-full">
-      {/* Nested Floating Editorial Pill Navigation (frames inside Home Hero) */}
+    <div
+      data-portal="public"
+      className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-hidden w-full"
+    >
+      {/* Nested Floating Editorial Pill Navigation */}
       <header className="fixed top-5 inset-x-0 z-40 w-full px-5 sm:px-8 lg:px-12 pointer-events-none">
-        <div className="pointer-events-auto max-w-[1320px] mx-auto rounded-full bg-white/95 backdrop-blur-md shadow-[0_14px_34px_-12px_rgba(14,47,35,0.22)] border border-black/5 px-3.5 sm:px-5 h-[56px] flex items-center justify-between gap-4">
+        <div className="pointer-events-auto max-w-[1320px] mx-auto rounded-full bg-surface-bright/95 backdrop-blur-md pl-nav-pill border border-outline-variant px-3.5 sm:px-5 h-[56px] flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => handleNavClick('/')}
@@ -101,8 +104,8 @@ export function PublicShowcaseShell({
                   onClick={() => handleNavClick(item.path)}
                   className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
                     isActive
-                      ? 'bg-[#E3F7E9] text-[#0E5A2F] font-semibold'
-                      : 'text-on-surface-variant hover:text-on-surface hover:bg-[#EFF6F2]'
+                      ? 'bg-primary-container text-on-primary-container font-semibold'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
                   }`}
                 >
                   {item.label}
@@ -117,10 +120,10 @@ export function PublicShowcaseShell({
                 type="button"
                 data-testid="pub-nav-workspace-btn"
                 onClick={() => handleNavClick(workspacePath)}
-                className="inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 min-h-[40px] rounded-full bg-[#103325] hover:bg-[#174633] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 min-h-[40px] rounded-full bg-brand hover:bg-brand-soft text-on-brand text-sm font-semibold transition-colors cursor-pointer"
               >
                 <span>{workspaceLabel}</span>
-                <span className="w-7 h-7 rounded-full bg-[#4FD165] text-[#0A2518] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-accent text-on-accent flex items-center justify-center shrink-0">
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
               </button>
@@ -130,7 +133,7 @@ export function PublicShowcaseShell({
                   type="button"
                   data-testid="pub-nav-login-btn"
                   onClick={() => handleNavClick('/login')}
-                  className="px-3.5 py-1.5 min-h-[38px] rounded-full text-on-surface-variant hover:text-on-surface hover:bg-[#EFF6F2] text-sm font-medium transition-colors duration-150 cursor-pointer"
+                  className="px-3.5 py-1.5 min-h-[38px] rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-sm font-medium transition-colors duration-150 cursor-pointer"
                 >
                   Đăng nhập
                 </button>
@@ -138,10 +141,10 @@ export function PublicShowcaseShell({
                   type="button"
                   data-testid="pub-nav-register-btn"
                   onClick={() => handleNavClick('/register')}
-                  className="inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 min-h-[40px] rounded-full bg-[#103325] hover:bg-[#174633] text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 min-h-[40px] rounded-full bg-accent hover:bg-accent-hover text-on-accent text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <span>Bắt đầu học</span>
-                  <span className="w-7 h-7 rounded-full bg-[#4FD165] text-[#0A2518] flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center shrink-0">
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </span>
                 </button>
@@ -181,8 +184,8 @@ export function PublicShowcaseShell({
                     onClick={() => handleNavClick(item.path)}
                     className={`w-full text-left px-4 py-2.5 min-h-[44px] rounded-full text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-[#E3F7E9] text-[#0E5A2F] font-semibold'
-                        : 'text-on-surface-variant hover:bg-[#EFF6F2]'
+                        ? 'bg-primary-container text-on-primary-container font-semibold'
+                        : 'text-on-surface-variant hover:bg-surface-container-low'
                     }`}
                   >
                     {item.label}
@@ -196,7 +199,7 @@ export function PublicShowcaseShell({
                 <button
                   type="button"
                   onClick={() => handleNavClick(workspacePath)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full bg-[#103325] text-white text-sm font-semibold"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full bg-brand text-on-brand text-sm font-semibold"
                 >
                   <span>{workspaceLabel}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -213,7 +216,7 @@ export function PublicShowcaseShell({
                   <button
                     type="button"
                     onClick={() => handleNavClick('/register')}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full pl-pill-cta-sprout text-sm font-semibold"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full pl-cta-lizard text-sm font-semibold"
                   >
                     <span>Bắt đầu học miễn phí</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -256,7 +259,7 @@ export function PublicShowcaseShell({
                   <button
                     type="button"
                     onClick={() => handleNavClick(item.path)}
-                    className="hover:text-[#6EE7B7] transition-colors text-left cursor-pointer"
+                    className="hover:text-accent transition-colors text-left cursor-pointer"
                   >
                     {item.label}
                   </button>
@@ -272,7 +275,7 @@ export function PublicShowcaseShell({
                 <button
                   type="button"
                   onClick={() => handleNavClick('/login')}
-                  className="hover:text-[#6EE7B7] transition-colors text-left cursor-pointer"
+                  className="hover:text-accent transition-colors text-left cursor-pointer"
                 >
                   Đăng nhập Học viên
                 </button>
@@ -281,7 +284,7 @@ export function PublicShowcaseShell({
                 <button
                   type="button"
                   onClick={() => handleNavClick('/register')}
-                  className="hover:text-[#6EE7B7] transition-colors text-left cursor-pointer"
+                  className="hover:text-accent transition-colors text-left cursor-pointer"
                 >
                   Tạo tài khoản mới
                 </button>

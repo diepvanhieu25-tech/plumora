@@ -18,15 +18,15 @@ interface CohortCompetencyChartProps {
 
 type ChartMode = 'heatmap' | 'risk'
 
-function heatBg(val: number, maxVal: number, rgb: string): string {
-  if (val <= 0 || maxVal <= 0) return '#F4F8F6'
-  const intensity = 0.16 + 0.72 * Math.min(1, val / maxVal)
-  return `rgba(${rgb}, ${intensity.toFixed(2)})`
+function heatBg(val: number, maxVal: number, colorVar: string): string {
+  if (val <= 0 || maxVal <= 0) return 'var(--color-surface-container-low)'
+  const pct = Math.round(18 + 70 * Math.min(1, val / maxVal))
+  return `color-mix(in srgb, ${colorVar} ${pct}%, var(--color-surface-container-low))`
 }
 
 function heatTextColor(val: number, maxVal: number, defaultDark: string): string {
-  if (val <= 0 || maxVal <= 0) return '#94A3B8'
-  return val / maxVal >= 0.58 ? '#FFFFFF' : defaultDark
+  if (val <= 0 || maxVal <= 0) return 'var(--color-outline)'
+  return val / maxVal >= 0.58 ? 'var(--color-on-brand)' : defaultDark
 }
 
 export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) {
@@ -116,16 +116,16 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
         </div>
 
         <div
-          className="inline-flex items-center rounded-full bg-[#F1F6F3] p-1 border border-[#E4EFE9] text-[11px] font-semibold"
+          className="inline-flex items-center rounded-full bg-surface-container-low p-1 border border-outline-variant text-[11px] font-semibold"
           role="group"
           aria-label="Chọn góc nhìn biểu đồ đoàn hệ"
         >
           <button
             type="button"
             onClick={() => setChartMode('heatmap')}
-            className={`px-3.5 py-1 rounded-full transition-colors cursor-pointer ${
+            className={`px-3.5 py-1 rounded-lg transition-colors cursor-pointer ${
               chartMode === 'heatmap'
-                ? 'bg-[#143C29] text-white shadow-2xs'
+                ? 'bg-primary text-on-primary'
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -134,9 +134,9 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
           <button
             type="button"
             onClick={() => setChartMode('risk')}
-            className={`px-3.5 py-1 rounded-full transition-colors cursor-pointer ${
+            className={`px-3.5 py-1 rounded-lg transition-colors cursor-pointer ${
               chartMode === 'risk'
-                ? 'bg-[#143C29] text-white shadow-2xs'
+                ? 'bg-primary text-on-primary'
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -147,23 +147,23 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
 
       {/* 3-Metric Insight Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-        <div className="rounded-2xl bg-[#F4F8F6] px-4 py-2.5 flex items-center justify-between gap-2">
+        <div className="rounded-2xl bg-primary-container/50 px-4 py-2.5 flex items-center justify-between gap-2">
           <span className="text-outline font-medium">Đạt vững (&ge; 75%)</span>
-          <span className="font-mono font-bold text-[#15803D] tabular-nums">
+          <span className="font-mono font-bold text-primary tabular-nums">
             {masteryRate}% ({deepOrMastery}/{totalTierRecords})
           </span>
         </div>
-        <div className="rounded-2xl bg-[#FEF7EC] px-4 py-2.5 flex items-center justify-between gap-2 min-w-0">
-          <span className="text-[#9A5B13] font-medium shrink-0">Cần ôn nhiều nhất</span>
-          <span className="font-mono font-semibold text-[#9A5B13] truncate">
+        <div className="rounded-2xl bg-ai-sunlit-bg px-4 py-2.5 flex items-center justify-between gap-2 min-w-0">
+          <span className="text-ai-sunlit-text font-medium shrink-0">Cần ôn nhiều nhất</span>
+          <span className="font-mono font-semibold text-ai-sunlit-text truncate">
             {topReviewConcept && topReviewConcept.needs_review_count > 0
               ? `${topReviewConcept.concept_slug} (${topReviewConcept.needs_review_count})`
               : 'Chưa ghi nhận'}
           </span>
         </div>
-        <div className="rounded-2xl bg-[#FFF3F4] px-4 py-2.5 flex items-center justify-between gap-2 min-w-0">
-          <span className="text-[#B4233C] font-medium shrink-0">Điểm nghẽn cao nhất</span>
-          <span className="font-mono font-semibold text-[#B4233C] truncate">
+        <div className="rounded-2xl bg-error-container px-4 py-2.5 flex items-center justify-between gap-2 min-w-0">
+          <span className="text-error font-medium shrink-0">Điểm nghẽn cao nhất</span>
+          <span className="font-mono font-semibold text-error truncate">
             {topBottleneckConcept && topBottleneckConcept.bottleneck_events > 0
               ? `${topBottleneckConcept.concept_slug} (${topBottleneckConcept.bottleneck_events})`
               : 'Không có nghẽn'}
@@ -173,14 +173,14 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
 
       {chartMode === 'heatmap' ? (
         totalTierRecords === 0 ? (
-          <div className="rounded-2xl bg-[#F4F8F6] px-4 py-8 text-center text-xs text-outline">
+          <div className="rounded-2xl bg-surface-container-low px-4 py-8 text-center text-xs text-outline">
             Chưa có dữ liệu năng lực học viên nào trong tập khái niệm đang lọc.
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="rounded-2xl bg-[#F8FBF9] border border-[#E4EFE9] p-4 space-y-2 overflow-x-auto">
+            <div className="rounded-2xl bg-background border border-outline-variant p-4 space-y-2 overflow-x-auto">
               <div className="min-w-[640px] space-y-1.5">
-                <div className="grid grid-cols-[minmax(190px,1.5fr)_repeat(6,minmax(62px,1fr))] gap-2 px-2 pb-1 text-[11px] font-semibold text-[#567063]">
+                <div className="grid grid-cols-[minmax(190px,1.5fr)_repeat(6,minmax(62px,1fr))] gap-2 px-2 pb-1 text-[11px] font-semibold text-on-surface-variant">
                   <span>Khái niệm</span>
                   <span className="text-center">Surface</span>
                   <span className="text-center">Applied</span>
@@ -212,8 +212,8 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                       <div
                         className="h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold tabular-nums"
                         style={{
-                          backgroundColor: heatBg(c.surface_count, maxTierCell, '100, 116, 139'),
-                          color: heatTextColor(c.surface_count, maxTierCell, '#334155'),
+                          backgroundColor: heatBg(c.surface_count, maxTierCell, 'var(--color-outline)'),
+                          color: heatTextColor(c.surface_count, maxTierCell, 'var(--color-on-surface)'),
                         }}
                       >
                         {c.surface_count}
@@ -221,8 +221,8 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                       <div
                         className="h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold tabular-nums"
                         style={{
-                          backgroundColor: heatBg(c.applied_count, maxTierCell, '47, 181, 232'),
-                          color: heatTextColor(c.applied_count, maxTierCell, '#0369A1'),
+                          backgroundColor: heatBg(c.applied_count, maxTierCell, 'var(--color-chart-3)'),
+                          color: heatTextColor(c.applied_count, maxTierCell, 'var(--color-on-surface)'),
                         }}
                       >
                         {c.applied_count}
@@ -230,8 +230,8 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                       <div
                         className="h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold tabular-nums"
                         style={{
-                          backgroundColor: heatBg(c.deep_count, maxTierCell, '21, 138, 226'),
-                          color: heatTextColor(c.deep_count, maxTierCell, '#0D62AB'),
+                          backgroundColor: heatBg(c.deep_count, maxTierCell, 'var(--color-chart-4)'),
+                          color: heatTextColor(c.deep_count, maxTierCell, 'var(--color-chart-4)'),
                         }}
                       >
                         {c.deep_count}
@@ -239,8 +239,8 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                       <div
                         className="h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold tabular-nums"
                         style={{
-                          backgroundColor: heatBg(c.mastery_count, maxTierCell, '40, 184, 87'),
-                          color: heatTextColor(c.mastery_count, maxTierCell, '#15803D'),
+                          backgroundColor: heatBg(c.mastery_count, maxTierCell, 'var(--color-primary)'),
+                          color: heatTextColor(c.mastery_count, maxTierCell, 'var(--color-primary)'),
                         }}
                       >
                         {c.mastery_count}
@@ -248,8 +248,8 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                       <div
                         className="h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold tabular-nums"
                         style={{
-                          backgroundColor: heatBg(c.needs_review_count, maxReviewCell, '224, 138, 46'),
-                          color: heatTextColor(c.needs_review_count, maxReviewCell, '#9A5B13'),
+                          backgroundColor: heatBg(c.needs_review_count, maxReviewCell, 'var(--color-tertiary)'),
+                          color: heatTextColor(c.needs_review_count, maxReviewCell, 'var(--color-tertiary)'),
                         }}
                       >
                         {c.needs_review_count}
@@ -257,8 +257,8 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                       <div
                         className="h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold tabular-nums"
                         style={{
-                          backgroundColor: heatBg(c.bottleneck_events, maxBottleneckCell, '225, 29, 72'),
-                          color: heatTextColor(c.bottleneck_events, maxBottleneckCell, '#BE123C'),
+                          backgroundColor: heatBg(c.bottleneck_events, maxBottleneckCell, 'var(--color-error)'),
+                          color: heatTextColor(c.bottleneck_events, maxBottleneckCell, 'var(--color-error)'),
                         }}
                       >
                         {c.bottleneck_events}
@@ -270,12 +270,12 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
             </div>
 
             {hoveredConcept && (
-              <div className="rounded-xl bg-[#143C29] text-[#F1FAF5] px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-xl bg-on-surface text-surface-bright px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold truncate">
                   {hoveredConcept.title}{' '}
-                  <code className="font-mono text-[11px] text-[#9AC7AE]">({hoveredConcept.concept_slug})</code>
+                  <code className="font-mono text-[11px] opacity-80">({hoveredConcept.concept_slug})</code>
                 </span>
-                <span className="font-mono text-[11px] text-[#BCEFD0] tabular-nums">
+                <span className="font-mono text-[11px] opacity-95 tabular-nums">
                   {(() => {
                     const tot =
                       hoveredConcept.surface_count +
@@ -292,23 +292,23 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
           </div>
         )
       ) : riskRows.length === 0 ? (
-        <div className="rounded-2xl bg-[#F4F8F6] px-4 py-8 text-center text-xs text-outline">
+        <div className="rounded-2xl bg-surface-container-low px-4 py-8 text-center text-xs text-outline">
           Chưa ghi nhận cảnh báo suy giảm trí nhớ hoặc điểm nghẽn sư phạm nào trong tập khái niệm đang lọc.
         </div>
       ) : (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-on-surface-variant">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#E08A2E]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
               <span>Cần ôn Ebbinghaus R(t)&lt;60%</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
               <span>Lượt chạm trần hiểu biết</span>
             </span>
           </div>
           <div
-            className="w-full h-[240px] rounded-2xl bg-[#F8FBF9] px-2 pt-3 pb-1"
+            className="w-full h-[240px] rounded-2xl bg-background border border-outline-variant/60 px-2 pt-3 pb-1"
             role="img"
             aria-label="Biểu đồ cột dọc so sánh số lượt cần ôn và điểm nghẽn theo từng khái niệm"
           >
@@ -316,12 +316,12 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
               <BarChart data={riskRows} margin={{ top: 10, right: 12, left: -12, bottom: 4 }}>
                 <defs>
                   <linearGradient id="riskAmberGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FBBF24" />
-                    <stop offset="100%" stopColor="#D97706" />
+                    <stop offset="0%" stopColor="var(--color-tertiary-fixed)" />
+                    <stop offset="100%" stopColor="var(--color-tertiary)" />
                   </linearGradient>
                   <linearGradient id="riskRoseGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FB7185" />
-                    <stop offset="100%" stopColor="#E11D48" />
+                    <stop offset="0%" stopColor="var(--color-error-container)" />
+                    <stop offset="100%" stopColor="var(--color-error)" />
                   </linearGradient>
                 </defs>
                 <CartesianGrid {...CHART_GRID_PROPS} />
@@ -339,7 +339,7 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                 />
                 <Tooltip
                   wrapperStyle={{ zIndex: 30 }}
-                  cursor={{ fill: 'rgba(21, 138, 226, 0.05)' }}
+                  cursor={{ fill: 'var(--color-primary-container)', fillOpacity: 0.45 }}
                   content={
                     <ChartTooltipCard
                       labelFormatter={(_lbl, pl) => {

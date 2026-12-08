@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, Cpu, Eye, EyeOff, Save } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Code2, Cpu, Eye, EyeOff, LayoutGrid, Save } from 'lucide-react'
 import type { DiagramDsl } from '../../types/learnerV2'
 import { ArchitectureMotionPlayer } from '../learner/ArchitectureMotionPlayer'
+import { DiagramDslVisualForm } from './DiagramDslVisualForm'
 
 interface DiagramDslEditorProps {
   conceptSlug: string
   initialDsl: Record<string, unknown> | null | undefined
   isPersistedOnServer?: boolean
+  embedded?: boolean
   conceptOptions?: Array<{ slug: string; title: string; tier: number; hasDsl: boolean }>
   onSelectConcept?: (slug: string) => void
   onSaveDiagram: (conceptSlug: string, dsl: Record<string, unknown>) => Promise<void>
@@ -133,6 +135,7 @@ export function DiagramDslEditor({
   conceptSlug,
   initialDsl,
   isPersistedOnServer = true,
+  embedded = false,
   conceptOptions,
   onSelectConcept,
   onSaveDiagram,
@@ -142,6 +145,7 @@ export function DiagramDslEditor({
   const [parseError, setParseError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [showPreview, setShowPreview] = useState(true)
+  const [editorMode, setEditorMode] = useState<'visual' | 'raw'>('visual')
 
   useEffect(() => {
     setRawJson(
@@ -153,6 +157,15 @@ export function DiagramDslEditor({
   }, [conceptSlug, initialDsl])
 
   const previewResult = useMemo(() => toPreviewDsl(rawJson, conceptSlug), [rawJson, conceptSlug])
+
+  const parsedDslObject = useMemo(() => {
+    try {
+      const p = JSON.parse(rawJson) as Record<string, unknown>
+      return p && typeof p === 'object' ? p : null
+    } catch {
+      return null
+    }
+  }, [rawJson])
 
   const handleSave = async () => {
     try {
@@ -177,7 +190,7 @@ export function DiagramDslEditor({
 
   return (
     <div className="space-y-4" data-testid="expert-diagram-dsl-editor">
-      {conceptOptions && onSelectConcept && (
+      {!embedded && conceptOptions && onSelectConcept && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-bright px-4 py-3">
           <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-on-surface">
             <span>Khái niệm đang sửa Sơ đồ Động:</span>
@@ -216,10 +229,34 @@ export function DiagramDslEditor({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-outline-variant bg-background p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                data-testid="diagram-mode-visual-btn"
+                onClick={() => setEditorMode('visual')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer ${
+                  editorMode === 'visual' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+                }`}
+              >
+                <LayoutGrid className="h-3 w-3" />
+                Biểu mẫu trực quan
+              </button>
+              <button
+                type="button"
+                data-testid="diagram-mode-raw-btn"
+                onClick={() => setEditorMode('raw')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer ${
+                  editorMode === 'raw' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+                }`}
+              >
+                <Code2 className="h-3 w-3" />
+                JSON thô
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setShowPreview((p) => !p)}
-              className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile-ghost px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
             >
               {showPreview ? (
                 <EyeOff className="h-3.5 w-3.5" />
@@ -233,7 +270,7 @@ export function DiagramDslEditor({
               onClick={() => void handleSave()}
               disabled={saving}
               data-testid="save-diagram-dsl-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl pl-btn-tactile px-3.5 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary px-3.5 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {saving
@@ -273,17 +310,27 @@ export function DiagramDslEditor({
         )}
 
         <div className={`grid gap-4 ${showPreview ? 'grid-cols-1 xl:grid-cols-2 items-start' : 'grid-cols-1'}`}>
-          <textarea
-            aria-label="JSON Sơ đồ Kiến trúc Động"
-            value={rawJson}
-            onChange={(e) => {
-              setRawJson(e.target.value)
-              setParseError(null)
-            }}
-            rows={16}
-            spellCheck={false}
-            className="w-full rounded-xl border border-outline-variant bg-background p-3 font-mono text-xs text-on-surface focus:border-primary focus:bg-surface-bright focus:outline-none leading-relaxed"
-          />
+          {editorMode === 'visual' && parsedDslObject ? (
+            <DiagramDslVisualForm
+              dslObject={parsedDslObject}
+              onChangeDslObject={(nextObj) => {
+                setRawJson(JSON.stringify(nextObj, null, 2))
+                setParseError(null)
+              }}
+            />
+          ) : (
+            <textarea
+              aria-label="JSON Sơ đồ Kiến trúc Động"
+              value={rawJson}
+              onChange={(e) => {
+                setRawJson(e.target.value)
+                setParseError(null)
+              }}
+              rows={16}
+              spellCheck={false}
+              className="w-full rounded-xl border border-outline-variant bg-background p-3 font-mono text-xs text-on-surface focus:border-primary focus:bg-surface-bright focus:outline-none leading-relaxed"
+            />
+          )}
 
           {showPreview && previewResult.dsl && (
             <div data-testid="diagram-dsl-live-preview">

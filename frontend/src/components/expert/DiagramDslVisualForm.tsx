@@ -1,0 +1,310 @@
+import { Plus, Trash2 } from 'lucide-react'
+
+interface VisualNodeRow {
+  id: string
+  label: string
+  role?: string
+}
+
+interface VisualEdgeRow {
+  from: string
+  to: string
+  label?: string
+}
+
+interface VisualStepRow {
+  step: number
+  caption?: string
+  active_nodes: string[]
+}
+
+interface VisualFailureScenario {
+  trigger_label?: string
+  failed_node?: string
+  impact?: string
+  mitigation?: string
+}
+
+interface DiagramDslVisualFormProps {
+  dslObject: Record<string, unknown>
+  onChangeDslObject: (next: Record<string, unknown>) => void
+}
+
+function asNodes(raw: unknown): VisualNodeRow[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((n): n is Record<string, unknown> => Boolean(n && typeof n === 'object'))
+    .map((n, i) => ({
+      id: String(n.id ?? `node_${i + 1}`),
+      label: String(n.label ?? `Node ${i + 1}`),
+      role: typeof n.role === 'string' ? n.role : 'service',
+    }))
+}
+
+function asEdges(raw: unknown): VisualEdgeRow[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === 'object'))
+    .map((e) => ({
+      from: String(e.from ?? ''),
+      to: String(e.to ?? ''),
+      label: typeof e.label === 'string' ? e.label : '',
+    }))
+}
+
+function asSteps(raw: unknown): VisualStepRow[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+    .map((s, i) => ({
+      step: typeof s.step === 'number' ? s.step : i + 1,
+      caption: typeof s.caption === 'string' ? s.caption : '',
+      active_nodes: Array.isArray(s.active_nodes) ? s.active_nodes.map(String) : [],
+    }))
+}
+
+export function DiagramDslVisualForm({
+  dslObject,
+  onChangeDslObject,
+}: DiagramDslVisualFormProps) {
+  const title = typeof dslObject.title === 'string' ? dslObject.title : ''
+  const nodes = asNodes(dslObject.nodes)
+  const edges = asEdges(dslObject.edges)
+  const steps = asSteps(dslObject.steps)
+  const failure = (
+    dslObject.failure_scenario && typeof dslObject.failure_scenario === 'object'
+      ? dslObject.failure_scenario
+      : {}
+  ) as VisualFailureScenario
+
+  const patch = (updates: Record<string, unknown>) => {
+    onChangeDslObject({ ...dslObject, ...updates })
+  }
+
+  return (
+    <div className="space-y-4 text-xs" data-testid="diagram-dsl-visual-form">
+      <label className="block font-semibold text-on-surface">
+        Tiêu đề Sơ đồ Động
+        <input
+          type="text"
+          aria-label="Tiêu đề Sơ đồ Động"
+          value={title}
+          onChange={(e) => patch({ title: e.target.value })}
+          className="mt-1 w-full rounded-lg border border-outline-variant bg-background px-3 py-1.5 text-xs text-on-surface"
+        />
+      </label>
+
+      {/* Nodes */}
+      <div className="space-y-2 rounded-lg border border-outline-variant bg-background p-3">
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-on-surface">Thành phần Kiến trúc (Nodes: {nodes.length})</span>
+          <button
+            type="button"
+            onClick={() =>
+              patch({
+                nodes: [...nodes, { id: `node_${nodes.length + 1}`, label: 'New Component', role: 'service' }],
+              })
+            }
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" /> Thêm Node
+          </button>
+        </div>
+        {nodes.map((n, idx) => (
+          <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+            <input
+              type="text"
+              aria-label={`Node ID ${idx + 1}`}
+              value={n.id}
+              onChange={(e) =>
+                patch({ nodes: nodes.map((item, i) => (i === idx ? { ...item, id: e.target.value } : item)) })
+              }
+              placeholder="id"
+              className="col-span-3 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
+            />
+            <input
+              type="text"
+              aria-label={`Node Label ${idx + 1}`}
+              value={n.label}
+              onChange={(e) =>
+                patch({ nodes: nodes.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item)) })
+              }
+              placeholder="Nhãn hiển thị"
+              className="col-span-5 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+            />
+            <select
+              value={n.role ?? 'service'}
+              onChange={(e) =>
+                patch({ nodes: nodes.map((item, i) => (i === idx ? { ...item, role: e.target.value } : item)) })
+              }
+              className="col-span-3 rounded border border-outline-variant bg-surface-bright px-1.5 py-1 text-[11px]"
+            >
+              <option value="client">client</option>
+              <option value="gateway">gateway</option>
+              <option value="service">service</option>
+              <option value="cache">cache</option>
+              <option value="queue">queue</option>
+              <option value="database">database</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => patch({ nodes: nodes.filter((_, i) => i !== idx) })}
+              className="col-span-1 text-error cursor-pointer flex justify-center"
+              aria-label={`Xóa node ${n.id}`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Edges */}
+      <div className="space-y-2 rounded-lg border border-outline-variant bg-background p-3">
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-on-surface">Luồng kết nối (Edges: {edges.length})</span>
+          <button
+            type="button"
+            onClick={() =>
+              patch({
+                edges: [
+                  ...edges,
+                  { from: nodes[0]?.id ?? 'client', to: nodes[1]?.id ?? 'service', label: 'Request' },
+                ],
+              })
+            }
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" /> Thêm Edge
+          </button>
+        </div>
+        {edges.map((ed, idx) => (
+          <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+            <input
+              type="text"
+              value={ed.from}
+              onChange={(e) =>
+                patch({ edges: edges.map((item, i) => (i === idx ? { ...item, from: e.target.value } : item)) })
+              }
+              placeholder="from"
+              className="col-span-3 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
+            />
+            <input
+              type="text"
+              value={ed.to}
+              onChange={(e) =>
+                patch({ edges: edges.map((item, i) => (i === idx ? { ...item, to: e.target.value } : item)) })
+              }
+              placeholder="to"
+              className="col-span-3 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
+            />
+            <input
+              type="text"
+              value={ed.label ?? ''}
+              onChange={(e) =>
+                patch({ edges: edges.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item)) })
+              }
+              placeholder="Nhãn luồng"
+              className="col-span-5 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+            />
+            <button
+              type="button"
+              onClick={() => patch({ edges: edges.filter((_, i) => i !== idx) })}
+              className="col-span-1 text-error cursor-pointer flex justify-center"
+              aria-label={`Xóa edge ${idx + 1}`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Animation Steps */}
+      <div className="space-y-2 rounded-lg border border-outline-variant bg-background p-3">
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-on-surface">Các bước mô phỏng (Steps: {steps.length})</span>
+          <button
+            type="button"
+            onClick={() =>
+              patch({
+                steps: [
+                  ...steps,
+                  { step: steps.length + 1, caption: '', active_nodes: nodes[0] ? [nodes[0].id] : [] },
+                ],
+              })
+            }
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" /> Thêm Bước
+          </button>
+        </div>
+        {steps.map((st, idx) => (
+          <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+            <span className="col-span-1 font-mono font-bold text-primary">#{idx + 1}</span>
+            <input
+              type="text"
+              value={st.caption ?? ''}
+              onChange={(e) =>
+                patch({ steps: steps.map((item, i) => (i === idx ? { ...item, caption: e.target.value } : item)) })
+              }
+              placeholder="Diễn giải bước này"
+              className="col-span-6 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+            />
+            <input
+              type="text"
+              value={st.active_nodes.join(', ')}
+              onChange={(e) =>
+                patch({
+                  steps: steps.map((item, i) =>
+                    i === idx
+                      ? {
+                          ...item,
+                          active_nodes: e.target.value
+                            .split(',')
+                            .map((x) => x.trim())
+                            .filter(Boolean),
+                        }
+                      : item,
+                  ),
+                })
+              }
+              placeholder="active_nodes (vd: client, service)"
+              className="col-span-4 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
+            />
+            <button
+              type="button"
+              onClick={() => patch({ steps: steps.filter((_, i) => i !== idx) })}
+              className="col-span-1 text-error cursor-pointer flex justify-center"
+              aria-label={`Xóa step ${idx + 1}`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Failure Scenario */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-outline-variant bg-background p-3">
+        <label className="text-[11px] font-medium text-on-surface-variant">
+          Kịch bản sự cố (Trigger)
+          <input
+            type="text"
+            value={failure.trigger_label ?? ''}
+            onChange={(e) => patch({ failure_scenario: { ...failure, trigger_label: e.target.value } })}
+            placeholder="vd: Giả lập DB timeout"
+            className="mt-0.5 w-full rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+          />
+        </label>
+        <label className="text-[11px] font-medium text-on-surface-variant">
+          Nút lỗi &amp; Cách khắc phục (Mitigation)
+          <input
+            type="text"
+            value={failure.mitigation ?? ''}
+            onChange={(e) => patch({ failure_scenario: { ...failure, mitigation: e.target.value } })}
+            placeholder="vd: Circuit breaker + retry backoff"
+            className="mt-0.5 w-full rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+          />
+        </label>
+      </div>
+    </div>
+  )
+}

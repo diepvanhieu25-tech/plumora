@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.modules.recommendation.models import (
@@ -59,3 +62,76 @@ class RecommendationRepository:
                 stmt.order_by(RecommendationLogModel.created_at.desc()).limit(limit)
             ).all()
         )
+
+
+def persist_competency_experience_in_tx(
+    db: Session,
+    event_id: uuid.UUID,
+    payload: dict[str, Any],
+) -> None:
+    """Populate all RlExperienceBufferModel metadata & match pending RecommendationLogModel (AC-V10-04)."""
+    uid_val = uuid.UUID(str(payload["user_id"]))
+    dom_val = str(payload["domain_slug"])
+    c_val = str(payload["concept_slug"])
+    mode_val = str(payload["action_mode"])
+
+    behavior_prob = 1.0
+    try:
+        with db.begin_nested():
+            pending_rec = db.scalars(
+                select(RecommendationLogModel)
+                .where(
+                    RecommendationLogModel.user_id == uid_val,
+                    RecommendationLogModel.domain_slug == dom_val,
+                    RecommendationLogModel.outcome_status == "pending",
+                )
+                .order_by(RecommendationLogModel.created_at.desc())
+                .limit(1)
+            ).first()
+            if pending_rec is not None:
+                matched = (
+                    pending_rec.recommended_concept_slug == c_val
+                    and pending_rec.recommended_mode == mode_val
+                )
+                pending_rec.outcome_status = "followed" if matched else "overridden"
+                pending_rec.resolved_at = datetime.now(UTC)
+                rec_prob = float(getattr(pending_rec, "behavior_prob", 1.0) or 1.0)
+                if matched:
+                    behavior_prob = round(max(1e-6, min(1.0, rec_prob)), 6)
+                else:
+                    behavior_prob = round(max(0.05, min(0.95, 1.0 - rec_prob)), 6)
+    except SQLAlchemyError:
+        pass
+
+    if "behavior_prob" in payload and isinstance(payload["behavior_prob"], (int, float)):
+        behavior_prob = round(max(1e-6, min(1.0, float(payload["behavior_prob"]))), 6)
+
+    obs_before = payload.get("obs_before", {})
+    raw_node_order = payload.get("node_order") or (
+        obs_before.get("node_order", []) if isinstance(obs_before, dict) else []
+    )
+    raw_has_lab = payload.get("has_lab_mask")
+    if raw_has_lab is None and isinstance(obs_before, dict) and isinstance(obs_before.get("nodes"), list):
+        raw_has_lab = [bool(n.get("has_lab", True)) for n in obs_before["nodes"] if isinstance(n, dict)]
+
+    db.add(
+        RlExperienceBufferModel(
+            id=uuid.uuid4(),
+            event_id=event_id,
+            user_id=uid_val,
+            domain_slug=dom_val,
+            concept_slug=c_val,
+            action_mode=mode_val,
+            reward=float(payload["reward"]),
+            graph_version=max(1, int(payload.get("graph_version") or 1)),
+            content_version=max(1, int(payload.get("content_version") or 1)),
+            behavior_prob=behavior_prob,
+            goal_mastered=bool(payload.get("goal_mastered", False)),
+            cohort_type=str(payload.get("cohort_type") or "standard")[:16],
+            node_order_json=[str(x) for x in (raw_node_order or [])],
+            adj_snapshot_json=dict(payload.get("adj_snapshot") or {}),
+            has_lab_mask_json=[bool(x) for x in (raw_has_lab or [])],
+            obs_before_json=obs_before,
+            obs_after_json=payload.get("obs_after", {}),
+        )
+    )

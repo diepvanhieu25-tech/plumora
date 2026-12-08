@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import {
   apiExpertCreateQuestion,
@@ -73,7 +73,7 @@ export function ExpertQuestionsPage({
     conceptQuery,
     setConceptQuery,
     matchingConcepts,
-  } = useExpertDomainConcepts('net-internet')
+  } = useExpertDomainConcepts('net-internet', embedded)
   const [questions, setQuestions] = useState<ExpertQuestionItem[]>([])
   const [loadingQuestions, setLoadingQuestions] = useState(false)
 
@@ -84,6 +84,9 @@ export function ExpertQuestionsPage({
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const [depthTier, setDepthTier] = useState<number>(studio?.selectedDepthTier ?? 3)
+  const depthTierRef = useRef(depthTier)
+  depthTierRef.current = depthTier
+  const studioSetDepthTier = studio?.setSelectedDepthTier
   const [taskType, setTaskType] = useState<ExpertTaskType>('troubleshooting')
   const [prompt, setPrompt] = useState('')
   const [mcqOptions, setMcqOptions] = useState<{ A: string; B: string; C: string; D: string }>({
@@ -100,82 +103,112 @@ export function ExpertQuestionsPage({
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const loadQuestions = useCallback(async (slug: string, silent = false) => {
-    if (!slug) return
-    if (!silent) {
-      setLoadingQuestions(true)
+  const resetToNewQuestion = useCallback(
+    (tier: number) => {
+      const meta = DEPTH_TIER_META.find((m) => m.tier === tier) ?? DEPTH_TIER_META[2]
+      setEditingId(null)
+      setDepthTier(tier)
+      studioSetDepthTier?.(tier)
+      setTaskType(meta.defaultTask)
+      setPrompt('')
+      setMcqOptions({ A: '', B: '', C: '', D: '' })
+      setCorrectOptionKey('A')
+      setCriteria(defaultRubricRows())
+      setRefExp('')
+      setStatusMsg(null)
       setErrorMsg(null)
-    }
-    try {
-      const res = await apiExpertListQuestions(slug)
-      setQuestions(res.questions)
-    } catch (err) {
-      if (!silent) {
-        setErrorMsg(err instanceof Error ? err.message : 'Không thể tải ngân hàng câu hỏi')
-        setQuestions([])
+    },
+    [studioSetDepthTier],
+  )
+
+  const loadQuestionIntoEditor = useCallback(
+    (q: ExpertQuestionItem) => {
+      setEditingId(q.id)
+      setDepthTier(q.depth_tier)
+      studioSetDepthTier?.(q.depth_tier)
+      setTaskType(q.task_type)
+      setPrompt(q.prompt)
+      setMcqOptions({
+        A: q.options?.A ?? '',
+        B: q.options?.B ?? '',
+        C: q.options?.C ?? '',
+        D: q.options?.D ?? '',
+      })
+      const key = (q.correct_option_key?.toUpperCase() ?? 'A') as 'A' | 'B' | 'C' | 'D'
+      setCorrectOptionKey(['A', 'B', 'C', 'D'].includes(key) ? key : 'A')
+      if (q.rubric && q.rubric.criteria.length > 0) {
+        setCriteria(
+          q.rubric.criteria.map((c) => ({
+            name: c.name,
+            weight: c.weight,
+            keywords: (c.required_keywords || []).join(', '),
+            socratic_hint: c.socratic_hint ?? '',
+          })),
+        )
+        setRefExp(q.rubric.reference_explanation)
+      } else {
+        setCriteria(defaultRubricRows())
+        setRefExp('')
       }
-    } finally {
-      if (!silent) setLoadingQuestions(false)
-    }
-  }, [])
+      setStatusMsg(null)
+      setErrorMsg(null)
+    },
+    [studioSetDepthTier],
+  )
+
+  const handleSelectTier = useCallback(
+    (nextTier: number, questionList: ExpertQuestionItem[] = questions) => {
+      const firstInTier = questionList.find((q) => q.depth_tier === nextTier)
+      if (firstInTier) {
+        loadQuestionIntoEditor(firstInTier)
+      } else {
+        resetToNewQuestion(nextTier)
+      }
+    },
+    [questions, loadQuestionIntoEditor, resetToNewQuestion],
+  )
+
+  const loadQuestions = useCallback(
+    async (slug: string, silent = false, autoHydrateTier = false) => {
+      if (!slug) return
+      if (!silent) {
+        setLoadingQuestions(true)
+        setErrorMsg(null)
+      }
+      try {
+        const res = await apiExpertListQuestions(slug)
+        setQuestions(res.questions)
+        if (autoHydrateTier) {
+          const activeTier = depthTierRef.current
+          const firstInTier = res.questions.find((q) => q.depth_tier === activeTier)
+          if (firstInTier) {
+            loadQuestionIntoEditor(firstInTier)
+          } else {
+            resetToNewQuestion(activeTier)
+          }
+        }
+      } catch (err) {
+        if (!silent) {
+          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải ngân hàng câu hỏi')
+          setQuestions([])
+        }
+      } finally {
+        if (!silent) setLoadingQuestions(false)
+      }
+    },
+    [loadQuestionIntoEditor, resetToNewQuestion],
+  )
 
   useEffect(() => {
-    void loadQuestions(conceptSlug, false)
+    void loadQuestions(conceptSlug, false, true)
   }, [conceptSlug, loadQuestions])
 
   useAutoRefresh(
     () => {
-      if (conceptSlug) void loadQuestions(conceptSlug, true)
+      if (conceptSlug) void loadQuestions(conceptSlug, true, false)
     },
     { intervalMs: 45_000, enabled: Boolean(conceptSlug) && !editingId && !prompt.trim() && !submitting },
   )
-
-  function resetToNewQuestion(tier: number) {
-    const meta = DEPTH_TIER_META.find((m) => m.tier === tier) ?? DEPTH_TIER_META[2]
-    setEditingId(null)
-    setDepthTier(tier)
-    studio?.setSelectedDepthTier(tier)
-    setTaskType(meta.defaultTask)
-    setPrompt('')
-    setMcqOptions({ A: '', B: '', C: '', D: '' })
-    setCorrectOptionKey('A')
-    setCriteria(defaultRubricRows())
-    setRefExp('')
-    setStatusMsg(null)
-    setErrorMsg(null)
-  }
-
-  function loadQuestionIntoEditor(q: ExpertQuestionItem) {
-    setEditingId(q.id)
-    setDepthTier(q.depth_tier)
-    studio?.setSelectedDepthTier(q.depth_tier)
-    setTaskType(q.task_type)
-    setPrompt(q.prompt)
-    setMcqOptions({
-      A: q.options?.A ?? '',
-      B: q.options?.B ?? '',
-      C: q.options?.C ?? '',
-      D: q.options?.D ?? '',
-    })
-    const key = (q.correct_option_key?.toUpperCase() ?? 'A') as 'A' | 'B' | 'C' | 'D'
-    setCorrectOptionKey(['A', 'B', 'C', 'D'].includes(key) ? key : 'A')
-    if (q.rubric && q.rubric.criteria.length > 0) {
-      setCriteria(
-        q.rubric.criteria.map((c) => ({
-          name: c.name,
-          weight: c.weight,
-          keywords: (c.required_keywords || []).join(', '),
-          socratic_hint: c.socratic_hint ?? '',
-        })),
-      )
-      setRefExp(q.rubric.reference_explanation)
-    } else {
-      setCriteria(defaultRubricRows())
-      setRefExp('')
-    }
-    setStatusMsg(null)
-    setErrorMsg(null)
-  }
 
   const tierCounts = useMemo(() => {
     const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
@@ -298,109 +331,80 @@ export function ExpertQuestionsPage({
     >
       {/* Flat Top Selection Bar */}
       <div className="pb-4 border-b border-outline-variant space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          {embedded ? (
-            <p className="text-xs text-on-surface-variant">
-              Soạn thảo câu hỏi 5 tầng &amp; tiêu chí chấm Rubric cho chủ đề đang chọn trong CMS ({selectedDomain}).
+        {!embedded && (
+          <div>
+            <h1 className="text-xl font-bold text-on-surface tracking-tight">
+              Ngân hàng Câu hỏi 5 Tầng &amp; Kiểm thử Rubric
+            </h1>
+            <p className="text-xs text-on-surface-variant mt-0.5">
+              Quản lý toàn bộ câu hỏi hiện có của khái niệm, chỉnh sửa tiêu chí chấm và chạy thử bộ chấm trực tiếp.
             </p>
-          ) : (
-            <div>
-              <h1 className="text-xl font-bold text-on-surface tracking-tight">
-                Ngân hàng Câu hỏi 5 Tầng &amp; Kiểm thử Rubric
-              </h1>
-              <p className="text-xs text-on-surface-variant mt-0.5">
-                Quản lý toàn bộ câu hỏi hiện có của khái niệm, chỉnh sửa tiêu chí chấm và chạy thử bộ chấm trực tiếp.
-              </p>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${embedded ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${embedded ? 'lg:grid-cols-1' : 'lg:grid-cols-3'} gap-3`}>
           {!embedded && (
-            <div className="bg-background p-3 rounded-xl border border-outline-variant">
-              <label
-                htmlFor="scr16-select-domain"
-                className="block text-xs font-medium text-outline mb-1"
-              >
-                Lĩnh vực
-              </label>
-              <select
-                id="scr16-select-domain"
-                value={selectedDomain}
-                onChange={(e) => setSelectedDomain(e.target.value)}
-                className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
-              >
-                {domains.map((d) => (
-                  <option key={d.slug} value={d.slug}>
-                    {d.title} ({d.total_nodes} nodes)
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div className="bg-background p-3 rounded-xl border border-outline-variant space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="scr16-select-concept"
-                className="text-xs font-medium text-outline"
-              >
-                Khái niệm mục tiêu
-              </label>
-              <div className="relative w-32">
-                <Search className="w-3 h-3 text-outline absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={conceptQuery}
-                  onChange={(e) => setConceptQuery(e.target.value)}
-                  data-testid="expert-questions-concept-search"
-                  placeholder="Tìm chủ đề..."
-                  aria-label="Tìm nhanh chủ đề"
-                  className="w-full pl-6 pr-1.5 py-0.5 rounded border border-outline-variant bg-surface-bright text-[11px] focus:border-primary focus:outline-none"
-                />
+            <>
+              <div className="bg-background p-3 rounded-xl border border-outline-variant">
+                <label
+                  htmlFor="scr16-select-domain"
+                  className="block text-xs font-medium text-outline mb-1"
+                >
+                  Lĩnh vực
+                </label>
+                <select
+                  id="scr16-select-domain"
+                  value={selectedDomain}
+                  onChange={(e) => setSelectedDomain(e.target.value)}
+                  className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
+                >
+                  {domains.map((d) => (
+                    <option key={d.slug} value={d.slug}>
+                      {d.title} ({d.total_nodes} nodes)
+                    </option>
+                  ))}
+                </select>
               </div>
-            </div>
-            <select
-              id="scr16-select-concept"
-              value={conceptSlug}
-              onChange={(e) => {
-                setConceptSlug(e.target.value)
-                setEditingId(null)
-              }}
-              className="w-full text-xs font-bold font-mono text-on-surface bg-transparent focus:outline-none cursor-pointer"
-            >
-              {matchingConcepts.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  [T{c.tier}] {c.title} ({c.slug})
-                </option>
-              ))}
-            </select>
-          </div>
 
-          <div className="bg-background p-3 rounded-xl border border-outline-variant">
-            <label
-              htmlFor="scr16-select-tier"
-              className="block text-xs font-medium text-outline mb-1"
-            >
-              Tầng sâu (1–5)
-            </label>
-            <select
-              id="scr16-select-tier"
-              value={depthTier}
-              onChange={(e) => {
-                const t = Number(e.target.value)
-                setDepthTier(t)
-                studio?.setSelectedDepthTier(t)
-              }}
-              className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
-            >
-              {[1, 2, 3, 4, 5].map((t) => (
-                <option key={t} value={t}>
-                  Tầng {t} ({tierCounts[t]} câu)
-                </option>
-              ))}
-            </select>
-          </div>
+              <div className="bg-background p-3 rounded-xl border border-outline-variant space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="scr16-select-concept"
+                    className="text-xs font-medium text-outline"
+                  >
+                    Khái niệm mục tiêu
+                  </label>
+                  <div className="relative w-32">
+                    <Search className="w-3 h-3 text-outline absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={conceptQuery}
+                      onChange={(e) => setConceptQuery(e.target.value)}
+                      data-testid="expert-questions-concept-search"
+                      placeholder="Tìm chủ đề..."
+                      aria-label="Tìm nhanh chủ đề"
+                      className="w-full pl-6 pr-1.5 py-0.5 rounded border border-outline-variant bg-surface-bright text-[11px] focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <select
+                  id="scr16-select-concept"
+                  value={conceptSlug}
+                  onChange={(e) => {
+                    setConceptSlug(e.target.value)
+                    setEditingId(null)
+                  }}
+                  className="w-full text-xs font-bold font-mono text-on-surface bg-transparent focus:outline-none cursor-pointer"
+                >
+                  {matchingConcepts.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      [T{c.tier}] {c.title} ({c.slug})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
 
           <div className="bg-background p-3 rounded-xl border border-outline-variant">
             <label
@@ -433,11 +437,8 @@ export function ExpertQuestionsPage({
               <button
                 key={item.tier}
                 type="button"
-                onClick={() => {
-                  setDepthTier(item.tier)
-                  studio?.setSelectedDepthTier(item.tier)
-                  if (!editingId) setTaskType(item.defaultTask)
-                }}
+                data-testid={`scr16-tier-btn-${item.tier}`}
+                onClick={() => handleSelectTier(item.tier)}
                 className={`p-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                   active
                     ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'

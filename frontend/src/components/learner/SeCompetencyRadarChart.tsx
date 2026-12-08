@@ -115,7 +115,7 @@ export function SeCompetencyRadarChart({
                     })
                     .join(' ')}
                   fill="none"
-                  stroke="#D6E2DA"
+                  stroke="var(--color-chart-grid)"
                   strokeWidth="1"
                 />
               ))}
@@ -124,13 +124,13 @@ export function SeCompetencyRadarChart({
                 const [lx, ly] = pointAt(idx, maxR + 22)
                 return (
                   <g key={a.key}>
-                    <line x1={cx} y1={cy} x2={x} y2={y} stroke="#D6E2DA" strokeWidth="1" />
+                    <line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--color-chart-grid)" strokeWidth="1" />
                     <text
                       x={lx}
                       y={ly}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      className="fill-[#3A5247] text-[10.5px] font-semibold"
+                      className="fill-outline text-[10.5px] font-semibold"
                     >
                       {a.label}
                     </text>
@@ -140,13 +140,14 @@ export function SeCompetencyRadarChart({
               <polygon
                 ref={polyRef}
                 points={polygonPoints}
-                fill="rgba(27, 122, 67, 0.16)"
-                stroke="#1B7A43"
+                fill="var(--color-primary)"
+                fillOpacity={0.16}
+                stroke="var(--color-primary)"
                 strokeWidth="2"
               />
               {axes.map((a, idx) => {
                 const [x, y] = pointAt(idx, Math.max(0.08, a.value) * maxR)
-                return <circle data-radar-dot key={a.key} cx={x} cy={y} r="3.5" fill="#1B7A43" />
+                return <circle data-radar-dot key={a.key} cx={x} cy={y} r="3.5" fill="var(--color-primary)" />
               })}
             </svg>
           </div>

@@ -306,8 +306,8 @@ export function LessonPlaybookPage({
                             }
                             className={`px-2.5 py-1 rounded-md text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
                               checked
-                                ? 'bg-[#111c17] text-white'
-                                : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:border-[#111c17]'
+                                ? 'bg-brand text-on-brand'
+                                : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:border-brand'
                             }`}
                           >
                             {checked ? 'Đã suy ngẫm' : 'Đánh dấu'}
@@ -364,7 +364,7 @@ export function LessonPlaybookPage({
                     type="button"
                     disabled={!node.is_eligible}
                     onClick={() => onStartDepthProbe(node.slug)}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl pl-btn-tactile text-xs sm:text-sm font-bold disabled:opacity-45 cursor-pointer shrink-0"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-dim text-on-primary transition-colors text-xs sm:text-sm font-bold disabled:opacity-45 cursor-pointer shrink-0"
                     data-testid="proceed-to-depth-probe-btn"
                   >
                     <span>Vào Kiểm tra Đào sâu 5 tầng</span>
@@ -401,7 +401,7 @@ export function LessonPlaybookPage({
                       type="button"
                       disabled={!node.is_eligible || completing || !selfCheckConfirmed}
                       onClick={() => void handleCompletePlaybook()}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl pl-btn-tactile text-xs sm:text-sm font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary transition-colors text-xs sm:text-sm font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                       data-testid="complete-playbook-btn"
                     >
                       <CheckCircle2 className="w-4 h-4" aria-hidden="true" />

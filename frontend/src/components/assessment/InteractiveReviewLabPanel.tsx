@@ -187,14 +187,14 @@ export function InteractiveReviewLabPanel({
 
             let rowStyle = 'hover:bg-white/[0.04] text-obsidian-ink border-l-[3px] border-l-transparent'
             if (isSelected) {
-              rowStyle = 'bg-[#34d399]/16 text-[#f0fdf4] border-l-[3px] border-l-[#34d399]'
+              rowStyle = 'bg-accent/15 text-on-brand border-l-[3px] border-l-accent'
             }
             if (isMatched) {
-              rowStyle = 'bg-[#22c55e]/20 text-white border-l-[3px] border-l-[#22c55e]'
+              rowStyle = 'bg-primary/25 text-on-brand border-l-[3px] border-l-accent'
             } else if (isExtra) {
-              rowStyle = 'bg-[#f43f5e]/20 text-white border-l-[3px] border-l-[#f43f5e]'
+              rowStyle = 'bg-error/25 text-on-brand border-l-[3px] border-l-error'
             } else if (isMissed) {
-              rowStyle = 'bg-[#f59e0b]/20 text-white border-l-[3px] border-l-[#f59e0b]'
+              rowStyle = 'bg-tertiary/25 text-on-brand border-l-[3px] border-l-tertiary-fixed'
             }
 
             return (
@@ -212,7 +212,7 @@ export function InteractiveReviewLabPanel({
                 </span>
                 <span className="whitespace-pre-wrap break-words flex-1">{lineText || ' '}</span>
                 {isSelected && (
-                  <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#34d399] text-[#052010]">
+                  <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-accent text-on-accent">
                     Đã chọn
                   </span>
                 )}
@@ -236,8 +236,8 @@ export function InteractiveReviewLabPanel({
                 data-testid={`review-cause-${opt.id}`}
                 className={`flex items-start gap-2.5 p-3 rounded-lg border text-xs transition-colors cursor-pointer ${
                   checked
-                    ? 'border-[#111c17] bg-[#111c17]/[0.04] text-on-surface font-medium'
-                    : 'border-outline-variant bg-surface-bright text-on-surface-variant hover:border-[#111c17]/40'
+                    ? 'border-brand bg-primary-container/60 text-on-surface font-medium'
+                    : 'border-outline-variant bg-surface-bright text-on-surface-variant hover:border-brand/45'
                 }`}
               >
                 <input
@@ -245,7 +245,7 @@ export function InteractiveReviewLabPanel({
                   checked={checked}
                   disabled={isLocked || submitting}
                   onChange={() => toggleCause(opt.id)}
-                  className="mt-0.5 accent-[#111c17] shrink-0"
+                  className="mt-0.5 accent-brand shrink-0"
                 />
                 <span className="leading-relaxed">
                   <InlineMarkdownText text={opt.label} />
@@ -274,7 +274,7 @@ export function InteractiveReviewLabPanel({
           value={explanation}
           onChange={(e) => setExplanation(e.target.value)}
           placeholder="Giải thích nguyên nhân sự cố / lỗ hổng ở các dòng đã chọn và cách vá an toàn (tối thiểu 25 ký tự, 5 từ kỹ thuật)..."
-          className="w-full rounded-lg border border-[#cbd5d0] bg-surface-bright px-3.5 py-2.5 text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-[#111c17] focus:ring-2 focus:ring-[#111c17]/10 disabled:opacity-60"
+          className="w-full rounded-lg border border-outline-variant bg-surface-bright px-3.5 py-2.5 text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 disabled:opacity-60"
         />
         {explanation.trim().length > 0 && !expCheck.valid && expCheck.reason && (
           <p data-testid="review-validation-error" className="text-xs text-error font-medium">
