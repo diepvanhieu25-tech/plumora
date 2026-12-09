@@ -118,7 +118,7 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
         <div
           className="inline-flex items-center rounded-full bg-surface-container-low p-1 border border-outline-variant text-[11px] font-semibold"
           role="group"
-          aria-label="Chọn góc nhìn biểu đồ đoàn hệ"
+          aria-label="Chọn góc nhìn biểu đồ nhóm học viên"
         >
           <button
             type="button"

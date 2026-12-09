@@ -79,8 +79,9 @@ export function PlacementResultSummary({
               Đã hoàn tất định vị năng lực đầu vào
             </h2>
             <p className="text-xs text-on-surface-variant leading-relaxed">
-              Các chủ đề bạn đã nắm vững được khởi tạo tối đa ở mức Hiểu bản chất (75%) để mở khóa
-              ngay các chủ đề tiếp theo trên lộ trình.
+              Các chủ đề bạn đã vượt qua định vị được khởi tạo ở mức <strong>Vận dụng (50%)</strong> và
+              tự động mở khóa các nhánh tiếp theo trên lộ trình. Để đạt <strong>100% Nắm vững</strong> và
+              mở Engineering Lab, bạn sẽ làm Kiểm tra Đào sâu 5 tầng cho từng chủ đề.
             </p>
           </div>
         </div>
@@ -110,10 +111,15 @@ export function PlacementResultSummary({
               className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low text-xs"
             >
               <span className="font-semibold text-on-surface flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" />
-                <span>{n.concept_slug}</span>
+                <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                <span>{n.concept_title || n.concept_slug}</span>
+                {n.placement_cleared && (
+                  <span className="px-2 py-0.5 rounded-full bg-primary-container text-primary text-[10px] font-bold">
+                    Đã mở nhánh
+                  </span>
+                )}
               </span>
-              <span className="font-mono font-bold text-primary">
+              <span className="font-mono font-bold text-primary shrink-0">
                 Mức khởi tạo: {Math.round(n.depth_level_norm * 100)}%
               </span>
             </div>

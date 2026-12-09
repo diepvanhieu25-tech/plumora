@@ -67,6 +67,7 @@ def _seed_completed_concepts(db: Session, uid: uuid.UUID, slugs: list[str], dept
                     concept_slug=slug,
                     depth_level_norm=depth,
                     peak_depth_level_norm=depth,
+                    highest_verified_tier=5 if depth >= 0.75 else 0,
                     depth_label="Mastery" if depth >= 1.0 else "Deep",
                     confidence=0.9,
                     stability_s=5.0,
@@ -295,6 +296,7 @@ def test_v9_interactive_pr_review_lab_and_secret_strip() -> None:
             comp = db.get(UserNodeCompetencyModel, (uid, "sec-authn"))
             assert comp is not None
             comp.depth_level_norm = 0.75
+            comp.highest_verified_tier = 5
             comp.depth_label = "Deep"
             db.commit()
 
@@ -404,7 +406,7 @@ def test_v9_single_rolling_ebbinghaus_notification_and_sandbox_telemetry() -> No
                     UserNodeCompetencyModel.user_id == uid,
                     UserNodeCompetencyModel.concept_slug == "fe-dom-events",
                 )
-                .values(depth_level_norm=0.75)
+                .values(depth_level_norm=0.75, highest_verified_tier=5)
             )
             db.commit()
 

@@ -7,7 +7,8 @@ from typing import Any
 
 import redis
 from fastapi import APIRouter, Depends
-from sqlalchemy import delete, select
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select, update
 
 from app.core.config import settings
 from app.db.redis_pool import get_redis_client
@@ -67,3 +68,25 @@ def post_purge_recommendation_user_internal(user_id: uuid.UUID, db: DbSession) -
     except (redis.RedisError, OSError):
         pass
     return {"purged": True, "counts": counts}
+
+
+class SyncCohortRequest(BaseModel):
+    """Internal request to backfill rl_experience_buffer.cohort_type."""
+
+    cohort_type: str = Field(pattern="^(pilot|standard|demo)$")
+
+
+@router.post("/internal/users/{user_id}/sync-cohort", dependencies=[Depends(require_internal_service)])
+def post_sync_user_cohort_internal(
+    user_id: uuid.UUID,
+    payload: SyncCohortRequest,
+    db: DbSession,
+) -> dict[str, int]:
+    """Backfill rl_experience_buffer.cohort_type for a learner whose cohort changed."""
+    res = db.execute(
+        update(RlExperienceBufferModel)
+        .where(RlExperienceBufferModel.user_id == user_id)
+        .values(cohort_type=payload.cohort_type)
+    )
+    db.commit()
+    return {"updated_rows": int(getattr(res, "rowcount", 0) or 0)}

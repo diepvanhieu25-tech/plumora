@@ -440,25 +440,21 @@ class SqlCompetencyReaderAdapter:
 
         merged: dict[str, UserNodeCompetencyDTO] = {
             r.concept_slug: UserNodeCompetencyDTO(
-                concept_slug=r.concept_slug,
-                depth_level_norm=float(r.depth_level_norm),
-                peak_depth_level_norm=float(r.peak_depth_level_norm),
-                effective_mastery=float(r.effective_mastery),
-                uncertainty=float(r.uncertainty),
-                fail_streak=int(r.fail_streak),
-                hint_usage_rate=float(r.hint_usage_rate),
-                avg_latency_ms=int(r.avg_latency_ms),
-                depth_label=r.depth_label,
-                confidence=float(r.confidence),
-                stability_s=float(r.stability_s),
-                last_practiced_at=r.last_practiced_at,
-                playbook_completed_at=r.playbook_completed_at,
+                concept_slug=r.concept_slug, depth_level_norm=float(r.depth_level_norm),
+                peak_depth_level_norm=float(r.peak_depth_level_norm), effective_mastery=float(r.effective_mastery),
+                uncertainty=float(r.uncertainty), fail_streak=int(r.fail_streak),
+                hint_usage_rate=float(r.hint_usage_rate), avg_latency_ms=int(r.avg_latency_ms),
+                depth_label=r.depth_label, confidence=float(r.confidence), stability_s=float(r.stability_s),
+                last_practiced_at=r.last_practiced_at, playbook_completed_at=r.playbook_completed_at,
                 code_practice_score=float(r.code_practice_score),
+                placement_cleared=bool(getattr(r, "placement_cleared", False)),
+                highest_verified_tier=int(getattr(r, "highest_verified_tier", 0) or 0),
             )
             for r in rows
         }
 
         active_goal_dom: str | None = None
+        active_goal_mode = "focused_domain"
         goal_targets: dict[str, tuple[str, ...]] = {}
         try:
             with self._db.begin_nested():
@@ -470,6 +466,11 @@ class SqlCompetencyReaderAdapter:
                 for lp in lp_rows:
                     if lp.status == "active" and active_goal_dom is None:
                         active_goal_dom = lp.domain_slug
+                        lp_mode = getattr(lp, "path_mode", None)
+                        if lp_mode in ("se_adaptive", "focused_domain"):
+                            active_goal_mode = str(lp_mode)
+                        elif lp.goal_blueprint_slug == "fresher-se-core":
+                            active_goal_mode = "se_adaptive"
                     if lp.goal_type == "target_concept" and lp.target_concept_slugs_json:
                         goal_targets[lp.domain_slug] = tuple(str(s) for s in lp.target_concept_slugs_json)
         except SQLAlchemyError:
@@ -481,6 +482,7 @@ class SqlCompetencyReaderAdapter:
             completed_placement_domains=completed_placements,
             competencies=tuple(merged.values()),
             active_goal_domain_slug=active_goal_dom,
+            active_goal_path_mode=active_goal_mode,
             goal_targets_by_domain=goal_targets,
         )
 
@@ -492,46 +494,30 @@ class HttpCompetencyReaderAdapter:
         payload = fetch_user_competencies_payload_internal(user_id)
         if payload is None:
             return UserCompetencySnapshotDTO(user_id=user_id, state_version=1)
-        comp_dtos: list[UserNodeCompetencyDTO] = []
-        for it in payload.get("competencies", []):
-            lp_raw = it.get("last_practiced_at")
-            pb_raw = it.get("playbook_completed_at")
-            comp_dtos.append(
-                UserNodeCompetencyDTO(
-                    concept_slug=str(it["concept_slug"]),
-                    depth_level_norm=float(it["depth_level_norm"]),
-                    peak_depth_level_norm=float(it["peak_depth_level_norm"]),
-                    effective_mastery=float(it.get("effective_mastery", it["depth_level_norm"])),
-                    uncertainty=float(it.get("uncertainty", 0.5)),
-                    fail_streak=int(it.get("fail_streak", 0)),
-                    hint_usage_rate=float(it.get("hint_usage_rate", 0.0)),
-                    avg_latency_ms=int(it.get("avg_latency_ms", 0)),
-                    depth_label=str(it["depth_label"]),
-                    confidence=float(it["confidence"]),
-                    stability_s=float(it["stability_s"]),
-                    last_practiced_at=datetime.fromisoformat(str(lp_raw)) if lp_raw else None,
-                    playbook_completed_at=datetime.fromisoformat(str(pb_raw)) if pb_raw else None,
-                    code_practice_score=float(it.get("code_practice_score", 0.0)),
-                )
+        comp_dtos = tuple(
+            UserNodeCompetencyDTO(
+                concept_slug=str(it["concept_slug"]), depth_level_norm=float(it["depth_level_norm"]),
+                peak_depth_level_norm=float(it["peak_depth_level_norm"]),
+                effective_mastery=float(it.get("effective_mastery", it["depth_level_norm"])),
+                uncertainty=float(it.get("uncertainty", 0.5)), fail_streak=int(it.get("fail_streak", 0)),
+                hint_usage_rate=float(it.get("hint_usage_rate", 0.0)), avg_latency_ms=int(it.get("avg_latency_ms", 0)),
+                depth_label=str(it["depth_label"]), confidence=float(it["confidence"]), stability_s=float(it["stability_s"]),
+                last_practiced_at=datetime.fromisoformat(str(it["last_practiced_at"])) if it.get("last_practiced_at") else None,
+                playbook_completed_at=datetime.fromisoformat(str(it["playbook_completed_at"])) if it.get("playbook_completed_at") else None,
+                code_practice_score=float(it.get("code_practice_score", 0.0)),
+                placement_cleared=bool(it.get("placement_cleared", False)),
+                highest_verified_tier=int(it.get("highest_verified_tier", 0) or 0),
             )
+            for it in payload.get("competencies", [])
+        )
         raw_targets = payload.get("goal_targets_by_domain") or {}
-        goal_targets = {
-            str(k): tuple(str(s) for s in v)
-            for k, v in raw_targets.items()
-            if isinstance(v, list)
-        }
+        goal_targets = {str(k): tuple(str(s) for s in v) for k, v in raw_targets.items() if isinstance(v, list)}
         return UserCompetencySnapshotDTO(
-            user_id=user_id,
-            state_version=int(payload.get("state_version", 1)),
-            completed_placement_domains=tuple(
-                str(d) for d in payload.get("completed_placement_domains", [])
-            ),
-            competencies=tuple(comp_dtos),
-            active_goal_domain_slug=(
-                str(payload["active_goal_domain_slug"])
-                if payload.get("active_goal_domain_slug")
-                else None
-            ),
+            user_id=user_id, state_version=int(payload.get("state_version", 1)),
+            completed_placement_domains=tuple(str(d) for d in payload.get("completed_placement_domains", [])),
+            competencies=comp_dtos,
+            active_goal_domain_slug=str(payload["active_goal_domain_slug"]) if payload.get("active_goal_domain_slug") else None,
+            active_goal_path_mode=str(payload.get("active_goal_path_mode") or "focused_domain"),
             goal_targets_by_domain=goal_targets,
         )
 

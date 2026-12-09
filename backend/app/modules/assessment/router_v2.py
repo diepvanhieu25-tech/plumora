@@ -286,10 +286,16 @@ def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[st
         .order_by(desc(UserLearningPathModel.updated_at))
     ).all()
     active_goal_domain: str | None = None
+    active_goal_path_mode = "focused_domain"
     goal_targets_by_domain: dict[str, list[str]] = {}
     for lp in lp_rows:
         if lp.status == "active" and active_goal_domain is None:
             active_goal_domain = lp.domain_slug
+            raw_mode = getattr(lp, "path_mode", None)
+            if raw_mode in ("se_adaptive", "focused_domain"):
+                active_goal_path_mode = raw_mode
+            elif lp.goal_blueprint_slug == "fresher-se-core":
+                active_goal_path_mode = "se_adaptive"
         if lp.goal_type == "target_concept" and lp.target_concept_slugs_json:
             goal_targets_by_domain[lp.domain_slug] = [str(s) for s in lp.target_concept_slugs_json]
 
@@ -298,6 +304,7 @@ def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[st
         "state_version": state_ver,
         "completed_placement_domains": completed_placements,
         "active_goal_domain_slug": active_goal_domain,
+        "active_goal_path_mode": active_goal_path_mode,
         "goal_targets_by_domain": goal_targets_by_domain,
         "competencies": [
             {
@@ -317,6 +324,8 @@ def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[st
                     r.playbook_completed_at.isoformat() if r.playbook_completed_at else None
                 ),
                 "code_practice_score": r.code_practice_score,
+                "placement_cleared": bool(getattr(r, "placement_cleared", False)),
+                "highest_verified_tier": int(getattr(r, "highest_verified_tier", 0) or 0),
             }
             for r in rows
         ],
@@ -354,7 +363,10 @@ def post_cohort_analytics_internal(
 
 
 @router.get("/internal/pilot-metrics", dependencies=[Depends(require_internal_service)])
-def get_pilot_metrics_internal(db: DbSession) -> dict[str, Any]:
+def get_pilot_metrics_internal(
+    db: DbSession,
+    user_ids: str | None = Query(default=None),
+) -> dict[str, Any]:
     """Internal read-only Pilot Study metrics from assess_svc for recommendation-ai-service."""
     from sqlalchemy import desc, select
 
@@ -364,8 +376,27 @@ def get_pilot_metrics_internal(db: DbSession) -> dict[str, Any]:
         UserNodeCompetencyModel,
     )
 
+    parsed_ids: list[uuid.UUID] = []
+    if user_ids:
+        for raw_uid in user_ids.split(","):
+            cleaned = raw_uid.strip()
+            if not cleaned:
+                continue
+            try:
+                parsed_ids.append(uuid.UUID(cleaned))
+            except ValueError:
+                continue
+
+    comp_stmt = select(UserNodeCompetencyModel)
+    att_stmt = select(AttemptRecordModel).order_by(desc(AttemptRecordModel.created_at))
+    path_stmt = select(UserLearningPathModel)
+    if parsed_ids:
+        comp_stmt = comp_stmt.where(UserNodeCompetencyModel.user_id.in_(parsed_ids))
+        att_stmt = att_stmt.where(AttemptRecordModel.user_id.in_(parsed_ids))
+        path_stmt = path_stmt.where(UserLearningPathModel.user_id.in_(parsed_ids))
+
     comp_by_user: dict[str, list[dict[str, Any]]] = {}
-    for c in db.scalars(select(UserNodeCompetencyModel).limit(3000)).all():
+    for c in db.scalars(comp_stmt.limit(5000)).all():
         comp_by_user.setdefault(str(c.user_id), []).append(
             {
                 "concept_slug": c.concept_slug,
@@ -375,9 +406,7 @@ def get_pilot_metrics_internal(db: DbSession) -> dict[str, Any]:
             }
         )
     attempts_by_user: dict[str, list[dict[str, Any]]] = {}
-    for a in db.scalars(
-        select(AttemptRecordModel).order_by(desc(AttemptRecordModel.created_at)).limit(3000)
-    ).all():
+    for a in db.scalars(att_stmt.limit(5000)).all():
         attempts_by_user.setdefault(str(a.user_id), []).append(
             {
                 "concept_slug": a.concept_slug,
@@ -389,7 +418,7 @@ def get_pilot_metrics_internal(db: DbSession) -> dict[str, Any]:
             }
         )
     goals_by_user: dict[str, list[str]] = {}
-    for p in db.scalars(select(UserLearningPathModel).limit(1000)).all():
+    for p in db.scalars(path_stmt.limit(2000)).all():
         if p.goal_blueprint_slug:
             goals_by_user.setdefault(str(p.user_id), []).append(p.goal_blueprint_slug)
     return {

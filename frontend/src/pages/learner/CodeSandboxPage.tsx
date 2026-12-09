@@ -198,6 +198,12 @@ export function CodeSandboxPage({
           challenge?.current_depth_norm ??
           0
         }
+        highestVerifiedTier={
+          completionState?.competency.highest_verified_tier ??
+          result?.updated_competency.highest_verified_tier ??
+          challenge?.highest_verified_tier ??
+          0
+        }
         hasCodeChallenge
         showStepper={Boolean(!loading && challenge)}
         onSelectStep={(step) => {

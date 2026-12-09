@@ -181,10 +181,15 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         pushPath(defaultPathForRole(role))
         showToast(`Đã đăng nhập: ${authRes.user.display_name}`, 'success')
       } else {
+        const pilotCodeParam =
+          typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('pilot_code') || undefined
+            : undefined
         const regRes = await apiRegister(
           usernameInput.trim(),
           displayNameInput.trim() || usernameInput.trim(),
           passwordInput,
+          pilotCodeParam,
         )
         if (regRes.verification_required) {
           setVerificationPending({

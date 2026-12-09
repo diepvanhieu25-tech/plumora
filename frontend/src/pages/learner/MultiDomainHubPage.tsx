@@ -52,6 +52,9 @@ export function MultiDomainHubPage({
   const blueprints = useMemo(() => data?.blueprints ?? [], [data])
   const activePath = data?.activePathRes?.active_path ?? null
   const hasActiveGoal = Boolean(data?.activePathRes?.has_active_goal && activePath)
+  const isSeAdaptive =
+    activePath?.path_mode === 'se_adaptive' ||
+    activePath?.goal_blueprint_slug === 'fresher-se-core'
   const activeBlueprint = useMemo(
     () =>
       activePath?.goal_blueprint_slug
@@ -74,8 +77,9 @@ export function MultiDomainHubPage({
       needsReview += s.needs_review_count
     }
 
-    const activeGoalCount =
-      hasActiveGoal && activePath?.domain_slug
+    const activeGoalCount = isSeAdaptive
+      ? domains.length
+      : hasActiveGoal && activePath?.domain_slug
         ? domains.filter((d) => d.slug === activePath.domain_slug).length
         : 0
     const otherDomainsCount = domains.length - activeGoalCount
@@ -91,15 +95,15 @@ export function MultiDomainHubPage({
       activeGoalCount,
       otherDomainsCount,
     }
-  }, [domains, domainsData, hasActiveGoal, activePath?.domain_slug])
+  }, [domains, domainsData, hasActiveGoal, isSeAdaptive, activePath?.domain_slug])
 
   const visibleDomains = useMemo(() => {
     const filtered = domains.filter((d) => {
       if (filterMode === 'active_goal') {
-        return Boolean(hasActiveGoal && activePath?.domain_slug === d.slug)
+        return Boolean(hasActiveGoal && (isSeAdaptive || activePath?.domain_slug === d.slug))
       }
       if (filterMode === 'other') {
-        return !hasActiveGoal || activePath?.domain_slug !== d.slug
+        return !hasActiveGoal || (!isSeAdaptive && activePath?.domain_slug !== d.slug)
       }
       return true
     })
@@ -109,7 +113,7 @@ export function MultiDomainHubPage({
       if (b.slug === activePath.domain_slug) return 1
       return 0
     })
-  }, [domains, filterMode, hasActiveGoal, activePath?.domain_slug])
+  }, [domains, filterMode, hasActiveGoal, isSeAdaptive, activePath?.domain_slug])
 
   async function handleSelectUncommittedDomain(domainSlug: string) {
     if (!hasActiveGoal) {
@@ -215,9 +219,11 @@ export function MultiDomainHubPage({
                 </h2>
                 <p className="text-xs text-on-surface-variant">
                   Gồm {stats.totalMappings} lượt bài học trên {domains.length} chuyên ngành ({stats.sharedMappings} bài liên thông giữa các cụm).{' '}
-                  {hasActiveGoal
-                    ? 'Để tránh học lan man, bạn chỉ học tập trung trong 1 mục tiêu đang chọn tại một thời điểm.'
-                    : 'Chọn 1 chuyên ngành bên dưới để thiết lập mục tiêu cá nhân của bạn.'}
+                  {isSeAdaptive
+                    ? 'Lộ trình SE Toàn diện đang mở: bạn có thể học liên thông cả 5 chuyên ngành SE theo gợi ý của AI.'
+                    : hasActiveGoal
+                      ? 'Để tránh học lan man, bạn chỉ học tập trung trong 1 mục tiêu đang chọn tại một thời điểm.'
+                      : 'Chọn 1 chuyên ngành bên dưới để thiết lập mục tiêu cá nhân của bạn.'}
                 </p>
               </div>
 
@@ -277,8 +283,10 @@ export function MultiDomainHubPage({
             ) : (
               <div ref={cardsGridRef} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {visibleDomains.map((d) => {
-                  const isCurrentGoal = hasActiveGoal && activePath?.domain_slug === d.slug
-                  const isLockedByGoal = hasActiveGoal && activePath?.domain_slug !== d.slug
+                  const isCurrentGoal =
+                    hasActiveGoal && (isSeAdaptive || activePath?.domain_slug === d.slug)
+                  const isLockedByGoal =
+                    !isSeAdaptive && hasActiveGoal && activePath?.domain_slug !== d.slug
                   return (
                     <DomainHubCard
                       key={d.slug}

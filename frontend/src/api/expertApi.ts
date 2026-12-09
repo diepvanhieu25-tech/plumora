@@ -136,7 +136,7 @@ export async function apiExpertGetCohortAnalytics(
   return requestJson<CohortAnalyticsResponse>(
     `/api/v2/expert/analytics/cohort?domain_slug=${encodeURIComponent(domainSlug)}`,
     {},
-    'Không thể tải dữ liệu phân tích đoàn hệ học viên',
+    'Không thể tải dữ liệu phân tích nhóm học viên',
   )
 }
 

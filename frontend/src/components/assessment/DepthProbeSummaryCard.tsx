@@ -6,6 +6,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import type {
+  RemediationPlanOut,
   TutorFeedbackOut,
   UnlockedConceptRef,
   UpdatedCompetencyOut,
@@ -13,6 +14,7 @@ import type {
 import { AdaptiveNextStepCard } from '../learner/AdaptiveNextStepCard'
 import { QuickZpdFeedbackBar } from '../learner/QuickZpdFeedbackBar'
 import { TopicCompletionCard } from '../learner/TopicCompletionCard'
+import { DepthProbeRemediationCard } from './DepthProbeRemediationCard'
 
 interface DepthProbeSummaryCardProps {
   domainSlug: string
@@ -25,6 +27,7 @@ interface DepthProbeSummaryCardProps {
   lastScore: number
   lastAttemptId: string | null
   failedTier?: number
+  remediationPlan?: RemediationPlanOut | null
   tutorFeedback: TutorFeedbackOut | null
   updatedComp: UpdatedCompetencyOut
   conceptCompletedNow: boolean
@@ -50,6 +53,7 @@ export function DepthProbeSummaryCard({
   lastScore,
   lastAttemptId,
   failedTier = 5,
+  remediationPlan = null,
   tutorFeedback,
   updatedComp,
   conceptCompletedNow,
@@ -64,8 +68,11 @@ export function DepthProbeSummaryCard({
   onOpenHub,
 }: DepthProbeSummaryCardProps) {
   const isCeilingNotPassed =
-    sessionStatus === 'ceiling_reached' && updatedComp.depth_level_norm < 0.75
+    sessionStatus === 'ceiling_reached' ||
+    (sessionStatus !== 'completed' && !isSpacedReview && updatedComp.depth_level_norm < 0.75)
   const isWarningCard = sessionStatus === 'insufficient_evidence' || isCeilingNotPassed
+  const labUnlocked =
+    updatedComp.depth_level_norm >= 0.75 && (updatedComp.highest_verified_tier ?? 0) >= 5
 
   return (
     <div
@@ -181,7 +188,17 @@ export function DepthProbeSummaryCard({
         <QuickZpdFeedbackBar attemptId={lastAttemptId} allowSkip />
       )}
 
+      {isCeilingNotPassed && remediationPlan && (
+        <DepthProbeRemediationCard
+          plan={remediationPlan}
+          onOpenConceptPlaybook={onOpenConceptPlaybook}
+          onRetryCeiling={onRetryCeiling}
+          onBackToRoadmap={onBackToRoadmap}
+        />
+      )}
+
       {updatedComp.depth_level_norm >= 0.75 &&
+        !isCeilingNotPassed &&
         !alreadyCompletedMode &&
         (conceptCompletedNow ||
           unlockedConcepts.length > 0 ||
@@ -214,7 +231,7 @@ export function DepthProbeSummaryCard({
       )}
 
       <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
-        {isCeilingNotPassed && onRetryCeiling && (
+        {isCeilingNotPassed && !remediationPlan && onRetryCeiling && (
           <button
             type="button"
             data-testid="retry-from-ceiling-btn"
@@ -225,7 +242,7 @@ export function DepthProbeSummaryCard({
             <span>Thử lại từ Tầng {failedTier}</span>
           </button>
         )}
-        {updatedComp.depth_level_norm >= 0.75 &&
+        {labUnlocked &&
           updatedComp.depth_level_norm < 1.0 &&
           hasCodeChallenge &&
           onStartCodeSandbox && (
@@ -242,7 +259,7 @@ export function DepthProbeSummaryCard({
           onClick={onBackToRoadmap}
           className={`py-2.5 px-5 rounded-lg font-semibold text-sm cursor-pointer transition-colors ${
             isCeilingNotPassed ||
-            (updatedComp.depth_level_norm >= 0.75 &&
+            (labUnlocked &&
               updatedComp.depth_level_norm < 1.0 &&
               hasCodeChallenge &&
               onStartCodeSandbox)

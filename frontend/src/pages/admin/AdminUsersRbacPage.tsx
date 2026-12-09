@@ -211,10 +211,10 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
             <select
               value={cohortFilter}
               onChange={(e) => setCohortFilter(e.target.value)}
-              aria-label="Lọc theo đoàn hệ"
+              aria-label="Lọc theo nhóm học viên"
               className="rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-medium text-on-surface cursor-pointer"
             >
-              <option value="">Tất cả đoàn hệ</option>
+              <option value="">Tất cả nhóm học viên</option>
               <option value="pilot">Pilot (Thực nghiệm)</option>
               <option value="standard">Standard</option>
             </select>
@@ -318,7 +318,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                     onClick={() => toggleSort('cohort')}
                     className="inline-flex items-center gap-1 hover:text-on-surface cursor-pointer"
                   >
-                    <span>Đoàn hệ (Cohort)</span>
+                    <span>Nhóm học viên (Cohort)</span>
                     {renderSortIcon('cohort')}
                   </button>
                 </th>
@@ -401,7 +401,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                         value={u.cohort_type}
                         options={COHORT_OPTIONS}
                         disabled={busyId === u.id}
-                        ariaLabel={`Đoàn hệ của @${u.username}`}
+                        ariaLabel={`Nhóm học viên của @${u.username}`}
                         onChange={(nextCohort) => void executePatch(u, { cohort_type: nextCohort })}
                       />
                     </td>

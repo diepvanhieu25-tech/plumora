@@ -85,7 +85,7 @@ export function RoadmapDagCanvas({
           y1: src.y + NODE_H,
           x2: dst.x + NODE_W / 2,
           y2: dst.y,
-          active: src.node.depth_level_norm >= 0.75,
+          active: src.node.depth_level_norm >= 0.75 || Boolean(src.node.placement_cleared),
         })
       }
     }
@@ -100,7 +100,7 @@ export function RoadmapDagCanvas({
       return (
         <div className="p-3 rounded-xl bg-surface-container-low text-xs text-on-surface-variant flex items-center gap-2">
           <Lock className="w-4 h-4 text-outline shrink-0" aria-hidden="true" />
-          <span>Hoàn thành bài tiên quyết đạt 75% để mở khóa chủ đề này.</span>
+          <span>Hoàn thành bài tiên quyết (75% hoặc qua Định vị đầu vào) để mở khóa chủ đề này.</span>
         </div>
       )
     }
@@ -142,7 +142,12 @@ export function RoadmapDagCanvas({
         </button>
       )
     }
-    if (node.has_code_challenge && node.depth_level_norm < 1.0) {
+    if (
+      node.has_code_challenge &&
+      node.depth_level_norm < 1.0 &&
+      node.depth_level_norm >= 0.75 &&
+      (node.highest_verified_tier ?? 0) >= 5
+    ) {
       return (
         <button
           type="button"
@@ -336,7 +341,10 @@ export function RoadmapDagCanvas({
                   {selectedNode.has_code_challenge && (
                     <button
                       type="button"
-                      disabled={selectedNode.depth_level_norm < 0.75}
+                      disabled={
+                        selectedNode.depth_level_norm < 0.75 ||
+                        (selectedNode.highest_verified_tier ?? 0) < 5
+                      }
                       onClick={() => onStartCodeSandbox(selectedNode.slug)}
                       className="flex-1 py-2 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface disabled:opacity-45 cursor-pointer"
                     >

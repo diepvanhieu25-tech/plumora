@@ -37,12 +37,14 @@ export async function apiRegister(
   identifier: string,
   displayName: string,
   password: string,
+  pilotCode?: string,
 ): Promise<RegisterAuthResponse> {
   const trimmed = identifier.trim()
   const isEmail = trimmed.includes('@')
+  const trimmedCode = pilotCode?.trim() || undefined
   const body = isEmail
-    ? { email: trimmed, display_name: displayName, password }
-    : { username: trimmed, display_name: displayName, password }
+    ? { email: trimmed, display_name: displayName, password, pilot_code: trimmedCode }
+    : { username: trimmed, display_name: displayName, password, pilot_code: trimmedCode }
   const data = await requestJson<RegisterAuthResponse>(
     '/api/v1/auth/register',
     {

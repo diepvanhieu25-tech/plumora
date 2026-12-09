@@ -7,7 +7,9 @@ import io
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 from typing import Any
 
 from sqlalchemy import desc, select
@@ -64,13 +66,29 @@ def _fetch_users_safe(db: Session) -> list[dict[str, Any]]:
 
 def _load_competencies_and_attempts_safe(
     db: Session,
+    *,
+    user_ids: list[str] | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, list[dict[str, Any]]], dict[str, list[str]]]:
     """Best-effort load of learner competencies, attempts & learning paths across schema isolation."""
     comp_by_user: dict[str, list[dict[str, Any]]] = {}
     attempts_by_user: dict[str, list[dict[str, Any]]] = {}
     goals_by_user: dict[str, list[str]] = {}
+    parsed_uuids: list[uuid.UUID] = []
+    for raw_uid in user_ids or []:
+        try:
+            parsed_uuids.append(uuid.UUID(str(raw_uid)))
+        except ValueError:
+            continue
     try:
-        comps = db.scalars(select(UserNodeCompetencyModel).limit(3000)).all()
+        comp_stmt = select(UserNodeCompetencyModel)
+        att_stmt = select(AttemptRecordModel).order_by(desc(AttemptRecordModel.created_at))
+        path_stmt = select(UserLearningPathModel)
+        if parsed_uuids:
+            comp_stmt = comp_stmt.where(UserNodeCompetencyModel.user_id.in_(parsed_uuids))
+            att_stmt = att_stmt.where(AttemptRecordModel.user_id.in_(parsed_uuids))
+            path_stmt = path_stmt.where(UserLearningPathModel.user_id.in_(parsed_uuids))
+
+        comps = db.scalars(comp_stmt.limit(5000)).all()
         for c in comps:
             comp_by_user.setdefault(str(c.user_id), []).append(
                 {
@@ -80,9 +98,7 @@ def _load_competencies_and_attempts_safe(
                     "fail_streak": int(c.fail_streak),
                 }
             )
-        atts = db.scalars(
-            select(AttemptRecordModel).order_by(desc(AttemptRecordModel.created_at)).limit(3000)
-        ).all()
+        atts = db.scalars(att_stmt.limit(5000)).all()
         for a in atts:
             attempts_by_user.setdefault(str(a.user_id), []).append(
                 {
@@ -94,7 +110,7 @@ def _load_competencies_and_attempts_safe(
                     "created_at": a.created_at.isoformat(),
                 }
             )
-        paths = db.scalars(select(UserLearningPathModel).limit(1000)).all()
+        paths = db.scalars(path_stmt.limit(2000)).all()
         for p in paths:
             if p.goal_blueprint_slug:
                 goals_by_user.setdefault(str(p.user_id), []).append(p.goal_blueprint_slug)
@@ -102,7 +118,12 @@ def _load_competencies_and_attempts_safe(
         db.rollback()
         assess_url = os.environ.get("ASSESSMENT_SERVICE_URL", "").strip()
         if assess_url:
-            url = f"{assess_url.rstrip('/')}/api/v2/internal/pilot-metrics"
+            qs = (
+                f"?{urllib.parse.urlencode({'user_ids': ','.join(str(u) for u in parsed_uuids)})}"
+                if parsed_uuids
+                else ""
+            )
+            url = f"{assess_url.rstrip('/')}/api/v2/internal/pilot-metrics{qs}"
             if url.startswith(("http://", "https://")):
                 req = urllib.request.Request(  # noqa: S310
                     url,
@@ -131,23 +152,32 @@ def list_admin_learners(
 ) -> dict[str, Any]:
     """List learner accounts with cohort_type separation (pilot vs demo vs standard) and progress metrics."""
     users = _fetch_users_safe(db)
-    comp_by_user, attempts_by_user, goals_by_user = _load_competencies_and_attempts_safe(db)
+    target_users = [
+        u
+        for u in users
+        if u.get("role") == "learner" and (not cohort_type or u.get("cohort_type") == cohort_type)
+    ]
+    comp_by_user, attempts_by_user, goals_by_user = _load_competencies_and_attempts_safe(
+        db,
+        user_ids=[str(u["id"]) for u in target_users],
+    )
 
-    rec_rows = db.scalars(
-        select(RecommendationLogModel)
-        .order_by(desc(RecommendationLogModel.created_at))
-        .limit(2000)
-    ).all()
+    rec_stmt = select(RecommendationLogModel).order_by(desc(RecommendationLogModel.created_at))
+    target_uuids: list[uuid.UUID] = []
+    for u in target_users:
+        try:
+            target_uuids.append(uuid.UUID(str(u["id"])))
+        except ValueError:
+            continue
+    if target_uuids:
+        rec_stmt = rec_stmt.where(RecommendationLogModel.user_id.in_(target_uuids))
+    rec_rows = db.scalars(rec_stmt.limit(5000)).all()
     rec_by_user: dict[str, list[RecommendationLogModel]] = {}
     for r in rec_rows:
         rec_by_user.setdefault(str(r.user_id), []).append(r)
 
     learners: list[dict[str, Any]] = []
-    for u in users:
-        if u.get("role") != "learner":
-            continue
-        if cohort_type and u.get("cohort_type") != cohort_type:
-            continue
+    for u in target_users:
         uid = str(u["id"])
         comps = comp_by_user.get(uid, [])
         atts = attempts_by_user.get(uid, [])
@@ -155,7 +185,8 @@ def list_admin_learners(
         avg_mastery = (
             round(sum(c["depth_level_norm"] for c in comps) / len(comps), 4) if comps else 0.0
         )
-        mastered_count = sum(1 for c in comps if c["depth_level_norm"] >= 0.75)
+        proficient_count = sum(1 for c in comps if c["depth_level_norm"] >= 0.75)
+        mastered_count = sum(1 for c in comps if c["depth_level_norm"] >= 1.0)
         zpd_counts = {"just_right": 0, "too_hard": 0, "too_easy": 0}
         for a in atts:
             rep = a.get("zpd_self_report")
@@ -171,6 +202,7 @@ def list_admin_learners(
                 "is_active": u["is_active"],
                 "goal_blueprints": list(dict.fromkeys(goals_by_user.get(uid, []))),
                 "concepts_touched": len(comps),
+                "concepts_proficient": proficient_count,
                 "concepts_mastered": mastered_count,
                 "avg_mastery": avg_mastery,
                 "attempts_count": len(atts),
@@ -239,6 +271,7 @@ def export_admin_pilot_csv(db: Session) -> str:
             "cohort_type",
             "goal_blueprints",
             "concepts_touched",
+            "concepts_proficient",
             "concepts_mastered",
             "avg_mastery",
             "attempts_count",
@@ -258,6 +291,7 @@ def export_admin_pilot_csv(db: Session) -> str:
                 _sanitize_csv_cell(row["cohort_type"]),
                 _sanitize_csv_cell("|".join(row["goal_blueprints"])),
                 row["concepts_touched"],
+                row.get("concepts_proficient", 0),
                 row["concepts_mastered"],
                 row["avg_mastery"],
                 row["attempts_count"],

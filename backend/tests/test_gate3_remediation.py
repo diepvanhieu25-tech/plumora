@@ -75,7 +75,11 @@ def test_fg3_01_sandbox_blocks_dunder_escape_builtins_and_200mb_ram() -> None:
                         UserNodeCompetencyModel.user_id == u_row.id,
                         UserNodeCompetencyModel.concept_slug == "net-internet",
                     )
-                    .values(depth_level_norm=0.75, depth_label="Deep Understanding")
+                    .values(
+                        depth_level_norm=0.75,
+                        depth_label="Deep Understanding",
+                        highest_verified_tier=5,
+                    )
                 )
                 db.commit()
             ch = client.get("/api/v2/concepts/net-internet/code-challenge").json()
@@ -258,7 +262,11 @@ def test_fg3_03_concurrent_duplicate_submissions_never_return_500() -> None:
                         UserNodeCompetencyModel.user_id == u_row.id,
                         UserNodeCompetencyModel.concept_slug == "net-internet",
                     )
-                    .values(depth_level_norm=0.75, depth_label="Deep Understanding")
+                    .values(
+                        depth_level_norm=0.75,
+                        depth_label="Deep Understanding",
+                        highest_verified_tier=5,
+                    )
                 )
                 db.commit()
             ch = client.get("/api/v2/concepts/net-internet/code-challenge", headers=headers).json()

@@ -40,7 +40,11 @@ def _complete_playbook(client: TestClient, domain_slug: str = "backend", concept
                 UserNodeCompetencyModel.user_id == uuid.UUID(me["id"]),
                 UserNodeCompetencyModel.concept_slug == concept_slug,
             )
-            .values(depth_level_norm=0.75, depth_label="Deep Understanding")
+            .values(
+                depth_level_norm=0.75,
+                depth_label="Deep Understanding",
+                highest_verified_tier=5,
+            )
         )
         db.commit()
 

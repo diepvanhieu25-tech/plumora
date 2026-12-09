@@ -47,6 +47,7 @@ class UserRepository:
         email_verified: bool = True,
         auth_provider: str = "local",
         avatar_url: str | None = None,
+        cohort_type: str = "standard",
     ) -> UserModel:
         user = UserModel(
             id=uuid.uuid4(),
@@ -58,6 +59,7 @@ class UserRepository:
             display_name=display_name,
             password_hash=password_hash,
             role=role,
+            cohort_type=cohort_type,
             state_version=1,
         )
         self.db.add(user)

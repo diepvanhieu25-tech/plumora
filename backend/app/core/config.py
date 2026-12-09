@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     oauth_google_client_secret: str = ""
     oauth_github_client_id: str = ""
     oauth_github_client_secret: str = ""
+    default_learner_cohort: str = "pilot"
+    pilot_invite_code: str = ""
 
     @property
     def cookie_secure(self) -> bool:

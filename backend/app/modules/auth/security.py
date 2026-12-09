@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
 import threading
 import time
@@ -27,12 +28,33 @@ JWT_SECRET = resolve_jwt_secret(settings)
 JWT_ALGORITHM = "HS256"
 TOKEN_EXPIRE_HOURS = 12
 
-# In-memory fallback blocklist (jti -> exp epoch) used when Redis is unavailable.
+# In-memory fallback blocklist (jti -> exp epoch) and user-level revocation (uid -> (revoked_at, exp)).
 _LOCAL_REVOKED_JTIS: dict[str, int] = {}
+_LOCAL_REVOKED_USERS: dict[str, tuple[int, int]] = {}
 
 
 def _revoked_jti_key(jti: str) -> str:
     return f"plumora:revoked_jti:{jti}"
+
+
+def _revoked_user_key(user_id: uuid.UUID | str) -> str:
+    return f"plumora:revoked_user:{user_id}"
+
+
+def resolve_signup_cohort(
+    pilot_code: str | None = None,
+    app_settings: object | None = None,
+) -> str:
+    """Resolve initial cohort_type from invite code or DEFAULT_LEARNER_COHORT setting (Cách B)."""
+    cfg = app_settings if app_settings is not None else settings
+    configured_code = str(getattr(cfg, "pilot_invite_code", "") or "").strip()
+    supplied_code = (pilot_code or "").strip()
+    if configured_code and supplied_code and hmac.compare_digest(configured_code, supplied_code):
+        return "pilot"
+    default_cohort = str(getattr(cfg, "default_learner_cohort", "pilot") or "pilot").strip().lower()
+    if default_cohort in ("pilot", "standard", "demo"):
+        return default_cohort
+    return "pilot"
 
 
 def _open_redis() -> redis.Redis:
@@ -154,6 +176,61 @@ def is_jti_revoked(jti: str) -> bool:
         client.close()
 
 
+def revoke_user_tokens(user_id: uuid.UUID | str) -> None:
+    """Revoke all existing JWTs for user_id up to current timestamp across microservices."""
+    uid = str(user_id)
+    now_ts = int(time.time())
+    ttl = TOKEN_EXPIRE_HOURS * 3600
+    _LOCAL_REVOKED_USERS[uid] = (now_ts, now_ts + ttl)
+    client = _open_redis()
+    try:
+        client.set(_revoked_user_key(uid), str(now_ts), ex=ttl)
+    except (redis.RedisError, OSError) as exc:
+        logger.warning("Redis user-level JWT revocation write failed (using local fallback): %s", exc)
+    finally:
+        client.close()
+
+
+def clear_user_token_revocation(user_id: uuid.UUID | str) -> None:
+    """Clear user-level revocation when an admin re-activates an account."""
+    uid = str(user_id)
+    _LOCAL_REVOKED_USERS.pop(uid, None)
+    client = _open_redis()
+    try:
+        client.delete(_revoked_user_key(uid))
+    except (redis.RedisError, OSError):
+        pass
+    finally:
+        client.close()
+
+
+def is_user_revoked(user_id: uuid.UUID | str, token_iat: object) -> bool:
+    """Return True if user_id was deleted/deactivated at or after token issue time (iat)."""
+    uid = str(user_id)
+    now_ts = int(time.time())
+    iat_ts = int(token_iat) if isinstance(token_iat, (int, float)) else 0
+
+    local_entry = _LOCAL_REVOKED_USERS.get(uid)
+    if local_entry is not None:
+        revoked_at, exp_ts = local_entry
+        if exp_ts > now_ts:
+            if iat_ts <= revoked_at:
+                return True
+        else:
+            _LOCAL_REVOKED_USERS.pop(uid, None)
+
+    client = _open_redis()
+    try:
+        raw = client.get(_revoked_user_key(uid))
+        if raw is not None and iat_ts <= int(str(raw)):
+            return True
+    except (redis.RedisError, OSError, ValueError):
+        return False
+    finally:
+        client.close()
+    return False
+
+
 def set_auth_cookie(response: Response, token: str) -> None:
     """Set secure HttpOnly session cookie."""
     response.set_cookie(
@@ -256,6 +333,8 @@ def extract_current_user(request: Request, db: Session) -> UserModel | None:
         if jti and is_jti_revoked(str(jti)):
             return None
         user_id = uuid.UUID(str(decoded["sub"]))
+        if is_user_revoked(user_id, decoded.get("iat")):
+            return None
     except (jwt.PyJWTError, ValueError, KeyError):
         return None
     if _can_query_users_table(db):

@@ -117,7 +117,11 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> str 
         .order_by(desc(UserLearningPathModel.updated_at))
         .limit(1)
     )
-    pref_domain = active_lp.domain_slug if active_lp is not None else None
+    is_se_adaptive = active_lp is not None and (
+        getattr(active_lp, "path_mode", None) == "se_adaptive"
+        or active_lp.goal_blueprint_slug == "fresher-se-core"
+    )
+    pref_domain = None if (active_lp is None or is_se_adaptive) else active_lp.domain_slug
 
     rows = db.scalars(
         select(UserNodeCompetencyModel).where(

@@ -41,9 +41,11 @@ export function AdaptivePlacementPage({
   const [answeredCount, setAnsweredCount] = useState(0)
   const [lastStepFeedback, setLastStepFeedback] = useState<{
     passed: boolean
+    isUnsure: boolean
     nextQuestion: PlacementQuestionItem | null
     isCompleted: boolean
   } | null>(null)
+  const [tierOutcomes, setTierOutcomes] = useState<Record<number, 'passed' | 'failed' | 'unsure'>>({})
   const [initializedNodes, setInitializedNodes] = useState<PlacementInitializedNode[]>([])
   const [seRadar, setSeRadar] = useState<Record<string, number>>({})
   const [completed, setCompleted] = useState(false)
@@ -71,6 +73,7 @@ export function AdaptivePlacementPage({
       setPendingSubmissionId(generateSubmissionId())
       setStepCount(1)
       setAnsweredCount(0)
+      setTierOutcomes({})
       setCompleted(false)
     } catch (err) {
       if (!mountedRef.current) return
@@ -133,9 +136,15 @@ export function AdaptivePlacementPage({
       }
       setAnsweredCount((c) => c + 1)
       setPendingSubmissionId(generateSubmissionId())
+      const isUnsure = Boolean(res.is_unsure) || selectedOpt.toUpperCase() === 'UNSURE'
+      setTierOutcomes((prev) => ({
+        ...prev,
+        [question.tier]: isUnsure ? 'unsure' : res.step_passed ? 'passed' : 'failed',
+      }))
       const isDone = res.placement_status === 'completed' || !res.next_question
       setLastStepFeedback({
         passed: res.step_passed,
+        isUnsure,
         nextQuestion: res.next_question,
         isCompleted: isDone,
       })
@@ -218,9 +227,9 @@ export function AdaptivePlacementPage({
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-surface-container-low shrink-0">
           <ShieldCheck className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
           <div className="text-xs">
-            <span className="font-bold text-on-surface block">Mở khóa tự động phần đã vững</span>
+            <span className="font-bold text-on-surface block">Mở khóa tự động nhánh tiếp theo</span>
             <span className="text-on-surface-variant text-[11px]">
-              Khởi tạo tối đa ở mức Hiểu bản chất (75%)
+              Khởi tạo tối đa ở mức Vận dụng (50%) — Cần Đào sâu 5 tầng để đạt 100%
             </span>
           </div>
         </div>
@@ -280,6 +289,11 @@ export function AdaptivePlacementPage({
                     <Target className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Tầng {question.tier}</span>
                   </span>
+                  {(question.concept_title || question.concept_slug) && (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-secondary-container text-secondary text-xs font-semibold">
+                      {question.concept_title || question.concept_slug}
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium">
                     Câu {stepCount} / {maxQuestions}
                   </span>
@@ -353,23 +367,30 @@ export function AdaptivePlacementPage({
                   <div
                     role="status"
                     aria-live="polite"
+                    data-testid="placement-step-feedback"
                     className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                       lastStepFeedback.passed
                         ? 'bg-primary-container/40 border-primary/30 text-on-primary-container'
-                        : 'bg-ai-sunlit-bg border-ai-sunlit-border/50 text-ai-sunlit-text'
+                        : lastStepFeedback.isUnsure
+                          ? 'bg-surface-container-low border-outline-variant text-on-surface'
+                          : 'bg-ai-sunlit-bg border-ai-sunlit-border/50 text-ai-sunlit-text'
                     }`}
                   >
                     <div className="flex items-start gap-2.5">
                       {lastStepFeedback.passed ? (
                         <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                      ) : lastStepFeedback.isUnsure ? (
+                        <Compass className="w-5 h-5 text-secondary shrink-0 mt-0.5" aria-hidden="true" />
                       ) : (
                         <XCircle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
                       )}
                       <div className="text-xs sm:text-sm space-y-0.5">
                         <p className="font-semibold">
                           {lastStepFeedback.passed
-                            ? 'Chính xác. Bạn đã nắm vững nội dung này.'
-                            : 'Chưa chính xác — Hệ thống sẽ giữ chủ đề này trong lộ trình học của bạn.'}
+                            ? 'Chính xác. Chủ đề này được khởi tạo ở mức Vận dụng (50%) và mở nhánh tiếp theo.'
+                            : lastStepFeedback.isUnsure
+                              ? 'Đã ghi nhận bạn chưa nắm chắc chủ đề này — hệ thống sẽ xếp vào lộ trình học từ nền tảng.'
+                              : 'Chưa chính xác — Hệ thống sẽ giữ chủ đề này trong lộ trình học của bạn.'}
                         </p>
                         <p className="text-xs opacity-90">
                           {lastStepFeedback.isCompleted
@@ -438,10 +459,22 @@ export function AdaptivePlacementPage({
 
             <div className="flex flex-col gap-2.5">
               {[1, 2, 3, 4].map((t) => {
-                const activeTier = question?.tier ?? (completed ? 5 : 1)
-                const isDone = completed || activeTier > t
-                const isCurrent = !completed && activeTier === t
+                const outcome = tierOutcomes[t]
+                const isCurrent = !completed && question?.tier === t
+                const isDone = outcome === 'passed'
+                const isMissed = outcome === 'failed' || outcome === 'unsure'
                 const info = TIER_DESCRIPTIONS[t]
+                const statusLabel = isCurrent
+                  ? 'Đang hỏi'
+                  : isDone
+                    ? 'Đã qua'
+                    : outcome === 'unsure'
+                      ? 'Chưa chắc'
+                      : isMissed
+                        ? 'Cần học'
+                        : completed
+                          ? 'Không cần hỏi'
+                          : 'Chưa hỏi'
                 return (
                   <div
                     key={t}
@@ -472,10 +505,12 @@ export function AdaptivePlacementPage({
                             ? 'bg-tertiary text-on-tertiary'
                             : isDone
                               ? 'bg-primary-container text-on-primary-container'
-                              : 'bg-surface-container text-outline'
+                              : isMissed
+                                ? 'bg-ai-sunlit-bg text-ai-sunlit-text'
+                                : 'bg-surface-container text-outline'
                         }`}
                       >
-                        {isCurrent ? 'Đang hỏi' : isDone ? 'Đã qua' : 'Chờ mở'}
+                        {statusLabel}
                       </span>
                     </div>
                     <p className="text-[11px] text-on-surface-variant">{info.desc}</p>

@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import { useState, type RefObject } from 'react'
 import {
   AlertTriangle,
   Award,
@@ -38,6 +38,8 @@ export function CodeExecutionConsole({
   consoleRef,
   testRowsRef,
 }: CodeExecutionConsoleProps) {
+  const [zpdResolved, setZpdResolved] = useState(false)
+
   return (
     <div ref={consoleRef} className="border-t border-outline-variant flex-1 flex flex-col">
       <div className="px-4 py-2.5 bg-surface-container-low/70 border-b border-outline-variant flex flex-wrap items-center justify-between gap-2">
@@ -218,9 +220,15 @@ export function CodeExecutionConsole({
               })}
             </div>
 
-            <div className="pt-1">
-              <QuickZpdFeedbackBar attemptId={result.attempt_id} />
-            </div>
+            {!zpdResolved && runCount >= 3 && result.passed_tests < result.total_tests && (
+              <div className="pt-1">
+                <QuickZpdFeedbackBar
+                  attemptId={result.attempt_id}
+                  allowSkip
+                  onResolved={() => setZpdResolved(true)}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

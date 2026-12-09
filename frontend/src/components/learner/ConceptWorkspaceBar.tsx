@@ -10,6 +10,7 @@ export interface ConceptWorkspaceBarProps {
   currentStep: 'playbook' | 'depth_probe' | 'engineering_lab'
   playbookCompleted?: boolean
   depthNorm?: number
+  highestVerifiedTier?: number
   hasCodeChallenge?: boolean
   showStepper?: boolean
   onSelectStep?: (step: 'playbook' | 'depth_probe' | 'engineering_lab') => void
@@ -25,6 +26,7 @@ export function ConceptWorkspaceBar({
   currentStep,
   playbookCompleted = false,
   depthNorm = 0,
+  highestVerifiedTier = 0,
   hasCodeChallenge = true,
   showStepper = true,
   onSelectStep,
@@ -58,6 +60,7 @@ export function ConceptWorkspaceBar({
           currentStep={currentStep}
           playbookCompleted={playbookCompleted}
           depthNorm={depthNorm}
+          highestVerifiedTier={highestVerifiedTier}
           hasCodeChallenge={hasCodeChallenge}
           onSelectStep={onSelectStep}
         />

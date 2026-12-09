@@ -80,6 +80,8 @@ services:
       OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
       OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
       OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
+      DEFAULT_LEARNER_COHORT: ${DEFAULT_LEARNER_COHORT:-pilot}
+      PILOT_INVITE_CODE: ${PILOT_INVITE_CODE:-}
     depends_on:
       db-migrate-seed:
         condition: service_completed_successfully
@@ -137,6 +139,7 @@ services:
       DATABASE_URL: postgresql+psycopg://assess_svc_user:${ASSESS_DB_PASSWORD:-plumora_dev_pass_local_only}@postgres:5432/${DB_NAME:-plumora_dev}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-plumora_local_dev_secret_key_min_32_chars_01}
+      AUTH_SERVICE_URL: http://user-auth-service:8001
       CONTENT_SERVICE_URL: http://content-kg-service:8002
       PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
       PLUMORA_LLM_API_KEY: ${PLUMORA_LLM_API_KEY:-}

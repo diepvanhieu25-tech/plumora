@@ -212,6 +212,7 @@ export interface AdminPilotLearnerCase {
   is_active: boolean
   goal_blueprints: string[]
   concepts_touched: number
+  concepts_proficient?: number
   concepts_mastered: number
   avg_mastery: number
   attempts_count: number

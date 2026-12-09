@@ -152,6 +152,8 @@ export interface DomainRoadmapNode {
   is_eligible: boolean
   needs_review: boolean
   code_practice_score: number
+  highest_verified_tier?: number
+  placement_cleared?: boolean
   has_code_challenge?: boolean
   playbook_completed?: boolean
   last_practiced_at?: string | null
@@ -174,6 +176,7 @@ export interface ConceptPlaybookDetailResponse {
 export interface PlacementQuestionItem {
   question_id: string
   concept_slug: string
+  concept_title?: string
   tier: number
   prompt: string
   options: Record<string, string>
@@ -188,14 +191,18 @@ export interface PlacementStartResponse {
 
 export interface PlacementInitializedNode {
   concept_slug: string
+  concept_title?: string
   depth_level_norm: number
   confidence: number
   stability_s: number
+  uncertainty?: number
+  placement_cleared?: boolean
 }
 
 export interface PlacementAnswerResponse {
   idempotent_replay: boolean
   step_passed: boolean
+  is_unsure?: boolean
   placement_status: 'in_progress' | 'completed'
   next_question: PlacementQuestionItem | null
   initialized_nodes: PlacementInitializedNode[]
@@ -211,6 +218,12 @@ export interface DepthStepItem {
   rubric_summary: Array<{ name: string; weight: number }> | null
 }
 
+export interface PriorCriterionStatus {
+  score: number
+  weight: number
+  preserved_from_prior?: boolean
+}
+
 export interface AssessmentStartResponse {
   session_id: string
   concept_slug: string
@@ -221,6 +234,8 @@ export interface AssessmentStartResponse {
   already_completed?: boolean
   attempts_used_at_tier?: number
   max_attempts_at_tier?: number
+  steps_completed_in_session?: number
+  prior_criteria_status?: Record<string, PriorCriterionStatus> | null
   updated_competency?: UpdatedCompetencyOut | null
 }
 
@@ -233,6 +248,8 @@ export interface UpdatedCompetencyOut {
   stability_s_after?: number | null
   retention_ebbinghaus: number
   next_review_due_at?: string | null
+  highest_verified_tier?: number
+  placement_cleared?: boolean
 }
 
 export interface PlaybookCompleteResponse {
@@ -253,6 +270,34 @@ export interface TutorCriterionResult {
   missing_keywords?: string[]
   socratic_hint?: string | null
   feedback?: string | null
+  preserved_from_prior?: boolean
+}
+
+export interface RemediationWeakCriterion {
+  name: string
+  score: number
+  socratic_hint?: string | null
+  missing_keywords?: string[]
+}
+
+export interface RemediationWeakPrerequisite {
+  concept_slug: string
+  title: string
+  depth_level_norm: number
+  retention_ebbinghaus: number
+  playbook_href: string
+}
+
+export interface RemediationPlanOut {
+  reason_vi: string
+  failed_tier: number
+  highest_passed_tier: number
+  weak_criteria: RemediationWeakCriterion[]
+  recommended_playbook_sections: string[]
+  weak_prerequisites: RemediationWeakPrerequisite[]
+  repeat_ceiling_count: number
+  primary_cta: { label: string; href: string }
+  secondary_cta: { label: string; next_tier: number }
 }
 
 export interface TutorFeedbackOut {
@@ -275,6 +320,8 @@ export interface AssessmentSubmitResponse {
   concept_completed_now?: boolean
   attempts_used_at_tier?: number
   max_attempts_at_tier?: number
+  steps_completed_in_session?: number
+  remediation_plan?: RemediationPlanOut | null
 }
 
 export interface AssessmentAbandonResponse {
@@ -313,6 +360,7 @@ export interface CodeChallengeOut {
   setup_sql?: string | null
   is_locked?: boolean
   current_depth_norm?: number
+  highest_verified_tier?: number
   required_depth_norm?: number
   lock_reason?: string | null
   already_passed?: boolean

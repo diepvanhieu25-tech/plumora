@@ -22,6 +22,7 @@ from app.core.config import Settings, settings
 from app.db.redis_pool import get_redis_client
 from app.modules.auth.models import UserModel, UserOAuthIdentityModel
 from app.modules.auth.repository import UserRepository
+from app.modules.auth.security import resolve_signup_cohort
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +104,7 @@ def _callback_url(provider: str, cfg: Settings) -> str:
 def build_oauth_authorize_url(
     provider: str,
     app_settings: Settings | None = None,
+    pilot_code: str | None = None,
 ) -> str:
     """Generate CSRF state + PKCE verifier, persist in Redis, and return provider authorize URL."""
     cfg = app_settings if app_settings is not None else settings
@@ -113,10 +115,16 @@ def build_oauth_authorize_url(
     verifier = secrets.token_urlsafe(48)
     challenge = _pkce_challenge(verifier)
     redirect_uri = _callback_url(provider, cfg)
+    resolved_cohort = resolve_signup_cohort(pilot_code, cfg)
 
     _store_oauth_state(
         state,
-        {"provider": provider, "code_verifier": verifier, "redirect_uri": redirect_uri},
+        {
+            "provider": provider,
+            "code_verifier": verifier,
+            "redirect_uri": redirect_uri,
+            "cohort_type": resolved_cohort,
+        },
     )
 
     if provider == "google":
@@ -195,6 +203,7 @@ def exchange_oauth_profile(
                 "email_verified": bool(info.get("email_verified", False)),
                 "display_name": str(info.get("name") or info.get("email") or "Plumora Learner").strip()[:64],
                 "avatar_url": str(info.get("picture") or "")[:512] or None,
+                "cohort_type": str(saved.get("cohort_type") or resolve_signup_cohort(None, cfg)),
             }
 
         # GitHub
@@ -244,6 +253,7 @@ def exchange_oauth_profile(
             "email_verified": email_verified,
             "display_name": str(info.get("name") or info.get("login") or "Plumora Learner").strip()[:64],
             "avatar_url": str(info.get("avatar_url") or "")[:512] or None,
+            "cohort_type": str(saved.get("cohort_type") or resolve_signup_cohort(None, cfg)),
         }
 
 
@@ -328,6 +338,8 @@ def resolve_or_create_oauth_learner(
 
     # 3. Brand new learner account
     username = generate_unique_username(db, email or display_name)
+    raw_cohort = str(profile.get("cohort_type") or resolve_signup_cohort(None, settings)).strip().lower()
+    resolved_cohort = raw_cohort if raw_cohort in ("pilot", "standard", "demo") else "pilot"
     new_user = repo.create(
         username=username,
         display_name=display_name,
@@ -337,6 +349,7 @@ def resolve_or_create_oauth_learner(
         email_verified=True,
         auth_provider=provider,
         avatar_url=avatar_url,
+        cohort_type=resolved_cohort,
     )
     db.flush()
     db.add(

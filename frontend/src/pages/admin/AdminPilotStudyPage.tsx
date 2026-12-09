@@ -307,7 +307,14 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
                             )}
                           </td>
                           <td className="font-mono text-on-surface-variant">
-                            {c.concepts_mastered} / {c.concepts_touched} chủ đề
+                            <div>
+                              {c.concepts_mastered} / {c.concepts_touched} nắm vững (100%)
+                            </div>
+                            {typeof c.concepts_proficient === 'number' && (
+                              <div className="text-[11px] text-outline">
+                                {c.concepts_proficient} đạt &ge; 75%
+                              </div>
+                            )}
                           </td>
                           <td>
                             <div className="flex items-center gap-2.5">

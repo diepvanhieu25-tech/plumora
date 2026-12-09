@@ -270,6 +270,7 @@ def test_v6_quick_check_no_answer_leak_guidance_and_mastered_reentry() -> None:
             assert comp is not None
             comp.depth_level_norm = 0.75
             comp.peak_depth_level_norm = 0.75
+            comp.highest_verified_tier = 5
             comp.depth_label = "Deep Understanding"
             db.commit()
 

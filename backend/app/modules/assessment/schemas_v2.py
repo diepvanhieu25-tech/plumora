@@ -14,6 +14,7 @@ class PlacementQuestionItem(BaseModel):
 
     question_id: uuid.UUID
     concept_slug: str
+    concept_title: str = ""
     tier: int
     prompt: str
     options: dict[str, str]
@@ -40,10 +41,12 @@ class PlacementInitializedNode(BaseModel):
     """Initialized competency entry produced by Adaptive Placement."""
 
     concept_slug: str
+    concept_title: str = ""
     depth_level_norm: float
     confidence: float
     stability_s: float
     uncertainty: float = 0.4
+    placement_cleared: bool = False
 
 
 class PlacementAnswerResponse(BaseModel):
@@ -51,6 +54,7 @@ class PlacementAnswerResponse(BaseModel):
 
     idempotent_replay: bool = False
     step_passed: bool
+    is_unsure: bool = False
     placement_status: str  # "in_progress" | "completed"
     next_question: PlacementQuestionItem | None
     initialized_nodes: list[PlacementInitializedNode]
@@ -77,6 +81,8 @@ class UpdatedCompetencyOut(BaseModel):
     stability_s_after: float | None = None
     retention_ebbinghaus: float
     next_review_due_at: datetime | None = None
+    highest_verified_tier: int = 0
+    placement_cleared: bool = False
 
 
 class PlaybookCompleteResponse(BaseModel):
@@ -122,7 +128,9 @@ class AssessmentStartResponse(BaseModel):
     session_status: str = "active"
     already_completed: bool = False
     attempts_used_at_tier: int = 0
-    max_attempts_at_tier: int = 2
+    max_attempts_at_tier: int = 3
+    steps_completed_in_session: int = 0
+    prior_criteria_status: dict[str, dict[str, Any]] | None = None
     updated_competency: UpdatedCompetencyOut | None = None
 
 
@@ -175,7 +183,9 @@ class AssessmentSubmitResponse(BaseModel):
     unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
     concept_completed_now: bool = False
     attempts_used_at_tier: int = 0
-    max_attempts_at_tier: int = 2
+    max_attempts_at_tier: int = 3
+    steps_completed_in_session: int = 0
+    remediation_plan: dict[str, Any] | None = None
 
 
 class AssessmentAbandonResponse(BaseModel):
@@ -203,6 +213,7 @@ class CodeChallengeOut(BaseModel):
     setup_sql: str | None = None
     is_locked: bool = False
     current_depth_norm: float = 0.0
+    highest_verified_tier: int = 0
     required_depth_norm: float = 0.75
     lock_reason: str | None = None
     already_passed: bool = False
