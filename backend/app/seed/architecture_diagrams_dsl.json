@@ -526,6 +526,2252 @@
           "explanation": "CDC giữ được tốc độ triển khai độc lập của Microservices nhưng vẫn bắt sớm mọi Breaking Change."
         }
       ]
+    },
+    "os-basics": {
+      "title": "Hệ điều hành: Process, Thread, Syscall & I/O Non-blocking",
+      "nodes": [
+        {
+          "id": "proc",
+          "label": "User-Space Process",
+          "role": "service"
+        },
+        {
+          "id": "threads",
+          "label": "Worker Thread Pool",
+          "role": "compute"
+        },
+        {
+          "id": "kernel",
+          "label": "Kernel Scheduler / epoll",
+          "role": "gateway"
+        },
+        {
+          "id": "io",
+          "label": "Disk & Network NIC",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "proc",
+          "to": "threads",
+          "label": "1. Chia sẻ Heap / Stack riêng"
+        },
+        {
+          "from": "threads",
+          "to": "kernel",
+          "label": "2. Syscall / Context Switch"
+        },
+        {
+          "from": "kernel",
+          "to": "io",
+          "label": "3. DMA / epoll Ready Event"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Cấp phát tài nguyên",
+          "active_nodes": [
+            "proc",
+            "threads"
+          ],
+          "caption": "Tiến trình cô lập không gian nhớ ảo; nhiều Thread dùng chung Heap nhưng mỗi Thread có Stack riêng cần Lock khi ghi đồng thời."
+        },
+        {
+          "step": 2,
+          "title": "Chuyển ngữ cảnh (Syscall)",
+          "active_nodes": [
+            "threads",
+            "kernel"
+          ],
+          "caption": "Khi đọc mạng hoặc đĩa, Thread chuyển từ User Mode sang Kernel Mode qua epoll/kqueue thay vì tạo hàng nghìn OS Thread."
+        },
+        {
+          "step": 3,
+          "title": "Hoàn tất I/O qua DMA",
+          "active_nodes": [
+            "kernel",
+            "io"
+          ],
+          "caption": "DMA chuyển dữ liệu từ NIC/SSD vào Page Cache và đánh thức đúng Thread đang chờ event sẵn sàng."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Cạn kiệt File Descriptor & Context-Switch Storm",
+        "failed_nodes": [
+          "threads",
+          "kernel"
+        ],
+        "impact": "Mở quá ulimit FD hoặc tạo 5.000 thread chặn đồng bộ khiến CPU tốn 70% cho context switch, tăng p99 đột biến.",
+        "mitigation": "Dùng I/O multiplexing (epoll/async), giới hạn worker pool theo số lõi CPU và tái sử dụng socket/pool kết nối."
+      }
+    },
+    "web-http": {
+      "title": "Chu trình HTTP/HTTPS: Request, Caching Headers, CORS & Status Codes",
+      "nodes": [
+        {
+          "id": "browser",
+          "label": "Browser Fetch / Origin",
+          "role": "client"
+        },
+        {
+          "id": "cdn",
+          "label": "CDN / TLS Termination",
+          "role": "gateway"
+        },
+        {
+          "id": "api",
+          "label": "HTTP Router & CORS Guard",
+          "role": "service"
+        },
+        {
+          "id": "origin",
+          "label": "Origin Handler (304 / JSON)",
+          "role": "compute"
+        }
+      ],
+      "edges": [
+        {
+          "from": "browser",
+          "to": "cdn",
+          "label": "1. OPTIONS Preflight / GET"
+        },
+        {
+          "from": "cdn",
+          "to": "api",
+          "label": "2. Forward + ETag / Auth"
+        },
+        {
+          "from": "api",
+          "to": "origin",
+          "label": "3. Business Logic / 200 or 304"
+        },
+        {
+          "from": "origin",
+          "to": "browser",
+          "label": "4. Cache-Control & ACAO"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Preflight & TLS Edge",
+          "active_nodes": [
+            "browser",
+            "cdn"
+          ],
+          "caption": "Yêu cầu cross-origin kèm Authorization kích hoạt OPTIONS preflight kiểm tra Access-Control-Allow-Origin trước khi gửi payload."
+        },
+        {
+          "step": 2,
+          "title": "Xác thực điều kiện ETag",
+          "active_nodes": [
+            "cdn",
+            "api"
+          ],
+          "caption": "Client gửi kèm If-None-Match (ETag) để kiểm tra bản cache cục bộ còn hợp lệ mà không cần tải lại toàn bộ body."
+        },
+        {
+          "step": 3,
+          "title": "Phản hồi Status & Cache-Control",
+          "active_nodes": [
+            "api",
+            "origin"
+          ],
+          "caption": "Origin trả 304 Not Modified (0-byte body) hoặc 200 OK kèm Cache-Control: private, no-store cho dữ liệu cá nhân."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Cache công cộng lưu nhầm Response chứa PII",
+        "failed_nodes": [
+          "cdn"
+        ],
+        "impact": "Thiếu Cache-Control: private / Vary: Authorization khiến CDN trả nhầm dữ liệu người dùng A cho người dùng B.",
+        "mitigation": "Luôn gắn Cache-Control: no-store cho endpoint xác thực và cấu hình Vary chính xác tại Edge."
+      }
+    },
+    "db-relational": {
+      "title": "Thực thi Truy vấn RDBMS: Parser, Query Planner & B-Tree Index Scan",
+      "nodes": [
+        {
+          "id": "sql",
+          "label": "SQL Query Parser",
+          "role": "client"
+        },
+        {
+          "id": "planner",
+          "label": "Cost-Based Query Planner",
+          "role": "gateway"
+        },
+        {
+          "id": "btree",
+          "label": "B-Tree Composite Index",
+          "role": "cache"
+        },
+        {
+          "id": "heap",
+          "label": "Heap Pages / Buffer Pool",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "sql",
+          "to": "planner",
+          "label": "1. AST + Bind Params"
+        },
+        {
+          "from": "planner",
+          "to": "btree",
+          "label": "2. Chọn Index Scan (Cost thấp)"
+        },
+        {
+          "from": "btree",
+          "to": "heap",
+          "label": "3. Đọc TID Page cần thiết"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Phân tích & Bind Tham số",
+          "active_nodes": [
+            "sql",
+            "planner"
+          ],
+          "caption": "SQL Engine tách cú pháp thành cây biểu thức và giữ tham số riêng để tái sử dụng execution plan và chặn SQLi."
+        },
+        {
+          "step": 2,
+          "title": "Ước lượng Cardinality",
+          "active_nodes": [
+            "planner",
+            "btree"
+          ],
+          "caption": "Cost-Based Optimizer đọc histogram thống kê để chọn Index Scan theo tiền tố cột bên trái thay vì quét tuần tự."
+        },
+        {
+          "step": 3,
+          "title": "Đọc trang từ Buffer Pool",
+          "active_nodes": [
+            "btree",
+            "heap"
+          ],
+          "caption": "Con trỏ lá B-Tree nhảy thẳng tới các Page đang nằm trên RAM (shared_buffers), giảm mạnh số lần đọc đĩa ngẫu nhiên."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Sai thứ tự cột Composite Index gây Sequential Scan",
+        "failed_nodes": [
+          "planner",
+          "heap"
+        ],
+        "impact": "Truy vấn WHERE status = ? trên bảng index (created_at, status) buộc quét 10 triệu dòng, đẩy IOPS và CPU lên 100%.",
+        "mitigation": "Thiết kế composite index theo quy tắc Equality-then-Range và kiểm tra EXPLAIN ANALYZE trước khi phát hành."
+      }
+    },
+    "docker-containers": {
+      "title": "Docker Container: Multi-Stage Build, Image Layers, Namespaces & Cgroups",
+      "nodes": [
+        {
+          "id": "dockerfile",
+          "label": "Multi-Stage Dockerfile",
+          "role": "client"
+        },
+        {
+          "id": "overlay",
+          "label": "OverlayFS Read-Only Layers",
+          "role": "cache"
+        },
+        {
+          "id": "ns",
+          "label": "Linux Namespaces (PID/NET)",
+          "role": "gateway"
+        },
+        {
+          "id": "cgroups",
+          "label": "Cgroups v2 (CPU/RAM Cap)",
+          "role": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "dockerfile",
+          "to": "overlay",
+          "label": "1. Build Runtime Image Gọn"
+        },
+        {
+          "from": "overlay",
+          "to": "ns",
+          "label": "2. Mount RootFS + Cô lập PID/Net"
+        },
+        {
+          "from": "ns",
+          "to": "cgroups",
+          "label": "3. Chạy Non-Root User với Quota"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Multi-Stage & Layer Cache",
+          "active_nodes": [
+            "dockerfile",
+            "overlay"
+          ],
+          "caption": "Tách bước biên dịch (builder) khỏi runtime chỉ copy artifact, giảm kích thước image từ GB xuống vài chục MB."
+        },
+        {
+          "step": 2,
+          "title": "Cô lập qua Namespaces",
+          "active_nodes": [
+            "overlay",
+            "ns"
+          ],
+          "caption": "PID, NET và MNT Namespace tạo góc nhìn hệ thống riêng cho tiến trình chạy dưới UID không phải root."
+        },
+        {
+          "step": 3,
+          "title": "Giới hạn tài nguyên Cgroups",
+          "active_nodes": [
+            "ns",
+            "cgroups"
+          ],
+          "caption": "Cgroups áp trần RAM/CPU để một container rò rỉ bộ nhớ không kéo sập toàn bộ host."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: OOMKill (Exit 137) vì thiếu Memory Limit & PID 1 Zombie",
+        "failed_nodes": [
+          "cgroups"
+        ],
+        "impact": "Tiến trình tăng RAM vượt limit hoặc chạy bằng shell không chuyển SIGTERM làm pod dính graceful timeout rồi bị SIGKILL.",
+        "mitigation": "Dùng exec form trong ENTRYPOINT, thêm non-root USER và cấu hình memory request/limit sát thực tế."
+      }
+    },
+    "api-rest": {
+      "title": "Thiết kế RESTful API: Resource Naming, Idempotency-Key & Pagination",
+      "nodes": [
+        {
+          "id": "client",
+          "label": "Client (Retry + Key)",
+          "role": "client"
+        },
+        {
+          "id": "gw",
+          "label": "Idempotency & Versioning",
+          "role": "gateway"
+        },
+        {
+          "id": "ctrl",
+          "label": "Resource Controller",
+          "role": "service"
+        },
+        {
+          "id": "store",
+          "label": "Keyset Cursor & State Store",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "gw",
+          "label": "1. POST + Idempotency-Key"
+        },
+        {
+          "from": "gw",
+          "to": "ctrl",
+          "label": "2. Kiểm tra Replay hay Mới"
+        },
+        {
+          "from": "ctrl",
+          "to": "store",
+          "label": "3. Lưu kết quả + Cursor Page"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Định danh Tài nguyên & Khóa",
+          "active_nodes": [
+            "client",
+            "gw"
+          ],
+          "caption": "Client tạo UUID cho Idempotency-Key trước khi gửi POST/PATCH để mạng chập chờn retry vẫn không tạo bản ghi trùng."
+        },
+        {
+          "step": 2,
+          "title": "Kiểm tra Trùng lặp Nguyên tử",
+          "active_nodes": [
+            "gw",
+            "ctrl"
+          ],
+          "caption": "Nếu khóa đã hoàn tất, Gateway trả lại nguyên trạng thái phản hồi cũ (200/201) thay vì chạy lại logic nghiệp vụ."
+        },
+        {
+          "step": 3,
+          "title": "Phân trang Keyset (Cursor)",
+          "active_nodes": [
+            "ctrl",
+            "store"
+          ],
+          "caption": "Dùng cursor (created_at, id) ổn định O(log N) cho feed lớn thay cho OFFSET dễ bỏ sót hoặc trùng dòng khi có insert mới."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Double-Charge khi Client Retry do Timeout",
+        "failed_nodes": [
+          "ctrl",
+          "store"
+        ],
+        "impact": "Request thứ 2 đến khi request 1 đã ghi DB nhưng chưa kịp trả client -> trừ tiền hoặc nộp bài 2 lần.",
+        "mitigation": "Áp dụng UNIQUE constraint trên (user_id, submission_id) và trả 200 idempotent_replay."
+      }
+    },
+    "db-nosql": {
+      "title": "NoSQL Document Store: Shard Key, Partitioning & Eventual Consistency",
+      "nodes": [
+        {
+          "id": "router",
+          "label": "Query Router (mongos)",
+          "role": "gateway"
+        },
+        {
+          "id": "shardA",
+          "label": "Shard 1 (Primary + Repl)",
+          "role": "database"
+        },
+        {
+          "id": "shardB",
+          "label": "Shard 2 (Primary + Repl)",
+          "role": "database"
+        },
+        {
+          "id": "idx",
+          "label": "Compound Embedding Index",
+          "role": "cache"
+        }
+      ],
+      "edges": [
+        {
+          "from": "router",
+          "to": "shardA",
+          "label": "1. Hash(shard_key) Route"
+        },
+        {
+          "from": "router",
+          "to": "shardB",
+          "label": "2. Scatter-Gather (nếu thiếu key)"
+        },
+        {
+          "from": "shardA",
+          "to": "idx",
+          "label": "3. Quorum Write (w: majority)"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Định tuyến bằng Shard Key",
+          "active_nodes": [
+            "router",
+            "shardA"
+          ],
+          "caption": "Query Router băm shard_key có độ phân tán cao (cardinality) để gửi truy vấn trực tiếp tới đúng 1 Shard."
+        },
+        {
+          "step": 2,
+          "title": "Nhân bản Quorum (w: majority)",
+          "active_nodes": [
+            "shardA",
+            "idx"
+          ],
+          "caption": "Dữ liệu ghi xác nhận khi đa số replica đã nhận oplog, cân bằng giữa độ bền và độ trễ."
+        },
+        {
+          "step": 3,
+          "title": "Chi phí Scatter-Gather",
+          "active_nodes": [
+            "router",
+            "shardB"
+          ],
+          "caption": "Nếu truy vấn không kèm shard key, Router buộc phát tán tới mọi Shard và gộp kết quả gây nghẽn toàn cụm."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Hot Partition vì chọn Shard Key đơn điệu (Timestamp)",
+        "failed_nodes": [
+          "shardA"
+        ],
+        "impact": "100% lượt ghi mới dồn vào đúng Shard cuối cùng trong khi các Shard còn lại nhàn rỗi.",
+        "mitigation": "Dùng composite/hashed shard key (tenant_id + bucket) và nhúng dữ liệu đọc cùng nhau theo giới hạn 16MB document."
+      }
+    },
+    "api-validation": {
+      "title": "Kiểm định Biên Schema (Pydantic/Zod), Fail-Fast & RFC 7807 Problem JSON",
+      "nodes": [
+        {
+          "id": "raw",
+          "label": "Untrusted HTTP JSON Body",
+          "role": "client"
+        },
+        {
+          "id": "schema",
+          "label": "Strict Schema Validator",
+          "role": "gateway"
+        },
+        {
+          "id": "domain",
+          "label": "Domain Rules & Anti-Spam",
+          "role": "service"
+        },
+        {
+          "id": "err",
+          "label": "Unified 422 Error Envelope",
+          "role": "compute"
+        }
+      ],
+      "edges": [
+        {
+          "from": "raw",
+          "to": "schema",
+          "label": "1. Parse & Strip Extra Fields"
+        },
+        {
+          "from": "schema",
+          "to": "domain",
+          "label": "2. Typed DTO Đã Làm Sạch"
+        },
+        {
+          "from": "schema",
+          "to": "err",
+          "label": "3. Từ chối sớm 422 + error_code"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Khử trường thừa & Ép kiểu nghiêm ngặt",
+          "active_nodes": [
+            "raw",
+            "schema"
+          ],
+          "caption": "Schema validator chặn mass-assignment bằng cách chỉ nhận trường được khai báo và loại bỏ HTML/kiểu sai ngay tại biên."
+        },
+        {
+          "step": 2,
+          "title": "DTO Sạch vào Tầng Nghiệp vụ",
+          "active_nodes": [
+            "schema",
+            "domain"
+          ],
+          "caption": "Service chỉ làm việc với dữ liệu đã hợp lệ về phạm vi, enum, regex và bất biến độ dài tối thiểu."
+        },
+        {
+          "step": 3,
+          "title": "Phản hồi Lỗi Nhất quán",
+          "active_nodes": [
+            "schema",
+            "err"
+          ],
+          "caption": "Mọi vi phạm trả 422 kèm error_code ổn định để Frontend map chính xác tới field gây lỗi mà không lộ stacktrace."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Mass Assignment ghi đè cột role='admin'",
+        "failed_nodes": [
+          "raw",
+          "domain"
+        ],
+        "impact": "Endpoint gắn thẳng dict JSON từ client vào ORM model khiến người dùng tự nâng quyền hoặc sửa created_at.",
+        "mitigation": "Dùng Pydantic extra='forbid', whitelist field cập nhật và tách schema Input vs Output DTO."
+      }
+    },
+    "api-data": {
+      "title": "Kết nối API-DB: Connection Pool, Eager Loading (Chống N+1) & Keyset Pagination",
+      "nodes": [
+        {
+          "id": "api",
+          "label": "FastAPI Endpoint Handler",
+          "role": "service"
+        },
+        {
+          "id": "pool",
+          "label": "SQLAlchemy Connection Pool",
+          "role": "gateway"
+        },
+        {
+          "id": "batch",
+          "label": "JOIN / IN Eager Loader",
+          "role": "cache"
+        },
+        {
+          "id": "pg",
+          "label": "PostgreSQL Primary",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "api",
+          "to": "pool",
+          "label": "1. Mượn Connection (pool_timeout)"
+        },
+        {
+          "from": "pool",
+          "to": "batch",
+          "label": "2. Gom Batch Query (2 queries max)"
+        },
+        {
+          "from": "batch",
+          "to": "pg",
+          "label": "3. Statement Timeout & Trả Pool"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Mượn Connection có Trần Chờ",
+          "active_nodes": [
+            "api",
+            "pool"
+          ],
+          "caption": "API lấy connection sẵn có từ pool thay vì mở TCP+TLS mới mỗi request, kèm pool_pre_ping và pool_timeout."
+        },
+        {
+          "step": 2,
+          "title": "Nạp Quan hệ Hàng loạt (Chống N+1)",
+          "active_nodes": [
+            "pool",
+            "batch"
+          ],
+          "caption": "Dùng selectinload/JOIN thay vòng lặp ORM lazy-load để 100 bản ghi chỉ tốn 2 truy vấn thay vì 101 round-trip."
+        },
+        {
+          "step": 3,
+          "title": "Giới hạn Statement & Giải phóng",
+          "active_nodes": [
+            "batch",
+            "pg"
+          ],
+          "caption": "Áp statement_timeout để truy vấn kẹt tự hủy và trả connection ngay sau khi commit/rollback, tránh giữ lock lâu."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Bùng nổ N+1 Query làm Cạn Pool (QueuePool Timeout)",
+        "failed_nodes": [
+          "pool",
+          "pg"
+        ],
+        "impact": "Trang danh sách lặp 200 lần gọi DB đồng thời giữ connection khi gọi LLM bên ngoài -> toàn hệ thống 503 Timeout.",
+        "mitigation": "Không giữ DB session mở khi gọi external HTTP và ép eager loading qua test đếm số câu SQL."
+      }
+    },
+    "sec-authn": {
+      "title": "Xác thực & Thu hồi Phiên: Short-Lived JWT, Refresh Rotation & Revoke Check",
+      "nodes": [
+        {
+          "id": "auth",
+          "label": "Identity Service (RS256)",
+          "role": "service"
+        },
+        {
+          "id": "gw",
+          "label": "Auth Middleware (Allowlist)",
+          "role": "gateway"
+        },
+        {
+          "id": "redis",
+          "label": "Redis Blocklist (jti / user)",
+          "role": "cache"
+        },
+        {
+          "id": "rbac",
+          "label": "RBAC Portal Guard (403)",
+          "role": "compute"
+        }
+      ],
+      "edges": [
+        {
+          "from": "auth",
+          "to": "gw",
+          "label": "1. Cấp Access JWT ngắn hạn (exp)"
+        },
+        {
+          "from": "gw",
+          "to": "redis",
+          "label": "2. Kiểm tra revoked_jti & revoked_user"
+        },
+        {
+          "from": "gw",
+          "to": "rbac",
+          "label": "3. Kiểm tra role & portal claim"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Xác minh Chữ ký Cố định (Allowlist)",
+          "active_nodes": [
+            "auth",
+            "gw"
+          ],
+          "caption": "Middleware khóa cứng thuật toán RS256/HS256 ở server và ép kiểm tra exp/nbf, tuyệt đối không tin header.alg."
+        },
+        {
+          "step": 2,
+          "title": "Thu hồi Tức thì Qua Redis",
+          "active_nodes": [
+            "gw",
+            "redis"
+          ],
+          "caption": "Mọi token đã logout (jti) hoặc user vừa bị khóa/đổi mật khẩu (revoked_user) bị từ chối 401 ngay dù còn hạn exp."
+        },
+        {
+          "step": 3,
+          "title": "Cô lập RBAC Theo Cổng",
+          "active_nodes": [
+            "gw",
+            "rbac"
+          ],
+          "caption": "Kiểm tra vai trò trước khi validate input sâu; học viên gọi route Admin/Expert bị chặn 403 trước cổng."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Ghost JWT Vẫn Truy Cập Sau Khi Bị Khóa Tài Khoản",
+        "failed_nodes": [
+          "gw",
+          "redis"
+        ],
+        "impact": "JWT stateless không kiểm tra trạng thái thu hồi khiến tài khoản bị sa thải tiếp tục gọi API trong suốt thời gian còn lại của token.",
+        "mitigation": "Giữ access token ngắn hạn (<= 15 phút) kết hợp kiểm tra jti & revoked_user trong Redis ở every protected call."
+      }
+    },
+    "sec-api": {
+      "title": "Phòng thủ API Đa lớp: Edge Rate Limit, Param Bind SQLi & Strict CORS",
+      "nodes": [
+        {
+          "id": "edge",
+          "label": "API Gateway (Trusted Proxy)",
+          "role": "gateway"
+        },
+        {
+          "id": "limiter",
+          "label": "Redis Sliding-Window Limiter",
+          "role": "cache"
+        },
+        {
+          "id": "handler",
+          "label": "Param-Bound Query Service",
+          "role": "service"
+        },
+        {
+          "id": "db",
+          "label": "Least-Privilege DB Schema",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "edge",
+          "to": "limiter",
+          "label": "1. Key = user_id / Trusted IP"
+        },
+        {
+          "from": "edge",
+          "to": "handler",
+          "label": "2. Exact Origin CORS + Path Guard"
+        },
+        {
+          "from": "handler",
+          "to": "db",
+          "label": "3. Bind Params (:q) Không Nối Chuỗi"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Chống Brute-Force & Spoof IP",
+          "active_nodes": [
+            "edge",
+            "limiter"
+          ],
+          "caption": "Gateway chỉ đọc IP từ trusted proxy hoặc khóa theo user_id; trả 429 Retry-After khi vượt ngưỡng."
+        },
+        {
+          "step": 2,
+          "title": "Kiểm soát CORS & Path Traversal",
+          "active_nodes": [
+            "edge",
+            "handler"
+          ],
+          "caption": "Whitelist origin chính xác khi bật cookie credentials và chặn multi-encoded '../' ngay tại Gateway."
+        },
+        {
+          "step": 3,
+          "title": "Truy vấn Tham số Hóa",
+          "active_nodes": [
+            "handler",
+            "db"
+          ],
+          "caption": "Mọi đầu vào người dùng đi qua bind parameter ở tầng driver nên SQL không thể bị biến đổi cấu trúc lệnh."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Vượt Rate Limit Bằng Header X-Forwarded-For Giả",
+        "failed_nodes": [
+          "edge",
+          "limiter"
+        ],
+        "impact": "Attacker đổi header X-Forwarded-For mỗi request để bypass rate limit 30 req/phút và dò mật khẩu tự động.",
+        "mitigation": "Chỉ tin cậy hop IP do Nginx/Ingress xác thực gắn vào và áp giới hạn kép theo tài khoản."
+      }
+    },
+    "fe-dom-events": {
+      "title": "Browser Rendering Pipeline, Event Bubbling Delegation & Microtask Queue",
+      "nodes": [
+        {
+          "id": "dom",
+          "label": "DOM & CSSOM -> Render Tree",
+          "role": "client"
+        },
+        {
+          "id": "layout",
+          "label": "Layout (Reflow) & Paint",
+          "role": "compute"
+        },
+        {
+          "id": "event",
+          "label": "Event Delegation (Ancestor)",
+          "role": "gateway"
+        },
+        {
+          "id": "loop",
+          "label": "Call Stack & Microtask Queue",
+          "role": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "dom",
+          "to": "layout",
+          "label": "1. Style Calc -> Geometry"
+        },
+        {
+          "from": "event",
+          "to": "loop",
+          "label": "2. Bubble từ Target lên Container"
+        },
+        {
+          "from": "loop",
+          "to": "layout",
+          "label": "3. Flush Microtasks trước Render"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Đường ống Kết xuất Trình duyệt",
+          "active_nodes": [
+            "dom",
+            "layout"
+          ],
+          "caption": "Trình duyệt dựng DOM + CSSOM -> Render Tree -> Layout tính tọa độ -> Paint & Composite 60fps."
+        },
+        {
+          "step": 2,
+          "title": "Ủy quyền Sự kiện (Event Delegation)",
+          "active_nodes": [
+            "event",
+            "loop"
+          ],
+          "caption": "Gắn 1 listener ở container cha dùng closest('[data-action]') để xử lý click từ cả thẻ con mà tốn ít RAM."
+        },
+        {
+          "step": 3,
+          "title": "Xả Microtask trước Khung hình",
+          "active_nodes": [
+            "loop",
+            "layout"
+          ],
+          "caption": "Event Loop xả sạch Promise microtasks rồi mới chạy requestAnimationFrame/Render để DOM luôn nhất quán."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Layout Thrashing Do Đọc-Ghi offsetHeight Trong Vòng Lặp",
+        "failed_nodes": [
+          "dom",
+          "layout"
+        ],
+        "impact": "Ghi style rồi đọc ngay offsetWidth liên tục ép trình duyệt Reflow đồng bộ hàng trăm lần trong 1 frame, gây giật UI.",
+        "mitigation": "Gom toàn bộ pha đọc DOM trước rồi mới batch ghi DOM hoặc ưu tiên thuộc tính CSS Composite (transform/opacity)."
+      }
+    },
+    "fe-js-async": {
+      "title": "Bất đồng bộ JS: Promise Combinators, AbortController & Race Condition",
+      "nodes": [
+        {
+          "id": "ui",
+          "label": "User Input / Filter Change",
+          "role": "client"
+        },
+        {
+          "id": "ctrl",
+          "label": "AbortController (Signal)",
+          "role": "gateway"
+        },
+        {
+          "id": "net",
+          "label": "Parallel Fetch (Promise.allSettled)",
+          "role": "service"
+        },
+        {
+          "id": "state",
+          "label": "Safe State Commit (Latest)",
+          "role": "cache"
+        }
+      ],
+      "edges": [
+        {
+          "from": "ui",
+          "to": "ctrl",
+          "label": "1. Hủy Request Cũ (abort)"
+        },
+        {
+          "from": "ctrl",
+          "to": "net",
+          "label": "2. Chạy Song Song Độc Lập"
+        },
+        {
+          "from": "net",
+          "to": "state",
+          "label": "3. Bỏ qua AbortError / Cập nhật Mới"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Hủy Tác vụ Cũ Khi Ngữ cảnh Đổi",
+          "active_nodes": [
+            "ui",
+            "ctrl"
+          ],
+          "caption": "Mỗi lần chuyển tab hoặc gõ tìm kiếm mới, effect cleanup gọi controller.abort() để hủy request lỗi thời."
+        },
+        {
+          "step": 2,
+          "title": "Điều phối Đồng thời Đúng Ngữ nghĩa",
+          "active_nodes": [
+            "ctrl",
+            "net"
+          ],
+          "caption": "Dùng Promise.all cho tác vụ phụ thuộc nhau hoặc Promise.allSettled để một phần phụ lỗi không làm sập cả màn hình."
+        },
+        {
+          "step": 3,
+          "title": "Cam kết Trạng thái Sạch",
+          "active_nodes": [
+            "net",
+            "state"
+          ],
+          "caption": "Kiểm tra tín hiệu aborted/mountedRef trước setState giúp giao diện luôn khớp lựa chọn cuối cùng của người học."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Stale Response Ghi Đè Dữ Liệu Mới Nhất",
+        "failed_nodes": [
+          "net",
+          "state"
+        ],
+        "impact": "Request cho Domain A chậm hơn Domain B về sau và ghi đè màn hình Domain B bằng dữ liệu sai domain.",
+        "mitigation": "Truyền AbortSignal vào mọi fetch ở useEffect và ignore hoàn toàn các phản hồi đã abort."
+      }
+    },
+    "fe-component-state": {
+      "title": "Kiến trúc Component React: Unidirectional Flow & Derived State SSoT",
+      "nodes": [
+        {
+          "id": "source",
+          "label": "Single Source of Truth State",
+          "role": "database"
+        },
+        {
+          "id": "derived",
+          "label": "Derived / Memoized Values",
+          "role": "compute"
+        },
+        {
+          "id": "leaf",
+          "label": "Presentational Sub-Components",
+          "role": "client"
+        },
+        {
+          "id": "handler",
+          "label": "Callback Event Uplift",
+          "role": "gateway"
+        }
+      ],
+      "edges": [
+        {
+          "from": "source",
+          "to": "derived",
+          "label": "1. Tính toán không nhân bản state"
+        },
+        {
+          "from": "derived",
+          "to": "leaf",
+          "label": "2. Truyền Props xuôi dòng"
+        },
+        {
+          "from": "leaf",
+          "to": "handler",
+          "label": "3. Bắn Action cập nhật SSoT"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Loại bỏ State Dư thừa",
+          "active_nodes": [
+            "source",
+            "derived"
+          ],
+          "caption": "Các giá trị dẫn xuất (filtered list, tổng điểm) được tính thẳng trong render/useMemo thay vì copy vào useState phụ."
+        },
+        {
+          "step": 2,
+          "title": "Luồng Dữ liệu Một Chiều",
+          "active_nodes": [
+            "derived",
+            "leaf"
+          ],
+          "caption": "Component lá chỉ nhận props bất biến và render thuần túy, dễ kiểm thử đơn vị và tránh lệch đồng bộ."
+        },
+        {
+          "step": 3,
+          "title": "Cô lập Effect Đồng bộ",
+          "active_nodes": [
+            "leaf",
+            "handler"
+          ],
+          "caption": "Không tạo object/callback mới không ổn định làm dependency vô tận; gom logic domain vào custom hook sạch."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: State Mirror Trong useEffect Gây Vòng Lặp & Lệch UI",
+        "failed_nodes": [
+          "source",
+          "derived"
+        ],
+        "impact": "Copy prop vào local state bằng useEffect gây double-render thừa và giữ dữ liệu cũ khi parent đổi slug.",
+        "mitigation": "Tính trực tiếp từ props hoặc reset state tự nhiên bằng React key={conceptSlug}."
+      }
+    },
+    "fe-data-fetching": {
+      "title": "Client Data Fetching: SWR Stale-While-Revalidate & Optimistic Rollback",
+      "nodes": [
+        {
+          "id": "cache",
+          "label": "In-Memory SWR Cache (Key)",
+          "role": "cache"
+        },
+        {
+          "id": "ui",
+          "label": "Instant UI Render / Optimistic",
+          "role": "client"
+        },
+        {
+          "id": "bg",
+          "label": "Background Revalidate Fetch",
+          "role": "service"
+        },
+        {
+          "id": "rollback",
+          "label": "Error Boundary / Rollback",
+          "role": "gateway"
+        }
+      ],
+      "edges": [
+        {
+          "from": "cache",
+          "to": "ui",
+          "label": "1. Trả Dữ Liệu Stale Tức Thì"
+        },
+        {
+          "from": "ui",
+          "to": "bg",
+          "label": "2. Đồng Bộ Ngầm Với Server"
+        },
+        {
+          "from": "bg",
+          "to": "rollback",
+          "label": "3. Rollback Nếu Mutation Lỗi"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Hiển thị Tức Thì Từ Cache",
+          "active_nodes": [
+            "cache",
+            "ui"
+          ],
+          "caption": "Khi chuyển lại tab vừa xem, UI hiển thị ngay snapshot cached trong TTL thay vì chớp skeleton rỗng."
+        },
+        {
+          "step": 2,
+          "title": "Revalidate Ngầm & Invalidate Khi Đột biến",
+          "active_nodes": [
+            "ui",
+            "bg"
+          ],
+          "caption": "Sau khi submit mutation thành công hoặc đổi user/logout, cache gắn scope key bị invalidate ngay."
+        },
+        {
+          "step": 3,
+          "title": "Optimistic UI An Toàn",
+          "active_nodes": [
+            "bg",
+            "rollback"
+          ],
+          "caption": "Lưu snapshot trước mutation để tự động hoàn tác (rollback) nếu server trả lỗi 409/500."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Rò Rỉ Cache Giữa Hai Phiên Đăng Nhập",
+        "failed_nodes": [
+          "cache"
+        ],
+        "impact": "Đăng xuất tài khoản A rồi đăng nhập tài khoản B nhưng SWR cache chưa clear làm lộ dữ liệu cũ.",
+        "mitigation": "Xóa sạch toàn bộ cache store tại boundary setAuthToken / apiLogout / 401."
+      }
+    },
+    "fe-xss-csrf": {
+      "title": "Bảo mật Frontend: Chống XSS (CSP + Escaping) & CSRF (SameSite + Token)",
+      "nodes": [
+        {
+          "id": "untrusted",
+          "label": "Untrusted Input / Markdown",
+          "role": "client"
+        },
+        {
+          "id": "sanitizer",
+          "label": "Text-Node Escaping / Sanitizer",
+          "role": "gateway"
+        },
+        {
+          "id": "csp",
+          "label": "Strict CSP + HttpOnly Cookie",
+          "role": "service"
+        },
+        {
+          "id": "csrf",
+          "label": "SameSite & Custom Header Guard",
+          "role": "compute"
+        }
+      ],
+      "edges": [
+        {
+          "from": "untrusted",
+          "to": "sanitizer",
+          "label": "1. Loại bỏ <script> & javascript:"
+        },
+        {
+          "from": "sanitizer",
+          "to": "csp",
+          "label": "2. Chặn Inline Script Bằng CSP"
+        },
+        {
+          "from": "csp",
+          "to": "csrf",
+          "label": "3. Khóa Request Chéo Origin"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Render An Toàn Không HTML Thô",
+          "active_nodes": [
+            "untrusted",
+            "sanitizer"
+          ],
+          "caption": "Luôn render Markdown qua React element thuần hoặc bộ lọc allowlist, tuyệt đối tránh dangerouslySetInnerHTML và href='javascript:'."
+        },
+        {
+          "step": 2,
+          "title": "Lớp Phòng Thủ CSP & HttpOnly",
+          "active_nodes": [
+            "sanitizer",
+            "csp"
+          ],
+          "caption": "Lưu refresh/session trong cookie HttpOnly (JS không đọc được) và bật Content-Security-Policy giảm thiệt hại nếu có XSS."
+        },
+        {
+          "step": 3,
+          "title": "Ngăn Giả Mạo Yêu Cầu (CSRF)",
+          "active_nodes": [
+            "csp",
+            "csrf"
+          ],
+          "caption": "Đặt SameSite=Lax/Strict và yêu cầu Bearer/CSRF token tùy chỉnh cho mọi endpoint thay đổi trạng thái."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Stored XSS Qua Link Profile href='javascript:...'",
+        "failed_nodes": [
+          "untrusted",
+          "sanitizer"
+        ],
+        "impact": "Chỉ lọc thẻ <script> vẫn bỏ lọt URI javascript: trong thẻ <a> hoặc onerror trong thẻ <img>, cho phép đánh cắp phiên.",
+        "mitigation": "Kiểm tra URL protocol allowlist (chỉ cho https:/http:) và không dùng dangerouslySetInnerHTML."
+      }
+    },
+    "fe-perf-caching": {
+      "title": "Hiệu năng Web: Route Code Splitting, Virtualization & Core Web Vitals",
+      "nodes": [
+        {
+          "id": "bundle",
+          "label": "Main Bundle (< 250KB Gzip)",
+          "role": "client"
+        },
+        {
+          "id": "lazy",
+          "label": "Lazy Route & Chart Chunks",
+          "role": "cache"
+        },
+        {
+          "id": "render",
+          "label": "GPU Composite Animation",
+          "role": "compute"
+        },
+        {
+          "id": "vitals",
+          "label": "LCP / INP / Zero-CLS Budget",
+          "role": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "bundle",
+          "to": "lazy",
+          "label": "1. Tách Chunk Chuyên Sâu"
+        },
+        {
+          "from": "lazy",
+          "to": "render",
+          "label": "2. Chỉ Dùng transform/opacity"
+        },
+        {
+          "from": "render",
+          "to": "vitals",
+          "label": "3. Khóa Kích Thước Tránh CLS"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Tách Chunk Theo Route (Code Splitting)",
+          "active_nodes": [
+            "bundle",
+            "lazy"
+          ],
+          "caption": "Tải riêng các thư viện nặng (Recharts, Editor) theo route để trang đầu tiên parse JS nhanh (LCP thấp)."
+        },
+        {
+          "step": 2,
+          "title": "Giữ INP Nhanh & Hoạt ảnh GPU",
+          "active_nodes": [
+            "lazy",
+            "render"
+          ],
+          "caption": "Tránh tác vụ JS > 50ms trên main thread và chỉ animate transform/opacity thay vì height/width gây Reflow."
+        },
+        {
+          "step": 3,
+          "title": "Ngân sách Zero-CLS",
+          "active_nodes": [
+            "render",
+            "vitals"
+          ],
+          "caption": "Đặt chiều cao/skeleton cố định cho biểu đồ và vùng ảnh trước khi nạp xong để bố cục không giật nhảy (CLS = 0)."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Main-Thread Freeze & Layout Shift Khi Mount Chart",
+        "failed_nodes": [
+          "bundle",
+          "vitals"
+        ],
+        "impact": "Đóng gói toàn bộ Admin Charts vào initial bundle đẩy TTI > 4s và tooltip động phía dưới làm dịch chuyển trang.",
+        "mitigation": "Tách manualChunks + dynamic import theo cổng và cố định container kích thước cho mọi chart."
+      }
+    },
+    "reverse-proxy-caching": {
+      "title": "Nginx Edge Gateway: TLS, Keep-Alive Upstream, Rate Limit & Static Cache",
+      "nodes": [
+        {
+          "id": "tls",
+          "label": "Nginx Edge (:80/:443)",
+          "role": "gateway"
+        },
+        {
+          "id": "static",
+          "label": "Immutable Asset Cache (1y)",
+          "role": "cache"
+        },
+        {
+          "id": "lb",
+          "label": "Least-Conn Load Balancer",
+          "role": "service"
+        },
+        {
+          "id": "upstreams",
+          "label": "App Upstream Pool",
+          "role": "compute"
+        }
+      ],
+      "edges": [
+        {
+          "from": "tls",
+          "to": "static",
+          "label": "1. Serve Assets Có Hash Từ Disk"
+        },
+        {
+          "from": "tls",
+          "to": "lb",
+          "label": "2. Chặn /internal/* -> 403"
+        },
+        {
+          "from": "lb",
+          "to": "upstreams",
+          "label": "3. Proxy Pass + Timeouts"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Phục vụ Tài nguyên Bất biến tại Edge",
+          "active_nodes": [
+            "tls",
+            "static"
+          ],
+          "caption": "Các file JS/CSS gắn content-hash được Nginx phục vụ thẳng với Cache-Control: immutable, còn index.html đặt no-cache."
+        },
+        {
+          "step": 2,
+          "title": "Lọc Biên & Bảo vệ Đường dẫn Nội bộ",
+          "active_nodes": [
+            "tls",
+            "lb"
+          ],
+          "caption": "Edge từ chối ngay /api/v2/internal/* (403) và gắn header X-Request-ID cho luồng truy vết."
+        },
+        {
+          "step": 3,
+          "title": "Cân bằng Tải & Timeout Chặt",
+          "active_nodes": [
+            "lb",
+            "upstreams"
+          ],
+          "caption": "Duy trì kết nối keepalive tới upstream với proxy_read_timeout hợp lý, tự loại bỏ node không khỏe qua healthcheck."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Cache Nhầm index.html Làm Client Lỗi Chunk Cũ",
+        "failed_nodes": [
+          "static"
+        ],
+        "impact": "Sau khi deploy bản mới, trình duyệt giữ index.html cũ trỏ tới hash JS đã bị xóa trên server gây màn hình trắng 404.",
+        "mitigation": "Luôn đặt Cache-Control: no-cache cho index.html và chỉ cache dài hạn cho /assets/* chứa hash."
+      }
+    },
+    "ci-cd-pipelines": {
+      "title": "Đường ống CI/CD: Quality Gates Tuần Tự, Immutable Artifact & Safe Rollout",
+      "nodes": [
+        {
+          "id": "pr",
+          "label": "Git PR + Lint / Type / SAST",
+          "role": "client"
+        },
+        {
+          "id": "tests",
+          "label": "Unit + Architecture + E2E Suite",
+          "role": "compute"
+        },
+        {
+          "id": "build",
+          "label": "Immutable Docker Image (SHA)",
+          "role": "cache"
+        },
+        {
+          "id": "deploy",
+          "label": "Health-Gated Rollout / Rollback",
+          "role": "gateway"
+        }
+      ],
+      "edges": [
+        {
+          "from": "pr",
+          "to": "tests",
+          "label": "1. Chặn Sớm Lỗi Tĩnh (< 1 phút)"
+        },
+        {
+          "from": "tests",
+          "to": "build",
+          "label": "2. Đóng Gói 1 Lần (Same Digest)"
+        },
+        {
+          "from": "build",
+          "to": "deploy",
+          "label": "3. Migrate An Toàn -> Smoke Check"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Cổng Nhanh (Lint, Types & SAST)",
+          "active_nodes": [
+            "pr",
+            "tests"
+          ],
+          "caption": "Chạy Ruff, Mypy, ESLint, TSC trước khi mở container nặng để phản hồi tức thì cho kỹ sư."
+        },
+        {
+          "step": 2,
+          "title": "Đóng gói Artifact Bất biến",
+          "active_nodes": [
+            "tests",
+            "build"
+          ],
+          "caption": "Chỉ khi 100% kiểm thử đơn vị + tích hợp xanh mới đóng gói Docker image gắn digest cố định từ build lên deploy."
+        },
+        {
+          "step": 3,
+          "title": "Triển khai Có Kiểm chứng Healthcheck",
+          "active_nodes": [
+            "build",
+            "deploy"
+          ],
+          "caption": "Chạy migration tương thích ngược trước khi chuyển traffic sang pod mới và giữ sẵn khả năng rollback tức thì."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Rebuild Image Mới Tại Bước Deploy Bỏ Qua Kiểm Thử",
+        "failed_nodes": [
+          "build",
+          "deploy"
+        ],
+        "impact": "Lệch dependency giữa lúc test và lúc chạy production dẫn tới crash khởi động container dù CI từng xanh.",
+        "mitigation": "Dùng lockfile (uv.lock / package-lock.json), Build-Once-Deploy-Many theo SHA digest và negative-control probe."
+      }
+    },
+    "k8s-orchestration": {
+      "title": "Kubernetes: Deployment RollingUpdate, Readiness/Liveness Probes & HPA",
+      "nodes": [
+        {
+          "id": "hpa",
+          "label": "HPA & Deployment Controller",
+          "role": "gateway"
+        },
+        {
+          "id": "svc",
+          "label": "ClusterIP Service Endpoints",
+          "role": "service"
+        },
+        {
+          "id": "pod",
+          "label": "Pod Container + Probes",
+          "role": "compute"
+        },
+        {
+          "id": "sig",
+          "label": "SIGTERM -> Graceful Drain",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "hpa",
+          "to": "pod",
+          "label": "1. Scale Replicas / RollingUpdate"
+        },
+        {
+          "from": "pod",
+          "to": "svc",
+          "label": "2. Readiness OK -> Nhận Traffic"
+        },
+        {
+          "from": "svc",
+          "to": "sig",
+          "label": "3. PreStop Drain Trước Khi Dừng"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Tạo Pod Mới & Kiểm tra Readiness",
+          "active_nodes": [
+            "hpa",
+            "pod"
+          ],
+          "caption": "Controller khởi tạo pod mới với requests/limits và giữ ngoài Service Endpoints cho đến khi /readyz pass."
+        },
+        {
+          "step": 2,
+          "title": "Chuyển Traffic Không Gián Đoạn",
+          "active_nodes": [
+            "pod",
+            "svc"
+          ],
+          "caption": "Chỉ khi pod mới sẵn sàng, Service mới định tuyến request tới pod và rút pod cũ khỏi danh sách endpoint."
+        },
+        {
+          "step": 3,
+          "title": "Dừng Êm (Graceful Shutdown)",
+          "active_nodes": [
+            "svc",
+            "sig"
+          ],
+          "caption": "Pod cũ hoàn tất các request đang xử lý trong terminationGracePeriodSeconds sau khi nhận SIGTERM rồi mới thoát."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Gắn Check DB Nặng Vào LivenessProbe Gây Restart Dây Chuyền",
+        "failed_nodes": [
+          "pod",
+          "svc"
+        ],
+        "impact": "Khi DB chậm 2s, Liveness fail khiến Kubelet restart hàng loạt pod đang khỏe, càng làm DB quá tải khi pod khởi động lại.",
+        "mitigation": "Readiness kiểm tra phụ thuộc DB/Redis, còn Liveness chỉ kiểm tra vòng lặp tiến trình nội bộ nhẹ."
+      }
+    },
+    "de-data-modeling": {
+      "title": "Star Schema Phân tích: Fact Grain, Conformed Dimensions & SCD Type 2",
+      "nodes": [
+        {
+          "id": "src",
+          "label": "OLTP Events & Entities",
+          "role": "client"
+        },
+        {
+          "id": "dim",
+          "label": "Dim Tables (SCD Type 2 History)",
+          "role": "cache"
+        },
+        {
+          "id": "fact",
+          "label": "Fact Table (Atomic Grain)",
+          "role": "database"
+        },
+        {
+          "id": "bi",
+          "label": "OLAP Aggregation / BI",
+          "role": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "src",
+          "to": "dim",
+          "label": "1. Surrogate Key + Valid From/To"
+        },
+        {
+          "from": "src",
+          "to": "fact",
+          "label": "2. Khóa Cứng 1 Grain (1 Attempt)"
+        },
+        {
+          "from": "dim",
+          "to": "bi",
+          "label": "3. Group By Phiên Bản Lịch Sử"
+        },
+        {
+          "from": "fact",
+          "to": "bi",
+          "label": "4. Sum / Count Không Double-Count"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Chốt Hạt (Grain) Không Trùng Lặp",
+          "active_nodes": [
+            "src",
+            "fact"
+          ],
+          "caption": "Mọi bảng Fact phải tuyên bố rõ 1 dòng đại diện cho điều gì (ví dụ 1 lần nộp bài) để phép SUM không bao giờ nhân đôi."
+        },
+        {
+          "step": 2,
+          "title": "Quản lý Lịch sử Qua SCD Type 2",
+          "active_nodes": [
+            "src",
+            "dim"
+          ],
+          "caption": "Khi chiều thay đổi (ví dụ học viên đổi nhóm Cohort), đóng dòng cũ (valid_to) và mở dòng mới với surrogate_key mới."
+        },
+        {
+          "step": 3,
+          "title": "Truy vấn Phân tích Đúng Thời Điểm",
+          "active_nodes": [
+            "dim",
+            "fact",
+            "bi"
+          ],
+          "caption": "Fact giữ nguyên surrogate_key tại thời điểm sự kiện nên báo cáo lịch sử không bị bóp méo khi chiều cập nhật."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: SCD Type 1 Ghi Đè Lịch Sử Làm Lệch Thống Kê Quý Trước",
+        "failed_nodes": [
+          "dim",
+          "bi"
+        ],
+        "impact": "Ghi đè thẳng thuộc tính gói dịch vụ hay cohort lên dòng cũ khiến toàn bộ doanh thu/năng lực quá khứ nhảy sang nhãn mới.",
+        "mitigation": "Dùng SCD Type 2 (is_current, valid_from, valid_to) kèm surrogate key cho các chiều phân tích theo thời gian."
+      }
+    },
+    "de-batch-etl": {
+      "title": "Batch ETL Lũy đẳng: Watermark Cắt Lát, Staging Audit & Atomic Swap",
+      "nodes": [
+        {
+          "id": "extract",
+          "label": "Partitioned Extract (Logical Date)",
+          "role": "client"
+        },
+        {
+          "id": "stage",
+          "label": "Staging Temp Table",
+          "role": "cache"
+        },
+        {
+          "id": "dq",
+          "label": "Quality Audit Gate",
+          "role": "gateway"
+        },
+        {
+          "id": "prod",
+          "label": "Production Partition (MERGE / Swap)",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "extract",
+          "to": "stage",
+          "label": "1. Đọc Theo Cửa Sổ Thời Gian"
+        },
+        {
+          "from": "stage",
+          "to": "dq",
+          "label": "2. Kiểm Tra Null/Count/Schema"
+        },
+        {
+          "from": "dq",
+          "to": "prod",
+          "label": "3. DELETE+INSERT / MERGE Lũy Đẳng"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Trích xuất Theo Logical Execution Date",
+          "active_nodes": [
+            "extract",
+            "stage"
+          ],
+          "caption": "Pipeline nhận tham số ds (ngày logic) cố định thay vì NOW(), giúp backfill quá khứ cho ra kết quả tái lập 100%."
+        },
+        {
+          "step": 2,
+          "title": "Kiểm toán Dữ liệu tại Staging",
+          "active_nodes": [
+            "stage",
+            "dq"
+          ],
+          "caption": "Kiểm tra số lượng bản ghi, khóa chính duy nhất và schema trên bảng tạm trước khi chạm vào dữ liệu production."
+        },
+        {
+          "step": 3,
+          "title": "Ghi Nguyên tử (Atomic Swap / MERGE)",
+          "active_nodes": [
+            "dq",
+            "prod"
+          ],
+          "caption": "Xóa-và-chèn phân vùng ngày hoặc MERGE theo natural key trong 1 transaction; chạy lại 5 lần vẫn cho đúng 1 tập kết quả."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Chạy Lại Job Sau Lỗi Làm Nhân Đôi Doanh Thu Ngày",
+        "failed_nodes": [
+          "extract",
+          "prod"
+        ],
+        "impact": "Job APPEND thẳng vào bảng chính rồi crash giữa chừng; khi retry từ đầu toàn bộ nửa đầu bị nhân 2.",
+        "mitigation": "Áp dụng mô hình Stage-Audit-Publish hoặc MERGE / Partition Overwrite lũy đẳng theo ngày logic."
+      }
+    },
+    "de-data-warehouse": {
+      "title": "Columnar OLAP Warehouse: Partition Pruning, Clustering Key & Zone Maps",
+      "nodes": [
+        {
+          "id": "query",
+          "label": "Analytical SQL (SELECT 3 Cols)",
+          "role": "client"
+        },
+        {
+          "id": "meta",
+          "label": "Metadata & Zone Maps (Min/Max)",
+          "role": "gateway"
+        },
+        {
+          "id": "part",
+          "label": "Date Partitions (Micro-Files)",
+          "role": "cache"
+        },
+        {
+          "id": "col",
+          "label": "Columnar Compressed Blocks",
+          "role": "database"
+        }
+      ],
+      "edges": [
+        {
+          "from": "query",
+          "to": "meta",
+          "label": "1. Cắt Tỉa Partition (Pruning)"
+        },
+        {
+          "from": "meta",
+          "to": "part",
+          "label": "2. Lọc Clustering Min/Max Block"
+        },
+        {
+          "from": "part",
+          "to": "col",
+          "label": "3. Chỉ Quét Đúng Cột Cần Đọc"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Partition Pruning",
+          "active_nodes": [
+            "query",
+            "meta"
+          ],
+          "caption": "Điều kiện WHERE event_date BETWEEN ... loại bỏ 98% phân vùng không liên quan ngay từ tầng metadata trước khi đọc đĩa."
+        },
+        {
+          "step": 2,
+          "title": "Column Projection & Nén theo Cột",
+          "active_nodes": [
+            "meta",
+            "col"
+          ],
+          "caption": "Chỉ đọc các cột được liệt kê trong SELECT và tận dụng nén dictionary/RLE trên cột giá trị lặp lại cao."
+        },
+        {
+          "step": 3,
+          "title": "Tránh Quét Toàn Bảng Với Clustering Key",
+          "active_nodes": [
+            "part",
+            "col"
+          ],
+          "caption": "Dữ liệu trong mỗi partition sắp theo tenant_id/slug giúp Zone Maps (min/max) bỏ qua phần lớn micro-partition."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: SELECT * Kết Hợp Hàm DATE(ts) Phá Vỡ Partition Pruning",
+        "failed_nodes": [
+          "query",
+          "part"
+        ],
+        "impact": "Bọc cột phân vùng trong hàm DATE(ts) làm Engine không tỉa được phân vùng và quét cả 3 năm dữ liệu tốn hàng trăm USD/query.",
+        "mitigation": "Viết điều kiện phạm vi thô trực tiếp trên cột phân vùng và cấm SELECT * trên bảng Fact OLAP."
+      }
+    },
+    "de-data-quality": {
+      "title": "Chất lượng Dữ liệu & Data Contracts: Schema Enforcement & Quarantine DLQ",
+      "nodes": [
+        {
+          "id": "prod",
+          "label": "Upstream Producer",
+          "role": "client"
+        },
+        {
+          "id": "contract",
+          "label": "Versioned Data Contract Gate",
+          "role": "gateway"
+        },
+        {
+          "id": "good",
+          "label": "Curated Gold Warehouse",
+          "role": "database"
+        },
+        {
+          "id": "dlq",
+          "label": "Quarantine / Dead-Letter + Lineage",
+          "role": "cache"
+        }
+      ],
+      "edges": [
+        {
+          "from": "prod",
+          "to": "contract",
+          "label": "1. Phát Event Kèm Schema v2"
+        },
+        {
+          "from": "contract",
+          "to": "good",
+          "label": "2. Pass Rules -> Bảng Sạch"
+        },
+        {
+          "from": "contract",
+          "to": "dlq",
+          "label": "3. Vi Phạm -> Cách Ly DLQ"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Ràng buộc Hợp đồng tại Điểm Nhập",
+          "active_nodes": [
+            "prod",
+            "contract"
+          ],
+          "caption": "Producer và Consumer ký Data Contract quy định rõ tên cột, kiểu dữ liệu, phạm vi hợp lệ và SLA trễ tối đa."
+        },
+        {
+          "step": 2,
+          "title": "Đẩy Dữ liệu Sạch Vào Gold Layer",
+          "active_nodes": [
+            "contract",
+            "good"
+          ],
+          "caption": "Các bản ghi đạt kiểm định freshness, null-rate và domain constraints được ghi tiếp vào kho phân tích."
+        },
+        {
+          "step": 3,
+          "title": "Cách ly Bản ghi Hỏng & Truy vết Lineage",
+          "active_nodes": [
+            "contract",
+            "dlq"
+          ],
+          "caption": "Bản ghi sai lệch không bị âm thầm bỏ hay làm crash pipeline; nó được rẽ vào DLQ kèm nguồn gốc lineage để sửa."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Silent Null Corruption Khi Upstream Đổi Kiểu Cột",
+        "failed_nodes": [
+          "prod",
+          "good"
+        ],
+        "impact": "Upstream đổi trường price từ cents sang chuỗi dẫn đến ép kiểu lỗi thành 0/NULL khiến KPI doanh thu sụt ảo 90%.",
+        "mitigation": "Chặn breaking change tại CI Schema Registry và bật Circuit Breaker chất lượng trước khi publish dashboard."
+      }
+    },
+    "de-distributed-processing": {
+      "title": "Xử lý Phân tán Spark: Map-Side Combine, Broadcast Join & Salting Chống Skew",
+      "nodes": [
+        {
+          "id": "map",
+          "label": "Map Executors (Local Agg)",
+          "role": "compute"
+        },
+        {
+          "id": "salting",
+          "label": "Key Salting / Broadcast Small Table",
+          "role": "gateway"
+        },
+        {
+          "id": "shuffle",
+          "label": "Network Shuffle Partitions",
+          "role": "cache"
+        },
+        {
+          "id": "reduce",
+          "label": "Reduce Aggregation Stage",
+          "role": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "map",
+          "to": "salting",
+          "label": "1. Local Combine + Gắn Salt Nếu Skew"
+        },
+        {
+          "from": "salting",
+          "to": "shuffle",
+          "label": "2. Giảm Byte Truyền Qua Mạng"
+        },
+        {
+          "from": "shuffle",
+          "to": "reduce",
+          "label": "3. Chia Đều Tải Tới Executors"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Thu gọn Cục bộ & Broadcast Bảng Nhỏ",
+          "active_nodes": [
+            "map",
+            "salting"
+          ],
+          "caption": "Với bảng Dimension nhỏ (< 100MB), Broadcast gửi bản sao tới mọi executor để loại bỏ hoàn toàn network shuffle."
+        },
+        {
+          "step": 2,
+          "title": "Phá Nút Cổ Chai Data Skew Bằng Salting",
+          "active_nodes": [
+            "salting",
+            "shuffle"
+          ],
+          "caption": "Khi một khóa NULL/hot chiếm 80% dữ liệu, gắn hậu tố ngẫu nhiên (0..K) để chia đều công việc qua nhiều task."
+        },
+        {
+          "step": 3,
+          "title": "Hoàn tất Reduce Đồng Đều",
+          "active_nodes": [
+            "shuffle",
+            "reduce"
+          ],
+          "caption": "Tổng hợp giai đoạn cuối tiêu tốn ít disk spill và kết thúc đồng bộ thay vì bị 1 straggler task kéo dài hàng giờ."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Straggler Task 99% & Executor OOM Vì Data Skew",
+        "failed_nodes": [
+          "shuffle",
+          "reduce"
+        ],
+        "impact": "999/1000 task xong trong 10 giây, riêng task thứ 1000 ôm 90% key NULL bị tràn RAM spill ra đĩa rồi crash.",
+        "mitigation": "Lọc/tách khóa NULL sớm, dùng Broadcast Join hoặc kỹ thuật Two-Phase Salting Aggregation."
+      }
+    },
+    "qa-test-pyramid": {
+      "title": "Chiến lược Kiểm thử: Test Pyramid, Property-Based & Mutation Testing",
+      "nodes": [
+        {
+          "id": "unit",
+          "label": "Fast Unit & Boundary Tests (70%)",
+          "role": "compute"
+        },
+        {
+          "id": "prop",
+          "label": "Property-Based Invariants",
+          "role": "service"
+        },
+        {
+          "id": "int",
+          "label": "Integration & E2E Negative Ctrl",
+          "role": "gateway"
+        },
+        {
+          "id": "mut",
+          "label": "Mutation Score Gate",
+          "role": "cache"
+        }
+      ],
+      "edges": [
+        {
+          "from": "unit",
+          "to": "prop",
+          "label": "1. Phủ Biên (Empty/0/Max/Unicode)"
+        },
+        {
+          "from": "prop",
+          "to": "int",
+          "label": "2. Chốt Bất Biến Ngẫu Nhiên"
+        },
+        {
+          "from": "int",
+          "to": "mut",
+          "label": "3. Xác Minh Test Có Bắt Được Lỗi"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Đáy Tháp Unit Nhanh & Bất biến",
+          "active_nodes": [
+            "unit",
+            "prop"
+          ],
+          "caption": "70% ca kiểm thử tập trung vào hàm thuần, điểm biên và tính chất bất biến (lũy đẳng, bảo toàn tổng) chạy dưới vài giây."
+        },
+        {
+          "step": 2,
+          "title": "Tích hợp Trọng tâm & Negative Control",
+          "active_nodes": [
+            "prop",
+            "int"
+          ],
+          "caption": "Số lượng ít E2E chạy qua luồng thật (DB, Gateway) kèm kiểm thử đối chứng âm chứng minh hệ thống báo đỏ khi hỏng."
+        },
+        {
+          "step": 3,
+          "title": "Đo Chất lượng Test (Mutation Testing)",
+          "active_nodes": [
+            "int",
+            "mut"
+          ],
+          "caption": "Bơm đột biến nhỏ (> thành >=, + thành -) để phát hiện những test xanh giả do thiếu assertion chặt chẽ."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Inverted Ice-Cream Cone & Assertion Yếu",
+        "failed_nodes": [
+          "int",
+          "mut"
+        ],
+        "impact": "Phụ thuộc 80% UI E2E chạy chậm (40 phút/lần) và mock quá tay khiến test chỉ kiểm tra HTTP 200 mà không bắt được sai logic.",
+        "mitigation": "Giữ đáy tháp Unit rõ ràng, tách mock boundary sạch và luôn xác minh ca lỗi thực sự làm test fail."
+      }
+    },
+    "qa-integration-containers": {
+      "title": "Kiểm thử Tích hợp Thực tế: Real DB/Redis Isolation & Zero Mock-SUT",
+      "nodes": [
+        {
+          "id": "runner",
+          "label": "Pytest / Playwright Runner",
+          "role": "client"
+        },
+        {
+          "id": "db",
+          "label": "Isolated Test DB (plumora_test)",
+          "role": "database"
+        },
+        {
+          "id": "redis",
+          "label": "Isolated Redis DB (/1)",
+          "role": "cache"
+        },
+        {
+          "id": "cleanup",
+          "label": "Deterministic State Reset",
+          "role": "gateway"
+        }
+      ],
+      "edges": [
+        {
+          "from": "runner",
+          "to": "db",
+          "label": "1. Test SQL Thật / Locks / Unique"
+        },
+        {
+          "from": "runner",
+          "to": "redis",
+          "label": "2. Kiểm Tra Cache & Revoke Thật"
+        },
+        {
+          "from": "db",
+          "to": "cleanup",
+          "label": "3. Cleanup Sạch Sau Mỗi Case"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Chạy Trên Engine Giống Production",
+          "active_nodes": [
+            "runner",
+            "db"
+          ],
+          "caption": "Kiểm thử transaction, partial unique index và migration trực tiếp trên PostgreSQL thật thay vì giả lập SQLite in-memory."
+        },
+        {
+          "step": 2,
+          "title": "Cô lập Kênh Dữ liệu Kiểm thử",
+          "active_nodes": [
+            "runner",
+            "redis"
+          ],
+          "caption": "Tách riêng plumora_test và Redis DB /1 qua fixture để chạy test không bao giờ làm bẩn hoặc xóa dữ liệu dev/prod."
+        },
+        {
+          "step": 3,
+          "title": "Chống Flaky & Rò Rỉ Trạng thái",
+          "active_nodes": [
+            "db",
+            "cleanup"
+          ],
+          "caption": "Chờ theo trạng thái ổn định (nói không với sleep cứng) và hoàn tác bản ghi tạm trong finally + flush cache."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Lệch Hành Vi SQLite vs PostgreSQL & Stale Test State",
+        "failed_nodes": [
+          "db",
+          "cleanup"
+        ],
+        "impact": "Test trên SQLite bỏ qua lỗi JSONB/Partial Unique Index trên Postgres, hoặc case trước quên xóa cache làm case sau fail ngẫu nhiên.",
+        "mitigation": "Dùng Docker PostgreSQL + Redis cô lập theo env test và dọn sạch DB + cache trong try/finally."
+      }
+    },
+    "qa-load-chaos-testing": {
+      "title": "Load & Chaos Testing: Ramp-Up P95/P99, Saturation Point & Fault Injection",
+      "nodes": [
+        {
+          "id": "gen",
+          "label": "k6 / Locust Load Generator",
+          "role": "client"
+        },
+        {
+          "id": "gw",
+          "label": "Gateway & Rate / Pool Guard",
+          "role": "gateway"
+        },
+        {
+          "id": "chaos",
+          "label": "Fault Injector (Latency / Kill)",
+          "role": "compute"
+        },
+        {
+          "id": "obs",
+          "label": "P95/P99 & Error Rate Monitor",
+          "role": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "gen",
+          "to": "gw",
+          "label": "1. Ramp-up Arrival Rate (RPS)"
+        },
+        {
+          "from": "gw",
+          "to": "chaos",
+          "label": "2. Bơm Độ Trễ / Drop Dependency"
+        },
+        {
+          "from": "chaos",
+          "to": "obs",
+          "label": "3. Đo Bão Hòa & Graceful Degrade"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Xác định Đường Cong Bão Hòa",
+          "active_nodes": [
+            "gen",
+            "gw"
+          ],
+          "caption": "Tăng dần request/giây theo kịch bản thật để tìm điểm gãy (knee) nơi độ trễ p99 bắt đầu vọt lên dù CPU chưa max."
+        },
+        {
+          "step": 2,
+          "title": "Bơm Lỗi Có Kiểm Soát (Chaos)",
+          "active_nodes": [
+            "gw",
+            "chaos"
+          ],
+          "caption": "Tiêm độ trễ 2s hoặc ngắt kết nối Redis/LLM phụ để kiểm chứng Circuit Breaker và fallback có kích hoạt đúng hạn mức."
+        },
+        {
+          "step": 3,
+          "title": "Đánh giá Blast Radius & Recovery",
+          "active_nodes": [
+            "chaos",
+            "obs"
+          ],
+          "caption": "Xác nhận hệ thống chỉ suy giảm cục bộ tính năng phụ và tự phục hồi SLA trong < 30s khi lỗi kết thúc."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: Retry Storm Không Jitter Đánh Sập Dịch Vụ Đang Hồi Phục",
+        "failed_nodes": [
+          "gw",
+          "obs"
+        ],
+        "impact": "Khi dependency vừa khởi động lại, hàng nghìn client retry đồng loạt không có exponential backoff + jitter làm sập tiếp.",
+        "mitigation": "Áp Retry Budget, Exponential Backoff + Full Jitter và ngắt mạch sớm bằng Circuit Breaker."
+      }
+    },
+    "qa-observability-slo": {
+      "title": "Observability & SLO: Structured Logs, OpenTelemetry Traces & Error Budget",
+      "nodes": [
+        {
+          "id": "req",
+          "label": "Edge Request (X-Request-ID)",
+          "role": "client"
+        },
+        {
+          "id": "trace",
+          "label": "Distributed Spans (Traceparent)",
+          "role": "gateway"
+        },
+        {
+          "id": "metrics",
+          "label": "RED Metrics (Rate/Err/Dur)",
+          "role": "compute"
+        },
+        {
+          "id": "slo",
+          "label": "SLO Burn-Rate & Alert Gate",
+          "role": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "req",
+          "to": "trace",
+          "label": "1. Gắn Trace/Request ID Xuyên Suốt"
+        },
+        {
+          "from": "trace",
+          "to": "metrics",
+          "label": "2. Đo Latency Từng Service Span"
+        },
+        {
+          "from": "metrics",
+          "to": "slo",
+          "label": "3. Cảnh Báo Burn Rate Ngân Sách Lỗi"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Lan truyền Ngữ cảnh Truy vết",
+          "active_nodes": [
+            "req",
+            "trace"
+          ],
+          "caption": "Mỗi request mang X-Request-ID / traceparent đi từ Gateway qua Auth, Content, Assessment tới DB và log JSON có cấu trúc."
+        },
+        {
+          "step": 2,
+          "title": "Tách Rạch Ròi Logs, Metrics & Traces",
+          "active_nodes": [
+            "trace",
+            "metrics"
+          ],
+          "caption": "Metrics báo tổng quan p95/error rate với cardinality thấp; Traces chỉ ra đúng span nào chiếm 80% thời gian; Logs giữ chi tiết sự cố."
+        },
+        {
+          "step": 3,
+          "title": "Quản trị Độ tin cậy Bằng Error Budget",
+          "active_nodes": [
+            "metrics",
+            "slo"
+          ],
+          "caption": "Chỉ phát báo động (page) khi tốc độ đốt Error Budget tăng đột biến đe dọa SLO tháng, tránh alert fatigue."
+        }
+      ],
+      "failure_scenario": {
+        "trigger_label": "Giả lập sự cố: High-Cardinality Label Làm Tràn RAM Prometheus",
+        "failed_nodes": [
+          "metrics",
+          "slo"
+        ],
+        "impact": "Gắn user_id hay request_id làm nhãn metric tạo hàng triệu time-series khiến hệ thống giám sát chết trước cả app.",
+        "mitigation": "Chỉ gắn nhãn hữu hạn (domain, status_class) vào Metric; giữ user_id/trace_id ở Logs và Distributed Traces."
+      }
     }
   }
 }

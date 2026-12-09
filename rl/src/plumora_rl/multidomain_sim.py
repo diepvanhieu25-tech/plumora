@@ -43,6 +43,7 @@ from plumora_rl.sim_dynamics import (
     evaluate_goal_completion,
     get_node_alpha,
     maybe_seed_core_spine_prior,
+    maybe_seed_placement_cleared_prior,
     resolve_se_active_branch,
     sample_hidden_persona,
     seed_diagnostic_cluster_probes,
@@ -99,6 +100,8 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         self._code_score = np.zeros(self._n_nodes, dtype=np.float32)
         self._fail_streak = np.zeros(self._n_nodes, dtype=np.int32)
         self._friction = np.zeros(self._n_nodes, dtype=np.float32)
+        self._placement_cleared = np.zeros(self._n_nodes, dtype=bool)
+        self._has_lab_vec = np.array([1.0 if n.has_code_challenge else 0.0 for n in self.graph.nodes], dtype=np.float32)
         self._goal_target_slugs: tuple[str, ...] | None = None
         self._goal_target_indices: list[int] | None = None
         self._committed_se_branch: str | None = None
@@ -140,7 +143,10 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
     def _compute_eligible_vec(self) -> np.ndarray:
         elig = np.zeros(self._n_nodes, dtype=np.float32)
         for i, prereqs in enumerate(self._prereqs_by_idx):
-            if all(self._depth[p] >= 0.75 for p in prereqs):
+            if all(
+                self._depth[p] >= 0.75 or (bool(self._placement_cleared[p]) and self._depth[p] >= 0.50)
+                for p in prereqs
+            ):
                 elig[i] = 1.0
         return elig
 
@@ -178,7 +184,7 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         feats[:, NodeFeatureIdx.IS_SHARED_CORE] = self._is_shared_vec
         feats[:, NodeFeatureIdx.FAIL_STREAK_NORM] = np.minimum(1.0, self._fail_streak.astype(np.float32) / 3.0)
         feats[:, NodeFeatureIdx.HINT_LATENCY_FRICTION] = self._friction
-        feats[:, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
+        feats[:, NodeFeatureIdx.HAS_LAB_FLAG] = self._has_lab_vec
         feats[:, NodeFeatureIdx.CLUSTER_PASS_RATE] = np.array(
             [cluster_rates.get(c, 0.5) for c in self._cluster_names], dtype=np.float32
         )
@@ -189,7 +195,7 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
             node_features=np.clip(feats, 0.0, 1.0),
             adj_in=self._adj_in,
             adj_out=self._adj_out,
-            has_code_challenge=np.ones(self._n_nodes, dtype=bool),
+            has_code_challenge=(self._has_lab_vec > 0.5),
         )
 
     def _get_obs(self) -> dict[str, np.ndarray]:
@@ -236,6 +242,8 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         self._code_score = np.zeros(self._n_nodes, dtype=np.float32)
         self._fail_streak = np.zeros(self._n_nodes, dtype=np.int32)
         self._friction = np.zeros(self._n_nodes, dtype=np.float32)
+        self._placement_cleared = np.zeros(self._n_nodes, dtype=bool)
+        self._has_lab_vec = np.array([1.0 if n.has_code_challenge else 0.0 for n in self.graph.nodes], dtype=np.float32)
         self._tier_norm_vec = np.array([float(n.tier) / 4.0 for n in self.graph.nodes], dtype=np.float32)
         self._is_shared_vec = np.array([1.0 if n.is_shared else 0.0 for n in self.graph.nodes], dtype=np.float32)
         self._prereqs_by_idx = [n.prerequisites for n in self.graph.nodes]
@@ -299,7 +307,13 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
             if seed_core_transfer and float(self._rng.random()) < core_p:
                 maybe_seed_core_spine_prior(self.graph, self._depth, self._confidence, self._stability, self._dt, self._code_score, full_mastery=True)
                 seeded_core = True
-        if use_prior and not seeded_core and float(self._rng.random()) < 0.30:
+        force_pl = bool(options.get("seed_placement_cleared", False)) if options else False
+        if (use_prior and not seeded_core) and (force_pl or float(self._rng.random()) < 0.20):
+            maybe_seed_placement_cleared_prior(
+                self._rng, self.graph, self._depth, self._confidence,
+                self._stability, self._dt, self._placement_cleared,
+            )
+        elif use_prior and not seeded_core and float(self._rng.random()) < 0.30:
             k_prior = int(self._rng.integers(1, min(4, self._n_nodes)))
             for _ in range(k_prior):
                 elig_cands = [
@@ -337,21 +351,14 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         if v < 0 or v >= self._n_nodes or m < 0 or m >= NUM_MODES:
             truncated = bool(self._step_count >= self.max_steps)
             return (
-                self._get_obs(),
-                float(MultiObjectiveRewardCalculator.PREREQ_VIOLATION_PENALTY),
-                False,
-                truncated,
+                self._get_obs(), float(MultiObjectiveRewardCalculator.PREREQ_VIOLATION_PENALTY), False, truncated,
                 {"prerequisite_violation": True, "redundant_action": False, "invalid_pad": True, "goal_mastered": False, "dropped_out": False},
             )
-
         elig = self._compute_eligible_vec()
         if elig[v] < 0.5:
             truncated = bool(self._step_count >= self.max_steps)
             return (
-                self._get_obs(),
-                float(MultiObjectiveRewardCalculator.PREREQ_VIOLATION_PENALTY),
-                False,
-                truncated,
+                self._get_obs(), float(MultiObjectiveRewardCalculator.PREREQ_VIOLATION_PENALTY), False, truncated,
                 {"prerequisite_violation": True, "redundant_action": False, "invalid_pad": False, "goal_mastered": False, "dropped_out": False},
             )
 

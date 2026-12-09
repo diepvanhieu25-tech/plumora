@@ -237,3 +237,74 @@ def test_v10_7_placement_cleared_unlocks_child_while_keeping_parent_in_deep_prob
     mask = PolicyGuardrailStrategy.compute_valid_action_mask(obs)
     assert bool(mask[0, int(LearningMode.DEEP_PROBE)]) is True
     assert bool(mask[0, int(LearningMode.CODE_PRACTICE)]) is False
+
+
+def test_v6_1_simulator_placement_cleared_and_partial_probing_ceiling() -> None:
+    """v6.1: Simulator aligns with 0.50 placement unlock and 0.60 intermediate probing step before 0.75."""
+    from plumora_rl.sim_dynamics import apply_mastery_transition
+
+    env = MultiDomainStudentSimulatorEnv(domain_slug="backend", seed=42, include_prior_states=True)
+    obs, _ = env.reset(seed=42, options={"domain_slug": "backend", "seed_placement_cleared": True})
+    assert bool(np.any(env._placement_cleared)), "Expected at least one placement-cleared prior node"
+    for p_idx in np.where(env._placement_cleared)[0]:
+        assert float(env._depth[p_idx]) == 0.50
+        for child in env.graph.nodes:
+            if p_idx in child.prerequisites and all(
+                float(env._depth[q]) >= 0.75 or (bool(env._placement_cleared[q]) and float(env._depth[q]) >= 0.50)
+                for q in child.prerequisites
+            ):
+                assert obs["node_features"][child.node_idx, NodeFeatureIdx.IS_ELIGIBLE] == 1.0
+
+    # Verify intermediate probing step reaches 0.60 when starting at 0.25 with moderate score (< 0.85)
+    depth = np.zeros(1, dtype=np.float32)
+    depth[0] = 0.25
+    conf = np.zeros(1, dtype=np.float32)
+    stab = np.full(1, 3.0, dtype=np.float32)
+    dt = np.zeros(1, dtype=np.float32)
+    cscore = np.zeros(1, dtype=np.float32)
+    fstreak = np.zeros(1, dtype=np.int32)
+    fric = np.zeros(1, dtype=np.float32)
+    apply_mastery_transition(
+        v=0, m=int(LearningMode.DEEP_PROBE), passed=True, score=0.78, depth_old=0.25,
+        node=env.graph.nodes[0], depth=depth, confidence=conf, stability=stab, dt=dt,
+        code_score=cscore, fail_streak=fstreak, friction=fric,
+    )
+    assert math.isclose(float(depth[0]), 0.60, abs_tol=1e-5)
+
+
+def test_v6_1_sanity_checks_return_5_checks_and_enforce_placement_guard() -> None:
+    """run_4_sanity_checks_on_predictor runs all 5 sanity checks including placement_cleared_depth50_probe_guard."""
+    from plumora_rl.eval_v6_gates import run_4_sanity_checks_on_predictor
+
+    torch.manual_seed(7)
+    model = GnnActorCritic(node_feat_dim=NODE_FEAT_DIM, hidden_dim=64, num_modes=4)
+    model.eval()
+    weights = {
+        name.replace(".", "__"): param.detach().cpu().numpy().astype(np.float32)
+        for name, param in model.named_parameters()
+    }
+    pred = NumpyGnnPredictor("v6-1-unit", weights)
+    res = run_4_sanity_checks_on_predictor(pred)
+    assert res["total_checks"] == 5
+    assert [c["id"] for c in res["checks"]][-1] == "placement_cleared_depth50_probe_guard"
+    assert res["checks"][-1]["passed"] is True
+
+
+def test_v6_1_zpd_fatigue_guardrail_shields_tier3_overload() -> None:
+    """PolicyGuardrailStrategy shields fatigued learners (fatigue >= 0.50) from Tier >= 3 non-review actions."""
+    from plumora_rl.domain import PolicyGuardrailStrategy
+
+    feats = np.zeros((2, NODE_FEAT_DIM), dtype=np.float32)
+    feats[0, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
+    feats[0, NodeFeatureIdx.TIER_DIFFICULTY] = 0.25  # Tier 1 relief candidate
+    feats[0, NodeFeatureIdx.RETENTION] = 1.0
+    feats[1, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
+    feats[1, NodeFeatureIdx.TIER_DIFFICULTY] = 0.75  # Tier 3 overload risk
+    feats[1, NodeFeatureIdx.RETENTION] = 1.0
+    feats[:, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.75
+
+    mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats)
+    assert bool(mask[0, int(LearningMode.LEARN_NEW)]) is True
+    assert bool(mask[1, int(LearningMode.LEARN_NEW)]) is False
+    assert bool(mask[1, int(LearningMode.DEEP_PROBE)]) is False
+    assert bool(mask[1, int(LearningMode.CODE_PRACTICE)]) is False

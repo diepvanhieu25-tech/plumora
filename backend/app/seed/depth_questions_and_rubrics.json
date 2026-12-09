@@ -11,7 +11,7 @@
         "A": "Khi ứng dụng chạy 1 truy vấn lấy danh sách N bản ghi cha, rồi lặp N lần gửi thêm N truy vấn lẻ lấy dữ liệu con liên kết",
         "B": "Khi câu lệnh SQL sử dụng phép cộng tăng dần phiên bản trạng thái `state_version + 1`",
         "C": "Khi bảng dữ liệu vượt quá giới hạn 1 triệu dòng và chưa bật tính năng nén cột",
-        "D": "Khi khóa chính dùng kiểu chuỗi UUIDv4 thay vì số nguyên tự tăng 64-bit"
+        "D": "Khi khóa chính dùng kiểu chuỗi ngẫu nhiên UUIDv4 trên bảng vài nghìn dòng khiến câu SELECT có mệnh đề WHERE IN trở nên chậm hơn nhiều lần"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -25,7 +25,7 @@
       "prompt": "[Tầng 2 — Cơ chế] Cấu hình `pool_pre_ping=True` trên SQLAlchemy Connection Pool giúp giải quyết sự cố thực tế nào trong vận hành?",
       "options": {
         "A": "Tự động chuyển đổi mọi câu truy vấn ORM sang Stored Procedure trên PostgreSQL",
-        "B": "Tự động gộp nhiều câu lệnh INSERT rời rạc thành một lệnh COPY duy nhất",
+        "B": "Tự động gộp toàn bộ các câu lệnh INSERT rời rạc trong cùng một HTTP request thành một thao tác COPY duy nhất để tăng thông lượng ghi cho database",
         "C": "Tăng kích thước bộ đệm RAM của PostgreSQL lên gấp đôi mỗi khi lưu lượng tăng",
         "D": "Phát hiện sớm kết nối cũ đã bị DB ngắt trước khi cấp cho request, tránh lỗi đột ngột sau khi DB khởi động lại"
       },
@@ -168,7 +168,7 @@
       "options": {
         "A": "GET /api/v2/doSubmitQuizAttemptNow",
         "B": "POST /api/v2/concepts/{slug}/attempts",
-        "C": "DELETE /api/v2/getRoadmapData",
+        "C": "DELETE /api/v2/domains/backend/getRoadmapData (kèm body JSON chứa toàn bộ thông tin mật khẩu người dùng để đối chiếu xác thực)",
         "D": "POST /api/v2/sql_insert_attempt_row"
       },
       "correct_option_key": "B",
@@ -185,7 +185,7 @@
         "A": "Tự động xóa bản ghi cũ và chấm điểm lại từ đầu để lấy điểm mới nhất",
         "B": "Trả lỗi 500 Internal Server Error để buộc người dùng đăng nhập lại",
         "C": "Nhận diện `(user_id, submission_id)` đã tồn tại và trả nguyên vẹn kết quả lần đầu mà không tạo bản ghi trùng",
-        "D": "Cộng dồn điểm của cả hai lần gửi vào hồ sơ học viên"
+        "D": "Tự động cộng dồn điểm của cả hai lần gửi liên tiếp vào hồ sơ học viên và giữ nguyên trạng thái vừa nộp bài lần cuối làm chuẩn"
       },
       "correct_option_key": "C",
       "rubric": null
@@ -328,7 +328,7 @@
         "A": "Vì trình duyệt không thể kiểm tra độ dài chuỗi ký tự bằng JavaScript",
         "B": "Vì kẻ tấn công có thể gọi trực tiếp API bằng curl/Postman để bỏ qua hoàn toàn rào cản phía trình duyệt",
         "C": "Vì PostgreSQL không hỗ trợ lưu chuỗi UTF-8 nếu không qua Pydantic",
-        "D": "Vì giao thức HTTP cấm gửi dữ liệu JSON chưa được nén Gzip"
+        "D": "Vì tiêu chuẩn giao thức HTTP/1.1 nghiêm cấm truyền dữ liệu JSON thô qua mạng nếu trình duyệt chưa kích hoạt chế độ nén Gzip hoặc Brotli"
       },
       "correct_option_key": "B",
       "rubric": null
@@ -344,7 +344,7 @@
         "A": "Chỉ xuất ra đúng tập trường công khai được khai báo, tự động lọc bỏ các cột nhạy cảm như `password_hash` hay `correct_option_key`",
         "B": "Tự động mã hóa toàn bộ JSON thành tệp nhị phân để trình duyệt không đọc được",
         "C": "Tự động xóa các dòng dữ liệu trùng lặp trong bảng PostgreSQL trước khi trả về",
-        "D": "Bỏ qua kiểm tra kiểu dữ liệu để giảm độ trễ tuần tự hóa xuống 0ms"
+        "D": "Tạm bỏ qua bước kiểm tra kiểu dữ liệu khi phản hồi API để giảm tối đa độ trễ tuần tự hóa JSON xuống mức gần như bằng không mili-giây"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -484,7 +484,7 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 1 — Khái niệm] Vì sao không nên dùng Redis (In-Memory Key-Value Store có đặt TTL) làm Nguồn Chân lý Duy nhất (Single Source of Truth) cho lịch sử nộp bài và tiến độ học tập?",
       "options": {
-        "A": "Vì Redis không hỗ trợ lưu trữ chuỗi JSON hoặc danh sách mảng số thực",
+        "A": "Vì Redis không hỗ trợ lưu trữ cấu trúc dữ liệu phức tạp như chuỗi JSON lồng nhau, Hash nhiều trường hay danh sách mảng số thực theo khóa",
         "B": "Vì dữ liệu trên RAM có thể bị thu hồi (eviction), hết hạn TTL hoặc mất mát một phần khi cụm khởi động lại đột ngột",
         "C": "Vì tốc độ đọc dữ liệu trên RAM chậm hơn so với đọc bảng có Index trên ổ cứng SSD",
         "D": "Vì Redis chỉ hỗ trợ kết nối từ ngôn ngữ JavaScript mà không hỗ trợ Python"
@@ -502,7 +502,7 @@
       "options": {
         "A": "Thay thế hoàn toàn khóa chính UUID của người dùng để tiết kiệm bộ nhớ RAM",
         "B": "Giúp phát hiện dữ liệu đệm bị cũ (Stale Cache) bằng cách đối chiếu với `state_version` chuẩn trên PostgreSQL",
-        "C": "Tự động tăng thời gian sống TTL lên gấp đôi mỗi khi người dùng truy cập",
+        "C": "Tự động nhân đôi thời gian sống TTL hiện tại mỗi khi có yêu cầu đọc trúng khóa cache để giữ vĩnh viễn mọi bản ghi học viên trên bộ nhớ RAM",
         "D": "Ngăn không cho hai người dùng khác nhau cùng truy cập vào cùng một bài học"
       },
       "correct_option_key": "B",
@@ -644,7 +644,7 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 1 — Khái niệm] Tại sao trong đường ống CI/CD chuyên nghiệp, Docker Image xuất bản lên Registry nên được gắn nhãn bằng mã băm Git SHA (`app:sha-a1b2c3d`) thay vì thẻ `:latest`?",
       "options": {
-        "A": "Vì Docker Hub không cho phép đẩy quá 10 ảnh có thẻ `:latest` trong một tháng",
+        "A": "Vì bộ máy lưu trữ hình ảnh công khai giới hạn số lượng tệp gắn thẻ `:latest` mỗi tháng và tự động từ chối kéo image mới khi vượt hạn mức",
         "B": "Vì thẻ `:latest` có thể bị ghi đè làm mất tính bất biến (Immutability), không thể truy vết phiên bản đang chạy và gây khó khăn khi Rollback",
         "C": "Vì ảnh gắn mã Git SHA có dung lượng nhỏ hơn một nửa so với ảnh gắn thẻ `:latest`",
         "D": "Vì Kubernetes chỉ cho phép chạy các container có tên chứa ký tự hệ thập lục phân"
@@ -663,7 +663,7 @@
         "A": "Build Docker Image → Chạy kiểm thử E2E trên trình duyệt → Cuối cùng mới chạy Lint & Typecheck",
         "B": "Triển khai thẳng lên Production rồi chạy Unit Test trên máy chủ thật để tiết kiệm thời gian",
         "C": "Chạy các bước nhanh nhất trước (Lint → Static Typecheck → Unit Test) rồi mới đến Integration Test và Build Image",
-        "D": "Tắt hoàn toàn Unit Test và chỉ giữ lại bước kiểm tra chính tả README"
+        "D": "Tắt hoàn toàn các bài kiểm thử đơn vị tốn thời gian chạy và chỉ giữ lại bước kiểm tra định dạng mã nguồn để đẩy bản build lên thật nhanh"
       },
       "correct_option_key": "C",
       "rubric": null
@@ -805,7 +805,7 @@
       "prompt": "[Tầng 1 — Khái niệm] Kiểu dữ liệu `JSONB` trong PostgreSQL kết hợp ưu điểm nào của mô hình Document NoSQL vào cơ sở dữ liệu quan hệ?",
       "options": {
         "A": "Tự động tắt toàn bộ kiểm tra khóa ngoại và giao dịch ACID để tăng tốc ghi",
-        "B": "Không chiếm bất kỳ dung lượng lưu trữ nào trên ổ đĩa vật lý",
+        "B": "Kiểu `JSONB` lưu hoàn toàn trên vùng đệm RAM tạm thời mà không tiêu tốn bất kỳ dung lượng lưu trữ nào trên ổ đĩa vật lý hay bản ghi WAL",
         "C": "Cho phép lưu cấu trúc dữ liệu bán cấu trúc linh hoạt và đánh chỉ mục GIN ngay bên trong giao dịch ACID",
         "D": "Thay thế hoàn toàn nhu cầu sử dụng giao thức HTTP ở tầng API"
       },
@@ -966,7 +966,7 @@
       "options": {
         "A": "Thay thế hoàn toàn nhu cầu viết mệnh đề JOIN khi truy vấn dữ liệu",
         "B": "Cho phép lưu các giá trị trùng lặp bên trong cột Primary Key",
-        "C": "Tự động nén các cột văn bản lớn để giảm dung lượng đĩa",
+        "C": "Tự động nén toàn bộ các cột chuỗi văn bản kích thước lớn giữa hai bảng có liên kết để tiết kiệm không gian lưu trữ trên ổ đĩa SSD",
         "D": "Đảm bảo toàn vẹn tham chiếu (Referential Integrity) giữa bảng con và bảng cha"
       },
       "correct_option_key": "D",
@@ -982,7 +982,7 @@
       "options": {
         "A": "`WHERE` lọc từng dòng dữ liệu trước khi gom nhóm `GROUP BY`, còn `HAVING` lọc kết quả sau khi đã gom nhóm và tính hàm tổng hợp",
         "B": "`HAVING` chỉ dùng được với kiểu dữ liệu chuỗi, còn `WHERE` chỉ dùng với số nguyên",
-        "C": "`WHERE` luôn chạy sau `ORDER BY`, còn `HAVING` chạy trước `FROM`",
+        "C": "Mệnh đề `WHERE` luôn được thực thi sau bước sắp xếp `ORDER BY`, còn mệnh đề `HAVING` luôn chạy trước khi kết nối các bảng nguồn trong `FROM`",
         "D": "Hai mệnh đề hoàn toàn giống nhau và chỉ khác tên gọi giữa PostgreSQL và MySQL"
       },
       "correct_option_key": "A",
@@ -1120,7 +1120,7 @@
       "prompt": "[Tầng 1 — Khái niệm] Thành phần nào trong PostgreSQL đảm bảo tính Bền vững (Durability — chữ D trong ACID) để dữ liệu đã `COMMIT` không bị mất khi máy chủ sập nguồn đột ngột?",
       "options": {
         "A": "Nhật ký ghi trước WAL (Write-Ahead Logging) được đồng bộ tuần tự xuống đĩa trước khi báo COMMIT thành công",
-        "B": "Bộ nhớ đệm DNS Resolver của hệ điều hành Linux",
+        "B": "Bộ nhớ đệm DNS Resolver của hệ điều hành Linux kết hợp với tầng Proxy cân bằng tải đứng phía trước cụm cơ sở dữ liệu quan hệ chính",
         "C": "Biến toàn cục lưu trữ tạm trong bộ nhớ RAM của tiến trình FastAPI",
         "D": "Cơ chế tự động sao lưu tệp CSS ở phía trình duyệt"
       },
@@ -1138,7 +1138,7 @@
         "A": "Chạy `SELECT DISTINCT` ở ngoài giao dịch để lọc bản ghi trùng",
         "B": "Tắt hoàn toàn chế độ Write-Ahead Logging để ghi đè nhanh hơn",
         "C": "Dùng `SELECT ... FOR UPDATE` bên trong một giao dịch ACID (Pessimistic Lock) hoặc kiểm tra `WHERE version = :old_ver` (Optimistic Lock)",
-        "D": "Dùng `EXPLAIN ANALYZE` trước mỗi câu lệnh `UPDATE`"
+        "D": "Luôn chạy câu lệnh chẩn đoán `EXPLAIN (ANALYZE, BUFFERS)` ngay trước mỗi câu `UPDATE` trong cùng khối giao dịch để tự động khóa toàn bảng"
       },
       "correct_option_key": "C",
       "rubric": null
@@ -1282,7 +1282,7 @@
         "A": "Hypervisor phần cứng và hệ điều hành khách (Guest OS) riêng biệt cho mỗi container",
         "B": "Trình biên dịch JavaScript V8 và bộ nhớ đệm L1 của CPU",
         "C": "Linux Namespaces (cô lập tầm nhìn PID/Net/Mount) và Cgroups (giới hạn tài nguyên CPU/RAM)",
-        "D": "Giao thức DNS nội bộ và chứng chỉ số X.509"
+        "D": "Giao thức phân giải tên miền DNS nội bộ kết hợp với cơ chế chứng thực chữ ký số X.509 được gắn sẵn trong lớp vỏ bọc ngoài của mạng"
       },
       "correct_option_key": "C",
       "rubric": null
@@ -1296,7 +1296,7 @@
       "prompt": "[Tầng 2 — Cơ chế] Trong một `Dockerfile`, vì sao nên đặt `COPY pyproject.toml uv.lock ./` và lệnh cài thư viện TRƯỚC lệnh `COPY . .`?",
       "options": {
         "A": "Để Docker bỏ qua bước cài đặt thư viện khi chạy trên môi trường Production",
-        "B": "Để nén toàn bộ mã nguồn Python thành một tệp nhị phân thực thi duy nhất",
+        "B": "Để công cụ đóng gói tự động nén toàn bộ mã nguồn Python cùng các thư viện phụ thuộc thành một tệp nhị phân thực thi tĩnh duy nhất khi khởi chạy",
         "C": "Vì Docker bắt buộc tệp `pyproject.toml` phải nằm ở lớp trên cùng mới biên dịch được",
         "D": "Để tận dụng Docker Layer Cache: khi chỉ sửa mã nguồn ứng dụng mà không đổi lockfile, bước cài thư viện nặng được tái sử dụng tức thì"
       },
@@ -1445,7 +1445,7 @@
         "A": "Vì React so sánh tham chiếu nông (`Object.is(prev, next)`); tham chiếu mảng cũ không đổi nên React bỏ qua bước re-render",
         "B": "Vì trình duyệt cấm gọi phương thức `.push()` trên các mảng được khai báo bằng `const`",
         "C": "Vì `useState` chỉ hỗ trợ lưu kiểu số nguyên và chuỗi ký tự đơn lẻ",
-        "D": "Vì JavaScript tự động đóng băng mọi mảng sau khi đi qua JSX"
+        "D": "Vì trình thông dịch JavaScript tự động đóng băng bất biến mọi mảng và đối tượng ngay sau khi chúng được truyền qua thuộc tính `props` trong JSX"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -1458,7 +1458,7 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Khi render một danh sách có thao tác thêm, xóa hoặc sắp xếp phần tử chứa ô `<input>`, vì sao không nên dùng chỉ số mảng (`index`) làm thuộc tính `key`?",
       "options": {
-        "A": "Vì TypeScript báo lỗi biên dịch nếu `key` có kiểu số nguyên",
+        "A": "Vì trình kiểm tra kiểu tĩnh TypeScript sẽ báo lỗi biên dịch ngay lập tức nếu thuộc tính `key` của phần tử JSX nhận giá trị có kiểu số nguyên dương",
         "B": "Vì khi thứ tự mảng thay đổi, chỉ số `index` bị dịch chuyển khiến bộ Reconciliation của React gắn nhầm trạng thái nội bộ của phần tử cũ sang phần tử mới",
         "C": "Vì trình duyệt chỉ chấp nhận thuộc tính `key` dài tối thiểu 36 ký tự UUID",
         "D": "Vì dùng `index` làm `key` sẽ tắt hoàn toàn sự kiện `onClick` trên phần tử con"
@@ -1601,7 +1601,7 @@
       "options": {
         "A": "Tắt hoàn toàn kết nối mạng và chỉ dùng dữ liệu tĩnh biên dịch sẵn trong file JS",
         "B": "Xóa sạch toàn bộ dữ liệu cũ trên màn hình và hiện khung xoay loading mỗi khi chuyển tab",
-        "C": "Tự động chuyển đổi toàn bộ câu lệnh REST sang kết nối WebSocket hai chiều",
+        "C": "Tự động nâng cấp toàn bộ các câu lệnh gọi API REST thông thường sang giao thức kết nối hai chiều WebSocket để máy chủ chủ động đẩy trạng thái mới",
         "D": "Hiển thị tức thì dữ liệu đã lưu trong bộ nhớ đệm (Stale) đồng thời gọi API ngầm ở nền để làm mới (Revalidate)"
       },
       "correct_option_key": "D",
@@ -1615,7 +1615,7 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Trong kỹ thuật `Optimistic UI` (Cập nhật Lạc quan), bước nào là bắt buộc phải có để đảm bảo tính trung thực dữ liệu khi API máy chủ trả lỗi?",
       "options": {
-        "A": "Gửi lặp yêu cầu vô hạn cho đến khi máy chủ trả về 200 OK",
+        "A": "Liên tục gửi lặp lại yêu cầu cập nhật ra mạng không giới hạn số lần cho đến khi máy chủ cuối cùng trả về mã trạng thái thành công 200 OK",
         "B": "Bỏ qua mã lỗi 500 của máy chủ và giữ nguyên trạng thái thành công giả trên màn hình",
         "C": "Tự động đăng xuất người dùng để làm mới bộ nhớ đệm trình duyệt",
         "D": "Chụp lại bản sao trạng thái cũ (Snapshot) trước khi cập nhật giao diện và thực hiện Rollback khôi phục nguyên trạng trong nhánh lỗi"
@@ -1757,7 +1757,7 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 1 — Khái niệm] Trình tự chính xác của đường ống kết xuất trình duyệt (Browser Rendering Pipeline) khi biến đổi HTML/CSS thành điểm ảnh trên màn hình là gì?",
       "options": {
-        "A": "Paint → Layout → DOM → Composite",
+        "A": "Render Tree Paint → CPU Layout Reflow → Browser DOM Parse → GPU Layer Composite",
         "B": "DOM + CSSOM → Render Tree → Layout (Reflow) → Paint → Composite",
         "C": "JavaScript Bundle → SQL Query → Composite → CSSOM",
         "D": "DNS Lookup → Render Tree → Event Bubbling → HTML Parse"
@@ -1776,7 +1776,7 @@
         "A": "Cơ chế Event Bubbling: sự kiện nổi bọt từ phần tử đích lên phần tử cha, cho phép gắn duy nhất 1 listener trên phần tử cha",
         "B": "Cơ chế tự động sao chép Event Listener sang toàn bộ các thẻ `<div>` con",
         "C": "Cơ chế chạy song song JavaScript trên nhiều nhân CPU bằng WebAssembly",
-        "D": "Cơ chế vô hiệu hóa hoàn toàn cây CSSOM khi người dùng nhấp chuột"
+        "D": "Cơ chế tạm thời vô hiệu hóa hoàn toàn cây CSSOM và bỏ qua pha tính toán bố cục Layout trên luồng chính mỗi khi người dùng nhấp chuột vào danh sách"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -1932,7 +1932,7 @@
       "options": {
         "A": "`Promise.all` chạy tuần tự từng tác vụ, còn `Promise.allSettled` chạy song song",
         "B": "`Promise.all` chỉ nhận tối đa 2 Promise, còn `Promise.allSettled` không giới hạn",
-        "C": "`Promise.allSettled` tự động retry 3 lần khi có lỗi mạng",
+        "C": "`Promise.allSettled` tự động kích hoạt thử lại tối đa 3 lần theo cấp số nhân đối với mọi yêu cầu mạng bị lỗi trước khi trả về kết quả cuối cùng",
         "D": "`Promise.all` lập tức reject nếu bất kỳ Promise nào thất bại (fail-fast), còn `Promise.allSettled` luôn chờ tất cả hoàn tất và trả trạng thái từng phần tử"
       },
       "correct_option_key": "D",
@@ -2075,7 +2075,7 @@
         "A": "Thời gian máy chủ Backend mất để kết nối tới cơ sở dữ liệu PostgreSQL",
         "B": "Tổng dung lượng tính bằng Megabyte của toàn bộ tệp JavaScript được tải xuống",
         "C": "Mức độ dịch chuyển bố cục bất ngờ trên màn hình (ví dụ nút bấm bị nhảy xuống khi ảnh/banner tải xong làm người dùng bấm nhầm)",
-        "D": "Số lượng yêu cầu mạng HTTP bị lỗi 404 trong một phiên truy cập"
+        "D": "Tổng số lượng yêu cầu tải tài nguyên tĩnh bị trả về mã lỗi HTTP 404 hoặc bị trình duyệt chặn CORS trong suốt một phiên truy cập của người dùng"
       },
       "correct_option_key": "C",
       "rubric": null
@@ -2090,7 +2090,7 @@
       "options": {
         "A": "Tách mã nguồn thành các gói (chunks) theo từng tuyến đường để trình duyệt chỉ tải JavaScript cần thiết cho trang hiện tại thay vì tải cả ứng dụng ngay từ đầu",
         "B": "Tự động chuyển đổi toàn bộ mã React sang ngôn ngữ máy C++",
-        "C": "Xóa bỏ hoàn toàn nhu cầu dùng tệp CSS trên trình duyệt",
+        "C": "Loại bỏ hoàn toàn nhu cầu tải và phân tích cú pháp tệp CSS toàn cục trên trình duyệt bằng cách gộp thẳng mọi quy tắc định kiểu vào bộ nhớ nhị phân WebAssembly",
         "D": "Lưu toàn bộ mã nguồn vào cơ sở dữ liệu PostgreSQL để tải nhanh hơn"
       },
       "correct_option_key": "A",
@@ -2253,7 +2253,7 @@
         "A": "Tự động mã hóa toàn bộ cơ sở dữ liệu PostgreSQL bằng khóa AES-256",
         "B": "Chặn trình duyệt thực thi mọi thẻ `<script>` nội tuyến (inline) hoặc mã JS nạp từ tên miền lạ ngoài danh sách trắng",
         "C": "Ẩn địa chỉ IP của máy chủ Backend khỏi hệ thống phân giải tên miền DNS",
-        "D": "Ngăn người dùng mở công cụ Chrome DevTools trên máy cá nhân"
+        "D": "Ngăn chặn hoàn toàn người dùng cuối mở công cụ kiểm tra mã nguồn Chrome DevTools hoặc xem lại mã HTML đã kết xuất trên máy tính cá nhân"
       },
       "correct_option_key": "B",
       "rubric": null
@@ -2396,7 +2396,7 @@
         "A": "`readinessProbe` quyết định Pod có được nhận lưu lượng từ Service hay không; `livenessProbe` quyết định `kubelet` có cần khởi động lại container bị treo hay không",
         "B": "`readinessProbe` chạy trước khi kéo Docker Image, còn `livenessProbe` chạy sau khi xóa Pod",
         "C": "`livenessProbe` dùng để tăng số lượng bản sao HPA, còn `readinessProbe` dùng để giới hạn RAM",
-        "D": "Hai probe hoàn toàn giống nhau và luôn khởi động lại container ngay khi thất bại"
+        "D": "Hai cơ chế dò trạng thái hoạt động hoàn toàn giống nhau về mặt vòng đời điều phối và luôn cưỡng bức khởi động lại toàn bộ container ngay khi kiểm tra thất bại lần đầu"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -2411,7 +2411,7 @@
       "options": {
         "A": "Vượt CPU bị diệt ngay bằng OOMKill, còn vượt Memory chỉ bị chạy chậm lại",
         "B": "Vượt Memory bị diệt ngay lập tức bởi OOM Killer (`OOMKilled` / Exit Code 137), còn vượt CPU bị bóp xung (CPU Throttling) làm chậm xử lý nhưng không bị diệt",
-        "C": "Kubernetes tự động mua thêm phần cứng RAM/CPU mới từ nhà cung cấp Cloud",
+        "C": "Kubernetes tự động gọi API sang nhà cung cấp hạ tầng đám mây để mua thêm thanh RAM/CPU vật lý mới và gắn nóng trực tiếp vào container đang chạy liên tục",
         "D": "Cả hai trường hợp đều chỉ ghi một dòng cảnh báo vào log mà không can thiệp tiến trình"
       },
       "correct_option_key": "B",
@@ -2551,7 +2551,7 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 1 — Khái niệm] Quá trình bắt tay 3 bước (Three-way Handshake) của giao thức TCP diễn ra theo trình tự gói tin nào?",
       "options": {
-        "A": "ACK → SYN → FIN",
+        "A": "ACK → SYN → FIN-ACK",
         "B": "GET → POST → ACK",
         "C": "UDP → TCP → TLS",
         "D": "SYN → SYN-ACK → ACK"
@@ -2570,7 +2570,7 @@
         "A": "Vì TCP chỉ hoạt động ở tầng Vật lý (Physical Layer) nên nhanh hơn",
         "B": "Vì UDP tự động mã hóa toàn bộ câu lệnh SQL gây chậm truy vấn",
         "C": "Vì TCP đảm bảo truyền tin cậy, đúng thứ tự gói tin, phát hiện mất gói để truyền lại và có kiểm soát tắc nghẽn",
-        "D": "Vì TCP không cần thiết lập kết nối trước khi gửi dữ liệu"
+        "D": "Vì giao thức TCP không đòi hỏi phải thiết lập phiên kết nối trước khi truyền dữ liệu nên việc mở mới liên tục luôn tiêu tốn băng thông UDP dư thừa"
       },
       "correct_option_key": "C",
       "rubric": null
@@ -2713,7 +2713,7 @@
         "A": "Các Process có không gian bộ nhớ ảo cô lập độc lập, còn các Thread trong cùng Process chia sẻ chung vùng nhớ Heap và File Descriptors",
         "B": "Mỗi Thread bắt buộc phải chạy trên một máy ảo vật lý riêng biệt",
         "C": "Các Thread không thể đọc biến toàn cục của Process chứa nó",
-        "D": "Process không được hệ điều hành cấp phát ngăn xếp (Stack)"
+        "D": "Tiến trình (Process) độc lập không được nhân hệ điều hành cấp phát vùng nhớ Ngăn xếp (Stack) riêng mà phải dùng chung một vùng nhớ toàn cục cố định"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -2728,7 +2728,7 @@
       "options": {
         "A": "Khi ứng dụng chỉ chạy vòng lặp nhân ma trận thuần tính toán CPU không có chờ mạng",
         "B": "Khi ứng dụng có hàng nghìn tác vụ chờ mạng/cơ sở dữ liệu (I/O-bound) diễn ra đồng thời",
-        "C": "Khi cần tắt hoàn toàn bộ lập lịch tiến trình của nhân Linux",
+        "C": "Khi hệ thống cần tạm tắt hoàn toàn bộ lập lịch đa nhiệm tiến trình của nhân Linux để chạy một phép tính ma trận CPU nặng kéo dài liên tục nhiều phút",
         "D": "Khi máy chủ không có kết nối mạng và chỉ đọc một tệp cấu hình duy nhất"
       },
       "correct_option_key": "B",
@@ -2873,7 +2873,7 @@
         "A": "Reverse Proxy đại diện cho phía Máy chủ (che giấu kiến trúc nội bộ, cân bằng tải, giải mã TLS); Forward Proxy đại diện cho phía Máy khách (kiểm soát truy cập ra Internet)",
         "B": "Reverse Proxy chỉ dùng cho giao thức UDP, còn Forward Proxy chỉ dùng cho TCP",
         "C": "Reverse Proxy chạy bên trong trình duyệt web, còn Forward Proxy chạy trong PostgreSQL",
-        "D": "Không có sự khác biệt nào về mặt kiến trúc giữa hai khái niệm này"
+        "D": "Hai khái niệm hoàn toàn đồng nhất về mặt kiến trúc mạng, chỉ khác nhau ở tên gọi thương mại tiếp thị của từng nhà cung cấp phần mềm reverse proxy và bộ cân bằng tải"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -2888,7 +2888,7 @@
       "options": {
         "A": "Khi mọi API đều trả về một tệp ảnh tĩnh có dung lượng y hệt nhau trong 2ms",
         "B": "Khi thời gian xử lý giữa các request chênh lệch rất lớn (ví dụ API đọc nhanh 10ms xen kẽ API chạy Code Sandbox 2.500ms)",
-        "C": "Khi hệ thống chỉ có duy nhất một máy chủ Backend đang chạy",
+        "C": "Khi cụm hạ tầng chỉ đang vận hành duy nhất một máy chủ Backend tiếp nhận tất cả yêu cầu API và mọi câu lệnh xử lý chỉ mất khoảng thời gian cố định 2ms",
         "D": "Khi cần mã hóa mật khẩu người dùng bằng thuật toán Argon2id"
       },
       "correct_option_key": "B",
@@ -3028,7 +3028,7 @@
         "A": "Đặt `allow_origins=['*']` để mọi ứng dụng web đều gửi được Cookie",
         "B": "Mở cổng PostgreSQL 5432 ra địa chỉ `0.0.0.0` để Frontend kết nối trực tiếp",
         "C": "Khai báo tường minh danh sách Origin tin cậy (ví dụ `['https://app.plumora.vn']`) thay vì dùng ký tự đại diện `*`",
-        "D": "Tắt hoàn toàn kiểm tra chữ ký JWT trên các request `OPTIONS`"
+        "D": "Tắt hoàn toàn bước kiểm tra chữ ký số JWT và bỏ qua xác thực quyền truy cập đối với toàn bộ các yêu cầu HTTP sử dụng phương thức `OPTIONS` hoặc `GET`"
       },
       "correct_option_key": "C",
       "rubric": null
@@ -3044,7 +3044,7 @@
         "A": "Khi API tin tưởng vào mã định danh tài nguyên (`user_id` hoặc `session_id`) do Client gửi lên mà không kiểm tra quyền sở hữu so với `current_user.id` từ phiên xác thực",
         "B": "Khi API trả về mã trạng thái `201 Created` thay vì `200 OK`",
         "C": "Khi tên bảng trong PostgreSQL có chứa dấu gạch dưới",
-        "D": "Khi tệp JSON phản hồi vượt quá 10 trường dữ liệu"
+        "D": "Khi cấu trúc tệp JSON phản hồi của một endpoint danh sách chứa quá nhiều trường dữ liệu lồng nhau khiến trình duyệt mất quá nhiều thời gian phân tích cú pháp và hiển thị giao diện"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -3189,7 +3189,7 @@
       "prompt": "[Tầng 1 — Khái niệm] Vì sao mật khẩu người dùng phải được băm bằng thuật toán chuyên dụng chậm có kiểm soát như `Argon2id` hoặc `bcrypt` thay vì hàm băm nhanh `SHA-256`?",
       "options": {
         "A": "Vì `Argon2id` cho phép giải mã ngược mật khẩu về dạng văn bản rõ khi người dùng quên mật khẩu",
-        "B": "Vì `SHA-256` chỉ chạy được trên hệ điều hành Windows",
+        "B": "Vì thuật toán băm một chiều `SHA-256` chỉ tối ưu hóa tập lệnh phần cứng trên hệ điều hành Windows chứ không chạy ổn định trong các môi trường container Linux tiêu chuẩn ở máy chủ cloud",
         "C": "Vì `Argon2id` có muối (Salt) ngẫu nhiên riêng và tiêu tốn bộ nhớ/thời gian có kiểm soát (Memory-Hard), chống tấn công dò mật khẩu bằng GPU/ASIC và Rainbow Table",
         "D": "Vì `Argon2id` không cần lưu chuỗi băm vào cơ sở dữ liệu"
       },
@@ -3207,7 +3207,7 @@
         "A": "Để ngăn kẻ tấn công dò quét danh sách các tài khoản đang tồn tại trong hệ thống (Username Enumeration)",
         "B": "Vì giao thức HTTP chỉ cho phép dùng duy nhất mã 401 cho mọi lỗi đăng nhập và đăng ký",
         "C": "Vì PostgreSQL không phân biệt được truy vấn sai tên người dùng và sai mật khẩu",
-        "D": "Để giảm dung lượng JSON trả về xuống dưới 10 byte"
+        "D": "Để cắt giảm tối đa kích thước chuỗi JSON trả về qua mạng xuống dưới 10 byte khi người dùng vô tình gõ nhầm phím trên biểu mẫu đăng nhập hệ thống"
       },
       "correct_option_key": "A",
       "rubric": null
@@ -3364,7 +3364,7 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Cặp mã trạng thái HTTP nào phân biệt chính xác hai tình huống 'Chưa xác thực danh tính' và 'Đã xác thực danh tính nhưng không đủ quyền truy cập tài nguyên'?",
       "options": {
-        "A": "200 OK và 201 Created",
+        "A": "Mã trạng thái 200 OK khi thiếu thông tin xác thực và mã 201 Created khi thiếu quyền quản trị",
         "B": "404 Not Found và 500 Internal Server Error",
         "C": "401 Unauthorized (chưa xác thực) và 403 Forbidden (không đủ quyền)",
         "D": "301 Moved Permanently và 304 Not Modified"

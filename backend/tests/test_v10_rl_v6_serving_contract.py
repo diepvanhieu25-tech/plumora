@@ -222,5 +222,5 @@ def test_v10_live_14dim_serving_and_recommendation_log_telemetry(monkeypatch: py
             lambda _db: _StaticCatalogPort(topo),
         )
         sanity = run_policy_sanity_checks(db, domain_slug="backend")
-        assert sanity["total_checks"] == 4
-        assert [c["id"] for c in sanity["checks"]][-1] == "fatigue_and_aptitude_shift"
+        assert sanity["total_checks"] == 5
+        assert [c["id"] for c in sanity["checks"]][-1] == "placement_cleared_depth50_probe_guard"

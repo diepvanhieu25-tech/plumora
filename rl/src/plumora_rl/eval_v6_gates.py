@@ -125,17 +125,36 @@ def run_4_sanity_checks_on_predictor(ckpt: NumpyGnnPredictor) -> dict[str, Any]:
     )
     fatigue_l1 = float(np.sum(np.abs(p_calm - p_tired)))
 
+    # Check 5: Placement-Cleared Depth 0.50 Probe Guard (never recommends LAB or PLAYBOOK on placement-cleared node 0)
+    f_pl = _base_feats()
+    f_pl[0, NodeFeatureIdx.DEPTH_NORM] = 0.50
+    f_pl[0, NodeFeatureIdx.CONFIDENCE] = 0.70
+    f_pl[0, NodeFeatureIdx.RETENTION] = 0.98
+    f_pl[0, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
+    f_pl[1, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
+    logits_pl = ckpt.predict_logits(f_pl, adj_in, adj_out)
+    p_pl = _guarded_softmax(logits_pl, PolicyGuardrailStrategy.compute_valid_action_mask(f_pl))
+    sel_pl = PolicyGuardrailStrategy.select_action(logits_pl, f_pl)
+    p_pl_lab = float(p_pl[0, int(LearningMode.CODE_PRACTICE)])
+    p_pl_learn = float(p_pl[0, int(LearningMode.LEARN_NEW)])
+    check5_pass = (
+        p_pl_lab == 0.0
+        and p_pl_learn == 0.0
+        and not (sel_pl.node_idx == 0 and sel_pl.mode in (LearningMode.CODE_PRACTICE, LearningMode.LEARN_NEW))
+    )
+
     checks = [
         {"id": "forgetting_monotonicity", "passed": p_rev_forgot > p_rev_fresh, "p_fresh": round(p_rev_fresh, 4), "p_30d": round(p_rev_forgot, 4)},
         {"id": "goal_conditioned_shift", "passed": goal_l1 > 0.01, "l1_shift": round(goal_l1, 4)},
         {"id": "frustration_sequential_guard", "passed": p_illegal_lab == 0.0 and sel_fail.mode != LearningMode.CODE_PRACTICE, "selected": MODE_NAMES[sel_fail.mode]},
         {"id": "fatigue_and_aptitude_shift", "passed": fatigue_l1 > 0.01, "l1_shift": round(fatigue_l1, 4)},
+        {"id": "placement_cleared_depth50_probe_guard", "passed": check5_pass, "p_lab": round(p_pl_lab, 4), "p_learn": round(p_pl_learn, 4), "selected": MODE_NAMES[sel_pl.mode]},
     ]
     passed_cnt = sum(1 for c in checks if c["passed"])
     return {
         "passed_count": passed_cnt,
-        "total_checks": 4,
-        "all_passed": passed_cnt == 4,
+        "total_checks": 5,
+        "all_passed": passed_cnt == 5,
         "checks": checks,
     }
 
@@ -306,7 +325,7 @@ def verify_all_8_gates(
             "gnn_unmasked_invalid": gc_u["invalid_action_rate"],
             "gnn_masked_violation": gc["masked_violation_rate"],
         },
-        "gate_7_sanity_checks_4of4": {"passed": g7_ok, **sanity},
+        "gate_7_sanity_checks_5of5": {"passed": g7_ok, **sanity},
         "gate_8_parity_and_serving": parity,
     }
     all_ok = all(bool(v["passed"]) for v in gates.values())

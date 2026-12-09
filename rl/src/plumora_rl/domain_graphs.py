@@ -25,6 +25,7 @@ class DomainNodeSpec:
     is_shared: bool = False
     cluster: str = "core"
     is_core_spine: bool = False
+    has_code_challenge: bool = True
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,9 @@ def _parse_node_list(
                 is_shared=is_shared,
                 cluster=cluster,
                 is_core_spine=is_core,
+                has_code_challenge=bool(
+                    raw.get("has_code_challenge", c_meta.get("has_code_challenge", True))
+                ),
             )
         )
     return tuple(specs)

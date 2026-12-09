@@ -272,10 +272,12 @@ def run_v6_pipeline(
     timesteps_per_seed: int = TIMESTEPS_PER_SEED_V6,
     val_episodes: int = VAL_EPISODES_V6,
     output_prefix: str = "",
+    version_tag: str = "v6",
     resume: bool = False,
 ) -> dict[str, Any]:
     """Train GNN-PPO, DQN-MLP & PPO-MLP across 3 seeds, evaluate 3 scenarios & run 8 Hard Exit Gates."""
-    tmp_dir = ARTIFACTS_DIR / f"_tmp_v6_{output_prefix or 'run'}"
+    sim_ver = "6.1.0" if version_tag == "v6_1" else "6.0.0"
+    tmp_dir = ARTIFACTS_DIR / f"_tmp_{version_tag}_{output_prefix or 'run'}"
     if not resume and tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -311,7 +313,7 @@ def run_v6_pipeline(
 
         best_gnn_tuple = max(
             gnn_results,
-            key=lambda item: 0.7 * float(item[3]["mean_reward"]) + 0.3 * float(item[4]["mean_reward"]),
+            key=lambda item: float(item[3]["mean_reward"]) + 60.0 * float(item[3]["completion_rate"]),
         )
         best_seed, best_gnn_path, best_hist, val_m, _ = best_gnn_tuple
         best_model = load_gnn_actor_critic_from_zip(Path(best_gnn_path))
@@ -332,12 +334,12 @@ def run_v6_pipeline(
         print(f"[v6] 1-layer ablation complete in {time.perf_counter() - t_ab:.1f}s", flush=True)
 
         dag_sha256 = compute_master_dag_sha256()
-        ckpt_name = f"{output_prefix}gnn_ppo_v6_base.zip"
+        ckpt_name = f"{output_prefix}gnn_ppo_{version_tag}_base.zip"
         ckpt_path = ARTIFACTS_DIR / ckpt_name
         created_at = datetime.now(UTC).isoformat()
         metadata = {
             "model_type": "GnnActorCritic",
-            "simulator_version": "6.0.0",
+            "simulator_version": sim_ver,
             "dag_sha256": dag_sha256,
             "selected_seed": best_seed,
             "train_seeds": list(TRAIN_SEEDS),
@@ -360,7 +362,7 @@ def run_v6_pipeline(
         manifest = {
             "checkpoint_file": ckpt_name,
             "checkpoint_sha256": sha256,
-            "simulator_version": "6.0.0",
+            "simulator_version": sim_ver,
             "dag_sha256": dag_sha256,
             "node_feat_dim": NODE_FEAT_DIM,
             "selected_seed": best_seed,
@@ -373,11 +375,11 @@ def run_v6_pipeline(
             "final_entropy": float(best_hist["final_entropy"]),
             "created_at": created_at,
         }
-        (ARTIFACTS_DIR / f"{output_prefix}manifest_v6.json").write_text(
+        (ARTIFACTS_DIR / f"{output_prefix}manifest_{version_tag}.json").write_text(
             json.dumps(manifest, indent=2), encoding="utf-8"
         )
         history_doc = {
-            "simulator_version": "6.0.0",
+            "simulator_version": sim_ver,
             "dag_sha256": dag_sha256,
             "selected_seed": best_seed,
             "checkpoint_file": ckpt_name,
@@ -386,7 +388,7 @@ def run_v6_pipeline(
             "seeds": seed_histories,
             "created_at": created_at,
         }
-        (ARTIFACTS_DIR / f"{output_prefix}training_history_v6.json").write_text(
+        (ARTIFACTS_DIR / f"{output_prefix}training_history_{version_tag}.json").write_text(
             json.dumps(history_doc, indent=2), encoding="utf-8"
         )
 
@@ -424,7 +426,7 @@ def run_v6_pipeline(
             min_steps_per_seed=timesteps_per_seed if output_prefix else TIMESTEPS_PER_SEED_V6,
         )
         report = {
-            "simulator_version": "6.0.0",
+            "simulator_version": sim_ver,
             "dag_sha256": dag_sha256,
             "node_feat_dim": NODE_FEAT_DIM,
             "step_elapsed_days": 0.25,
@@ -452,22 +454,24 @@ def run_v6_pipeline(
             "ablation_study": ablation_study,
             "gates_v6": gates_v6,
         }
-        (ARTIFACTS_DIR / f"{output_prefix}evaluation_v6_report.json").write_text(
+        (ARTIFACTS_DIR / f"{output_prefix}evaluation_{version_tag}_report.json").write_text(
             json.dumps(report, indent=2), encoding="utf-8"
         )
-        return report
-    finally:
-        if tmp_dir.exists():
+        if gates_v6["all_passed"] and tmp_dir.exists():
             shutil.rmtree(tmp_dir, ignore_errors=True)
+        return report
+    except Exception:
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Train & evaluate RL v6.0 with 8 Hard Exit Gates.")
+    parser = argparse.ArgumentParser(description="Train & evaluate RL v6.x with 8 Hard Exit Gates.")
     parser.add_argument("--eval-seed", type=int, default=EVAL_SEED)
-    parser.add_argument("--episodes", type=int, default=EVAL_EPISODES)
+    parser.add_argument("--episodes", "--eval-episodes", dest="episodes", type=int, default=EVAL_EPISODES)
     parser.add_argument("--timesteps-per-seed", type=int, default=TIMESTEPS_PER_SEED_V6)
     parser.add_argument("--val-episodes", type=int, default=VAL_EPISODES_V6)
     parser.add_argument("--output-prefix", type=str, default="")
+    parser.add_argument("--version-tag", type=str, default="v6")
     parser.add_argument("--allow-smoke-only", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
@@ -478,6 +482,7 @@ def main(argv: list[str] | None = None) -> int:
         timesteps_per_seed=args.timesteps_per_seed,
         val_episodes=args.val_episodes,
         output_prefix=args.output_prefix,
+        version_tag=args.version_tag,
         resume=args.resume,
     )
     print(json.dumps({"gates_v6": report["gates_v6"]}, indent=2))

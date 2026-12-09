@@ -35,8 +35,8 @@ class Settings(BaseSettings):
 
     session_cookie_name: str = "__Host-plumora_session"
     enable_dev_presets: bool = False
-    rl_checkpoint_path: str = str(REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v6_base.zip")
-    rl_manifest_path: str = str(REPO_ROOT / "rl" / "artifacts" / "manifest_v6.json")
+    rl_checkpoint_path: str = str(REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v6_1_base.zip")
+    rl_manifest_path: str = str(REPO_ROOT / "rl" / "artifacts" / "manifest_v6_1.json")
 
     # v5.1 Email Delivery (Gmail SMTP STARTTLS + Google App Password) & OAuth 2.0 PKCE
     smtp_host: str = ""

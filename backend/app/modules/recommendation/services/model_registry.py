@@ -38,6 +38,8 @@ from app.modules.recommendation.service_v2 import (
 logger = logging.getLogger(__name__)
 
 def _version_tag_for_ckpt(ckpt_path: Path) -> str:
+    if ckpt_path.name == "gnn_ppo_v6_1_base.zip":
+        return "gnn_ppo_v6_1_base"
     if ckpt_path.name == "gnn_ppo_v6_base.zip":
         return "gnn_ppo_v6_base"
     if ckpt_path.name == "gnn_ppo_v5_base.zip":
@@ -64,6 +66,10 @@ def _load_json_artifact(filename: str) -> dict[str, Any]:
 
 
 def _load_rl_artifacts_for_version(version_tag: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    if version_tag == "gnn_ppo_v6_1_base":
+        hist = _load_json_artifact("training_history_v6_1.json") or _load_json_artifact("training_history_v6.json")
+        bench = _load_json_artifact("evaluation_v6_1_report.json") or _load_json_artifact("evaluation_v6_report.json")
+        return hist, bench
     if version_tag == "gnn_ppo_v6_base":
         hist = _load_json_artifact("training_history_v6.json") or _load_json_artifact("training_history.json")
         bench = _load_json_artifact("evaluation_v6_report.json") or _load_json_artifact("evaluation_phase3_report.json")
@@ -141,6 +147,7 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
     upgrade_legacy_base = active_row is not None and active_row.version_tag in (
         "gnn_ppo_v2_base",
         "gnn_ppo_v5_base",
+        "gnn_ppo_v6_base",
     )
     should_activate = active_row is None or upgrade_legacy_base
     eval_metrics = _extract_initial_eval_metrics(bench_json)

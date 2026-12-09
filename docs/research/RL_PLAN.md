@@ -1,7 +1,7 @@
 # Khung nghiên cứu RL
 
-Phiên bản: **`5.0.0`** — **APPROVED & VERIFIED (Zero-Leakage 12-dim CleanRL Maskable `GNN-PPO` — `D-45`, `D-46`, `D-47`)**.
-Liên kết: [RL Experimental Report (`v5.0`)](../defense/RL_EXPERIMENTAL_REPORT.md), [Decisions](../decisions.md).
+Phiên bản hiện hành: **`6.1.0`** — **APPROVED & VERIFIED (`14-dim` Zero-Leakage CleanRL Maskable `GNN-PPO` + ZPD Fatigue Safety Guard — `D-73`)** (nâng cấp từ `v6.0` và `v5.0` `12-dim`).
+Liên kết: [RL Experimental Report (`v6.1`)](../defense/RL_EXPERIMENTAL_REPORT.md), [Decisions](../decisions.md).
 
 > **Hợp đồng thực nghiệm chuẩn `v5.0` (đã huấn luyện & kiểm chứng Gate 3):**
 > - **Biểu diễn trạng thái 12 chiều/node (`NODE_FEAT_DIM = 12`):** `[depth_norm, confidence, retention, is_eligible, needs_review, tier_difficulty, code_score, is_goal_path, is_shared_core, fail_streak_norm, hint_latency_friction, has_lab_flag]`.

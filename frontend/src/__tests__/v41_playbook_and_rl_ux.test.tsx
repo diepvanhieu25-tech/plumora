@@ -66,7 +66,7 @@ describe('Plumora v4.1 Playbook & MarkdownRenderer (D-38)', () => {
   })
 
   it('renders sticky 5-section TOC and interactive reflection cards on LessonPlaybookPage', () => {
-    render(
+    const { container } = render(
       <LessonPlaybookPage
         domainSlug="backend"
         conceptSlug="db-relational"
@@ -78,5 +78,7 @@ describe('Plumora v4.1 Playbook & MarkdownRenderer (D-38)', () => {
     )
     expect(screen.getByTestId('playbook-toc')).toBeInTheDocument()
     expect(screen.getAllByTestId('playbook-reflection-card').length).toBeGreaterThanOrEqual(2)
+    expect(container.querySelectorAll('#playbook-sec-5')).toHaveLength(1)
+    expect(screen.getAllByText(/Tại sao phải dùng Index\?/)).toHaveLength(1)
   })
 })

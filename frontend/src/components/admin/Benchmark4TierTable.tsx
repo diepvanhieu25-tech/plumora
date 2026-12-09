@@ -14,14 +14,16 @@ const POLICY_LABELS: Record<string, string> = {
   ppo_mlp_unmasked: 'PPO MLP (Không lớp bảo vệ)',
   ppo_mlp_masked: 'PPO MLP (Có lớp bảo vệ)',
   gnn_ppo_unmasked: 'GNN-PPO (Không lớp bảo vệ)',
-  gnn_ppo_masked: 'GNN-PPO v6.0 (Plumora AI)',
+  gnn_ppo_masked: 'GNN-PPO v6.1 (Plumora AI)',
   gnn_ppo: 'GNN-PPO (Plumora AI)',
   gnn_ppo_v5_base: 'GNN-PPO v5.0 (Plumora AI)',
   gnn_ppo_v6_base: 'GNN-PPO v6.0 (Plumora AI)',
+  gnn_ppo_v6_1_base: 'GNN-PPO v6.1 (Plumora AI)',
 }
 
 const HIGHLIGHTED_GNN_POLICIES = new Set([
   'gnn_ppo_masked',
+  'gnn_ppo_v6_1_base',
   'gnn_ppo_v6_base',
   'gnn_ppo_v5_base',
   'gnn_ppo',

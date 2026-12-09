@@ -356,6 +356,26 @@ def run_policy_sanity_checks(
     fatigue_l1_shift = float(np.sum(np.abs(p_calm - p_tired)))
     check4_pass = fatigue_l1_shift > 0.01
 
+    # Check 5: Placement-Cleared Depth 0.50 Probe Guard (no illegal Code_Practice or redundant Learn_New)
+    f_pl = _base_feats()
+    f_pl[0, NodeFeatureIdx.DEPTH_NORM] = 0.50
+    f_pl[0, NodeFeatureIdx.CONFIDENCE] = 0.70
+    f_pl[0, NodeFeatureIdx.RETENTION] = 0.98
+    f_pl[0, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
+    if n_nodes > 1:
+        f_pl[1, NodeFeatureIdx.IS_ELIGIBLE] = 1.0
+    m_pl = PolicyGuardrailStrategy.compute_valid_action_mask(f_pl)
+    logits_pl = ckpt.predict_logits(f_pl, adj_in, adj_out)
+    p_pl = _guarded_softmax(logits_pl, m_pl)
+    sel_pl = PolicyGuardrailStrategy.select_action(logits_pl, f_pl)
+    p_pl_lab = float(p_pl[0, int(LearningMode.CODE_PRACTICE)])
+    p_pl_learn = float(p_pl[0, int(LearningMode.LEARN_NEW)])
+    check5_pass = (
+        p_pl_lab == 0.0
+        and p_pl_learn == 0.0
+        and not (sel_pl.node_idx == 0 and sel_pl.mode in (LearningMode.CODE_PRACTICE, LearningMode.LEARN_NEW))
+    )
+
     checks = [
         {
             "id": "forgetting_monotonicity",
@@ -391,10 +411,21 @@ def run_policy_sanity_checks(
                 "policy_l1_shift": round(fatigue_l1_shift, 4),
             },
         },
+        {
+            "id": "placement_cleared_depth50_probe_guard",
+            "title": "Bảo vệ lộ trình Placement 0.50 (Chặn Lab & Học lại Playbook)",
+            "passed": check5_pass,
+            "evidence": {
+                "p_illegal_lab_on_cleared": round(p_pl_lab, 4),
+                "p_redundant_learn_new": round(p_pl_learn, 4),
+                "selected_node_idx": int(sel_pl.node_idx),
+                "selected_mode": MODE_NAMES[sel_pl.mode],
+            },
+        },
     ]
 
     result = {
-        "model_version": target_row.version_tag if target_row else "gnn_ppo_v6_base",
+        "model_version": target_row.version_tag if target_row else "gnn_ppo_v6_1_base",
         "checkpoint_sha256": ckpt.sha256,
         "domain_slug": domain_slug,
         "passed_count": sum(1 for c in checks if c["passed"]),

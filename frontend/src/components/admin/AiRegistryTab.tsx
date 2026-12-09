@@ -62,7 +62,9 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
     activeModel
   const klMax = status?.kl_target_max ?? 0.02
   const isDeletableModel = (m: ModelRegistryItem) =>
-    !m.is_active && m.version_tag !== 'gnn_ppo_v6_base'
+    !m.is_active &&
+    m.version_tag !== 'gnn_ppo_v6_1_base' &&
+    m.version_tag !== 'gnn_ppo_v6_base'
   const blockedDeletableCount = modelsList.filter(
     (m) => m.gate_verdict === 'BLOCKED' && isDeletableModel(m),
   ).length
@@ -407,7 +409,7 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
           confirmAction?.kind === 'delete'
             ? 'Xóa hoàn toàn bản ghi, lịch sử đánh giá online và tệp checkpoint .zip của phiên bản thử nghiệm này.'
             : confirmAction?.kind === 'cleanup_blocked'
-              ? 'Xóa tất cả phiên bản BLOCKED không hoạt động (giữ nguyên model active và gnn_ppo_v6_base).'
+              ? 'Xóa tất cả phiên bản BLOCKED không hoạt động (giữ nguyên model active và base v6/v6.1).'
               : 'Thao tác sẽ chuyển đổi mô hình AI đang phục vụ học viên thật và ghi nhận lý do vào nhật ký kiểm toán.'
         }
         confirmLabel={

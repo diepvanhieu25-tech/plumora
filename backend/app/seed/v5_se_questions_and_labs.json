@@ -9,12 +9,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Data] Khi thiết kế bảng Fact doanh thu bán hàng, nguyên tắc 'Grain' (Độ mịn) quy định điều gì?",
       "options": {
-        "A": "Mỗi dòng trong bảng Fact phải biểu diễn cùng một đơn vị sự kiện rõ ràng và bất biến (ví dụ: 1 sản phẩm trong 1 đơn hàng)",
-        "B": "Bảng Fact không bao giờ được có khóa ngoại trỏ sang bảng Dimension",
-        "C": "Mọi cột số trong bảng Fact bắt buộc phải lưu dưới dạng chuỗi ký tự",
-        "D": "Bảng Fact chỉ được phép chứa tối đa 10 cột"
+        "A": "Bảng Fact chỉ được phép chứa tối đa 10 cột",
+        "B": "Mỗi dòng trong bảng Fact phải biểu diễn cùng một đơn vị sự kiện rõ ràng và bất biến (ví dụ: 1 sản phẩm trong 1 đơn hàng)",
+        "C": "Bảng Fact không được phép chứa khóa ngoại trỏ sang bất kỳ bảng Dimension nào mà phải gộp toàn bộ thuộc tính mô tả thành JSONB",
+        "D": "Mọi cột số trong bảng Fact bắt buộc phải lưu dưới dạng chuỗi ký tự"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "B",
       "rubric": null
     },
     {
@@ -26,12 +26,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Để báo cáo doanh thu theo hạng thành viên lịch sử không bị sai khi khách hàng thăng hạng từ Silver lên Gold, nên dùng kỹ thuật nào?",
       "options": {
-        "A": "SCD Type 1 (ghi đè trực tiếp cột tier)",
-        "B": "SCD Type 2 (tạo phiên bản dòng mới với surrogate_key và valid_from/valid_to)",
-        "C": "Xóa toàn bộ đơn hàng cũ của khách hàng",
-        "D": "Tắt chỉ mục khóa chính trên bảng Dimension"
+        "A": "SCD Type 2 (tạo phiên bản dòng mới với surrogate_key và valid_from/valid_to)",
+        "B": "Xóa toàn bộ đơn hàng cũ của khách hàng",
+        "C": "Tắt chỉ mục khóa chính trên bảng Dimension",
+        "D": "SCD Type 1: ghi đè trực tiếp cột `tier` trên bản ghi hiện có và chạy lại tổng hợp báo cáo toàn bộ dữ liệu lịch sử cuối mỗi quý"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "A",
       "rubric": null
     },
     {
@@ -46,8 +46,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra lỗi Fan-out / nhân bản dòng do lệch Grain", "weight": 0.5, "required_keywords": ["grain", "nhân bản", "fan-out", "trùng", "join"], "socratic_hint": "Khi 1 đơn hàng có 3 sản phẩm được JOIN với bảng tổng tiền đơn hàng, giá trị `total_amount` bị cộng bao nhiêu lần?"},
-          {"name": "Đề xuất tách đúng Grain hoặc cộng tổng ở mức item_amount", "weight": 0.5, "required_keywords": ["fact_order_items", "chi tiết", "item", "tách", "tổng hợp"], "socratic_hint": "Ta nên đặt độ mịn (Grain) ở mức chi tiết sản phẩm hay tổng hợp trước khi JOIN?"}
+          {
+            "name": "Chỉ ra lỗi Fan-out / nhân bản dòng do lệch Grain",
+            "weight": 0.5,
+            "required_keywords": [
+              "grain",
+              "nhân bản",
+              "fan-out",
+              "trùng",
+              "join"
+            ],
+            "socratic_hint": "Khi 1 đơn hàng có 3 sản phẩm được JOIN với bảng tổng tiền đơn hàng, giá trị `total_amount` bị cộng bao nhiêu lần?"
+          },
+          {
+            "name": "Đề xuất tách đúng Grain hoặc cộng tổng ở mức item_amount",
+            "weight": 0.5,
+            "required_keywords": [
+              "fact_order_items",
+              "chi tiết",
+              "item",
+              "tách",
+              "tổng hợp"
+            ],
+            "socratic_hint": "Ta nên đặt độ mịn (Grain) ở mức chi tiết sản phẩm hay tổng hợp trước khi JOIN?"
+          }
         ],
         "reference_explanation": "JOIN bảng cấp đơn hàng với bảng cấp dòng sản phẩm tạo hiện tượng Fan-out làm nhân bản `total_amount`. Cần đặt Fact ở Grain chi tiết từng sản phẩm (`line_amount`) hoặc tổng hợp trước khi JOIN."
       }
@@ -64,8 +86,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Nêu rủi ro phình bảng của SCD Type 2 khi thuộc tính đổi nhanh", "weight": 0.5, "required_keywords": ["phình", "tăng", "kích thước", "phiên bản", "scd"], "socratic_hint": "Nếu mỗi lần đổi địa chỉ đều nhân bản cả dòng 40 cột của khách hàng, kích thước bảng Dimension sẽ biến động ra sao?"},
-          {"name": "Đề xuất Mini-Dimension hoặc tách thuộc tính biến động", "weight": 0.5, "required_keywords": ["mini-dimension", "tách", "tối ưu", "nhóm", "khóa"], "socratic_hint": "Có cách nào tách riêng nhóm thuộc tính thay đổi thường xuyên ra khỏi bảng Dimension chính?"}
+          {
+            "name": "Nêu rủi ro phình bảng của SCD Type 2 khi thuộc tính đổi nhanh",
+            "weight": 0.5,
+            "required_keywords": [
+              "phình",
+              "tăng",
+              "kích thước",
+              "phiên bản",
+              "scd"
+            ],
+            "socratic_hint": "Nếu mỗi lần đổi địa chỉ đều nhân bản cả dòng 40 cột của khách hàng, kích thước bảng Dimension sẽ biến động ra sao?"
+          },
+          {
+            "name": "Đề xuất Mini-Dimension hoặc tách thuộc tính biến động",
+            "weight": 0.5,
+            "required_keywords": [
+              "mini-dimension",
+              "tách",
+              "tối ưu",
+              "nhóm",
+              "khóa"
+            ],
+            "socratic_hint": "Có cách nào tách riêng nhóm thuộc tính thay đổi thường xuyên ra khỏi bảng Dimension chính?"
+          }
         ],
         "reference_explanation": "SCD Type 2 cho thuộc tính đổi liên tục làm bảng Dimension phình to nhanh chóng; tách sang Mini-Dimension giúp giữ gọn bảng chính mà vẫn bảo toàn lịch sử phân tích."
       }
@@ -82,8 +126,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Giải thích hỗ trợ nhiều phiên bản SCD Type 2 cho cùng 1 natural_key", "weight": 0.5, "required_keywords": ["scd", "phiên bản", "lịch sử", "surrogate", "trùng"], "socratic_hint": "Nếu 1 `user_id` có 3 dòng lịch sử trong SCD Type 2, `user_id` còn dùng làm khóa chính duy nhất được không?"},
-          {"name": "Giải thích cách ly khỏi thay đổi hệ thống nguồn & hợp nhất đa nguồn", "weight": 0.5, "required_keywords": ["cách ly", "đa nguồn", "nguồn", "thay đổi", "oltp"], "socratic_hint": "Điều gì xảy ra nếu ta gộp dữ liệu khách hàng từ 2 hệ thống OLTP có định dạng ID khác nhau?"}
+          {
+            "name": "Giải thích hỗ trợ nhiều phiên bản SCD Type 2 cho cùng 1 natural_key",
+            "weight": 0.5,
+            "required_keywords": [
+              "scd",
+              "phiên bản",
+              "lịch sử",
+              "surrogate",
+              "trùng"
+            ],
+            "socratic_hint": "Nếu 1 `user_id` có 3 dòng lịch sử trong SCD Type 2, `user_id` còn dùng làm khóa chính duy nhất được không?"
+          },
+          {
+            "name": "Giải thích cách ly khỏi thay đổi hệ thống nguồn & hợp nhất đa nguồn",
+            "weight": 0.5,
+            "required_keywords": [
+              "cách ly",
+              "đa nguồn",
+              "nguồn",
+              "thay đổi",
+              "oltp"
+            ],
+            "socratic_hint": "Điều gì xảy ra nếu ta gộp dữ liệu khách hàng từ 2 hệ thống OLTP có định dạng ID khác nhau?"
+          }
         ],
         "reference_explanation": "Surrogate key cho phép 1 natural key có nhiều dòng lịch sử (SCD Type 2), cách ly kho dữ liệu khỏi thay đổi của OLTP và hợp nhất khóa từ nhiều nguồn khác nhau."
       }
@@ -97,12 +163,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Data] Tính lũy đẳng (Idempotency) trong một đường ống Batch ETL nghĩa là gì?",
       "options": {
-        "A": "Chạy lại job nhiều lần cho cùng một phân vùng thời gian luôn tạo ra đúng 1 kết quả giống hệt nhau, không nhân bản dữ liệu",
-        "B": "Job chỉ được phép chạy duy nhất 1 lần trong suốt vòng đời hệ thống",
-        "C": "Bỏ qua mọi lỗi kết nối để pipeline luôn báo thành công",
-        "D": "Không bao giờ dùng Transaction khi ghi vào cơ sở dữ liệu"
+        "A": "Bỏ qua mọi lỗi kết nối để pipeline luôn báo thành công",
+        "B": "Không bao giờ dùng Transaction khi ghi vào cơ sở dữ liệu",
+        "C": "Chạy lại job nhiều lần cho cùng một phân vùng thời gian luôn tạo ra đúng 1 kết quả giống hệt nhau, không nhân bản dữ liệu",
+        "D": "Job chỉ được phép thực thi đúng một lần duy nhất cho toàn bộ vòng đời hệ thống và tự khóa mãi mãi sau khi tạo bản ghi phân vùng"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "C",
       "rubric": null
     },
     {
@@ -114,12 +180,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Vì sao logic ETL không nên dùng `CURRENT_DATE` / `NOW()` bên trong câu truy vấn biến đổi?",
       "options": {
-        "A": "Vì `NOW()` làm tăng gấp đôi dung lượng đĩa",
-        "B": "Vì khi cần chạy bù (Backfill) cho ngày trong quá khứ, `NOW()` sẽ lọc sai khoảng thời gian",
-        "C": "Vì PostgreSQL không hỗ trợ hàm `NOW()`",
-        "D": "Vì Airflow cấm sử dụng ngày tháng"
+        "A": "Vì Airflow cấm sử dụng ngày tháng",
+        "B": "Vì hàm `NOW()` trong PostgreSQL bắt buộc quét tuần tự toàn bộ chỉ mục B-Tree và làm tăng gấp đôi kích thước tệp WAL trên đĩa",
+        "C": "Vì khi cần chạy bù (Backfill) cho ngày trong quá khứ, `NOW()` sẽ lọc sai khoảng thời gian",
+        "D": "Vì PostgreSQL không hỗ trợ hàm `NOW()`"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "C",
       "rubric": null
     },
     {
@@ -134,8 +200,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra lỗi Append-only không lũy đẳng khi retry", "weight": 0.5, "required_keywords": ["append", "insert", "retry", "trùng", "lũy đẳng"], "socratic_hint": "Khi job thất bại giữa chừng rồi chạy lại, các dòng đã ghi trước đó có bị xóa hay kiểm tra trùng không?"},
-          {"name": "Đề xuất DELETE-WRITE trong Transaction hoặc MERGE/UPSERT", "weight": 0.5, "required_keywords": ["transaction", "delete", "upsert", "merge", "partition"], "socratic_hint": "Làm thế nào để thay thế sạch phân vùng ngày `2026-10-10` một cách nguyên tử?"}
+          {
+            "name": "Chỉ ra lỗi Append-only không lũy đẳng khi retry",
+            "weight": 0.5,
+            "required_keywords": [
+              "append",
+              "insert",
+              "retry",
+              "trùng",
+              "lũy đẳng"
+            ],
+            "socratic_hint": "Khi job thất bại giữa chừng rồi chạy lại, các dòng đã ghi trước đó có bị xóa hay kiểm tra trùng không?"
+          },
+          {
+            "name": "Đề xuất DELETE-WRITE trong Transaction hoặc MERGE/UPSERT",
+            "weight": 0.5,
+            "required_keywords": [
+              "transaction",
+              "delete",
+              "upsert",
+              "merge",
+              "partition"
+            ],
+            "socratic_hint": "Làm thế nào để thay thế sạch phân vùng ngày `2026-10-10` một cách nguyên tử?"
+          }
         ],
         "reference_explanation": "Do dùng INSERT append không lũy đẳng khi retry. Cần dùng `DELETE WHERE dt = :d; INSERT ...` trong cùng Transaction hoặc `MERGE/UPSERT` theo khóa duy nhất."
       }
@@ -152,8 +240,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Đề xuất cửa sổ lookback (ví dụ 3 ngày gần nhất)", "weight": 0.5, "required_keywords": ["lookback", "cửa sổ", "48", "3 ngày", "phân vùng"], "socratic_hint": "Ta cần chạy lại bao nhiêu phân vùng ngày gần nhất để gom đủ dữ liệu trễ 48 giờ?"},
-          {"name": "Kết hợp phân vùng theo event_date và ghi đè lũy đẳng", "weight": 0.5, "required_keywords": ["event_date", "overwrite", "lũy đẳng", "upsert", "phân vùng"], "socratic_hint": "Ghi đè theo `event_date` giúp giới hạn phạm vi tính lại như thế nào?"}
+          {
+            "name": "Đề xuất cửa sổ lookback (ví dụ 3 ngày gần nhất)",
+            "weight": 0.5,
+            "required_keywords": [
+              "lookback",
+              "cửa sổ",
+              "48",
+              "3 ngày",
+              "phân vùng"
+            ],
+            "socratic_hint": "Ta cần chạy lại bao nhiêu phân vùng ngày gần nhất để gom đủ dữ liệu trễ 48 giờ?"
+          },
+          {
+            "name": "Kết hợp phân vùng theo event_date và ghi đè lũy đẳng",
+            "weight": 0.5,
+            "required_keywords": [
+              "event_date",
+              "overwrite",
+              "lũy đẳng",
+              "upsert",
+              "phân vùng"
+            ],
+            "socratic_hint": "Ghi đè theo `event_date` giúp giới hạn phạm vi tính lại như thế nào?"
+          }
         ],
         "reference_explanation": "Dùng cửa sổ lookback 2–3 ngày theo `event_date` kết hợp Atomic Partition Overwrite để hấp thụ dữ liệu về trễ mà chi phí tính toán vẫn hằng số."
       }
@@ -170,8 +280,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Mô tả 3 bước Staging -> Audit -> Atomic Swap", "weight": 0.5, "required_keywords": ["staging", "audit", "kiểm tra", "swap", "publish"], "socratic_hint": "Dữ liệu được ghi vào đâu trước khi cho người dùng cuối nhìn thấy?"},
-          {"name": "Nêu lợi ích ngăn dữ liệu bẩn rò rỉ sang BI/ML", "weight": 0.5, "required_keywords": ["bẩn", "rò rỉ", "ngăn", "production", "an toàn"], "socratic_hint": "Điều gì xảy ra với Dashboard hoặc mô hình RL nếu ta ghi thẳng rồi mới phát hiện lỗi sau 10 phút?"}
+          {
+            "name": "Mô tả 3 bước Staging -> Audit -> Atomic Swap",
+            "weight": 0.5,
+            "required_keywords": [
+              "staging",
+              "audit",
+              "kiểm tra",
+              "swap",
+              "publish"
+            ],
+            "socratic_hint": "Dữ liệu được ghi vào đâu trước khi cho người dùng cuối nhìn thấy?"
+          },
+          {
+            "name": "Nêu lợi ích ngăn dữ liệu bẩn rò rỉ sang BI/ML",
+            "weight": 0.5,
+            "required_keywords": [
+              "bẩn",
+              "rò rỉ",
+              "ngăn",
+              "production",
+              "an toàn"
+            ],
+            "socratic_hint": "Điều gì xảy ra với Dashboard hoặc mô hình RL nếu ta ghi thẳng rồi mới phát hiện lỗi sau 10 phút?"
+          }
         ],
         "reference_explanation": "WAP ghi vào bảng/nhánh staging, chạy bộ kiểm định chất lượng tự động, và chỉ hoán đổi nguyên tử sang production khi đạt 100% tiêu chí, ngăn tuyệt đối dữ liệu bẩn rò rỉ."
       }
@@ -185,12 +317,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Data] Trong hệ thống Event Streaming (Kafka / Redis Streams), khái niệm 'Watermark' dùng để giải quyết bài toán nào?",
       "options": {
-        "A": "Đánh dấu ngưỡng tiến độ thời gian sự kiện (Event Time) để quyết định khi nào đóng cửa sổ và xử lý sự kiện đến trễ",
-        "B": "Mã hóa mật khẩu người dùng trước khi lưu",
-        "C": "Tự động xóa bảng cơ sở dữ liệu cũ",
-        "D": "Giảm kích thước ảnh PNG trên Frontend"
+        "A": "Mã hóa toàn bộ thông tin định danh cá nhân (PII) và mật khẩu người dùng trước khi đẩy thông điệp sang Kafka Consumer tiêu thụ",
+        "B": "Tự động xóa bảng cơ sở dữ liệu cũ",
+        "C": "Giảm kích thước ảnh PNG trên Frontend",
+        "D": "Đánh dấu ngưỡng tiến độ thời gian sự kiện (Event Time) để quyết định khi nào đóng cửa sổ và xử lý sự kiện đến trễ"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "D",
       "rubric": null
     },
     {
@@ -202,12 +334,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Vì sao cần Dead-Letter Queue (DLQ) trong Consumer Group?",
       "options": {
-        "A": "Để tăng tốc độ mạng lên 10Gbps",
-        "B": "Để cách ly bản tin lỗi (Poison Pill) sau N lần retry, tránh làm treo vĩnh viễn cả hàng đợi sự kiện",
-        "C": "Để thay thế hoàn toàn cơ sở dữ liệu PostgreSQL",
-        "D": "Để tắt cơ chế gửi ACK"
+        "A": "Để thay thế hoàn toàn cơ sở dữ liệu PostgreSQL",
+        "B": "Để tắt cơ chế gửi ACK",
+        "C": "Để tăng băng thông mạng nội bộ lên mức tối đa và loại bỏ hoàn toàn quá trình tuần tự hóa bản tin JSON trước khi đưa vào broker",
+        "D": "Để cách ly bản tin lỗi (Poison Pill) sau N lần retry, tránh làm treo vĩnh viễn cả hàng đợi sự kiện"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "D",
       "rubric": null
     },
     {
@@ -222,8 +354,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Nhận diện ngữ nghĩa At-Least-Once gây phát lại tin nhắn", "weight": 0.5, "required_keywords": ["at-least-once", "phát lại", "ack", "trùng", "retry"], "socratic_hint": "Khi consumer xử lý xong nhưng mất ACK, broker sẽ làm gì với tin nhắn đó?"},
-          {"name": "Đề xuất Idempotent Consumer với khóa duy nhất `event_id`", "weight": 0.5, "required_keywords": ["event_id", "unique", "consumed_events", "lũy đẳng", "idempotent"], "socratic_hint": "Cần lưu khóa định danh nào trong transaction đích để bỏ qua bản tin đã xử lý?"}
+          {
+            "name": "Nhận diện ngữ nghĩa At-Least-Once gây phát lại tin nhắn",
+            "weight": 0.5,
+            "required_keywords": [
+              "at-least-once",
+              "phát lại",
+              "ack",
+              "trùng",
+              "retry"
+            ],
+            "socratic_hint": "Khi consumer xử lý xong nhưng mất ACK, broker sẽ làm gì với tin nhắn đó?"
+          },
+          {
+            "name": "Đề xuất Idempotent Consumer với khóa duy nhất `event_id`",
+            "weight": 0.5,
+            "required_keywords": [
+              "event_id",
+              "unique",
+              "consumed_events",
+              "lũy đẳng",
+              "idempotent"
+            ],
+            "socratic_hint": "Cần lưu khóa định danh nào trong transaction đích để bỏ qua bản tin đã xử lý?"
+          }
         ],
         "reference_explanation": "Hệ thống phân tán gửi At-Least-Once sẽ phát lại tin khi mất ACK; cần bảng `consumed_events` với khóa duy nhất `event_id` trong cùng transaction ghi đích để đạt Effectively-Once."
       }
@@ -240,8 +394,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Phân tích tương quan số Partition và số Consumer", "weight": 0.5, "required_keywords": ["partition", "consumer", "song song", "scale", "phân vùng"], "socratic_hint": "Tăng số Consumer vượt quá số Partition có giúp tăng thông lượng không?"},
-          {"name": "Đề xuất xử lý theo lô (batching) hoặc giới hạn tốc độ (backpressure)", "weight": 0.5, "required_keywords": ["batch", "lô", "backpressure", "lag", "tối ưu"], "socratic_hint": "Ngoài thêm worker, ta tối ưu tốc độ ghi DB của mỗi consumer như thế nào?"}
+          {
+            "name": "Phân tích tương quan số Partition và số Consumer",
+            "weight": 0.5,
+            "required_keywords": [
+              "partition",
+              "consumer",
+              "song song",
+              "scale",
+              "phân vùng"
+            ],
+            "socratic_hint": "Tăng số Consumer vượt quá số Partition có giúp tăng thông lượng không?"
+          },
+          {
+            "name": "Đề xuất xử lý theo lô (batching) hoặc giới hạn tốc độ (backpressure)",
+            "weight": 0.5,
+            "required_keywords": [
+              "batch",
+              "lô",
+              "backpressure",
+              "lag",
+              "tối ưu"
+            ],
+            "socratic_hint": "Ngoài thêm worker, ta tối ưu tốc độ ghi DB của mỗi consumer như thế nào?"
+          }
         ],
         "reference_explanation": "Tăng số partition tương ứng số consumer, gom ghi DB theo lô (micro-batching) và áp dụng giới hạn prefetch/backpressure để tránh OOM."
       }
@@ -258,8 +434,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Giải thích lỗi Dual-Write khi DB commit nhưng Broker lỗi (hoặc ngược lại)", "weight": 0.5, "required_keywords": ["dual-write", "commit", "broker", "mất đồng bộ", "lỗi"], "socratic_hint": "Điều gì xảy ra nếu DB vừa commit xong thì dịch vụ bị sập trước khi kịp gọi `redis.xadd`?"},
-          {"name": "Giải thích Outbox ghi cùng Transaction ACID + Relay đẩy sau", "weight": 0.5, "required_keywords": ["outbox", "acid", "transaction", "relay", "đồng bộ"], "socratic_hint": "Vì sao ghi sự kiện vào bảng `outbox_events` trong cùng DB lại đảm bảo tính nguyên tử?"}
+          {
+            "name": "Giải thích lỗi Dual-Write khi DB commit nhưng Broker lỗi (hoặc ngược lại)",
+            "weight": 0.5,
+            "required_keywords": [
+              "dual-write",
+              "commit",
+              "broker",
+              "mất đồng bộ",
+              "lỗi"
+            ],
+            "socratic_hint": "Điều gì xảy ra nếu DB vừa commit xong thì dịch vụ bị sập trước khi kịp gọi `redis.xadd`?"
+          },
+          {
+            "name": "Giải thích Outbox ghi cùng Transaction ACID + Relay đẩy sau",
+            "weight": 0.5,
+            "required_keywords": [
+              "outbox",
+              "acid",
+              "transaction",
+              "relay",
+              "đồng bộ"
+            ],
+            "socratic_hint": "Vì sao ghi sự kiện vào bảng `outbox_events` trong cùng DB lại đảm bảo tính nguyên tử?"
+          }
         ],
         "reference_explanation": "Dual-Write giữa 2 hệ thống độc lập có thể thành công 1 bên và thất bại bên kia; Transactional Outbox ghi sự kiện vào cùng DB transaction ACID rồi để Relay Worker đẩy bền bỉ sang broker."
       }
@@ -273,12 +471,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Data] Lợi thế lớn nhất của lưu trữ theo cột (Columnar Storage như Parquet) cho truy vấn phân tích OLAP là gì?",
       "options": {
-        "A": "Chỉ cần đọc đúng các cột được truy vấn và đạt tỷ lệ nén rất cao nhờ các giá trị cùng kiểu nằm liên tiếp",
-        "B": "Cập nhật từng bản ghi đơn lẻ nhanh hơn PostgreSQL 100 lần",
-        "C": "Không cần định nghĩa kiểu dữ liệu cho cột",
-        "D": "Tự động vẽ biểu đồ trên trình duyệt"
+        "A": "Tự động vẽ biểu đồ trên trình duyệt",
+        "B": "Chỉ cần đọc đúng các cột được truy vấn và đạt tỷ lệ nén rất cao nhờ các giá trị cùng kiểu nằm liên tiếp",
+        "C": "Cập nhật từng bản ghi đơn lẻ theo khóa chính nhanh hơn cơ sở dữ liệu quan hệ OLTP nhờ không cần duy trì nhật ký giao dịch ACID",
+        "D": "Không cần định nghĩa kiểu dữ liệu cho cột"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "B",
       "rubric": null
     },
     {
@@ -290,12 +488,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Cơ chế 'Partition Pruning' trong Kho dữ liệu hoạt động như thế nào?",
       "options": {
-        "A": "Xóa vĩnh viễn dữ liệu cũ khỏi ổ cứng",
-        "B": "Bỏ qua không quét các phân vùng vật lý nằm ngoài điều kiện lọc WHERE, giảm mạnh I/O và chi phí",
-        "C": "Chuyển toàn bộ bảng sang định dạng CSV",
-        "D": "Gộp tất cả các bảng trong DB thành 1 bảng duy nhất"
+        "A": "Bỏ qua không quét các phân vùng vật lý nằm ngoài điều kiện lọc WHERE, giảm mạnh I/O và chi phí",
+        "B": "Chuyển toàn bộ bảng sang định dạng CSV",
+        "C": "Gộp tất cả các bảng trong DB thành 1 bảng duy nhất",
+        "D": "Tự động xóa vĩnh viễn các phân vùng dữ liệu cũ hơn 30 ngày khỏi ổ cứng Object Storage ngay khi truy vấn vừa hoàn thành bước lọc"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "A",
       "rubric": null
     },
     {
@@ -310,8 +508,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra bọc hàm `DATE(created_at)` phá vỡ Partition Pruning", "weight": 0.5, "required_keywords": ["date", "hàm", "pruning", "khoảng", "range"], "socratic_hint": "Khi bọc cột phân vùng trong một hàm `DATE(...)`, bộ tối ưu có còn cắt tỉa được phân vùng không?"},
-          {"name": "Chỉ ra `SELECT *` đọc toàn bộ cột trên kho lưu trữ cột", "weight": 0.5, "required_keywords": ["select *", "cột", "chỉ định", "column", "quét"], "socratic_hint": "Trên Columnar Storage, `SELECT *` làm mất lợi thế nào?"}
+          {
+            "name": "Chỉ ra bọc hàm `DATE(created_at)` phá vỡ Partition Pruning",
+            "weight": 0.5,
+            "required_keywords": [
+              "date",
+              "hàm",
+              "pruning",
+              "khoảng",
+              "range"
+            ],
+            "socratic_hint": "Khi bọc cột phân vùng trong một hàm `DATE(...)`, bộ tối ưu có còn cắt tỉa được phân vùng không?"
+          },
+          {
+            "name": "Chỉ ra `SELECT *` đọc toàn bộ cột trên kho lưu trữ cột",
+            "weight": 0.5,
+            "required_keywords": [
+              "select *",
+              "cột",
+              "chỉ định",
+              "column",
+              "quét"
+            ],
+            "socratic_hint": "Trên Columnar Storage, `SELECT *` làm mất lợi thế nào?"
+          }
         ],
         "reference_explanation": "Bọc hàm `DATE(created_at)` vô hiệu hóa Partition Pruning (cần đổi sang lọc khoảng `>=` và `<`), còn `SELECT *` bắt buộc đọc toàn bộ các cột không cần thiết."
       }
@@ -328,8 +548,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chọn `event_date` làm Partition để tránh quá nhiều phân vùng nhỏ", "weight": 0.5, "required_keywords": ["event_date", "partition", "ngày", "nhỏ", "quá nhiều"], "socratic_hint": "Nếu có 100.000 `tenant_id`, phân vùng vật lý theo `tenant_id` sẽ sinh ra bao nhiêu thư mục/tệp nhỏ?"},
-          {"name": "Chọn `tenant_id` làm Clustering key để sắp xếp vật lý trong mỗi phân vùng", "weight": 0.5, "required_keywords": ["tenant_id", "clustering", "sắp xếp", "block", "lọc"], "socratic_hint": "Clustering key giúp cắt tỉa ở mức micro-partition/block như thế nào?"}
+          {
+            "name": "Chọn `event_date` làm Partition để tránh quá nhiều phân vùng nhỏ",
+            "weight": 0.5,
+            "required_keywords": [
+              "event_date",
+              "partition",
+              "ngày",
+              "nhỏ",
+              "quá nhiều"
+            ],
+            "socratic_hint": "Nếu có 100.000 `tenant_id`, phân vùng vật lý theo `tenant_id` sẽ sinh ra bao nhiêu thư mục/tệp nhỏ?"
+          },
+          {
+            "name": "Chọn `tenant_id` làm Clustering key để sắp xếp vật lý trong mỗi phân vùng",
+            "weight": 0.5,
+            "required_keywords": [
+              "tenant_id",
+              "clustering",
+              "sắp xếp",
+              "block",
+              "lọc"
+            ],
+            "socratic_hint": "Clustering key giúp cắt tỉa ở mức micro-partition/block như thế nào?"
+          }
         ],
         "reference_explanation": "Partition theo `event_date` giữ số phân vùng vừa phải và dễ quản lý vòng đời TTL; Clustering theo `tenant_id` gom các block dữ liệu cùng tenant lại gần nhau để cắt tỉa sâu."
       }
@@ -346,8 +588,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Giải thích khả năng scale độc lập Compute và Storage", "weight": 0.5, "required_keywords": ["độc lập", "scale", "compute", "storage", "tách"], "socratic_hint": "Khi dữ liệu tăng gấp 10 lần nhưng số truy vấn không đổi, kiến trúc tách rời giúp tiết kiệm phần nào?"},
-          {"name": "Giải thích tính đàn hồi (tắt cụm Compute khi rảnh, chạy song song nhiều cụm)", "weight": 0.5, "required_keywords": ["rảnh", "tắt", "cô lập", "song song", "chi phí"], "socratic_hint": "Nhóm BI và nhóm ETL chạy trên 2 cụm Compute riêng đọc chung 1 Storage mang lại lợi ích gì?"}
+          {
+            "name": "Giải thích khả năng scale độc lập Compute và Storage",
+            "weight": 0.5,
+            "required_keywords": [
+              "độc lập",
+              "scale",
+              "compute",
+              "storage",
+              "tách"
+            ],
+            "socratic_hint": "Khi dữ liệu tăng gấp 10 lần nhưng số truy vấn không đổi, kiến trúc tách rời giúp tiết kiệm phần nào?"
+          },
+          {
+            "name": "Giải thích tính đàn hồi (tắt cụm Compute khi rảnh, chạy song song nhiều cụm)",
+            "weight": 0.5,
+            "required_keywords": [
+              "rảnh",
+              "tắt",
+              "cô lập",
+              "song song",
+              "chi phí"
+            ],
+            "socratic_hint": "Nhóm BI và nhóm ETL chạy trên 2 cụm Compute riêng đọc chung 1 Storage mang lại lợi ích gì?"
+          }
         ],
         "reference_explanation": "Tách Compute khỏi Object Storage cho phép lưu trữ rẻ vô hạn, tự động tắt Compute khi rảnh và cô lập tải giữa ETL với BI mà không phải nhân bản dữ liệu."
       }
@@ -361,12 +625,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Data] 'Silent Data Corruption' nguy hiểm hơn lỗi crash pipeline ở điểm nào?",
       "options": {
-        "A": "Pipeline vẫn báo thành công màu xanh nhưng dữ liệu sai âm thầm chảy vào báo cáo và mô hình AI/RL",
-        "B": "Làm máy chủ khởi động lại ngay lập tức",
-        "C": "Tiêu tốn nhiều màu sắc trên biểu đồ hơn",
-        "D": "Không thể khắc phục bằng kiểm thử chất lượng"
+        "A": "Tiêu tốn nhiều màu sắc trên biểu đồ hơn",
+        "B": "Không thể khắc phục bằng kiểm thử chất lượng",
+        "C": "Pipeline vẫn báo thành công màu xanh nhưng dữ liệu sai âm thầm chảy vào báo cáo và mô hình AI/RL",
+        "D": "Khiến tiến trình worker sập ngay lập tức kèm mã thoát OOM 137 và buộc Kubernetes khởi động lại toàn bộ Pod trong cụm dịch vụ"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "C",
       "rubric": null
     },
     {
@@ -378,12 +642,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Kiểm tra nào sau đây phát hiện được sự cố nguồn dữ liệu bỗng nhiên gửi toàn giá trị `0` dù vẫn đúng kiểu `FLOAT`?",
       "options": {
-        "A": "Chỉ kiểm tra Schema type",
-        "B": "Kiểm tra phân phối giá trị & ngưỡng bất thường (Distribution / Anomaly Check)",
-        "C": "Kiểm tra tên bảng",
-        "D": "Tắt ghi log"
+        "A": "Tắt ghi log",
+        "B": "Chỉ kiểm tra định dạng kiểu dữ liệu JSON Schema bằng công cụ lint tĩnh để bảo đảm cột vẫn nhận đúng kiểu số thực FLOAT",
+        "C": "Kiểm tra phân phối giá trị & ngưỡng bất thường (Distribution / Anomaly Check)",
+        "D": "Kiểm tra tên bảng"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "C",
       "rubric": null
     },
     {
@@ -398,8 +662,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Đề xuất kiểm tra toàn vẹn chuyển trạng thái & phân phối reward", "weight": 0.5, "required_keywords": ["obs_before", "obs_after", "reward", "phân phối", "lọc"], "socratic_hint": "Cần kiểm tra điều kiện bất biến nào giữa `obs_before`, `obs_after` và `reward`?"},
-          {"name": "Đề xuất chặn/cách ly mẫu bẩn và cảnh báo trước khi train", "weight": 0.5, "required_keywords": ["chặn", "cách ly", "gate", "cảnh báo", "quarantine"], "socratic_hint": "Khi tỷ lệ mẫu bất thường vượt ngưỡng, cổng kiểm định nên làm gì với phiên train?"}
+          {
+            "name": "Đề xuất kiểm tra toàn vẹn chuyển trạng thái & phân phối reward",
+            "weight": 0.5,
+            "required_keywords": [
+              "obs_before",
+              "obs_after",
+              "reward",
+              "phân phối",
+              "lọc"
+            ],
+            "socratic_hint": "Cần kiểm tra điều kiện bất biến nào giữa `obs_before`, `obs_after` và `reward`?"
+          },
+          {
+            "name": "Đề xuất chặn/cách ly mẫu bẩn và cảnh báo trước khi train",
+            "weight": 0.5,
+            "required_keywords": [
+              "chặn",
+              "cách ly",
+              "gate",
+              "cảnh báo",
+              "quarantine"
+            ],
+            "socratic_hint": "Khi tỷ lệ mẫu bất thường vượt ngưỡng, cổng kiểm định nên làm gì với phiên train?"
+          }
         ],
         "reference_explanation": "Data Quality Gate kiểm tra tỷ lệ `obs_before == obs_after`, dải giá trị reward, đồng nhất `graph_version` và chặn/cách ly lô dữ liệu bẩn trước khi cho chạy PPO."
       }
@@ -416,8 +702,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Nêu khi nào bắt buộc Fail-Fast (tài chính, huấn luyện mô hình nhạy cảm)", "weight": 0.5, "required_keywords": ["fail-fast", "tài chính", "chính xác", "dừng", "nhạy cảm"], "socratic_hint": "Với bảng đối soát doanh thu kế toán, có nên bỏ qua 1% bản ghi lỗi để chạy tiếp không?"},
-          {"name": "Nêu khi nào nên dùng Quarantine (log hành vi, telemetry) kèm quy trình xử lý bù", "weight": 0.5, "required_keywords": ["quarantine", "cách ly", "telemetry", "nạp bù", "sạch"], "socratic_hint": "Với dữ liệu sự kiện người dùng khối lượng lớn, cách ly 1% dòng lỗi mang lại lợi ích gì?"}
+          {
+            "name": "Nêu khi nào bắt buộc Fail-Fast (tài chính, huấn luyện mô hình nhạy cảm)",
+            "weight": 0.5,
+            "required_keywords": [
+              "fail-fast",
+              "tài chính",
+              "chính xác",
+              "dừng",
+              "nhạy cảm"
+            ],
+            "socratic_hint": "Với bảng đối soát doanh thu kế toán, có nên bỏ qua 1% bản ghi lỗi để chạy tiếp không?"
+          },
+          {
+            "name": "Nêu khi nào nên dùng Quarantine (log hành vi, telemetry) kèm quy trình xử lý bù",
+            "weight": 0.5,
+            "required_keywords": [
+              "quarantine",
+              "cách ly",
+              "telemetry",
+              "nạp bù",
+              "sạch"
+            ],
+            "socratic_hint": "Với dữ liệu sự kiện người dùng khối lượng lớn, cách ly 1% dòng lỗi mang lại lợi ích gì?"
+          }
         ],
         "reference_explanation": "Fail-Fast bảo vệ tuyệt đối bài toán tài chính/kế toán nhưng dễ gây trễ SLA; Quarantine giữ thông lượng cho 99% dữ liệu sạch nhưng đòi hỏi giám sát và nạp bù khu vực cách ly."
       }
@@ -434,8 +742,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Truy ngược từ báo cáo về bảng nguồn & job biến đổi gây lỗi", "weight": 0.5, "required_keywords": ["truy ngược", "nguồn", "gốc", "job", "upstream"], "socratic_hint": "Lineage giúp rút ngắn thời gian tìm nguyên nhân gốc (MTTR) như thế nào?"},
-          {"name": "Đánh giá phạm vi ảnh hưởng xuôi dòng (Impact Analysis) trước khi đổi schema", "weight": 0.5, "required_keywords": ["ảnh hưởng", "downstream", "impact", "schema", "báo cáo"], "socratic_hint": "Trước khi sửa 1 cột ở bảng gốc, Lineage cho ta biết những dashboard/model nào sẽ bị ảnh hưởng?"}
+          {
+            "name": "Truy ngược từ báo cáo về bảng nguồn & job biến đổi gây lỗi",
+            "weight": 0.5,
+            "required_keywords": [
+              "truy ngược",
+              "nguồn",
+              "gốc",
+              "job",
+              "upstream"
+            ],
+            "socratic_hint": "Lineage giúp rút ngắn thời gian tìm nguyên nhân gốc (MTTR) như thế nào?"
+          },
+          {
+            "name": "Đánh giá phạm vi ảnh hưởng xuôi dòng (Impact Analysis) trước khi đổi schema",
+            "weight": 0.5,
+            "required_keywords": [
+              "ảnh hưởng",
+              "downstream",
+              "impact",
+              "schema",
+              "báo cáo"
+            ],
+            "socratic_hint": "Trước khi sửa 1 cột ở bảng gốc, Lineage cho ta biết những dashboard/model nào sẽ bị ảnh hưởng?"
+          }
         ],
         "reference_explanation": "Data Lineage vừa cho phép truy ngược nhanh nguyên nhân gốc về bảng nguồn/job upstream khi sự cố xảy ra, vừa hỗ trợ phân tích phạm vi ảnh hưởng downstream (impact analysis) lên báo cáo trước khi thay đổi schema."
       }
@@ -449,12 +779,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Data] Trong xử lý phân tán (Spark), hiện tượng 'Data Skew' gây ra triệu chứng điển hình nào?",
       "options": {
-        "A": "99% số task hoàn thành rất nhanh nhưng 1–2 task cuối cùng chạy cực lâu hoặc bị OOM do ôm phần lớn dữ liệu của 1 khóa nóng",
-        "B": "Tất cả các máy chủ đều chạy nhanh gấp đôi",
-        "C": "Ổ cứng tự động chuyển sang SSD",
-        "D": "Không cần mạng nội bộ giữa các worker"
+        "A": "Tất cả các Executor trong cụm đều chạy nhanh hơn gấp đôi nhờ toàn bộ dữ liệu được gom gọn vào duy nhất một máy chủ vật lý gần nhất",
+        "B": "Ổ cứng tự động chuyển sang SSD",
+        "C": "Không cần mạng nội bộ giữa các worker",
+        "D": "99% số task hoàn thành rất nhanh nhưng 1–2 task cuối cùng chạy cực lâu hoặc bị OOM do ôm phần lớn dữ liệu của 1 khóa nóng"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "D",
       "rubric": null
     },
     {
@@ -466,12 +796,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Phép toán nào dưới đây là Wide Transformation gây ra Network Shuffle tốn kém nhất?",
       "options": {
-        "A": "filter()",
-        "B": "map()",
-        "C": "groupByKey() / join() giữa 2 bảng lớn không cùng phân vùng",
-        "D": "select() cột có sẵn"
+        "A": "Lệnh `select()` trích xuất các cột có sẵn trên từng phân vùng cục bộ mà không cần sắp xếp lại khóa hay trao đổi bản ghi qua mạng",
+        "B": "filter()",
+        "C": "map()",
+        "D": "groupByKey() / join() giữa 2 bảng lớn không cùng phân vùng"
       },
-      "correct_option_key": "C",
+      "correct_option_key": "D",
       "rubric": null
     },
     {
@@ -486,8 +816,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Đề xuất Broadcast Hash Join vì bảng danh mục nhỏ (50K dòng)", "weight": 0.5, "required_keywords": ["broadcast", "nhỏ", "shuffle", "hash", "ram"], "socratic_hint": "Bảng 50K dòng có vừa trong RAM của từng executor để tránh Shuffle toàn bộ bảng 500M dòng không?"},
-          {"name": "Đề xuất lọc/tách dòng NULL hoặc Salting khóa lệch", "weight": 0.5, "required_keywords": ["null", "tách", "salting", "skew", "lọc"], "socratic_hint": "Các dòng `category_id = NULL` có cần tham gia vào phép JOIN chính không?"}
+          {
+            "name": "Đề xuất Broadcast Hash Join vì bảng danh mục nhỏ (50K dòng)",
+            "weight": 0.5,
+            "required_keywords": [
+              "broadcast",
+              "nhỏ",
+              "shuffle",
+              "hash",
+              "ram"
+            ],
+            "socratic_hint": "Bảng 50K dòng có vừa trong RAM của từng executor để tránh Shuffle toàn bộ bảng 500M dòng không?"
+          },
+          {
+            "name": "Đề xuất lọc/tách dòng NULL hoặc Salting khóa lệch",
+            "weight": 0.5,
+            "required_keywords": [
+              "null",
+              "tách",
+              "salting",
+              "skew",
+              "lọc"
+            ],
+            "socratic_hint": "Các dòng `category_id = NULL` có cần tham gia vào phép JOIN chính không?"
+          }
         ],
         "reference_explanation": "Dùng Broadcast Join cho bảng 50K dòng để triệt tiêu Shuffle, đồng thời tách riêng các dòng `NULL` (hoặc dùng Key Salting nếu cả 2 bảng đều lớn)."
       }
@@ -504,8 +856,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Mô tả gắn hậu tố salt ngẫu nhiên 0..K-1 ở bảng lớn và nhân bản K lần ở bảng kia (hoặc 2 pha aggregation)", "weight": 0.5, "required_keywords": ["salt", "ngẫu nhiên", "nhân bản", "chia nhỏ", "2 pha"], "socratic_hint": "Để 1 khóa nóng được phân tán sang K partition khác nhau, ta gắn thêm gì vào khóa đó?"},
-          {"name": "Nêu đánh đổi: tăng dung lượng bảng nhân bản & độ phức tạp code", "weight": 0.5, "required_keywords": ["nhân bản", "dung lượng", "phức tạp", "đánh đổi", "chi phí"], "socratic_hint": "Nhân bản khóa ở bảng còn lại K lần làm tăng chi phí gì?"}
+          {
+            "name": "Mô tả gắn hậu tố salt ngẫu nhiên 0..K-1 ở bảng lớn và nhân bản K lần ở bảng kia (hoặc 2 pha aggregation)",
+            "weight": 0.5,
+            "required_keywords": [
+              "salt",
+              "ngẫu nhiên",
+              "nhân bản",
+              "chia nhỏ",
+              "2 pha"
+            ],
+            "socratic_hint": "Để 1 khóa nóng được phân tán sang K partition khác nhau, ta gắn thêm gì vào khóa đó?"
+          },
+          {
+            "name": "Nêu đánh đổi: tăng dung lượng bảng nhân bản & độ phức tạp code",
+            "weight": 0.5,
+            "required_keywords": [
+              "nhân bản",
+              "dung lượng",
+              "phức tạp",
+              "đánh đổi",
+              "chi phí"
+            ],
+            "socratic_hint": "Nhân bản khóa ở bảng còn lại K lần làm tăng chi phí gì?"
+          }
         ],
         "reference_explanation": "Key Salting thêm hậu tố ngẫu nhiên `0..K-1` để rải khóa nóng ra nhiều task, đánh đổi bằng việc phải nhân bản bảng kia K lần (hoặc gom 2 giai đoạn) và tăng độ phức tạp."
       }
@@ -522,8 +896,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Giải thích cơ chế Map-side Combine (gộp cục bộ trước khi Shuffle)", "weight": 0.5, "required_keywords": ["cục bộ", "combine", "trước", "shuffle", "gộp"], "socratic_hint": "`reduceByKey` làm gì trên từng partition trước khi gửi dữ liệu qua mạng?"},
-          {"name": "Giải thích giảm mạnh băng thông mạng và nguy cơ OOM ở reducer", "weight": 0.5, "required_keywords": ["mạng", "băng thông", "oom", "ram", "giảm"], "socratic_hint": "Nếu 1 khóa có 10 triệu dòng, `groupByKey` đẩy bao nhiêu bản ghi qua mạng so với `reduceByKey`?"}
+          {
+            "name": "Giải thích cơ chế Map-side Combine (gộp cục bộ trước khi Shuffle)",
+            "weight": 0.5,
+            "required_keywords": [
+              "cục bộ",
+              "combine",
+              "trước",
+              "shuffle",
+              "gộp"
+            ],
+            "socratic_hint": "`reduceByKey` làm gì trên từng partition trước khi gửi dữ liệu qua mạng?"
+          },
+          {
+            "name": "Giải thích giảm mạnh băng thông mạng và nguy cơ OOM ở reducer",
+            "weight": 0.5,
+            "required_keywords": [
+              "mạng",
+              "băng thông",
+              "oom",
+              "ram",
+              "giảm"
+            ],
+            "socratic_hint": "Nếu 1 khóa có 10 triệu dòng, `groupByKey` đẩy bao nhiêu bản ghi qua mạng so với `reduceByKey`?"
+          }
         ],
         "reference_explanation": "`reduceByKey` thực hiện gộp cục bộ (Map-side Combine) trên từng partition trước khi Shuffle, giảm hàng trăm lần lưu lượng mạng và tránh OOM ở node đích."
       }
@@ -537,12 +933,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Testing/QA] Mutation Testing (Kiểm thử Đột biến) dùng để đo lường điều gì?",
       "options": {
-        "A": "Đo khả năng bắt lỗi thật sự của bộ test bằng cách cố tình cấy các lỗi nhỏ (mutants) vào mã nguồn xem test có báo đỏ không",
-        "B": "Đo tốc độ tải trang web trên mạng 3G",
-        "C": "Tự động sinh giao diện CSS mới",
-        "D": "Thay thế hoàn toàn việc chạy Unit Test"
+        "A": "Thay thế hoàn toàn việc chạy Unit Test",
+        "B": "Đo khả năng bắt lỗi thật sự của bộ test bằng cách cố tình cấy các lỗi nhỏ (mutants) vào mã nguồn xem test có báo đỏ không",
+        "C": "Đo chính xác thời gian tải giao diện trang web trên mạng di động yếu và lượng tiêu thụ RAM của trình duyệt trong bài kiểm thử E2E",
+        "D": "Tự động sinh giao diện CSS mới"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "B",
       "rubric": null
     },
     {
@@ -554,12 +950,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Vì sao chỉ số `95% Line Coverage` vẫn có thể bỏ lọt lỗi nghiệp vụ nghiêm trọng?",
       "options": {
-        "A": "Vì Coverage chỉ đếm dòng lệnh đã được thực thi chứ không đảm bảo có khẳng định (assertion) kiểm tra kết quả biên đúng",
-        "B": "Vì Python không hỗ trợ tính Coverage",
-        "C": "Vì 5% còn lại luôn là tệp CSS",
-        "D": "Vì Coverage làm chậm mã production"
+        "A": "Vì Coverage làm chậm mã production",
+        "B": "Vì Coverage chỉ đếm dòng lệnh đã được thực thi chứ không đảm bảo có khẳng định (assertion) kiểm tra kết quả biên đúng",
+        "C": "Vì các trình chạy kiểm thử tự động trong hệ sinh thái Python và TypeScript không hỗ trợ đo chính xác độ phủ trên nhánh điều kiện",
+        "D": "Vì 5% còn lại luôn là tệp CSS"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "B",
       "rubric": null
     },
     {
@@ -574,8 +970,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra thiếu kiểm thử giá trị biên & nhánh phủ định (Negative Case)", "weight": 0.5, "required_keywords": ["biên", "false", "phủ định", "0.75", "0.74"], "socratic_hint": "Test hiện tại có kiểm tra trường hợp bị từ chối (như `0.25`, `0.74`) và đúng mốc biên `0.75` không?"},
-          {"name": "Đề xuất đủ cặp biên `0.74 -> False`, `0.75 -> True`, `0.25 -> False`", "weight": 0.5, "required_keywords": ["0.74", "0.75", "0.25", "false", "true"], "socratic_hint": "Những giá trị đầu vào nào sẽ giết chết lỗi `>= 0.25` và lỗi `> 0.75`?"}
+          {
+            "name": "Chỉ ra thiếu kiểm thử giá trị biên & nhánh phủ định (Negative Case)",
+            "weight": 0.5,
+            "required_keywords": [
+              "biên",
+              "false",
+              "phủ định",
+              "0.75",
+              "0.74"
+            ],
+            "socratic_hint": "Test hiện tại có kiểm tra trường hợp bị từ chối (như `0.25`, `0.74`) và đúng mốc biên `0.75` không?"
+          },
+          {
+            "name": "Đề xuất đủ cặp biên `0.74 -> False`, `0.75 -> True`, `0.25 -> False`",
+            "weight": 0.5,
+            "required_keywords": [
+              "0.74",
+              "0.75",
+              "0.25",
+              "false",
+              "true"
+            ],
+            "socratic_hint": "Những giá trị đầu vào nào sẽ giết chết lỗi `>= 0.25` và lỗi `> 0.75`?"
+          }
         ],
         "reference_explanation": "Thiếu kiểm thử biên và trường hợp phủ định. Cần bổ sung ít nhất `can_unlock_lab(0.25) is False`, `can_unlock_lab(0.74) is False`, và `can_unlock_lab(0.75) is True`."
       }
@@ -592,8 +1010,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Đẩy kiểm thử logic/validation xuống Unit & API Integration Test nhanh", "weight": 0.5, "required_keywords": ["unit", "integration", "đẩy xuống", "nhanh", "logic"], "socratic_hint": "Có cần mở trình duyệt thật để kiểm tra 50 quy tắc validation form không?"},
-          {"name": "Giữ lại ít bài E2E cho luồng kinh doanh trọng yếu (Critical User Journeys)", "weight": 0.5, "required_keywords": ["e2e", "trọng yếu", "luồng chính", "giảm", "ổn định"], "socratic_hint": "E2E nên tập trung bảo vệ những luồng nào?"}
+          {
+            "name": "Đẩy kiểm thử logic/validation xuống Unit & API Integration Test nhanh",
+            "weight": 0.5,
+            "required_keywords": [
+              "unit",
+              "integration",
+              "đẩy xuống",
+              "nhanh",
+              "logic"
+            ],
+            "socratic_hint": "Có cần mở trình duyệt thật để kiểm tra 50 quy tắc validation form không?"
+          },
+          {
+            "name": "Giữ lại ít bài E2E cho luồng kinh doanh trọng yếu (Critical User Journeys)",
+            "weight": 0.5,
+            "required_keywords": [
+              "e2e",
+              "trọng yếu",
+              "luồng chính",
+              "giảm",
+              "ổn định"
+            ],
+            "socratic_hint": "E2E nên tập trung bảo vệ những luồng nào?"
+          }
         ],
         "reference_explanation": "Đẩy các kiểm tra tổ hợp logic/validation xuống Unit và API Integration Test chạy trong vài giây; chỉ giữ lại một số ít E2E bảo vệ luồng nghiệp vụ trọng yếu."
       }
@@ -610,8 +1050,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Giải thích kiểm chứng bất biến (Invariant) trên hàng trăm đầu vào sinh tự động", "weight": 0.5, "required_keywords": ["bất biến", "invariant", "tự động", "sinh", "ngẫu nhiên"], "socratic_hint": "Thay vì viết 3 ví dụ cố định, Property-Based Testing định nghĩa điều gì cho mọi đầu vào?"},
-          {"name": "Nêu khả năng thu gọn ví dụ lỗi tối thiểu (Shrinking)", "weight": 0.5, "required_keywords": ["shrink", "thu gọn", "tối thiểu", "biên", "lỗi"], "socratic_hint": "Khi tìm thấy đầu vào lỗi phức tạp, framework giúp lập trình viên debug dễ hơn bằng cách nào?"}
+          {
+            "name": "Giải thích kiểm chứng bất biến (Invariant) trên hàng trăm đầu vào sinh tự động",
+            "weight": 0.5,
+            "required_keywords": [
+              "bất biến",
+              "invariant",
+              "tự động",
+              "sinh",
+              "ngẫu nhiên"
+            ],
+            "socratic_hint": "Thay vì viết 3 ví dụ cố định, Property-Based Testing định nghĩa điều gì cho mọi đầu vào?"
+          },
+          {
+            "name": "Nêu khả năng thu gọn ví dụ lỗi tối thiểu (Shrinking)",
+            "weight": 0.5,
+            "required_keywords": [
+              "shrink",
+              "thu gọn",
+              "tối thiểu",
+              "biên",
+              "lỗi"
+            ],
+            "socratic_hint": "Khi tìm thấy đầu vào lỗi phức tạp, framework giúp lập trình viên debug dễ hơn bằng cách nào?"
+          }
         ],
         "reference_explanation": "Property-Based Testing định nghĩa các bất biến toán học/nghiệp vụ, tự động sinh hàng trăm đầu vào biên và thu gọn (shrinking) về phản ví dụ nhỏ nhất khi phát hiện lỗi."
       }
@@ -625,12 +1087,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Testing/QA] Consumer-Driven Contract Testing giúp giải quyết vấn đề gì trong hệ thống Microservices?",
       "options": {
-        "A": "Phát hiện sớm các thay đổi phá vỡ hợp đồng API/Event giữa dịch vụ cung cấp và dịch vụ tiêu thụ ngay trong CI mà không cần dựng toàn bộ hệ thống",
-        "B": "Tự động tăng gấp đôi số bảng trong cơ sở dữ liệu",
-        "C": "Loại bỏ hoàn toàn nhu cầu dùng HTTPS",
-        "D": "Thay thế trình biên dịch TypeScript"
+        "A": "Loại bỏ hoàn toàn nhu cầu dùng HTTPS",
+        "B": "Thay thế trình biên dịch TypeScript",
+        "C": "Phát hiện sớm các thay đổi phá vỡ hợp đồng API/Event giữa dịch vụ cung cấp và dịch vụ tiêu thụ ngay trong CI mà không cần dựng toàn bộ hệ thống",
+        "D": "Tự động nhân bản gấp đôi số lượng bảng dữ liệu giữa các microservice để mỗi dịch vụ sở hữu một bản sao hoàn toàn độc lập nhau"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "C",
       "rubric": null
     },
     {
@@ -642,12 +1104,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Thay đổi nào sau đây là 'Breaking Change' đối với Consumer đang chạy trên Production?",
       "options": {
-        "A": "Thêm một trường tùy chọn mới vào JSON response",
-        "B": "Đổi tên hoặc đổi kiểu dữ liệu của một trường bắt buộc hiện có từ `string` sang `integer`",
-        "C": "Thêm một endpoint `/api/v2/health/live` mới",
-        "D": "Cải thiện độ trễ truy vấn từ 100ms xuống 20ms"
+        "A": "Đổi tên hoặc đổi kiểu dữ liệu của một trường bắt buộc hiện có từ `string` sang `integer`",
+        "B": "Thêm một endpoint `/api/v2/health/live` mới",
+        "C": "Cải thiện độ trễ truy vấn từ 100ms xuống 20ms",
+        "D": "Bổ sung thêm một trường dữ liệu tùy chọn mới vào cấu trúc JSON phản hồi trong khi giữ nguyên toàn bộ các trường cũ và kiểu dữ liệu"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "A",
       "rubric": null
     },
     {
@@ -662,8 +1124,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Đề xuất chiến lược Expand-and-Contract giữ song song 2 trường", "weight": 0.5, "required_keywords": ["expand", "song song", "tương thích ngược", "trường cũ", "contract"], "socratic_hint": "Làm sao chuyển từ `has_code_challenge` sang `has_lab` mà không gây downtime cho Consumer?"},
-          {"name": "Đề xuất khóa DTO Contract test chung trong CI", "weight": 0.5, "required_keywords": ["contract", "dto", "ci", "schema", "xác minh"], "socratic_hint": "Cần thêm loại test nào vào CI để bắt lỗi này trước khi merge?"}
+          {
+            "name": "Đề xuất chiến lược Expand-and-Contract giữ song song 2 trường",
+            "weight": 0.5,
+            "required_keywords": [
+              "expand",
+              "song song",
+              "tương thích ngược",
+              "trường cũ",
+              "contract"
+            ],
+            "socratic_hint": "Làm sao chuyển từ `has_code_challenge` sang `has_lab` mà không gây downtime cho Consumer?"
+          },
+          {
+            "name": "Đề xuất khóa DTO Contract test chung trong CI",
+            "weight": 0.5,
+            "required_keywords": [
+              "contract",
+              "dto",
+              "ci",
+              "schema",
+              "xác minh"
+            ],
+            "socratic_hint": "Cần thêm loại test nào vào CI để bắt lỗi này trước khi merge?"
+          }
         ],
         "reference_explanation": "Dùng Expand-and-Contract trả song song cả `has_code_challenge` và `has_lab` cho đến khi mọi Consumer chuyển xong, đồng thời khóa kiểm chứng Contract DTO trong CI."
       }
@@ -680,8 +1164,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Nêu ưu điểm Shared DTO trong Monorepo (kiểm tra tức thì bằng mypy/pytest)", "weight": 0.5, "required_keywords": ["monorepo", "shared", "mypy", "tức thì", "đơn giản"], "socratic_hint": "Khi các dịch vụ nằm chung 1 monorepo Python, việc dùng chung Pydantic DTO cho phép công cụ nào bắt lỗi ngay lúc compile/lint?"},
-          {"name": "Nêu ưu điểm Pact Broker khi đa ngôn ngữ / đa repo độc lập", "weight": 0.5, "required_keywords": ["pact", "đa ngôn ngữ", "độc lập", "repo", "phiên bản"], "socratic_hint": "Nếu Consumer viết bằng Go ở repo khác và Provider viết bằng Python, Shared Python DTO có dùng được không?"}
+          {
+            "name": "Nêu ưu điểm Shared DTO trong Monorepo (kiểm tra tức thì bằng mypy/pytest)",
+            "weight": 0.5,
+            "required_keywords": [
+              "monorepo",
+              "shared",
+              "mypy",
+              "tức thì",
+              "đơn giản"
+            ],
+            "socratic_hint": "Khi các dịch vụ nằm chung 1 monorepo Python, việc dùng chung Pydantic DTO cho phép công cụ nào bắt lỗi ngay lúc compile/lint?"
+          },
+          {
+            "name": "Nêu ưu điểm Pact Broker khi đa ngôn ngữ / đa repo độc lập",
+            "weight": 0.5,
+            "required_keywords": [
+              "pact",
+              "đa ngôn ngữ",
+              "độc lập",
+              "repo",
+              "phiên bản"
+            ],
+            "socratic_hint": "Nếu Consumer viết bằng Go ở repo khác và Provider viết bằng Python, Shared Python DTO có dùng được không?"
+          }
         ],
         "reference_explanation": "Shared DTO trong Monorepo cực gọn và bắt lỗi ngay qua static typing; Pact Broker phù hợp tổ chức lớn đa ngôn ngữ/đa repo với chu kỳ deploy độc lập."
       }
@@ -698,8 +1204,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Provider phát đúng chuẩn nghiêm ngặt, Consumer bỏ qua trường thừa mới thêm", "weight": 0.5, "required_keywords": ["bỏ qua", "trường mới", "linh hoạt", "nghiêm ngặt", "provider"], "socratic_hint": "Consumer nên xử lý thế nào khi JSON response có thêm một trường mới chưa từng biết?"},
-          {"name": "Giúp hệ thống tiến hóa không cần đồng bộ deploy tất cả dịch vụ", "weight": 0.5, "required_keywords": ["tiến hóa", "tương thích", "độc lập", "deploy", "vỡ"], "socratic_hint": "Nguyên tắc này giảm sự phụ thuộc triển khai giữa các microservice như thế nào?"}
+          {
+            "name": "Provider phát đúng chuẩn nghiêm ngặt, Consumer bỏ qua trường thừa mới thêm",
+            "weight": 0.5,
+            "required_keywords": [
+              "bỏ qua",
+              "trường mới",
+              "linh hoạt",
+              "nghiêm ngặt",
+              "provider"
+            ],
+            "socratic_hint": "Consumer nên xử lý thế nào khi JSON response có thêm một trường mới chưa từng biết?"
+          },
+          {
+            "name": "Giúp hệ thống tiến hóa không cần đồng bộ deploy tất cả dịch vụ",
+            "weight": 0.5,
+            "required_keywords": [
+              "tiến hóa",
+              "tương thích",
+              "độc lập",
+              "deploy",
+              "vỡ"
+            ],
+            "socratic_hint": "Nguyên tắc này giảm sự phụ thuộc triển khai giữa các microservice như thế nào?"
+          }
         ],
         "reference_explanation": "Provider phải tuân thủ nghiêm ngặt schema đã cam kết, còn Consumer nên bỏ qua các trường mở rộng mới để cho phép hệ thống tiến hóa độc lập không bị vỡ hợp đồng."
       }
@@ -713,12 +1241,12 @@
       "is_placement_eligible": true,
       "prompt": "[Chẩn đoán Testing/QA] Mục đích của 'Negative Control Probe' trong kịch bản kiểm thử E2E là gì?",
       "options": {
-        "A": "Cố tình chạy kịch bản sai điều kiện để chứng minh bộ test thực sự phát hiện lỗi và trả về mã thoát khác 0 (không báo PASS giả)",
-        "B": "Bỏ qua các bài test bị lỗi để CI nhanh xanh",
-        "C": "Tăng thời gian sleep lên 10 giây",
-        "D": "Xóa hết log trình duyệt"
+        "A": "Tạm thời bỏ qua toàn bộ các bài kiểm thử bị lỗi đỏ trên nhánh tính năng để đường ống CI có thể hoàn tất quá trình đóng gói nhanh hơn",
+        "B": "Tăng thời gian sleep lên 10 giây",
+        "C": "Xóa hết log trình duyệt",
+        "D": "Cố tình chạy kịch bản sai điều kiện để chứng minh bộ test thực sự phát hiện lỗi và trả về mã thoát khác 0 (không báo PASS giả)"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "D",
       "rubric": null
     },
     {
@@ -730,12 +1258,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Nguyên nhân phổ biến nhất gây ra Flaky Test (lúc xanh lúc đỏ) trong kiểm thử trình duyệt là gì?",
       "options": {
-        "A": "Dùng `sleep()` cố định thay vì chờ điều kiện DOM/API sẵn sàng và dùng chung dữ liệu bẩn giữa các test",
-        "B": "Dùng thuộc tính `data-testid` ổn định",
-        "C": "Chạy trên container Docker sạch",
-        "D": "Kiểm tra mã HTTP trả về"
+        "A": "Kiểm tra mã HTTP trả về",
+        "B": "Dùng `sleep()` cố định thay vì chờ điều kiện DOM/API sẵn sàng và dùng chung dữ liệu bẩn giữa các test",
+        "C": "Sử dụng bộ định danh phần tử ổn định `data-testid` kết hợp chờ điều kiện DOM/API thực tế sẵn sàng trước khi thực hiện thao tác kiểm chứng",
+        "D": "Chạy trên container Docker sạch"
       },
-      "correct_option_key": "A",
+      "correct_option_key": "B",
       "rubric": null
     },
     {
@@ -750,8 +1278,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra SQLite không có 4 PostgreSQL schemas và phân quyền ROLE/GRANT", "weight": 0.5, "required_keywords": ["sqlite", "schema", "role", "grant", "postgresql"], "socratic_hint": "SQLite có hỗ trợ `GRANT SELECT ON SCHEMA` và 4 user DB tách biệt như PostgreSQL không?"},
-          {"name": "Đề xuất chạy kiểm thử tích hợp trên Docker PostgreSQL thật với đúng user dịch vụ", "weight": 0.5, "required_keywords": ["docker", "postgresql", "tích hợp", "thật", "alembic"], "socratic_hint": "Cần chạy Alembic và integration test trên môi trường nào để bắt lỗi phân quyền schema?"}
+          {
+            "name": "Chỉ ra SQLite không có 4 PostgreSQL schemas và phân quyền ROLE/GRANT",
+            "weight": 0.5,
+            "required_keywords": [
+              "sqlite",
+              "schema",
+              "role",
+              "grant",
+              "postgresql"
+            ],
+            "socratic_hint": "SQLite có hỗ trợ `GRANT SELECT ON SCHEMA` và 4 user DB tách biệt như PostgreSQL không?"
+          },
+          {
+            "name": "Đề xuất chạy kiểm thử tích hợp trên Docker PostgreSQL thật với đúng user dịch vụ",
+            "weight": 0.5,
+            "required_keywords": [
+              "docker",
+              "postgresql",
+              "tích hợp",
+              "thật",
+              "alembic"
+            ],
+            "socratic_hint": "Cần chạy Alembic và integration test trên môi trường nào để bắt lỗi phân quyền schema?"
+          }
         ],
         "reference_explanation": "SQLite không mô phỏng được PostgreSQL schemas, JSONB và GRANT phân quyền theo role; bắt buộc chạy migration & integration test trên container PostgreSQL thật."
       }
@@ -768,8 +1318,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra `TRUNCATE` phá hỏng các bài test đang chạy song song", "weight": 0.5, "required_keywords": ["truncate", "song song", "xung đột", "xóa", "flaky"], "socratic_hint": "Nếu Test A đang chạy mà Test B gọi `TRUNCATE`, điều gì xảy ra với dữ liệu của Test A?"},
-          {"name": "Nêu ưu điểm `Unique User/Prefix` cho phép song song hóa sạch sẽ", "weight": 0.5, "required_keywords": ["unique", "user", "cô lập", "song song", "uuid"], "socratic_hint": "Tạo mỗi test 1 user UUID riêng biệt giải quyết xung đột thế nào?"}
+          {
+            "name": "Chỉ ra `TRUNCATE` phá hỏng các bài test đang chạy song song",
+            "weight": 0.5,
+            "required_keywords": [
+              "truncate",
+              "song song",
+              "xung đột",
+              "xóa",
+              "flaky"
+            ],
+            "socratic_hint": "Nếu Test A đang chạy mà Test B gọi `TRUNCATE`, điều gì xảy ra với dữ liệu của Test A?"
+          },
+          {
+            "name": "Nêu ưu điểm `Unique User/Prefix` cho phép song song hóa sạch sẽ",
+            "weight": 0.5,
+            "required_keywords": [
+              "unique",
+              "user",
+              "cô lập",
+              "song song",
+              "uuid"
+            ],
+            "socratic_hint": "Tạo mỗi test 1 user UUID riêng biệt giải quyết xung đột thế nào?"
+          }
         ],
         "reference_explanation": "`TRUNCATE` toàn cục gây xung đột khi chạy song song; dùng `Unique User/Tenant` theo UUID cho phép chạy song song an toàn trên cụm Microservices sống."
       }
@@ -786,8 +1358,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Unit test jsdom không render CSS layout thật nên bỏ sót tràn ngang/che khuất nút", "weight": 0.5, "required_keywords": ["jsdom", "css", "layout", "tràn", "mobile"], "socratic_hint": "jsdom có tính toán được vỡ bố cục responsive ở màn hình 390px không?"},
-          {"name": "Cần kiểm chứng trên trình duyệt thật (Chromium) ở Desktop & Mobile với dữ liệu thật", "weight": 0.5, "required_keywords": ["chromium", "trình duyệt", "screenshot", "desktop", "mobile"], "socratic_hint": "Làm sao xác nhận chắc chắn không có tràn ngang `0px` và đủ trạng thái UX?"}
+          {
+            "name": "Unit test jsdom không render CSS layout thật nên bỏ sót tràn ngang/che khuất nút",
+            "weight": 0.5,
+            "required_keywords": [
+              "jsdom",
+              "css",
+              "layout",
+              "tràn",
+              "mobile"
+            ],
+            "socratic_hint": "jsdom có tính toán được vỡ bố cục responsive ở màn hình 390px không?"
+          },
+          {
+            "name": "Cần kiểm chứng trên trình duyệt thật (Chromium) ở Desktop & Mobile với dữ liệu thật",
+            "weight": 0.5,
+            "required_keywords": [
+              "chromium",
+              "trình duyệt",
+              "screenshot",
+              "desktop",
+              "mobile"
+            ],
+            "socratic_hint": "Làm sao xác nhận chắc chắn không có tràn ngang `0px` và đủ trạng thái UX?"
+          }
         ],
         "reference_explanation": "jsdom không dựng CSS layout engine thật; bắt buộc kiểm tra trực quan trên Chromium thật ở cả Desktop (1280px) và Mobile (390px) gắn với backend/DB thật."
       }
@@ -802,7 +1396,7 @@
       "prompt": "[Chẩn đoán Testing/QA] Tại sao kỹ sư hiệu năng dùng độ trễ bách phân vị `p95` / `p99` thay vì chỉ xem độ trễ trung bình (`Average`)?",
       "options": {
         "A": "Vì giá trị trung bình che giấu nhóm 5%–1% người dùng đang phải chờ cực lâu (Tail Latency)",
-        "B": "Vì `p95` luôn nhỏ hơn giá trị trung bình",
+        "B": "Vì phân vị `p95` luôn nhỏ hơn giá trị trung bình cộng nên phản ánh gọn nhẹ hơn mức độ đáp ứng của toàn bộ lưu lượng API hàng ngày",
         "C": "Vì không thể tính giá trị trung bình bằng Python",
         "D": "Vì `p99` chỉ đo bộ nhớ RAM"
       },
@@ -818,12 +1412,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] Mục tiêu cốt lõi của Chaos Engineering (Fault Injection) là gì?",
       "options": {
-        "A": "Phá hỏng dữ liệu khách hàng thật trên production",
-        "B": "Chủ động tiêm lỗi có kiểm soát (tắt Redis, tăng latency) để kiểm chứng hệ thống tự phục hồi / fallback an toàn trước khi sự cố thật xảy ra",
-        "C": "Tắt tường lửa để tăng tốc độ mạng",
-        "D": "Bỏ qua việc viết Unit Test"
+        "A": "Bỏ qua việc viết Unit Test",
+        "B": "Chạy trực tiếp kịch bản xóa ngẫu nhiên các bản ghi thanh toán thật của khách hàng trên cơ sở dữ liệu chính để thử phản ứng cảnh báo",
+        "C": "Chủ động tiêm lỗi có kiểm soát (tắt Redis, tăng latency) để kiểm chứng hệ thống tự phục hồi / fallback an toàn trước khi sự cố thật xảy ra",
+        "D": "Tắt tường lửa để tăng tốc độ mạng"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "C",
       "rubric": null
     },
     {
@@ -838,8 +1432,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra Redis `socket_timeout` / `connect_timeout` mặc định quá dài", "weight": 0.5, "required_keywords": ["timeout", "socket_timeout", "redis", "chờ", "5"], "socratic_hint": "Mỗi worker đang phải chờ bao lâu trước khi kết luận Redis không phản hồi?"},
-          {"name": "Đề xuất đặt timeout ngắn (<= 200ms) kèm Circuit Breaker", "weight": 0.5, "required_keywords": ["200ms", "circuit breaker", "ngắn", "fallback", "nhanh"], "socratic_hint": "Cần đặt ngưỡng timeout và cơ chế ngắt mạch nào để chuyển fallback tức thì?"}
+          {
+            "name": "Chỉ ra Redis `socket_timeout` / `connect_timeout` mặc định quá dài",
+            "weight": 0.5,
+            "required_keywords": [
+              "timeout",
+              "socket_timeout",
+              "redis",
+              "chờ",
+              "5"
+            ],
+            "socratic_hint": "Mỗi worker đang phải chờ bao lâu trước khi kết luận Redis không phản hồi?"
+          },
+          {
+            "name": "Đề xuất đặt timeout ngắn (<= 200ms) kèm Circuit Breaker",
+            "weight": 0.5,
+            "required_keywords": [
+              "200ms",
+              "circuit breaker",
+              "ngắn",
+              "fallback",
+              "nhanh"
+            ],
+            "socratic_hint": "Cần đặt ngưỡng timeout và cơ chế ngắt mạch nào để chuyển fallback tức thì?"
+          }
         ],
         "reference_explanation": "Socket timeout mặc định quá dài khiến worker treo chờ Redis chết. Đặt `socket_timeout <= 0.2s` kết hợp Circuit Breaker giúp chuyển sang fallback tức thì."
       }
@@ -856,8 +1472,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Cắt cứng ở `8.0s` để không giữ treo worker/connection pool", "weight": 0.5, "required_keywords": ["timeout", "8", "worker", "treo", "cắt"], "socratic_hint": "Nếu 20 học viên cùng chờ LLM 15–60 giây, các worker của FastAPI sẽ rơi vào trạng thái gì?"},
-          {"name": "Mở Circuit Breaker sau N lỗi liên tiếp chuyển thẳng sang Deterministic Fallback (< 50ms)", "weight": 0.5, "required_keywords": ["circuit breaker", "fallback", "tất định", "mở mạch", "nhanh"], "socratic_hint": "Khi biết chắc LLM đang sập, có nên bắt mọi học viên tiếp theo vẫn phải chờ 8 giây nữa không?"}
+          {
+            "name": "Cắt cứng ở `8.0s` để không giữ treo worker/connection pool",
+            "weight": 0.5,
+            "required_keywords": [
+              "timeout",
+              "8",
+              "worker",
+              "treo",
+              "cắt"
+            ],
+            "socratic_hint": "Nếu 20 học viên cùng chờ LLM 15–60 giây, các worker của FastAPI sẽ rơi vào trạng thái gì?"
+          },
+          {
+            "name": "Mở Circuit Breaker sau N lỗi liên tiếp chuyển thẳng sang Deterministic Fallback (< 50ms)",
+            "weight": 0.5,
+            "required_keywords": [
+              "circuit breaker",
+              "fallback",
+              "tất định",
+              "mở mạch",
+              "nhanh"
+            ],
+            "socratic_hint": "Khi biết chắc LLM đang sập, có nên bắt mọi học viên tiếp theo vẫn phải chờ 8 giây nữa không?"
+          }
         ],
         "reference_explanation": "Timeout 8s bảo vệ worker khỏi cạn kết nối; Circuit Breaker mở mạch sau vài lỗi liên tiếp giúp chuyển ngay về Deterministic Fallback trong < 50ms cho tới khi LLM hồi phục."
       }
@@ -874,8 +1512,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Phân biệt Load (tải kỳ vọng), Stress (tìm điểm gãy vượt ngưỡng), Soak (tải đều dài giờ)", "weight": 0.5, "required_keywords": ["load", "stress", "soak", "điểm gãy", "dài"], "socratic_hint": "Ba loại kiểm thử này khác nhau ở cường độ tải và thời gian chạy như thế nào?"},
-          {"name": "Chỉ ra Soak Test phát hiện Memory Leak & cạn Connection/FD tích lũy", "weight": 0.5, "required_keywords": ["memory leak", "rò rỉ", "tích lũy", "ram", "fd"], "socratic_hint": "Loại lỗi nào chỉ xuất hiện sau 6 tiếng chạy liên tục mà bài test 2 phút không thấy?"}
+          {
+            "name": "Phân biệt Load (tải kỳ vọng), Stress (tìm điểm gãy vượt ngưỡng), Soak (tải đều dài giờ)",
+            "weight": 0.5,
+            "required_keywords": [
+              "load",
+              "stress",
+              "soak",
+              "điểm gãy",
+              "dài"
+            ],
+            "socratic_hint": "Ba loại kiểm thử này khác nhau ở cường độ tải và thời gian chạy như thế nào?"
+          },
+          {
+            "name": "Chỉ ra Soak Test phát hiện Memory Leak & cạn Connection/FD tích lũy",
+            "weight": 0.5,
+            "required_keywords": [
+              "memory leak",
+              "rò rỉ",
+              "tích lũy",
+              "ram",
+              "fd"
+            ],
+            "socratic_hint": "Loại lỗi nào chỉ xuất hiện sau 6 tiếng chạy liên tục mà bài test 2 phút không thấy?"
+          }
         ],
         "reference_explanation": "Load Test xác minh SLA ở tải bình thường, Stress Test tìm điểm gãy và khả năng hồi phục, còn Soak Test chạy nhiều giờ để phát hiện rò rỉ bộ nhớ (Memory Leak) và rò rỉ kết nối."
       }
@@ -890,7 +1550,7 @@
       "prompt": "[Chẩn đoán Testing/QA] Ba trụ cột kinh điển của Khả năng Quan sát (Observability) trong hệ thống phân tán là gì?",
       "options": {
         "A": "Logs (Nhật ký có cấu trúc), Metrics (Chỉ số định lượng) và Traces (Truy vết phân tán)",
-        "B": "HTML, CSS và JavaScript",
+        "B": "Tài liệu thiết kế OpenAPI, sơ đồ thực thể ERD của cơ sở dữ liệu quan hệ và bộ cấu hình proxy định tuyến mạng của hệ thống biên",
         "C": "Git, Docker và Nginx",
         "D": "SELECT, INSERT và UPDATE"
       },
@@ -906,12 +1566,12 @@
       "is_placement_eligible": true,
       "prompt": "[Tầng 2 — Cơ chế] 'Error Budget' (Ngân sách lỗi) được tính từ SLO `99.9%` có ý nghĩa vận hành gì?",
       "options": {
-        "A": "Số tiền tối đa được chi để mua máy chủ",
-        "B": "Mức sai số/downtime tối đa được phép (`0.1%`); khi đốt hết ngân sách lỗi thì dừng tính năng mới để tập trung ổn định hệ thống",
-        "C": "Số lượng bug tối thiểu lập trình viên phải tạo ra",
-        "D": "Tỷ lệ nén tệp log"
+        "A": "Số lượng bug tối thiểu lập trình viên phải tạo ra",
+        "B": "Tỷ lệ nén tệp log",
+        "C": "Ngân sách chi phí phần cứng tối đa tính bằng USD được phép chi trả cho việc mở rộng tự động cụm máy chủ khi lưu lượng tăng cao đột biến",
+        "D": "Mức sai số/downtime tối đa được phép (`0.1%`); khi đốt hết ngân sách lỗi thì dừng tính năng mới để tập trung ổn định hệ thống"
       },
-      "correct_option_key": "B",
+      "correct_option_key": "D",
       "rubric": null
     },
     {
@@ -926,8 +1586,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Chỉ ra thiếu Correlation ID (`X-Request-ID`) truyền xuyên dịch vụ", "weight": 0.5, "required_keywords": ["x-request-id", "correlation", "trace", "truyền", "header"], "socratic_hint": "Cần gắn mã định danh nào vào HTTP Header ngay tại API Gateway?"},
-          {"name": "Đề xuất ghi `request_id` vào Structured JSON Logs ở mọi dịch vụ", "weight": 0.5, "required_keywords": ["json", "log", "context", "structured", "ghép"], "socratic_hint": "Làm thế nào để tìm toàn bộ dòng log của 1 yêu cầu trên 4 container chỉ với 1 lệnh lọc?"}
+          {
+            "name": "Chỉ ra thiếu Correlation ID (`X-Request-ID`) truyền xuyên dịch vụ",
+            "weight": 0.5,
+            "required_keywords": [
+              "x-request-id",
+              "correlation",
+              "trace",
+              "truyền",
+              "header"
+            ],
+            "socratic_hint": "Cần gắn mã định danh nào vào HTTP Header ngay tại API Gateway?"
+          },
+          {
+            "name": "Đề xuất ghi `request_id` vào Structured JSON Logs ở mọi dịch vụ",
+            "weight": 0.5,
+            "required_keywords": [
+              "json",
+              "log",
+              "context",
+              "structured",
+              "ghép"
+            ],
+            "socratic_hint": "Làm thế nào để tìm toàn bộ dòng log của 1 yêu cầu trên 4 container chỉ với 1 lệnh lọc?"
+          }
         ],
         "reference_explanation": "Cần sinh/lan truyền `X-Request-ID` từ API Gateway sang toàn bộ downstream services và đính kèm tự động vào Structured JSON Logs qua contextvars."
       }
@@ -944,8 +1626,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "Giải thích High Cardinality làm bùng nổ số lượng Time Series trong RAM", "weight": 0.5, "required_keywords": ["cardinality", "time series", "bùng nổ", "ram", "nhãn"], "socratic_hint": "Mỗi giá trị `user_id` riêng biệt tạo ra bao nhiêu chuỗi thời gian mới trong Prometheus?"},
-          {"name": "Đề xuất chỉ để nhãn tập hữu hạn ở Metrics (status, route) và lưu `user_id` ở Logs/Traces", "weight": 0.5, "required_keywords": ["log", "trace", "hữu hạn", "route", "status"], "socratic_hint": "Thông tin chi tiết cấp cá nhân như `user_id` nên nằm ở trụ cột nào trong 3 trụ cột Observability?"}
+          {
+            "name": "Giải thích High Cardinality làm bùng nổ số lượng Time Series trong RAM",
+            "weight": 0.5,
+            "required_keywords": [
+              "cardinality",
+              "time series",
+              "bùng nổ",
+              "ram",
+              "nhãn"
+            ],
+            "socratic_hint": "Mỗi giá trị `user_id` riêng biệt tạo ra bao nhiêu chuỗi thời gian mới trong Prometheus?"
+          },
+          {
+            "name": "Đề xuất chỉ để nhãn tập hữu hạn ở Metrics (status, route) và lưu `user_id` ở Logs/Traces",
+            "weight": 0.5,
+            "required_keywords": [
+              "log",
+              "trace",
+              "hữu hạn",
+              "route",
+              "status"
+            ],
+            "socratic_hint": "Thông tin chi tiết cấp cá nhân như `user_id` nên nằm ở trụ cột nào trong 3 trụ cột Observability?"
+          }
         ],
         "reference_explanation": "Nhãn có số lượng giá trị không giới hạn (`user_id`) gây High Cardinality Explosion làm tràn RAM hệ thống Metrics; chỉ dùng nhãn hữu hạn cho Metrics và lưu `user_id` trong Logs/Traces."
       }
@@ -962,8 +1666,30 @@
       "correct_option_key": null,
       "rubric": {
         "criteria": [
-          {"name": "CPU > 70% chưa chắc gây hại người dùng (sinh Alert Fatigue)", "weight": 0.5, "required_keywords": ["alert fatigue", "nhiễu", "người dùng", "cpu", "giả"], "socratic_hint": "Nếu CPU 75% nhưng độ trễ API vẫn 30ms và 0% lỗi, việc đánh thức kỹ sư lúc 3 giờ sáng có cần thiết không?"},
-          {"name": "SLO Burn Rate phản ánh trực tiếp tác động thật lên trải nghiệm & ngân sách lỗi", "weight": 0.5, "required_keywords": ["slo", "burn rate", "error budget", "triệu chứng", "trải nghiệm"], "socratic_hint": "Cảnh báo theo tốc độ đốt Error Budget giúp đội SRE ưu tiên điều gì?"}
+          {
+            "name": "CPU > 70% chưa chắc gây hại người dùng (sinh Alert Fatigue)",
+            "weight": 0.5,
+            "required_keywords": [
+              "alert fatigue",
+              "nhiễu",
+              "người dùng",
+              "cpu",
+              "giả"
+            ],
+            "socratic_hint": "Nếu CPU 75% nhưng độ trễ API vẫn 30ms và 0% lỗi, việc đánh thức kỹ sư lúc 3 giờ sáng có cần thiết không?"
+          },
+          {
+            "name": "SLO Burn Rate phản ánh trực tiếp tác động thật lên trải nghiệm & ngân sách lỗi",
+            "weight": 0.5,
+            "required_keywords": [
+              "slo",
+              "burn rate",
+              "error budget",
+              "triệu chứng",
+              "trải nghiệm"
+            ],
+            "socratic_hint": "Cảnh báo theo tốc độ đốt Error Budget giúp đội SRE ưu tiên điều gì?"
+          }
         ],
         "reference_explanation": "Cảnh báo theo tài nguyên gây mệt mỏi cảnh báo (Alert Fatigue) với nhiều báo động giả; cảnh báo theo SLO Burn Rate chỉ kích hoạt khi trải nghiệm người dùng thực sự bị đe dọa."
       }
@@ -975,7 +1701,7 @@
       "concept_slug": "de-data-modeling",
       "title": "[PR Audit] Vá lỗi Fan-out & SCD Type 2 khi tính doanh thu",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "code_fix",
       "lab_config": {
         "ai_pr_context": "PR #412 do AI Coding Agent sinh để gộp bảng `orders` và `items`, nhưng bị nhân bản `order_total` theo số dòng item (Fan-out bug). Hãy vá hàm `compute_revenue_by_tier(orders, items)` để tính tổng doanh thu đúng theo từng hạng thành viên."
       },
@@ -983,9 +1709,45 @@
       "buggy_starter_code": "def compute_revenue_by_tier(orders: list[dict], items: list[dict]) -> dict[str, int]:\n    totals: dict[str, int] = {}\n    for o in orders:\n        for it in items:\n            if it['order_id'] == o['id']:\n                totals[o['tier']] = totals.get(o['tier'], 0) + o['total']\n    return totals\n",
       "solution_code": "def compute_revenue_by_tier(orders: list[dict], items: list[dict]) -> dict[str, int]:\n    tier_by_order = {o['id']: o['tier'] for o in orders}\n    totals: dict[str, int] = {}\n    for it in items:\n        tier = tier_by_order.get(it['order_id'])\n        if tier is not None:\n            totals[tier] = totals.get(tier, 0) + int(it['price']) * int(it['qty'])\n    return totals\n",
       "test_cases": [
-        {"name": "Multi-item order without fan-out", "call": "compute_revenue_by_tier([{'id': 1, 'tier': 'Gold', 'total': 300}], [{'order_id': 1, 'price': 100, 'qty': 1}, {'order_id': 1, 'price': 100, 'qty': 2}])", "expected": {"Gold": 300}, "is_hidden": false},
-        {"name": "Multiple tiers accurate aggregation", "call": "compute_revenue_by_tier([{'id': 1, 'tier': 'Gold', 'total': 200}, {'id': 2, 'tier': 'Silver', 'total': 150}], [{'order_id': 1, 'price': 200, 'qty': 1}, {'order_id': 2, 'price': 50, 'qty': 3}])", "expected": {"Gold": 200, "Silver": 150}, "is_hidden": false},
-        {"name": "Adversarial orphan item ignored", "call": "compute_revenue_by_tier([{'id': 1, 'tier': 'Gold', 'total': 100}], [{'order_id': 1, 'price': 50, 'qty': 2}, {'order_id': 999, 'price': 500, 'qty': 1}])", "expected": {"Gold": 100}, "is_hidden": true}
+        {
+          "name": "Multi-item order without fan-out",
+          "call": "compute_revenue_by_tier([{'id': 1, 'tier': 'Gold', 'total': 300}], [{'order_id': 1, 'price': 100, 'qty': 1}, {'order_id': 1, 'price': 100, 'qty': 2}])",
+          "expected": {
+            "Gold": 300
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Multiple tiers accurate aggregation",
+          "call": "compute_revenue_by_tier([{'id': 1, 'tier': 'Gold', 'total': 200}, {'id': 2, 'tier': 'Silver', 'total': 150}], [{'order_id': 1, 'price': 200, 'qty': 1}, {'order_id': 2, 'price': 50, 'qty': 3}])",
+          "expected": {
+            "Gold": 200,
+            "Silver": 150
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Adversarial orphan item ignored",
+          "call": "compute_revenue_by_tier([{'id': 1, 'tier': 'Gold', 'total': 100}], [{'order_id': 1, 'price': 50, 'qty': 2}, {'order_id': 999, 'price': 500, 'qty': 1}])",
+          "expected": {
+            "Gold": 100
+          },
+          "is_hidden": true
+        },
+        {
+          "name": "Zero-item order yields empty or omits tier cleanly",
+          "call": "compute_revenue_by_tier([{'id': 1, 'tier': 'Bronze', 'total': 0}], [])",
+          "expected": {},
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden multi-item same tier sums without fan-out",
+          "call": "compute_revenue_by_tier([{'id': 10, 'tier': 'Platinum', 'total': 999}, {'id': 11, 'tier': 'Platinum', 'total': 999}], [{'order_id': 10, 'price': 250, 'qty': 2}, {'order_id': 11, 'price': 100, 'qty': 3}])",
+          "expected": {
+            "Platinum": 800
+          },
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -995,7 +1757,7 @@
       "concept_slug": "de-batch-etl",
       "title": "[PR Audit] Vá lỗi ETL không lũy đẳng khi Retry phân vùng ngày",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "code_fix",
       "lab_config": {
         "ai_pr_context": "PR #418 do AI Agent sinh hàm `apply_daily_partition(warehouse_rows, run_date, new_rows)` nhưng dùng `.extend()` khiến chạy lại cùng ngày bị nhân đôi bản ghi."
       },
@@ -1003,8 +1765,86 @@
       "buggy_starter_code": "def apply_daily_partition(warehouse_rows: list[dict], run_date: str, new_rows: list[dict]) -> list[dict]:\n    out = list(warehouse_rows)\n    out.extend(new_rows)\n    return out\n",
       "solution_code": "def apply_daily_partition(warehouse_rows: list[dict], run_date: str, new_rows: list[dict]) -> list[dict]:\n    kept = [r for r in warehouse_rows if r.get('dt') != run_date]\n    dedup: dict[str, dict] = {}\n    for r in new_rows:\n        if r.get('dt') == run_date:\n            dedup[str(r['id'])] = r\n    kept.extend(dedup.values())\n    return sorted(kept, key=lambda x: (str(x['dt']), str(x['id'])))\n",
       "test_cases": [
-        {"name": "Idempotent overwrite on retry", "call": "apply_daily_partition([{'dt': '2026-10-01', 'id': 'a', 'val': 10}, {'dt': '2026-10-02', 'id': 'b', 'val': 20}], '2026-10-02', [{'dt': '2026-10-02', 'id': 'b', 'val': 25}])", "expected": [{"dt": "2026-10-01", "id": "a", "val": 10}, {"dt": "2026-10-02", "id": "b", "val": 25}], "is_hidden": false},
-        {"name": "Deduplicate duplicate IDs inside batch", "call": "apply_daily_partition([], '2026-10-02', [{'dt': '2026-10-02', 'id': 'x', 'val': 1}, {'dt': '2026-10-02', 'id': 'x', 'val': 9}])", "expected": [{"dt": "2026-10-02", "id": "x", "val": 9}], "is_hidden": true}
+        {
+          "name": "Idempotent overwrite on retry",
+          "call": "apply_daily_partition([{'dt': '2026-10-01', 'id': 'a', 'val': 10}, {'dt': '2026-10-02', 'id': 'b', 'val': 20}], '2026-10-02', [{'dt': '2026-10-02', 'id': 'b', 'val': 25}])",
+          "expected": [
+            {
+              "dt": "2026-10-01",
+              "id": "a",
+              "val": 10
+            },
+            {
+              "dt": "2026-10-02",
+              "id": "b",
+              "val": 25
+            }
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Deduplicate duplicate IDs inside batch",
+          "call": "apply_daily_partition([], '2026-10-02', [{'dt': '2026-10-02', 'id': 'x', 'val': 1}, {'dt': '2026-10-02', 'id': 'x', 'val': 9}])",
+          "expected": [
+            {
+              "dt": "2026-10-02",
+              "id": "x",
+              "val": 9
+            }
+          ],
+          "is_hidden": true
+        },
+        {
+          "name": "Preserve unrelated partition dates intact",
+          "call": "apply_daily_partition([{'dt': '2026-10-01', 'id': 'k1', 'val': 5}], '2026-10-03', [{'dt': '2026-10-03', 'id': 'k2', 'val': 8}])",
+          "expected": [
+            {
+              "dt": "2026-10-01",
+              "id": "k1",
+              "val": 5
+            },
+            {
+              "dt": "2026-10-03",
+              "id": "k2",
+              "val": 8
+            }
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Ignore out-of-window rows matching wrong run_date",
+          "call": "apply_daily_partition([{'dt': '2026-10-02', 'id': 'old', 'val': 1}], '2026-10-02', [{'dt': '2026-10-02', 'id': 'new', 'val': 2}, {'dt': '2026-10-01', 'id': 'stray', 'val': 9}])",
+          "expected": [
+            {
+              "dt": "2026-10-02",
+              "id": "new",
+              "val": 2
+            }
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden deterministic sort by dt then id",
+          "call": "apply_daily_partition([{'dt': '2026-10-05', 'id': 'b', 'val': 1}], '2026-10-02', [{'dt': '2026-10-02', 'id': 'z', 'val': 2}, {'dt': '2026-10-02', 'id': 'a', 'val': 3}])",
+          "expected": [
+            {
+              "dt": "2026-10-02",
+              "id": "a",
+              "val": 3
+            },
+            {
+              "dt": "2026-10-02",
+              "id": "z",
+              "val": 2
+            },
+            {
+              "dt": "2026-10-05",
+              "id": "b",
+              "val": 1
+            }
+          ],
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1014,7 +1854,7 @@
       "concept_slug": "de-stream-events",
       "title": "[PR Audit] Xây Idempotent Event Consumer & Dead-Letter Queue",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "incident_triage",
       "lab_config": {
         "ai_pr_context": "PR #425 xử lý luồng sự kiện thanh toán nhưng bị cộng trùng khi broker phát lại `event_id` và crash khi gặp bản tin thiếu trường `amount`."
       },
@@ -1022,8 +1862,31 @@
       "buggy_starter_code": "def consume_events(events: list[dict]) -> dict:\n    total = 0\n    ids = []\n    for e in events:\n        total += e['amount']\n        ids.append(e['event_id'])\n    return {'processed_total': total, 'processed_ids': sorted(ids), 'dlq_count': 0}\n",
       "solution_code": "def consume_events(events: list[dict]) -> dict:\n    seen: set[str] = set()\n    total = 0\n    dlq = 0\n    for e in events:\n        eid = e.get('event_id')\n        amt = e.get('amount')\n        if not eid or not isinstance(amt, (int, float)) or amt <= 0:\n            dlq += 1\n            continue\n        eid_s = str(eid)\n        if eid_s in seen:\n            continue\n        seen.add(eid_s)\n        total += int(amt)\n    return {'processed_total': total, 'processed_ids': sorted(seen), 'dlq_count': dlq}\n",
       "test_cases": [
-        {"name": "Deduplicate redelivered events", "call": "consume_events([{'event_id': 'e1', 'amount': 100}, {'event_id': 'e1', 'amount': 100}, {'event_id': 'e2', 'amount': 50}])", "expected": {"processed_total": 150, "processed_ids": ["e1", "e2"], "dlq_count": 0}, "is_hidden": false},
-        {"name": "Route poison pills to DLQ", "call": "consume_events([{'event_id': 'e1', 'amount': 80}, {'event_id': 'bad', 'amount': -5}, {'amount': 10}])", "expected": {"processed_total": 80, "processed_ids": ["e1"], "dlq_count": 2}, "is_hidden": true}
+        {
+          "name": "Deduplicate redelivered events",
+          "call": "consume_events([{'event_id': 'e1', 'amount': 100}, {'event_id': 'e1', 'amount': 100}, {'event_id': 'e2', 'amount': 50}])",
+          "expected": {
+            "processed_total": 150,
+            "processed_ids": [
+              "e1",
+              "e2"
+            ],
+            "dlq_count": 0
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Route poison pills to DLQ",
+          "call": "consume_events([{'event_id': 'e1', 'amount': 80}, {'event_id': 'bad', 'amount': -5}, {'amount': 10}])",
+          "expected": {
+            "processed_total": 80,
+            "processed_ids": [
+              "e1"
+            ],
+            "dlq_count": 2
+          },
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1033,7 +1896,7 @@
       "concept_slug": "de-data-warehouse",
       "title": "[Incident Triage] Tối ưu truy vấn Partition Pruning trên Kho dữ liệu",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "pr_review",
       "lab_config": {
         "ai_pr_context": "Truy vấn lọc sự kiện đang duyệt toàn bộ các phân vùng ngày. Hãy viết bộ lập kế hoạch cắt tỉa phân vùng `prune_partitions(partitions, start_date, end_date)`."
       },
@@ -1041,8 +1904,24 @@
       "buggy_starter_code": "def prune_partitions(partitions: list[str], start_date: str, end_date: str) -> list[str]:\n    return list(partitions)\n",
       "solution_code": "def prune_partitions(partitions: list[str], start_date: str, end_date: str) -> list[str]:\n    return sorted({p for p in partitions if start_date <= p <= end_date})\n",
       "test_cases": [
-        {"name": "Prune outside date window", "call": "prune_partitions(['2026-09-30', '2026-10-01', '2026-10-02', '2026-10-05'], '2026-10-01', '2026-10-03')", "expected": ["2026-10-01", "2026-10-02"], "is_hidden": false},
-        {"name": "Deduplicate and sort", "call": "prune_partitions(['2026-10-02', '2026-10-01', '2026-10-02'], '2026-10-01', '2026-10-02')", "expected": ["2026-10-01", "2026-10-02"], "is_hidden": true}
+        {
+          "name": "Prune outside date window",
+          "call": "prune_partitions(['2026-09-30', '2026-10-01', '2026-10-02', '2026-10-05'], '2026-10-01', '2026-10-03')",
+          "expected": [
+            "2026-10-01",
+            "2026-10-02"
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Deduplicate and sort",
+          "call": "prune_partitions(['2026-10-02', '2026-10-01', '2026-10-02'], '2026-10-01', '2026-10-02')",
+          "expected": [
+            "2026-10-01",
+            "2026-10-02"
+          ],
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1052,7 +1931,7 @@
       "concept_slug": "de-data-quality",
       "title": "[PR Audit] Xây Cổng Kiểm định Chất lượng Dữ liệu (WAP Quality Gate)",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "pr_review",
       "lab_config": {
         "ai_pr_context": "Cổng WAP cần chặn lô dữ liệu nếu tỷ lệ NULL của `user_id` > 5% hoặc có khóa trùng lặp."
       },
@@ -1060,9 +1939,36 @@
       "buggy_starter_code": "def evaluate_wap_gate(rows: list[dict]) -> dict:\n    return {'passed': True, 'null_rate': 0.0, 'duplicate_count': 0}\n",
       "solution_code": "def evaluate_wap_gate(rows: list[dict]) -> dict:\n    if not rows:\n        return {'passed': False, 'null_rate': 1.0, 'duplicate_count': 0}\n    nulls = sum(1 for r in rows if not r.get('user_id'))\n    seen: set[str] = set()\n    dups = 0\n    for r in rows:\n        eid = str(r.get('event_id', ''))\n        if eid in seen:\n            dups += 1\n        else:\n            seen.add(eid)\n    null_rate = round(nulls / len(rows), 4)\n    return {'passed': null_rate <= 0.05 and dups == 0, 'null_rate': null_rate, 'duplicate_count': dups}\n",
       "test_cases": [
-        {"name": "Clean batch passes WAP", "call": "evaluate_wap_gate([{'event_id': '1', 'user_id': 'u1'}, {'event_id': '2', 'user_id': 'u2'}])", "expected": {"passed": true, "null_rate": 0.0, "duplicate_count": 0}, "is_hidden": false},
-        {"name": "Duplicate event fails WAP", "call": "evaluate_wap_gate([{'event_id': '1', 'user_id': 'u1'}, {'event_id': '1', 'user_id': 'u2'}])", "expected": {"passed": false, "null_rate": 0.0, "duplicate_count": 1}, "is_hidden": false},
-        {"name": "High NULL rate fails WAP", "call": "evaluate_wap_gate([{'event_id': '1', 'user_id': None}, {'event_id': '2', 'user_id': 'u2'}])", "expected": {"passed": false, "null_rate": 0.5, "duplicate_count": 0}, "is_hidden": true}
+        {
+          "name": "Clean batch passes WAP",
+          "call": "evaluate_wap_gate([{'event_id': '1', 'user_id': 'u1'}, {'event_id': '2', 'user_id': 'u2'}])",
+          "expected": {
+            "passed": true,
+            "null_rate": 0.0,
+            "duplicate_count": 0
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Duplicate event fails WAP",
+          "call": "evaluate_wap_gate([{'event_id': '1', 'user_id': 'u1'}, {'event_id': '1', 'user_id': 'u2'}])",
+          "expected": {
+            "passed": false,
+            "null_rate": 0.0,
+            "duplicate_count": 1
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "High NULL rate fails WAP",
+          "call": "evaluate_wap_gate([{'event_id': '1', 'user_id': None}, {'event_id': '2', 'user_id': 'u2'}])",
+          "expected": {
+            "passed": false,
+            "null_rate": 0.5,
+            "duplicate_count": 0
+          },
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1072,7 +1978,7 @@
       "concept_slug": "de-distributed-processing",
       "title": "[PR Audit] Phá điểm nghẽn Data Skew bằng Key Salting 2 pha",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "incident_triage",
       "lab_config": {
         "ai_pr_context": "Xây hàm gộp 2 pha có Key Salting để rải khóa nóng sang K phân vùng rồi tổng hợp lại."
       },
@@ -1080,8 +1986,23 @@
       "buggy_starter_code": "def salted_sum_by_key(records: list[tuple[str, int]], num_salts: int) -> dict[str, int]:\n    return {}\n",
       "solution_code": "def salted_sum_by_key(records: list[tuple[str, int]], num_salts: int) -> dict[str, int]:\n    k = max(1, int(num_salts))\n    partial: dict[tuple[str, int], int] = {}\n    for idx, (key, val) in enumerate(records):\n        if not key:\n            continue\n        sk = (str(key), idx % k)\n        partial[sk] = partial.get(sk, 0) + int(val)\n    final: dict[str, int] = {}\n    for (key, _), psum in partial.items():\n        final[key] = final.get(key, 0) + psum\n    return final\n",
       "test_cases": [
-        {"name": "Aggregate hot key accurately", "call": "salted_sum_by_key([('hot', 10), ('hot', 20), ('cold', 5), ('hot', 30)], 3)", "expected": {"hot": 60, "cold": 5}, "is_hidden": false},
-        {"name": "Skip null/empty keys", "call": "salted_sum_by_key([('', 100), ('k1', 7), ('k1', 3)], 2)", "expected": {"k1": 10}, "is_hidden": true}
+        {
+          "name": "Aggregate hot key accurately",
+          "call": "salted_sum_by_key([('hot', 10), ('hot', 20), ('cold', 5), ('hot', 30)], 3)",
+          "expected": {
+            "hot": 60,
+            "cold": 5
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Skip null/empty keys",
+          "call": "salted_sum_by_key([('', 100), ('k1', 7), ('k1', 3)], 2)",
+          "expected": {
+            "k1": 10
+          },
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1091,7 +2012,7 @@
       "concept_slug": "qa-test-pyramid",
       "title": "[PR Audit] Vá hàm khóa tuần tự INV-SEQ-02 & Giết Mutant biên",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "pr_review",
       "lab_config": {
         "ai_pr_context": "PR #501 của AI Agent mở khóa Lab sai ngưỡng `0.25` và bỏ qua cờ `has_lab`. Hãy vá chính xác theo bất biến INV-SEQ-02."
       },
@@ -1099,9 +2020,30 @@
       "buggy_starter_code": "def can_open_engineering_lab(depth_norm: float, has_lab: bool, prereqs_met: bool) -> bool:\n    return depth_norm >= 0.25\n",
       "solution_code": "def can_open_engineering_lab(depth_norm: float, has_lab: bool, prereqs_met: bool) -> bool:\n    return bool(prereqs_met) and bool(has_lab) and float(depth_norm) >= 0.75\n",
       "test_cases": [
-        {"name": "Block at 0.25 and 0.74", "call": "[can_open_engineering_lab(0.25, True, True), can_open_engineering_lab(0.74, True, True)]", "expected": [false, false], "is_hidden": false},
-        {"name": "Allow at exact boundary 0.75", "call": "can_open_engineering_lab(0.75, True, True)", "expected": true, "is_hidden": false},
-        {"name": "Block when no lab or prereqs unmet", "call": "[can_open_engineering_lab(1.0, False, True), can_open_engineering_lab(1.0, True, False)]", "expected": [false, false], "is_hidden": true}
+        {
+          "name": "Block at 0.25 and 0.74",
+          "call": "[can_open_engineering_lab(0.25, True, True), can_open_engineering_lab(0.74, True, True)]",
+          "expected": [
+            false,
+            false
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Allow at exact boundary 0.75",
+          "call": "can_open_engineering_lab(0.75, True, True)",
+          "expected": true,
+          "is_hidden": false
+        },
+        {
+          "name": "Block when no lab or prereqs unmet",
+          "call": "[can_open_engineering_lab(1.0, False, True), can_open_engineering_lab(1.0, True, False)]",
+          "expected": [
+            false,
+            false
+          ],
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1111,7 +2053,7 @@
       "concept_slug": "qa-contract-testing",
       "title": "[PR Audit] Kiểm chứng Hợp đồng API Tương thích ngược (Postel Principle)",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "pr_review",
       "lab_config": {
         "ai_pr_context": "Bộ kiểm tra Contract đang báo sai mỗi khi Provider thêm trường tùy chọn mới. Hãy sửa theo nguyên tắc Postel."
       },
@@ -1119,8 +2061,30 @@
       "buggy_starter_code": "def verify_consumer_contract(payload: dict, required_types: dict[str, str]) -> dict:\n    exact = set(payload.keys()) == set(required_types.keys())\n    return {'compatible': exact, 'missing': [], 'type_mismatches': []}\n",
       "solution_code": "def verify_consumer_contract(payload: dict, required_types: dict[str, str]) -> dict:\n    type_map = {'str': str, 'int': int, 'bool': bool, 'float': (int, float)}\n    missing = []\n    mismatches = []\n    for k, expected_t in sorted(required_types.items()):\n        if k not in payload:\n            missing.append(k)\n            continue\n        val = payload[k]\n        if expected_t == 'int' and isinstance(val, bool):\n            mismatches.append(k)\n        elif not isinstance(val, type_map[expected_t]):\n            mismatches.append(k)\n    return {'compatible': not missing and not mismatches, 'missing': missing, 'type_mismatches': mismatches}\n",
       "test_cases": [
-        {"name": "Accept additive extra fields", "call": "verify_consumer_contract({'slug': 'api-rest', 'tier': 3, 'new_field': True}, {'slug': 'str', 'tier': 'int'})", "expected": {"compatible": true, "missing": [], "type_mismatches": []}, "is_hidden": false},
-        {"name": "Detect missing and type mismatch", "call": "verify_consumer_contract({'tier': True}, {'slug': 'str', 'tier': 'int'})", "expected": {"compatible": false, "missing": ["slug"], "type_mismatches": ["tier"]}, "is_hidden": true}
+        {
+          "name": "Accept additive extra fields",
+          "call": "verify_consumer_contract({'slug': 'api-rest', 'tier': 3, 'new_field': True}, {'slug': 'str', 'tier': 'int'})",
+          "expected": {
+            "compatible": true,
+            "missing": [],
+            "type_mismatches": []
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Detect missing and type mismatch",
+          "call": "verify_consumer_contract({'tier': True}, {'slug': 'str', 'tier': 'int'})",
+          "expected": {
+            "compatible": false,
+            "missing": [
+              "slug"
+            ],
+            "type_mismatches": [
+              "tier"
+            ]
+          },
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1130,7 +2094,7 @@
       "concept_slug": "qa-integration-containers",
       "title": "[PR Audit] Chống Flaky Test & Cô lập Trạng thái Tích hợp",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "pr_review",
       "lab_config": {
         "ai_pr_context": "Hàm tổng hợp kết quả chạy CI đang bỏ qua bước Negative Control. Hãy sửa để bắt buộc cả Positive PASS và Negative Control FAIL."
       },
@@ -1138,8 +2102,21 @@
       "buggy_starter_code": "def evaluate_e2e_audit(positive_exit: int, negative_control_exit: int, console_errors: int) -> bool:\n    return positive_exit == 0\n",
       "solution_code": "def evaluate_e2e_audit(positive_exit: int, negative_control_exit: int, console_errors: int) -> bool:\n    return positive_exit == 0 and negative_control_exit != 0 and console_errors == 0\n",
       "test_cases": [
-        {"name": "Pass only with real negative control failure", "call": "evaluate_e2e_audit(0, 1, 0)", "expected": true, "is_hidden": false},
-        {"name": "Reject fake green negative control or console errors", "call": "[evaluate_e2e_audit(0, 0, 0), evaluate_e2e_audit(0, 1, 2)]", "expected": [false, false], "is_hidden": true}
+        {
+          "name": "Pass only with real negative control failure",
+          "call": "evaluate_e2e_audit(0, 1, 0)",
+          "expected": true,
+          "is_hidden": false
+        },
+        {
+          "name": "Reject fake green negative control or console errors",
+          "call": "[evaluate_e2e_audit(0, 0, 0), evaluate_e2e_audit(0, 1, 2)]",
+          "expected": [
+            false,
+            false
+          ],
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1149,7 +2126,7 @@
       "concept_slug": "qa-load-chaos-testing",
       "title": "[Incident Triage] Tính p95 Tail Latency & Đánh giá Ngưỡng SLA",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "incident_triage",
       "lab_config": {
         "ai_pr_context": "Script kiểm thử tải đang dùng trung bình cộng (Average) thay vì bách phân vị p95, che giấu lỗi chậm đuôi."
       },
@@ -1157,8 +2134,24 @@
       "buggy_starter_code": "def check_latency_sla(samples_ms: list[int], p95_budget_ms: int) -> dict:\n    avg = int(sum(samples_ms) / max(1, len(samples_ms)))\n    return {'p95_ms': avg, 'sla_passed': avg <= p95_budget_ms}\n",
       "solution_code": "import math\n\ndef check_latency_sla(samples_ms: list[int], p95_budget_ms: int) -> dict:\n    if not samples_ms:\n        return {'p95_ms': 0, 'sla_passed': True}\n    ordered = sorted(samples_ms)\n    idx = max(0, min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1))\n    p95 = int(ordered[idx])\n    return {'p95_ms': p95, 'sla_passed': p95 <= p95_budget_ms}\n",
       "test_cases": [
-        {"name": "Catch tail latency hidden by average", "call": "check_latency_sla([20]*19 + [900], 250)", "expected": {"p95_ms": 20, "sla_passed": true}, "is_hidden": false},
-        {"name": "Fail SLA when 10% requests stall", "call": "check_latency_sla([20]*18 + [800, 900], 250)", "expected": {"p95_ms": 800, "sla_passed": false}, "is_hidden": true}
+        {
+          "name": "Catch tail latency hidden by average",
+          "call": "check_latency_sla([20]*19 + [900], 250)",
+          "expected": {
+            "p95_ms": 20,
+            "sla_passed": true
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Fail SLA when 10% requests stall",
+          "call": "check_latency_sla([20]*18 + [800, 900], 250)",
+          "expected": {
+            "p95_ms": 800,
+            "sla_passed": false
+          },
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128
@@ -1168,7 +2161,7 @@
       "concept_slug": "qa-observability-slo",
       "title": "[Incident Triage] Tính Tốc độ Đốt Ngân sách Lỗi (SLO Error Budget Burn Rate)",
       "language": "python",
-      "lab_type": "pr_audit",
+      "lab_type": "incident_triage",
       "lab_config": {
         "ai_pr_context": "Cần tính tỷ lệ lỗi thực tế và Burn Rate so với mục tiêu SLO `99.9%` (ngân sách lỗi `0.001`) để kích hoạt cảnh báo chính xác."
       },
@@ -1176,8 +2169,26 @@
       "buggy_starter_code": "def compute_error_budget_burn(total_reqs: int, failed_reqs: int, slo_target: float) -> dict:\n    return {'error_rate': 0.0, 'burn_rate': 0.0, 'page_oncall': False}\n",
       "solution_code": "def compute_error_budget_burn(total_reqs: int, failed_reqs: int, slo_target: float) -> dict:\n    if total_reqs <= 0:\n        return {'error_rate': 0.0, 'burn_rate': 0.0, 'page_oncall': False}\n    err_rate = round(failed_reqs / total_reqs, 6)\n    budget = max(1e-9, 1.0 - float(slo_target))\n    burn = round(err_rate / budget, 2)\n    return {'error_rate': err_rate, 'burn_rate': burn, 'page_oncall': burn >= 2.0}\n",
       "test_cases": [
-        {"name": "Trigger alert at burn rate >= 2.0", "call": "compute_error_budget_burn(1000, 3, 0.999)", "expected": {"error_rate": 0.003, "burn_rate": 3.0, "page_oncall": true}, "is_hidden": false},
-        {"name": "Stay quiet within budget", "call": "compute_error_budget_burn(1000, 1, 0.999)", "expected": {"error_rate": 0.001, "burn_rate": 1.0, "page_oncall": false}, "is_hidden": true}
+        {
+          "name": "Trigger alert at burn rate >= 2.0",
+          "call": "compute_error_budget_burn(1000, 3, 0.999)",
+          "expected": {
+            "error_rate": 0.003,
+            "burn_rate": 3.0,
+            "page_oncall": true
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Stay quiet within budget",
+          "call": "compute_error_budget_burn(1000, 1, 0.999)",
+          "expected": {
+            "error_rate": 0.001,
+            "burn_rate": 1.0,
+            "page_oncall": false
+          },
+          "is_hidden": true
+        }
       ],
       "timeout_ms": 3000,
       "memory_limit_mb": 128

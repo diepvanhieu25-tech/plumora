@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api'
 import { InteractiveReviewLabPanel } from '../components/assessment/InteractiveReviewLabPanel'
+import { ArchitectureMotionPlayer } from '../components/learner/ArchitectureMotionPlayer'
 import { ConceptModeBanner } from '../components/learner/ConceptModeBanner'
 import { CodeSandboxPage } from '../pages/learner/CodeSandboxPage'
 import { DepthProbePage } from '../pages/learner/DepthProbePage'
@@ -280,5 +281,39 @@ describe('Plumora v11.0 Modern Calm Learn UX (Pha B)', () => {
     })
     fireEvent.click(screen.getByTestId('open-lab-outcome-btn'))
     expect(onOpenOutcomeView).toHaveBeenCalledTimes(1)
+  })
+
+  it('ArchitectureMotionPlayer renders interactive SVG canvas with clickable nodes and active edges', () => {
+    render(
+      <ArchitectureMotionPlayer
+        dsl={{
+          title: 'HTTP Lifecycle',
+          nodes: [
+            { id: 'c', label: 'Client Browser', role: 'client' },
+            { id: 'gw', label: 'API Gateway', role: 'gateway' },
+            { id: 'svc', label: 'Core Service', role: 'service' },
+          ],
+          edges: [
+            { from: 'c', to: 'gw', label: '1. HTTPS' },
+            { from: 'gw', to: 'svc', label: '2. gRPC' },
+          ],
+          steps: [
+            { step: 1, title: 'Edge Ingress', active_nodes: ['c', 'gw'], caption: 'Vào qua Gateway.' },
+            { step: 2, title: 'Service Handle', active_nodes: ['gw', 'svc'], caption: 'Xử lý tại Core Service.' },
+          ],
+          failure_scenario: {
+            trigger_label: 'Timeout',
+            failed_nodes: ['svc'],
+            impact: '504 Gateway Timeout',
+            mitigation: 'Add timeout guard',
+          },
+        }}
+      />,
+    )
+
+    expect(screen.getByTestId('architecture-svg-canvas')).toBeInTheDocument()
+    expect(screen.getByTestId('diagram-node-svc')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('diagram-node-svc'))
+    expect(screen.getByText('Xử lý tại Core Service.')).toBeInTheDocument()
   })
 })

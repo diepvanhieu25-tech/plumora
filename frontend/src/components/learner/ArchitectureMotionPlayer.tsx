@@ -1,45 +1,59 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Cpu,
-  Database,
-  Globe,
-  Layers,
   Maximize2,
   Pause,
   Play,
-  Server,
-  Shield,
   ShieldAlert,
   X,
 } from 'lucide-react'
-import type { DiagramDsl, DiagramNodeSpec } from '../../types'
+import type { DiagramDsl } from '../../types'
+import { computeDiagramSvgLayout } from '../../utils/diagramSvgLayout'
 
 interface ArchitectureMotionPlayerProps {
   dsl: DiagramDsl
 }
 
-function resolveNodeIcon(node: DiagramNodeSpec) {
-  const key = `${node.role ?? ''} ${node.id} ${node.label}`.toLowerCase()
-  if (key.includes('client') || key.includes('browser') || key.includes('user')) return Globe
-  if (key.includes('db') || key.includes('sql') || key.includes('store') || key.includes('warehouse')) return Database
-  if (key.includes('gateway') || key.includes('auth') || key.includes('tls') || key.includes('sec')) return Shield
-  if (key.includes('cache') || key.includes('queue') || key.includes('kafka') || key.includes('stream')) return Layers
-  return Server
+function edgeMatchesActiveStep(
+  from: string,
+  to: string,
+  activeEdges: Array<[string, string]> | string[] | undefined,
+  activeNodes: Set<string>,
+): boolean {
+  if (activeEdges && activeEdges.length > 0) {
+    return activeEdges.some((item) => {
+      if (Array.isArray(item)) return item[0] === from && item[1] === to
+      return item === `${from}->${to}` || item === `${from}:${to}`
+    })
+  }
+  return activeNodes.has(from) && activeNodes.has(to)
 }
 
 export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps) {
+  const uid = useId().replace(/:/g, '')
   const [stepIdx, setStepIdx] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [failureMode, setFailureMode] = useState(false)
   const [expanded, setExpanded] = useState(false)
 
-  const steps = dsl.steps ?? []
+  const steps = useMemo(() => dsl.steps ?? [], [dsl.steps])
   const currentStep = steps[stepIdx] ?? null
   const failure = dsl.failure_scenario ?? null
+
+  const layout = useMemo(
+    () => computeDiagramSvgLayout(dsl.nodes ?? [], dsl.edges ?? []),
+    [dsl.nodes, dsl.edges],
+  )
+
+  useEffect(() => {
+    setStepIdx(0)
+    setFailureMode(false)
+    setPlaying(false)
+  }, [dsl.title])
 
   useEffect(() => {
     if (!playing || steps.length <= 1) return
@@ -69,12 +83,26 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
     ? [...(failure.failed_nodes ?? []), ...(failure.failed_node ? [failure.failed_node] : [])]
     : []
   const activeNodes = new Set(failureMode ? failedNodeList : (currentStep?.active_nodes ?? []))
-  const labelById = new Map(dsl.nodes.map((n) => [n.id, n.label]))
+  const labelById = new Map((dsl.nodes ?? []).map((n) => [n.id, n.label]))
+
+  function handleSelectNode(nodeId: string) {
+    const matchIdx = steps.findIndex((s) => (s.active_nodes ?? []).includes(nodeId))
+    if (matchIdx >= 0) {
+      setFailureMode(false)
+      setPlaying(false)
+      setStepIdx(matchIdx)
+    }
+  }
 
   function renderStage(isModal: boolean) {
+    const scope = `${uid}-${isModal ? 'modal' : 'stage'}`
+    const markerIdle = `${scope}-arrow-idle`
+    const markerActive = `${scope}-arrow-active`
+    const markerError = `${scope}-arrow-error`
+    const gridId = `${scope}-dotgrid`
+
     return (
       <div className="p-4 sm:p-5 bg-surface-container-low/65 space-y-4">
-        {/* Clickable Step Selector Pills */}
         {steps.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {steps.map((st, idx) => {
@@ -88,10 +116,10 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
                     setPlaying(false)
                     setStepIdx(idx)
                   }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                     selected
                       ? 'bg-primary text-on-primary shadow-2xs'
-                      : 'bg-white border border-outline-variant/60 text-on-surface-variant hover:border-primary/50'
+                      : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:border-primary/50'
                   }`}
                 >
                   Bước {idx + 1}
@@ -102,125 +130,205 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
           </div>
         )}
 
-        {/* Compact Sequence Overview Bar (Always fits cleanly without breaking) */}
-        <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-outline-variant/50 text-[11px]">
-          {dsl.nodes.map((node, idx) => {
-            const isActive = activeNodes.has(node.id)
-            return (
-              <span key={node.id} className="inline-flex items-center gap-1.5">
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
-                    isActive
-                      ? failureMode
-                        ? 'bg-error text-white'
-                        : 'bg-primary text-on-primary'
-                      : 'bg-surface-container-low text-on-surface-variant'
-                  }`}
-                >
-                  <span className="font-mono text-[10px] opacity-80">{idx + 1}.</span>
-                  <span>{node.label}</span>
-                </span>
-                {idx < dsl.nodes.length - 1 && (
-                  <ArrowRight className="w-3 h-3 text-outline shrink-0" aria-hidden="true" />
-                )}
-              </span>
-            )
-          })}
-        </div>
-
-        {/* Balanced 2-Column Component Grid (4-col in fullscreen modal) — Zero overflow, zero truncation */}
-        <div
-          className={`grid gap-3 ${
-            isModal ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2'
-          }`}
-        >
-          {dsl.nodes.map((node, idx) => {
-            const Icon = resolveNodeIcon(node)
-            const isActive = activeNodes.has(node.id)
-            const outgoing = dsl.edges.filter((e) => e.from === node.id)
-
-            return (
-              <div
-                key={node.id}
-                className={`rounded-xl p-3.5 border transition-colors duration-150 flex flex-col justify-between gap-2.5 ${
-                  isActive
-                    ? failureMode
-                      ? 'bg-error-container/35 border-error ring-1 ring-error/25'
-                      : 'bg-white border-secondary ring-1 ring-secondary/25'
-                    : 'bg-white border-outline-variant'
-                }`}
+        {/* Interactive Architectural Flow SVG Canvas */}
+        <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-x-auto">
+          <svg
+            data-testid={isModal ? 'architecture-svg-canvas-modal' : 'architecture-svg-canvas'}
+            viewBox={`0 0 ${layout.width} ${layout.height}`}
+            className={`w-full h-auto block ${isModal ? 'min-w-[680px]' : 'min-w-[540px]'}`}
+            role="img"
+            aria-label={`Sơ đồ kiến trúc ${dsl.title}`}
+          >
+            <defs>
+              <pattern id={gridId} width="20" height="20" patternUnits="userSpaceOnUse">
+                <circle cx="10" cy="10" r="1" fill="var(--color-outline-variant)" />
+              </pattern>
+              <marker
+                id={markerIdle}
+                markerWidth="8"
+                markerHeight="8"
+                refX="7"
+                refY="4"
+                orient="auto"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                          isActive
-                            ? failureMode
-                              ? 'bg-error text-white'
-                              : 'bg-primary text-on-primary'
-                            : 'bg-surface-container text-on-surface-variant'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                      </div>
-                      <span className="text-[11px] font-mono font-medium text-outline">
-                        0{idx + 1} · {node.role ?? 'node'}
-                      </span>
-                    </div>
-                    {isActive && (
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                          failureMode
-                            ? 'bg-error text-white'
-                            : 'bg-primary-container text-on-primary-container'
-                        }`}
-                      >
-                        {failureMode ? 'Điểm lỗi' : 'Đang hoạt động'}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs sm:text-sm font-bold text-on-surface leading-snug">
-                    {node.label}
-                  </p>
-                </div>
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--color-outline)" />
+              </marker>
+              <marker
+                id={markerActive}
+                markerWidth="8"
+                markerHeight="8"
+                refX="7"
+                refY="4"
+                orient="auto"
+              >
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--color-primary)" />
+              </marker>
+              <marker
+                id={markerError}
+                markerWidth="8"
+                markerHeight="8"
+                refX="7"
+                refY="4"
+                orient="auto"
+              >
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--color-error)" />
+              </marker>
+            </defs>
 
-                {outgoing.length > 0 && (
-                  <div className="pt-2 border-t border-surface-container space-y-1">
-                    {outgoing.map((edge, eIdx) => (
-                      <div
-                        key={`${edge.from}-${edge.to}-${eIdx}`}
-                        className="flex items-center gap-1.5 text-[11px] text-on-surface-variant"
+            <rect width={layout.width} height={layout.height} fill={`url(#${gridId})`} />
+
+            {/* Directed Architecture Edges */}
+            {layout.edges.map((edge) => {
+              const isEdgeFail =
+                failureMode && (activeNodes.has(edge.spec.from) || activeNodes.has(edge.spec.to))
+              const isEdgeActive =
+                !failureMode &&
+                edgeMatchesActiveStep(
+                  edge.spec.from,
+                  edge.spec.to,
+                  currentStep?.active_edges,
+                  activeNodes,
+                )
+              const strokeColor = isEdgeFail
+                ? 'var(--color-error)'
+                : isEdgeActive
+                  ? 'var(--color-primary)'
+                  : 'var(--color-outline)'
+              const markerRef = isEdgeFail
+                ? `url(#${markerError})`
+                : isEdgeActive
+                  ? `url(#${markerActive})`
+                  : `url(#${markerIdle})`
+              const rawEdgeLabel = edge.spec.label ?? ''
+              const edgeLabel =
+                rawEdgeLabel.length > 26 ? `${rawEdgeLabel.slice(0, 25)}…` : rawEdgeLabel
+
+              return (
+                <g key={`${edge.spec.from}-${edge.spec.to}-${edge.index}`}>
+                  <path
+                    d={edge.pathD}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={isEdgeFail || isEdgeActive ? 2.4 : 1.4}
+                    strokeOpacity={isEdgeFail || isEdgeActive ? 1 : 0.55}
+                    className={isEdgeActive && !isEdgeFail ? 'pl-water-flow' : undefined}
+                    markerEnd={markerRef}
+                  />
+                  {edgeLabel && (
+                    <g transform={`translate(${edge.labelX.toFixed(1)}, ${edge.labelY.toFixed(1)})`}>
+                      <rect
+                        x={-Math.max(36, edgeLabel.length * 3.3)}
+                        y={-10}
+                        width={Math.max(72, edgeLabel.length * 6.6)}
+                        height={16}
+                        rx={4}
+                        fill="var(--color-surface-bright)"
+                        stroke="var(--color-outline-variant)"
+                        strokeWidth="1"
+                      />
+                      <text
+                        x="0"
+                        y="1.5"
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontFamily="var(--font-mono)"
+                        fontWeight={isEdgeActive || isEdgeFail ? '600' : '500'}
+                        fill={
+                          isEdgeFail
+                            ? 'var(--color-error)'
+                            : isEdgeActive
+                              ? 'var(--color-primary)'
+                              : 'var(--color-on-surface-variant)'
+                        }
                       >
-                        <ArrowRight
-                          className={`w-3 h-3 shrink-0 ${
-                            isActive ? (failureMode ? 'text-error' : 'text-primary') : 'text-outline'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span className="font-semibold text-on-surface truncate">
-                          {labelById.get(edge.to) ?? edge.to}
-                        </span>
-                        {edge.label && (
-                          <span className="font-mono text-[10px] text-outline truncate">
-                            ({edge.label})
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
+                        {edgeLabel}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              )
+            })}
+
+            {/* Architectural Component Nodes */}
+            {layout.nodes.map((node) => {
+              const isActive = activeNodes.has(node.spec.id)
+              const stroke = isActive
+                ? failureMode
+                  ? 'var(--color-error)'
+                  : 'var(--color-primary)'
+                : 'var(--color-outline-variant)'
+              const fill = isActive
+                ? failureMode
+                  ? 'var(--color-error-container)'
+                  : 'var(--color-primary-container)'
+                : 'var(--color-surface-bright)'
+
+              return (
+                <g
+                  key={node.spec.id}
+                  role="button"
+                  tabIndex={0}
+                  data-testid={`diagram-node-${node.spec.id}`}
+                  onClick={() => handleSelectNode(node.spec.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      handleSelectNode(node.spec.id)
+                    }
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <rect
+                    x={node.x}
+                    y={node.y}
+                    width={node.w}
+                    height={node.h}
+                    rx={10}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={isActive ? 2.2 : 1.2}
+                  />
+                  <text
+                    x={node.x + 12}
+                    y={node.y + 20}
+                    fontSize="10"
+                    fontFamily="var(--font-mono)"
+                    fontWeight="600"
+                    fill={
+                      isActive
+                        ? failureMode
+                          ? 'var(--color-error)'
+                          : 'var(--color-primary)'
+                        : 'var(--color-outline)'
+                    }
+                  >
+                    {`${String(node.index + 1).padStart(2, '0')} · ${node.spec.role ?? 'node'}`}
+                  </text>
+                  {node.lines.map((line, lineIdx) => (
+                    <text
+                      key={lineIdx}
+                      x={node.x + 12}
+                      y={node.y + 40 + lineIdx * 16}
+                      fontSize="12"
+                      fontWeight="700"
+                      fontFamily="var(--font-sans)"
+                      fill="var(--color-on-surface)"
+                    >
+                      {line}
+                    </text>
+                  ))}
+                </g>
+              )
+            })}
+          </svg>
         </div>
 
         {/* Plain-Language Step / Failure Explanation */}
         <div
           className={`p-3.5 rounded-xl border text-xs leading-relaxed ${
             failureMode
-              ? 'bg-error-container/30 border-error/40 text-on-surface'
-              : 'bg-white border-outline-variant/50 text-on-surface'
+              ? 'bg-error-container/35 border-error/45 text-on-surface'
+              : 'bg-surface-bright border-outline-variant text-on-surface'
           }`}
         >
           {failureMode && failure ? (
@@ -246,8 +354,8 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
                 {currentStep.description ?? currentStep.caption ?? ''}
               </p>
               {(() => {
-                const activeEdges = dsl.edges.filter(
-                  (e) => activeNodes.has(e.from) || activeNodes.has(e.to),
+                const activeEdges = (dsl.edges ?? []).filter((e) =>
+                  edgeMatchesActiveStep(e.from, e.to, currentStep.active_edges, activeNodes),
                 )
                 if (activeEdges.length === 0) return null
                 return (
@@ -258,7 +366,7 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
                     {activeEdges.slice(0, 3).map((e, eIdx) => (
                       <span
                         key={`${e.from}-${e.to}-${eIdx}`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-container/50 text-on-primary-container text-[10px] font-mono font-semibold"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-container/60 text-on-primary-container text-[10px] font-mono font-semibold"
                       >
                         <span>{labelById.get(e.from) ?? e.from}</span>
                         <ArrowRight className="w-2.5 h-2.5" aria-hidden="true" />
@@ -279,22 +387,21 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
   return (
     <section
       data-testid="architecture-motion-player"
-      className="rounded-xl border border-outline-variant bg-white overflow-hidden"
+      className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden"
     >
-      {/* Header & Controls */}
-      <div className="px-4 py-3.5 border-b border-surface-container flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 py-3.5 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
             <Cpu className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-xs sm:text-sm font-headline font-bold text-on-surface truncate">
+            <h2 className="text-xs sm:text-sm font-headline font-bold text-on-surface">
               Sơ đồ Luồng Kiến trúc: {dsl.title}
             </h2>
             <p className="text-[11px] text-on-surface-variant">
               {failureMode
                 ? 'Đang mô phỏng sự cố hệ thống'
-                : `Bước ${Math.min(stepIdx + 1, Math.max(1, steps.length))} / ${Math.max(1, steps.length)} — Bấm từng bước để quan sát luồng xử lý`}
+                : `Bước ${Math.min(stepIdx + 1, Math.max(1, steps.length))} / ${Math.max(1, steps.length)} — Nhấn node hoặc từng bước để quan sát luồng xử lý`}
             </p>
           </div>
         </div>
@@ -357,7 +464,7 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
               data-testid="diagram-inject-failure-btn"
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                 failureMode
-                  ? 'bg-error text-white border-error'
+                  ? 'bg-error text-on-error border-error'
                   : 'bg-ai-sunlit-bg text-ai-sunlit-text border-ai-sunlit-border/60 hover:bg-tertiary-container'
               }`}
             >
@@ -380,7 +487,6 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
 
       {renderStage(false)}
 
-      {/* Expanded Fullscreen Modal Popup */}
       {expanded && (
         <div
           role="dialog"
@@ -391,8 +497,8 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
             if (e.target === e.currentTarget) setExpanded(false)
           }}
         >
-          <div className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-white rounded-xl border border-outline-variant shadow-xl">
-            <div className="px-5 py-3.5 border-b border-surface-container flex items-center justify-between gap-3">
+          <div className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-surface-bright rounded-xl border border-outline-variant shadow-xl">
+            <div className="px-5 py-3.5 border-b border-outline-variant flex items-center justify-between gap-3">
               <h3 className="text-sm font-headline font-bold text-on-surface">
                 Sơ đồ Luồng Kiến trúc: {dsl.title}
               </h3>

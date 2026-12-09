@@ -112,6 +112,7 @@ function renderLollipopShape(rawProps: unknown) {
 }
 
 function formatShortVersion(tag: string, idx: number): string {
+  if (tag.includes('v6_1_base')) return 'v6.1'
   if (tag.includes('v6_base')) return 'v6_base'
   if (tag.includes('v5_base')) return 'v5_base'
   const parts = tag.split('_')

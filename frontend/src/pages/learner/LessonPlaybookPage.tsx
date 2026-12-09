@@ -152,16 +152,20 @@ export function LessonPlaybookPage({
       return { id: `playbook-sec-${m?.[1] ?? '1'}`, num: m?.[1] ?? '1', title: m?.[2] ?? l.slice(3) }
     })
 
+  const reflectionIdx = markdown.indexOf('## 5.')
   const reflectionQuestions = (() => {
-    const idx = markdown.indexOf('## 5.')
-    if (idx < 0) return []
+    if (reflectionIdx < 0) return []
     return markdown
-      .slice(idx)
+      .slice(reflectionIdx)
       .split('\n')
       .map((l) => l.trim())
       .filter((l) => /^\d+\.\s+/.test(l))
       .map((l) => l.replace(/^\d+\.\s+/, ''))
   })()
+  const bodyMarkdown =
+    reflectionIdx >= 0 && reflectionQuestions.length > 0
+      ? markdown.slice(0, reflectionIdx).trimEnd()
+      : markdown
 
   const estReadMinutes = Math.max(3, Math.round(markdown.split(/\s+/).length / 180))
 
@@ -265,13 +269,16 @@ export function LessonPlaybookPage({
               <ArchitectureMotionPlayer dsl={node.diagram_dsl_json} />
             )}
 
-            <MarkdownRenderer markdown={markdown} />
+            <MarkdownRenderer markdown={bodyMarkdown} />
 
             {/* Interactive Section 5 Reflection Cards (D-38) */}
             {reflectionQuestions.length > 0 && (
-              <div className="mt-6 pt-5 border-t border-outline-variant space-y-3">
+              <div
+                id="playbook-sec-5"
+                className="mt-6 pt-5 border-t border-outline-variant space-y-3 scroll-mt-24"
+              >
                 <h2 className="text-sm font-headline font-semibold text-on-surface">
-                  Tự kiểm chứng nhanh trước khi sang bước luyện tập
+                  5. Tự kiểm chứng nhanh trước khi sang bước luyện tập
                 </h2>
                 <div className="divide-y divide-outline-variant border-t border-b border-outline-variant">
                   {reflectionQuestions.map((q, idx) => {

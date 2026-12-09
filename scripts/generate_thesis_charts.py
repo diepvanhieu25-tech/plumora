@@ -1,4 +1,4 @@
-"""Generate 5 publication-grade SVG thesis charts from RL v6.0 (or v5.0 fallback) artifacts."""
+"""Generate 5 publication-grade SVG thesis charts from RL v6.1 (or v6.0/v5.0 fallback) artifacts."""
 
 from __future__ import annotations
 
@@ -11,14 +11,22 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS_DIR = REPO_ROOT / "rl" / "artifacts"
 EVAL_REPORT = (
-    ARTIFACTS_DIR / "evaluation_v6_report.json"
-    if (ARTIFACTS_DIR / "evaluation_v6_report.json").exists()
-    else ARTIFACTS_DIR / "evaluation_phase3_report.json"
+    ARTIFACTS_DIR / "evaluation_v6_1_report.json"
+    if (ARTIFACTS_DIR / "evaluation_v6_1_report.json").exists()
+    else (
+        ARTIFACTS_DIR / "evaluation_v6_report.json"
+        if (ARTIFACTS_DIR / "evaluation_v6_report.json").exists()
+        else ARTIFACTS_DIR / "evaluation_phase3_report.json"
+    )
 )
 TRAIN_HISTORY = (
-    ARTIFACTS_DIR / "training_history_v6.json"
-    if (ARTIFACTS_DIR / "training_history_v6.json").exists()
-    else ARTIFACTS_DIR / "training_history.json"
+    ARTIFACTS_DIR / "training_history_v6_1.json"
+    if (ARTIFACTS_DIR / "training_history_v6_1.json").exists()
+    else (
+        ARTIFACTS_DIR / "training_history_v6.json"
+        if (ARTIFACTS_DIR / "training_history_v6.json").exists()
+        else ARTIFACTS_DIR / "training_history.json"
+    )
 )
 BENCH_REPORT = ARTIFACTS_DIR / "benchmark_p3_slice4.json"
 OUT_DIR = REPO_ROOT / "docs" / "assets" / "charts"

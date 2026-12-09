@@ -37,6 +37,12 @@ function summarizeCheckEvidence(id: string, evidence: Record<string, unknown>, p
     const shift = Number(evidence.policy_l1_shift ?? 0)
     return `Phân phối gợi ý thích nghi theo tín hiệu mệt mỏi & năng lực cụm (độ dịch chuyển ${shift.toFixed(3)}).`
   }
+  if (id === 'placement_cleared_depth50_probe_guard') {
+    const mode = String(evidence.selected_mode ?? '')
+    return passed
+      ? `Khóa đẩy Lab/học lại Playbook (0%) trên bài đã vượt Placement 0.50; AI chuyển sang ${mode}.`
+      : 'Phát hiện gợi ý vượt cấp hoặc học lại không cần thiết trên bài Placement 0.50.'
+  }
   return passed
     ? 'Không gợi ý nhảy cóc bài thực hành Code khi học viên chưa vững nền tảng (0%).'
     : 'Phát hiện gợi ý vượt cấp khi học viên chưa đạt điều kiện.'

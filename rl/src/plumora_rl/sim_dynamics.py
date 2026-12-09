@@ -191,9 +191,14 @@ def apply_mastery_transition(
             depth[v] = max(depth[v], target)
             confidence[v] = max(confidence[v], 0.75 if target >= 0.50 else 0.65)
         elif m == LearningMode.DEEP_PROBE:
-            target = 1.00 if code_score[v] >= 1.0 else 0.75
+            if code_score[v] >= 1.0:
+                target = 1.00
+            elif depth_old >= 0.50 or score >= 0.85:
+                target = 0.75
+            else:
+                target = 0.60
             depth[v] = max(depth[v], target)
-            confidence[v] = max(confidence[v], 0.95 if target >= 1.0 else 0.85)
+            confidence[v] = max(confidence[v], 0.95 if target >= 1.0 else (0.85 if target >= 0.75 else 0.75))
             stability[v] = EbbinghausMemoryModel.update_stability(float(stability[v]), score, passed=True)
         elif m == LearningMode.CODE_PRACTICE:
             code_score[v] = max(code_score[v], 1.0)
@@ -243,6 +248,38 @@ def maybe_seed_core_spine_prior(
             confidence[i] = 0.82
             stability[i] = 3.5
             dt[i] = 0.5
+
+
+def maybe_seed_placement_cleared_prior(
+    rng: np.random.Generator,
+    graph: DomainGraphSpec,
+    depth: np.ndarray,
+    confidence: np.ndarray,
+    stability: np.ndarray,
+    dt: np.ndarray,
+    placement_cleared: np.ndarray,
+) -> None:
+    """Seed 1..3 early nodes at placement_cleared (depth=0.50), unlocking children at 0.50 (v6.1)."""
+    k_seed = int(rng.integers(1, min(4, len(graph.nodes)) + 1))
+    for _ in range(k_seed):
+        cands = [
+            n.node_idx
+            for n in graph.nodes
+            if float(depth[n.node_idx]) < 0.50
+            and n.tier <= 2
+            and all(
+                float(depth[p]) >= 0.75 or (bool(placement_cleared[p]) and float(depth[p]) >= 0.50)
+                for p in n.prerequisites
+            )
+        ]
+        if not cands:
+            break
+        idx = int(rng.choice(cands))
+        depth[idx] = 0.50
+        placement_cleared[idx] = True
+        confidence[idx] = float(rng.uniform(0.65, 0.80))
+        stability[idx] = float(rng.uniform(3.0, 4.0))
+        dt[idx] = float(rng.uniform(0.25, 1.5))
 
 
 def resolve_se_active_branch(
