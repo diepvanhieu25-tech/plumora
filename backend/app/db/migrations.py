@@ -18,6 +18,7 @@ from app.db.v5_1_schema_upgrade import apply_v5_1_schema
 from app.db.v5_schema_upgrade import apply_v5_se_platform_schema
 from app.db.v10_7_schema_upgrade import apply_v10_7_schema
 from app.db.v10_schema_upgrade import apply_v10_schema
+from app.db.v11_schema_upgrade import apply_v11_schema
 
 logger = logging.getLogger(__name__)
 
@@ -446,6 +447,7 @@ MIGRATIONS: list[tuple[str, Callable[[Connection], None]]] = [
     ("0013_v5_1_auth_onboarding_notifications", apply_v5_1_schema),
     ("0014_v10_backoffice_notifications_and_dag", apply_v10_schema),
     ("0015_v10_7_sequential_mastery_guards", apply_v10_7_schema),
+    ("0016_v11_db_hardening_and_parity", apply_v11_schema),
 ]
 
 

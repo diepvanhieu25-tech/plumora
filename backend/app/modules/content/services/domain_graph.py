@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -347,6 +347,28 @@ def update_expert_domain_graph(
             )
         )
 
+    synced_domains: list[str] = [domain_slug]
+    for n in payload.nodes:
+        if n.is_shared:
+            sibling_domains = db.scalars(
+                select(DomainConceptMapModel.domain_slug).where(
+                    DomainConceptMapModel.concept_slug == n.slug,
+                    DomainConceptMapModel.domain_slug != domain_slug,
+                )
+            ).all()
+            if sibling_domains:
+                db.execute(
+                    update(DomainConceptMapModel)
+                    .where(
+                        DomainConceptMapModel.concept_slug == n.slug,
+                        DomainConceptMapModel.domain_slug != domain_slug,
+                    )
+                    .values(title=n.title)
+                )
+                for sd in sibling_domains:
+                    if sd not in synced_domains:
+                        synced_domains.append(str(sd))
+
     dom.graph_version += 1
     ev_id = uuid.uuid4()
     record_outbox_event_in_tx(
@@ -364,7 +386,7 @@ def update_expert_domain_graph(
         },
     )
     db.commit()
-    _flush_content_caches_after_commit(db, [domain_slug])
+    _flush_content_caches_after_commit(db, synced_domains)
     emit_audit_event(
         action="expert.update_domain_graph",
         actor_id=str(expert_id),

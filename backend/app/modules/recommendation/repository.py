@@ -42,7 +42,12 @@ class RecommendationRepository:
 
     def count_experience_buffer(self) -> int:
         return int(
-            self.db.scalar(select(func.count()).select_from(RlExperienceBufferModel)) or 0
+            self.db.scalar(
+                select(func.count())
+                .select_from(RlExperienceBufferModel)
+                .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
+            )
+            or 0
         )
 
     def list_recent_recommendation_logs(

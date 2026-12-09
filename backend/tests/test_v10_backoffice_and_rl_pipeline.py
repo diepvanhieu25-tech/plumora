@@ -249,64 +249,78 @@ def test_v10_cohort_excludes_demo_and_clears_resolved_or_stale_bottlenecks() -> 
         std_uid, _ = _register_learner(client, "coh_std", cohort_type="standard")
         demo_uid, _ = _register_learner(client, "coh_demo", cohort_type="demo")
 
-        with SessionLocal() as db:
-            # Demo learner with high depth should NOT affect cohort stats
-            db.add(
-                UserNodeCompetencyModel(
-                    user_id=demo_uid,
-                    concept_slug="fe-perf-caching",
-                    depth_level_norm=1.0,
-                    depth_label="Mastery",
-                    confidence=0.95,
-                    stability_s=10.0,
-                    last_practiced_at=datetime.now(UTC),
+        try:
+            with SessionLocal() as db:
+                # Demo learner with high depth should NOT affect cohort stats
+                db.add(
+                    UserNodeCompetencyModel(
+                        user_id=demo_uid,
+                        concept_slug="fe-perf-caching",
+                        depth_level_norm=1.0,
+                        depth_label="Mastery",
+                        confidence=0.95,
+                        stability_s=10.0,
+                        last_practiced_at=datetime.now(UTC),
+                    )
                 )
-            )
-            # Standard learner already mastered fe-perf-caching (>= 0.75) -> old ceiling_reached MUST clear
-            db.add(
-                UserNodeCompetencyModel(
-                    user_id=std_uid,
-                    concept_slug="fe-perf-caching",
-                    depth_level_norm=0.75,
-                    depth_label="Deep Understanding",
-                    confidence=0.9,
-                    stability_s=5.0,
-                    last_practiced_at=datetime.now(UTC),
+                # Standard learner already mastered fe-perf-caching (>= 0.75 & tier 5) -> old ceiling_reached MUST clear
+                db.add(
+                    UserNodeCompetencyModel(
+                        user_id=std_uid,
+                        concept_slug="fe-perf-caching",
+                        depth_level_norm=0.75,
+                        highest_verified_tier=5,
+                        depth_label="Deep Understanding",
+                        confidence=0.9,
+                        stability_s=5.0,
+                        last_practiced_at=datetime.now(UTC),
+                    )
                 )
-            )
-            db.add(
-                AssessmentSessionModel(
-                    id=uuid.uuid4(),
-                    user_id=std_uid,
-                    domain_slug="frontend",
-                    concept_slug="fe-perf-caching",
-                    session_mode="depth_probe",
-                    current_depth_tier=4,
-                    status="ceiling_reached",
-                    created_at=datetime.now(UTC) - timedelta(days=2),
-                    updated_at=datetime.now(UTC) - timedelta(days=2),
+                db.add(
+                    AssessmentSessionModel(
+                        id=uuid.uuid4(),
+                        user_id=std_uid,
+                        domain_slug="frontend",
+                        concept_slug="fe-perf-caching",
+                        session_mode="depth_probe",
+                        current_depth_tier=4,
+                        status="ceiling_reached",
+                        created_at=datetime.now(UTC) - timedelta(days=2),
+                        updated_at=datetime.now(UTC) - timedelta(days=2),
+                    )
                 )
-            )
-            # Stale (>45 days ago) bottleneck on fe-xss-csrf must ALSO be excluded
-            db.add(
-                AssessmentSessionModel(
-                    id=uuid.uuid4(),
-                    user_id=std_uid,
-                    domain_slug="frontend",
-                    concept_slug="fe-xss-csrf",
-                    session_mode="depth_probe",
-                    current_depth_tier=3,
-                    status="ceiling_reached",
-                    created_at=datetime.now(UTC) - timedelta(days=45),
-                    updated_at=datetime.now(UTC) - timedelta(days=45),
+                # Stale (>45 days ago) bottleneck on fe-xss-csrf must ALSO be excluded
+                db.add(
+                    AssessmentSessionModel(
+                        id=uuid.uuid4(),
+                        user_id=std_uid,
+                        domain_slug="frontend",
+                        concept_slug="fe-xss-csrf",
+                        session_mode="depth_probe",
+                        current_depth_tier=3,
+                        status="ceiling_reached",
+                        created_at=datetime.now(UTC) - timedelta(days=45),
+                        updated_at=datetime.now(UTC) - timedelta(days=45),
+                    )
                 )
-            )
-            db.commit()
+                db.commit()
 
-            cohort = get_expert_cohort_analytics(db, "frontend")
-            by_slug = {c["concept_slug"]: c for c in cohort["concepts"]}
-            assert by_slug["fe-perf-caching"]["bottleneck_events"] == 0
-            assert by_slug["fe-xss-csrf"]["bottleneck_events"] == 0
+                cohort = get_expert_cohort_analytics(db, "frontend")
+                by_slug = {c["concept_slug"]: c for c in cohort["concepts"]}
+                assert by_slug["fe-perf-caching"]["bottleneck_events"] == 0
+                assert by_slug["fe-xss-csrf"]["bottleneck_events"] == 0
+        finally:
+            with SessionLocal() as db:
+                db.query(AssessmentSessionModel).filter(
+                    AssessmentSessionModel.user_id.in_([std_uid, demo_uid])
+                ).delete(synchronize_session=False)
+                db.query(UserNodeCompetencyModel).filter(
+                    UserNodeCompetencyModel.user_id.in_([std_uid, demo_uid])
+                ).delete(synchronize_session=False)
+                db.query(UserModel).filter(UserModel.id.in_([std_uid, demo_uid])).delete(
+                    synchronize_session=False
+                )
+                db.commit()
 
 
 def test_v10_ai_center_domain_zpd_kl_and_copilot_5_tiers() -> None:

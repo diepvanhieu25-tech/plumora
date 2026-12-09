@@ -286,7 +286,7 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
     expect(screen.queryByTestId('scr14-ai-tutor-drawer')).toBeNull()
   })
 
-  it('CodeSandboxPage shows Expected vs Actual diff on FAIL and opens LabCompletionModal immediately on 100% PASS', async () => {
+  it('CodeSandboxPage shows Expected vs Actual diff on FAIL and stays on green Console until user clicks open-lab-outcome-btn on 100% PASS', async () => {
     const challenge: CodeChallengeOut = {
       challenge_id: 'ch-fe-1',
       concept_slug: 'fe-dom-events',
@@ -383,12 +383,17 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
     expect(screen.getByText(/Thực tế:/)).toBeInTheDocument()
     expect(onNotify).toHaveBeenCalledWith(expect.stringContaining('0/1'), 'warning')
 
-    // Second run -> 100% PASS opens LabCompletionModal immediately
+    // Second run -> 100% PASS keeps green Console open and reveals inline open-lab-outcome-btn
     fireEvent.click(screen.getByTestId('run-code-sandbox-btn'))
     await waitFor(() => {
-      expect(screen.getByTestId('lab-completion-modal')).toBeInTheDocument()
+      expect(screen.getByTestId('open-lab-outcome-btn')).toBeInTheDocument()
     })
+    expect(screen.queryByTestId('lab-completion-modal')).toBeNull()
+    expect(screen.queryByTestId('lab-outcome-view')).toBeNull()
     expect(onNotify).toHaveBeenCalledWith(expect.stringContaining('1/1'), 'success')
+
+    fireEvent.click(screen.getByTestId('open-lab-outcome-btn'))
+    expect(screen.getByTestId('lab-outcome-view')).toBeInTheDocument()
   })
 
   it('InteractiveReviewLabPanel allows line selection, cause selection, anti-spam validation, and submits review', async () => {

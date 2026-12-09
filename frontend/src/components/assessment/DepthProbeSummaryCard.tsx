@@ -12,6 +12,7 @@ import type {
   UpdatedCompetencyOut,
 } from '../../types'
 import { AdaptiveNextStepCard } from '../learner/AdaptiveNextStepCard'
+import { ConceptModeBanner } from '../learner/ConceptModeBanner'
 import { QuickZpdFeedbackBar } from '../learner/QuickZpdFeedbackBar'
 import { TopicCompletionCard } from '../learner/TopicCompletionCard'
 import { DepthProbeRemediationCard } from './DepthProbeRemediationCard'
@@ -84,6 +85,16 @@ export function DepthProbeSummaryCard({
       }`}
       data-testid="assessment-session-summary"
     >
+      {alreadyCompletedMode && (
+        <ConceptModeBanner
+          bannerTestId="probe-completed-banner"
+          detail="Đào sâu 5 tầng (5/5) · Mở khóa Thực hành Lab"
+          retryLabel="Tự luyện lại"
+          retryTestId="depth-probe-restart-practice-btn"
+          onRetry={onRestartPractice}
+        />
+      )}
+
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-2.5 font-semibold text-base text-on-surface">
           {sessionStatus === 'insufficient_evidence' ? (
@@ -113,9 +124,9 @@ export function DepthProbeSummaryCard({
             <>
               <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <span>Bạn đã hoàn thành Kiểm tra Đào sâu 5 tầng (5/5)</span>
+                <span>Mốc Đào sâu 5 tầng đã xác lập (5/5)</span>
                 <p className="text-xs font-normal text-on-surface-variant mt-1">
-                  Mốc Hiểu bản chất của chủ đề này đã được ghi nhận và bảo lưu. Bạn có thể chuyển sang Engineering Lab hoặc tự luyện lại.
+                  Bạn có thể chuyển sang Thực hành Lab hoặc tự luyện lại mà không ảnh hưởng điểm đã đạt.
                 </p>
               </div>
             </>
@@ -251,7 +262,7 @@ export function DepthProbeSummaryCard({
               onClick={() => onStartCodeSandbox(conceptSlug)}
               className="py-2.5 px-5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary font-semibold text-sm cursor-pointer transition-colors"
             >
-              Sang Engineering Lab để đạt Làm chủ (100%)
+              Sang Thực hành Lab để đạt Làm chủ (100%)
             </button>
           )}
         <button
@@ -264,22 +275,11 @@ export function DepthProbeSummaryCard({
               hasCodeChallenge &&
               onStartCodeSandbox)
               ? 'bg-surface-bright border border-outline-variant text-on-surface hover:border-brand'
-              : 'bg-accent text-on-accent hover:bg-accent-hover'
+              : 'bg-primary text-on-primary hover:bg-primary-dim'
           }`}
         >
           Quay về Bản đồ Lộ trình
         </button>
-        {alreadyCompletedMode && (
-          <button
-            type="button"
-            data-testid="depth-probe-restart-practice-btn"
-            onClick={onRestartPractice}
-            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:border-brand cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tự luyện lại từ đầu (giữ nguyên điểm đã đạt)</span>
-          </button>
-        )}
       </div>
     </div>
   )

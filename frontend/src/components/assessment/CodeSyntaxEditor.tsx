@@ -8,9 +8,11 @@ interface CodeSyntaxEditorProps {
   value: string
   onChange: (next: string) => void
   onReset: () => void
+  onTryRun?: () => void
   onRun: () => void
   isLocked?: boolean
   running?: boolean
+  trying?: boolean
   errorLine?: number | null
   embedded?: boolean
 }
@@ -31,9 +33,11 @@ export function CodeSyntaxEditor({
   value,
   onChange,
   onReset,
+  onTryRun,
   onRun,
   isLocked = false,
   running = false,
+  trying = false,
   errorLine = null,
   embedded = false,
 }: CodeSyntaxEditorProps) {
@@ -69,7 +73,13 @@ export function CodeSyntaxEditor({
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault()
-      onRun()
+      if (e.shiftKey) {
+        if (!isLocked) onRun()
+      } else if (onTryRun) {
+        onTryRun()
+      } else if (!isLocked) {
+        onRun()
+      }
       return
     }
     if (e.key === 'Tab') {
@@ -117,11 +127,11 @@ export function CodeSyntaxEditor({
             <span>{filename}</span>
           </div>
           <span className="text-xs text-obsidian-muted hidden sm:inline">
-            Tab: thụt lề · Ctrl+Enter: chạy kiểm thử
+            Tab: thụt lề · Ctrl+Enter: chạy thử
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onReset}
@@ -130,9 +140,21 @@ export function CodeSyntaxEditor({
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Khôi phục mã gốc</span>
           </button>
+          {onTryRun && (
+            <button
+              type="button"
+              disabled={isLocked || !value.trim() || running || trying}
+              onClick={onTryRun}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-obsidian border border-obsidian-border hover:border-obsidian-accent text-obsidian-ink disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
+              data-testid="run-tests-btn"
+            >
+              <Play className="w-3.5 h-3.5 text-obsidian-accent" aria-hidden="true" />
+              <span>{trying ? 'Đang chạy thử...' : 'Chạy thử'}</span>
+            </button>
+          )}
           <button
             type="button"
-            disabled={isLocked || !value.trim() || running}
+            disabled={isLocked || !value.trim() || running || trying}
             onClick={onRun}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
             data-testid="run-code-sandbox-btn"
@@ -142,15 +164,17 @@ export function CodeSyntaxEditor({
               {isLocked
                 ? 'Cần đạt >= 75% để mở khóa'
                 : running
-                  ? 'Đang chạy...'
-                  : 'Chạy Kiểm thử & Nộp bài'}
+                  ? 'Đang nộp...'
+                  : 'Nộp bài'}
             </span>
           </button>
         </div>
       </div>
 
       {/* Live Execution Progress Sweep */}
-      {running && <div className="h-0.5 w-full bg-obsidian-border pl-runner-bar" aria-hidden="true" />}
+      {(running || trying) && (
+        <div className="h-0.5 w-full bg-obsidian-border pl-runner-bar" aria-hidden="true" />
+      )}
 
       {/* Layered Highlighted Editor */}
       <div className="py-3 px-2 font-mono text-[13px] leading-6 text-obsidian-ink flex h-[360px] relative">

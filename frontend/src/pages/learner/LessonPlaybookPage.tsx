@@ -12,6 +12,7 @@ import {
 import { ApiDomainError, apiCompletePlaybook, apiGetConceptPlaybook } from '../../api'
 import { ArchitectureMotionPlayer } from '../../components/learner/ArchitectureMotionPlayer'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
+import { ConceptModeBanner } from '../../components/learner/ConceptModeBanner'
 import {
   PlaybookQuickCheckPanel,
   type QuickCheckErrorFeedback,
@@ -254,16 +255,10 @@ export function LessonPlaybookPage({
             </header>
 
             {node.depth_level_norm >= 0.75 && (
-              <div
-                data-testid="playbook-reread-banner"
-                className="rounded-lg border border-outline-variant border-l-[3px] border-l-primary bg-surface-container-low px-4 py-3 text-xs leading-relaxed text-on-surface-variant"
-              >
-                <strong className="text-on-surface">
-                  Chế độ Xem lại Playbook (Mastery {Math.round(node.depth_level_norm * 100)}%):
-                </strong>{' '}
-                Đọc lại lý thuyết không làm thay đổi hay trừ điểm Mastery đã đạt. Khi muốn làm mới
-                chu kỳ ghi nhớ Ebbinghaus, hãy chọn Kiểm tra Đào sâu / Ôn tập.
-              </div>
+              <ConceptModeBanner
+                bannerTestId="playbook-reread-banner"
+                detail={`Mastery ${Math.round(node.depth_level_norm * 100)}% · Xem lại không trừ điểm`}
+              />
             )}
 
             {node.diagram_dsl_json && node.diagram_dsl_json.nodes?.length > 0 && (

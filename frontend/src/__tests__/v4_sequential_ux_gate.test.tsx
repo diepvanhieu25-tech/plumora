@@ -42,8 +42,8 @@ describe('Plumora v5.0 Explicit Sequential UX Gate (D-36 & D-45)', () => {
     )
 
     const playbookBtn = screen.getByTestId('open-playbook-net-internet')
-    const probeBtn = screen.getByRole('button', { name: /Kiểm tra 5 tầng/i })
-    const labBtn = screen.getByRole('button', { name: /Engineering Lab/i })
+    const probeBtn = screen.getByRole('button', { name: /Bước 2: Đào sâu 5 tầng/i })
+    const labBtn = screen.getByRole('button', { name: /Bước 3: Thực hành Lab/i })
 
     expect(playbookBtn).not.toBeDisabled()
     expect(probeBtn).toBeDisabled()
@@ -61,8 +61,8 @@ describe('Plumora v5.0 Explicit Sequential UX Gate (D-36 & D-45)', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: /Kiểm tra 5 tầng/i })).not.toBeDisabled()
-    expect(screen.getByRole('button', { name: /Engineering Lab/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Bước 2: Đào sâu 5 tầng/i })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: /Bước 3: Thực hành Lab/i })).toBeDisabled()
 
     rerender(
       <MultiDomainKgNodeCard
@@ -78,7 +78,7 @@ describe('Plumora v5.0 Explicit Sequential UX Gate (D-36 & D-45)', () => {
         onStartReview={vi.fn()}
       />,
     )
-    expect(screen.getByRole('button', { name: /Engineering Lab/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Bước 3: Thực hành Lab/i })).toBeDisabled()
 
     rerender(
       <MultiDomainKgNodeCard
@@ -94,6 +94,6 @@ describe('Plumora v5.0 Explicit Sequential UX Gate (D-36 & D-45)', () => {
         onStartReview={vi.fn()}
       />,
     )
-    expect(screen.getByRole('button', { name: /Engineering Lab/i })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: /Bước 3: Thực hành Lab/i })).not.toBeDisabled()
   })
 })

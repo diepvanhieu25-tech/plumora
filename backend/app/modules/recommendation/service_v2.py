@@ -106,13 +106,17 @@ def build_domain_graph_observation(
         hint_rate = float(getattr(c, "hint_usage_rate", 0.0)) if c else 0.0
         avg_lat = float(getattr(c, "avg_latency_ms", 0)) if c else 0.0
         friction = min(1.0, 0.6 * hint_rate + 0.4 * min(1.0, avg_lat / 60000.0)) if c else 0.0
+        raw_depth = float(c.depth_level_norm) if c else 0.0
+        verified_tier = int(getattr(c, "highest_verified_tier", 0) or 0) if c else 0
+        # Parity guard with INV-SEQ-05: prevent recommending Code_Practice on legacy/unverified 0.75 nodes locked from Lab
+        effective_depth = min(raw_depth, 0.65) if (0.75 <= raw_depth < 1.0 and verified_tier < 5) else raw_depth
         inputs.append(
             NodeCompetencyInput(
                 concept_slug=n.concept_slug,
                 node_idx=n.node_idx,
                 tier=n.tier,
                 prerequisites=n.prerequisites,
-                depth_level_norm=c.depth_level_norm if c else 0.0,
+                depth_level_norm=effective_depth,
                 confidence=c.confidence if c else 0.0,
                 stability_s=c.stability_s if c else EbbinghausMemoryModel.INITIAL_STABILITY_DAYS,
                 last_practiced_at=c.last_practiced_at if c else None,

@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, Clock } from 'lucide-react'
-import { apiGetCodeChallenge, apiSubmitCodeSandbox } from '../../api'
+import { apiGetCodeChallenge, apiRunCodeSandbox, apiSubmitCodeSandbox } from '../../api'
 import { CodeExecutionConsole } from '../../components/assessment/CodeExecutionConsole'
 import { formatTestInputCall, formatTestValue } from '../../utils/labFormatting'
 import { CodeSyntaxEditor } from '../../components/assessment/CodeSyntaxEditor'
 import { EngineeringLabWorkspace } from '../../components/assessment/EngineeringLabWorkspace'
 import { InteractiveReviewLabPanel } from '../../components/assessment/InteractiveReviewLabPanel'
-import { LabCompletionModal } from '../../components/assessment/LabCompletionModal'
+import { LabOutcomeView } from '../../components/assessment/LabOutcomeView'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
+import { ConceptModeBanner } from '../../components/learner/ConceptModeBanner'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
 import { useStaggerGrid } from '../../hooks/useMotion'
+import { useStagedTestRunner } from '../../hooks/useStagedTestRunner'
 import type {
+  CodeSandboxRunResponse,
   CodeSandboxSubmitResponse,
   ToastType,
   UnlockedConceptRef,
@@ -62,7 +65,9 @@ export function CodeSandboxPage({
     challenge?.buggy_starter_code ?? '',
   )
 
-  const [result, setResult] = useState<CodeSandboxSubmitResponse | null>(null)
+  const [result, setResult] = useState<CodeSandboxSubmitResponse | CodeSandboxRunResponse | null>(null)
+  const [runMode, setRunMode] = useState<'try' | 'submit'>('submit')
+  const [trying, setTrying] = useState(false)
   const [running, setRunning] = useState(false)
   const [runCount, setRunCount] = useState(0)
   const [runError, setRunError] = useState<string | null>(null)
@@ -71,7 +76,8 @@ export function CodeSandboxPage({
   const [preferCodeMode, setPreferCodeMode] = useState(false)
   const [reviewResetKey, setReviewResetKey] = useState(0)
   const [completionState, setCompletionState] = useState<LabCompletionState | null>(null)
-  const [isCompletionModalOpen, setIsCompletionModalOpen] = useState(false)
+  const [showOutcomeView, setShowOutcomeView] = useState(false)
+  const { stagePhase, revealedCount, runStagedReveal, resetStaged } = useStagedTestRunner()
 
   const openedAtRef = useRef<number>(Date.now())
   const preloadedPassedRef = useRef<string | null>(null)
@@ -82,13 +88,15 @@ export function CodeSandboxPage({
     setPreferCodeMode(false)
     setReviewResetKey(0)
     setResult(null)
+    setRunMode('submit')
     setRunCount(0)
     setRunError(null)
     setLeftTab('spec')
     setCompletionState(null)
-    setIsCompletionModalOpen(false)
+    setShowOutcomeView(false)
+    resetStaged()
     openedAtRef.current = Date.now()
-  }, [conceptSlug, domainSlug])
+  }, [conceptSlug, domainSlug, resetStaged])
 
   useEffect(() => {
     if (!challenge) return
@@ -106,7 +114,11 @@ export function CodeSandboxPage({
     }
   }, [challenge, code, setCode])
 
-  useStaggerGrid(testRowsRef, '[data-test-result-row]', [result?.attempt_id])
+  useStaggerGrid(
+    testRowsRef,
+    '[data-test-result-row]',
+    [(result as CodeSandboxSubmitResponse | null)?.attempt_id, runCount],
+  )
 
   const hasInteractiveArtifact = Boolean(
     challenge &&
@@ -123,10 +135,50 @@ export function CodeSandboxPage({
     return extractErrorLineNumber(firstErr ?? runError)
   }, [result, runError])
 
+  async function handleTryRunSandbox() {
+    if (!challenge || !code.trim() || running || trying) return
+    setTrying(true)
+    setRunError(null)
+    setShowOutcomeView(false)
+    try {
+      const res = await apiRunCodeSandbox(
+        conceptSlug,
+        {
+          challenge_id: challenge.challenge_id,
+          language: challenge.language,
+          source_code: code,
+        },
+        domainSlug,
+      )
+      setResult(res)
+      setRunMode('try')
+      setRunCount((c) => c + 1)
+      await runStagedReveal(res.test_results.length)
+      if (res.all_public_passed) {
+        onNotify?.(
+          `Chạy thử đạt ${res.passed_tests}/${res.total_tests} test công khai. Nhấn Nộp bài để lưu điểm.`,
+          'success',
+        )
+      } else {
+        onNotify?.(
+          `Chạy thử: ${res.passed_tests}/${res.total_tests} test công khai đạt.`,
+          'warning',
+        )
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Lỗi chạy thử mã nguồn'
+      setRunError(msg)
+      onNotify?.(msg, 'error')
+    } finally {
+      setTrying(false)
+    }
+  }
+
   async function handleRunSandbox() {
-    if (!challenge || !code.trim() || running) return
+    if (!challenge || !code.trim() || running || trying) return
     setRunning(true)
     setRunError(null)
+    setShowOutcomeView(false)
     try {
       const res = await apiSubmitCodeSandbox(
         conceptSlug,
@@ -140,7 +192,9 @@ export function CodeSandboxPage({
         domainSlug,
       )
       setResult(res)
+      setRunMode('submit')
       setRunCount((c) => c + 1)
+      await runStagedReveal(res.test_results.length)
 
       if (res.code_score >= 1.0) {
         onProgressMutated?.()
@@ -149,9 +203,8 @@ export function CodeSandboxPage({
           competency: res.updated_competency,
           unlockedConcepts: res.unlocked_concepts ?? [],
         })
-        setIsCompletionModalOpen(true)
         onNotify?.(
-          `Vượt qua ${res.passed_tests}/${res.total_tests} bài kiểm thử! Đã hoàn thành Engineering Lab.`,
+          `Vượt qua ${res.passed_tests}/${res.total_tests} bài kiểm thử! Đã hoàn thành Thực hành Lab.`,
           'success',
         )
       } else {
@@ -180,6 +233,8 @@ export function CodeSandboxPage({
         ? 'js'
         : 'py'
 
+  const submittedResult = result && 'updated_competency' in result ? result : null
+
   return (
     <section
       className="w-full pb-6 space-y-4 text-on-surface"
@@ -194,13 +249,13 @@ export function CodeSandboxPage({
         playbookCompleted
         depthNorm={
           completionState?.competency.depth_level_norm ??
-          result?.updated_competency.depth_level_norm ??
+          submittedResult?.updated_competency.depth_level_norm ??
           challenge?.current_depth_norm ??
           0
         }
         highestVerifiedTier={
           completionState?.competency.highest_verified_tier ??
-          result?.updated_competency.highest_verified_tier ??
+          submittedResult?.updated_competency.highest_verified_tier ??
           challenge?.highest_verified_tier ??
           0
         }
@@ -259,38 +314,22 @@ export function CodeSandboxPage({
       {!loading && challenge && (
         <>
           {challenge.already_passed && (
-            <div
-              data-testid="sandbox-already-passed-banner"
-              className="rounded-xl border border-primary-fixed bg-primary-container/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-on-primary-container"
-            >
-              <div className="space-y-0.5">
-                <p className="font-semibold">
-                  Đã vượt qua Engineering Lab (Mastery 100%
-                  {!useInteractiveReview && challenge.last_passed_code
-                    ? ' — bài nộp gần nhất đã được nạp sẵn'
-                    : ''})
-                </p>
-                <p className="text-on-primary-container/85">
-                  Mọi lần chạy lại hoặc nộp lại trong chế độ Tự luyện đều giữ nguyên Mastery đã đạt
-                  {challenge.passed_at
-                    ? ` · Đạt ngày ${new Date(challenge.passed_at).toLocaleDateString('vi-VN')}`
-                    : ''}.
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="sandbox-retry-from-scratch-btn"
-                onClick={() => {
-                  clearCodeDraft()
-                  setResult(null)
-                  setCode(challenge.buggy_starter_code)
-                  setReviewResetKey((k) => k + 1)
-                }}
-                className="rounded-lg border border-primary-fixed bg-white px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-container cursor-pointer"
-              >
-                Làm lại từ đầu (Tự luyện)
-              </button>
-            </div>
+            <ConceptModeBanner
+              bannerTestId="sandbox-already-passed-banner"
+              detail={
+                challenge.passed_at
+                  ? `Thực hành Lab 100% · Đạt ${new Date(challenge.passed_at).toLocaleDateString('vi-VN')}`
+                  : 'Thực hành Lab 100%'
+              }
+              retryLabel="Tự luyện lại"
+              retryTestId="sandbox-retry-from-scratch-btn"
+              onRetry={() => {
+                clearCodeDraft()
+                setResult(null)
+                setCode(challenge.buggy_starter_code)
+                setReviewResetKey((k) => k + 1)
+              }}
+            />
           )}
 
           {challenge.is_locked && (
@@ -317,173 +356,177 @@ export function CodeSandboxPage({
             />
           )}
 
-          {/* Unified IDE Split-Pane Workspace */}
-          <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-            {/* LEFT PANE (5 cols): Tabbed Lab Spec & Public Test Cases */}
-            <aside className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
-              <div className="flex border-b border-outline-variant bg-surface-container-low/70 px-3 pt-2 gap-1">
-                <button
-                  type="button"
-                  onClick={() => setLeftTab('spec')}
-                  className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
-                    leftTab === 'spec'
-                      ? 'bg-surface-bright text-on-surface border-brand'
-                      : 'text-on-surface-variant border-transparent hover:text-on-surface'
-                  }`}
-                >
-                  Đề bài &amp; Bối cảnh
-                </button>
-                {!useInteractiveReview && (
+          {showOutcomeView && completionState ? (
+            <LabOutcomeView
+              domainSlug={domainSlug}
+              conceptTitle={challenge.title}
+              attemptId={completionState.attemptId}
+              competency={completionState.competency}
+              unlockedConcepts={completionState.unlockedConcepts}
+              onBackToWorkspace={() => setShowOutcomeView(false)}
+              onOpenConcept={onOpenConceptPlaybook}
+              onBackToRoadmap={onBackToRoadmap}
+              onOpenHub={onOpenHub}
+              onNavigateNextStep={onNavigateNextStep}
+            />
+          ) : (
+            <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100vh-160px)]">
+              {/* LEFT PANE (5 cols): Tabbed Lab Spec & Public Test Cases */}
+              <aside className="lg:col-span-5 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
+                <div className="flex border-b border-outline-variant bg-surface-container-low/70 px-3 pt-2 gap-1 sticky top-0 z-10">
                   <button
                     type="button"
-                    onClick={() => setLeftTab('tests')}
+                    onClick={() => setLeftTab('spec')}
                     className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
-                      leftTab === 'tests'
+                      leftTab === 'spec'
                         ? 'bg-surface-bright text-on-surface border-brand'
                         : 'text-on-surface-variant border-transparent hover:text-on-surface'
                     }`}
                   >
-                    Test Cases ({challenge.public_test_cases.length})
+                    Đề bài &amp; Bối cảnh
                   </button>
-                )}
-              </div>
+                  {!useInteractiveReview && (
+                    <button
+                      type="button"
+                      onClick={() => setLeftTab('tests')}
+                      className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
+                        leftTab === 'tests'
+                          ? 'bg-surface-bright text-on-surface border-brand'
+                          : 'text-on-surface-variant border-transparent hover:text-on-surface'
+                      }`}
+                    >
+                      Test Cases ({challenge.public_test_cases.length})
+                    </button>
+                  )}
+                </div>
 
-              {leftTab === 'spec' || useInteractiveReview ? (
-                <EngineeringLabWorkspace challenge={challenge} embedded />
-              ) : (
-                <div className="p-5 space-y-3 flex-1 bg-surface-bright">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-mono font-semibold text-on-surface-variant">
-                      Bộ kiểm thử công khai ({challenge.public_test_cases.length})
-                    </h2>
-                    <span className="text-xs text-outline font-medium">
-                      + Kiểm thử biên tự động
-                    </span>
-                  </div>
+                {leftTab === 'spec' || useInteractiveReview ? (
+                  <EngineeringLabWorkspace challenge={challenge} embedded />
+                ) : (
+                  <div className="p-5 space-y-3 flex-1 bg-surface-bright">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-xs font-mono font-semibold text-on-surface-variant">
+                        Bộ kiểm thử công khai ({challenge.public_test_cases.length})
+                      </h2>
+                      <span className="text-xs text-outline font-medium">
+                        + Kiểm thử biên tự động
+                      </span>
+                    </div>
 
-                  <div className="divide-y divide-outline-variant border-t border-outline-variant">
-                    {challenge.public_test_cases.map((tc, idx) => (
-                      <div key={`${tc.name}-${idx}`} className="py-3 flex items-start gap-2.5">
-                        <span className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 mt-0.5 tabular-nums">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <div className="text-xs min-w-0 flex-1 space-y-1.5">
-                          <p className="font-semibold text-on-surface">{tc.name}</p>
-                          <div className="font-mono text-[11px] text-on-surface-variant space-y-1">
-                            <div>
-                              <span className="text-outline">Đầu vào: </span>
-                              <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-on-surface font-medium border border-outline-variant break-words">
-                                {formatTestInputCall(tc.call, challenge.language) ?? tc.call}
-                              </code>
-                            </div>
-                            <div>
-                              <span className="text-outline">Kỳ vọng: </span>
-                              <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-primary font-medium border border-outline-variant break-words">
-                                {formatTestValue(tc.expected)}
-                              </code>
+                    <div className="divide-y divide-outline-variant border-t border-outline-variant">
+                      {challenge.public_test_cases.map((tc, idx) => (
+                        <div key={`${tc.name}-${idx}`} className="py-3 flex items-start gap-2.5">
+                          <span className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 mt-0.5 tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <div className="text-xs min-w-0 flex-1 space-y-1.5">
+                            <p className="font-semibold text-on-surface">{tc.name}</p>
+                            <div className="font-mono text-[11px] text-on-surface-variant space-y-1">
+                              <div>
+                                <span className="text-outline">Đầu vào: </span>
+                                <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-on-surface font-medium border border-outline-variant break-words">
+                                  {formatTestInputCall(tc.call, challenge.language) ?? tc.call}
+                                </code>
+                              </div>
+                              <div>
+                                <span className="text-outline">Kỳ vọng: </span>
+                                <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-primary font-medium border border-outline-variant break-words">
+                                  {formatTestValue(tc.expected)}
+                                </code>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </aside>
-
-            {/* RIGHT PANE (7 cols): Interactive Review Lab OR Obsidian Code Editor + Execution Console */}
-            <div className="lg:col-span-7 flex flex-col bg-surface-bright">
-              {useInteractiveReview ? (
-                <InteractiveReviewLabPanel
-                  key={`${challenge.challenge_id}-${reviewResetKey}`}
-                  domainSlug={domainSlug}
-                  conceptSlug={conceptSlug}
-                  challenge={challenge}
-                  isLocked={Boolean(challenge.is_locked)}
-                  openedAtMs={openedAtRef.current}
-                  onNotify={onNotify}
-                  onSwitchToCodeMode={allowCodeFallback ? () => setPreferCodeMode(true) : undefined}
-                  onSubmitted={(res) => {
-                    if (res.passed) {
-                      onProgressMutated?.()
-                      setCompletionState({
-                        attemptId: res.attempt_id,
-                        competency: res.updated_competency,
-                        unlockedConcepts: res.unlocked_concepts ?? [],
-                      })
-                      setIsCompletionModalOpen(true)
-                    }
-                  }}
-                />
-              ) : (
-                <>
-                  {hasInteractiveArtifact && (
-                    <div className="px-4 py-2 bg-surface-container-low border-b border-outline-variant flex items-center justify-between text-xs">
-                      <span className="text-on-surface-variant">
-                        Đang ở chế độ Code Sandbox nâng cao
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreferCodeMode(false)
-                          setLeftTab('spec')
-                        }}
-                        className="font-semibold text-primary hover:underline cursor-pointer"
-                      >
-                        Quay lại PR Review / Incident Triage
-                      </button>
+                      ))}
                     </div>
-                  )}
+                  </div>
+                )}
+              </aside>
 
-                  <CodeSyntaxEditor
-                    filename={`${conceptSlug}.${ext}`}
-                    language={challenge.language}
-                    value={code}
-                    onChange={setCode}
-                    onReset={() => {
-                      clearCodeDraft()
-                      setCode(challenge.buggy_starter_code)
-                    }}
-                    onRun={() => void handleRunSandbox()}
+              {/* RIGHT PANE (7 cols): Interactive Review Lab OR Dark Slate IDE + Execution Console */}
+              <div className="lg:col-span-7 lg:h-full lg:overflow-y-auto flex flex-col bg-surface-bright">
+                {useInteractiveReview ? (
+                  <InteractiveReviewLabPanel
+                    key={`${challenge.challenge_id}-${reviewResetKey}`}
+                    domainSlug={domainSlug}
+                    conceptSlug={conceptSlug}
+                    challenge={challenge}
                     isLocked={Boolean(challenge.is_locked)}
-                    running={running}
-                    errorLine={firstErrorLine}
-                    embedded
-                  />
-
-                  <CodeExecutionConsole
-                    language={challenge.language}
-                    timeoutMs={challenge.timeout_ms}
-                    running={running}
-                    runCount={runCount}
-                    runError={runError}
-                    result={result}
+                    openedAtMs={openedAtRef.current}
                     hasCompletionState={Boolean(completionState)}
-                    onOpenCompletionModal={() => setIsCompletionModalOpen(true)}
-                    consoleRef={consoleRef}
-                    testRowsRef={testRowsRef}
+                    onOpenOutcomeView={() => setShowOutcomeView(true)}
+                    onNotify={onNotify}
+                    onSwitchToCodeMode={allowCodeFallback ? () => setPreferCodeMode(true) : undefined}
+                    onSubmitted={(res) => {
+                      if (res.passed) {
+                        onProgressMutated?.()
+                        setCompletionState({
+                          attemptId: res.attempt_id,
+                          competency: res.updated_competency,
+                          unlockedConcepts: res.unlocked_concepts ?? [],
+                        })
+                      }
+                    }}
                   />
-                </>
-              )}
-            </div>
-          </div>
-        </>
-      )}
+                ) : (
+                  <>
+                    {hasInteractiveArtifact && (
+                      <div className="px-4 py-2 bg-surface-container-low border-b border-outline-variant flex items-center justify-between text-xs">
+                        <span className="text-on-surface-variant">
+                          Đang ở chế độ Code Sandbox nâng cao
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreferCodeMode(false)
+                            setLeftTab('spec')
+                          }}
+                          className="font-semibold text-primary hover:underline cursor-pointer"
+                        >
+                          Quay lại PR Review / Incident Triage
+                        </button>
+                      </div>
+                    )}
 
-      {completionState && challenge && (
-        <LabCompletionModal
-          isOpen={isCompletionModalOpen}
-          onClose={() => setIsCompletionModalOpen(false)}
-          domainSlug={domainSlug}
-          conceptTitle={challenge.title}
-          attemptId={completionState.attemptId}
-          competency={completionState.competency}
-          unlockedConcepts={completionState.unlockedConcepts}
-          onOpenConcept={onOpenConceptPlaybook}
-          onBackToRoadmap={onBackToRoadmap}
-          onOpenHub={onOpenHub}
-          onNavigateNextStep={onNavigateNextStep}
-        />
+                    <CodeSyntaxEditor
+                      filename={`${conceptSlug}.${ext}`}
+                      language={challenge.language}
+                      value={code}
+                      onChange={setCode}
+                      onReset={() => {
+                        clearCodeDraft()
+                        setCode(challenge.buggy_starter_code)
+                      }}
+                      onTryRun={() => void handleTryRunSandbox()}
+                      onRun={() => void handleRunSandbox()}
+                      isLocked={Boolean(challenge.is_locked)}
+                      running={running}
+                      trying={trying}
+                      errorLine={firstErrorLine}
+                      embedded
+                    />
+
+                    <CodeExecutionConsole
+                      language={challenge.language}
+                      timeoutMs={challenge.timeout_ms}
+                      running={running || trying}
+                      runCount={runCount}
+                      runMode={runMode}
+                      stagePhase={stagePhase}
+                      revealedCount={revealedCount}
+                      runError={runError}
+                      result={result}
+                      hasCompletionState={Boolean(completionState)}
+                      onOpenCompletionModal={() => setShowOutcomeView(true)}
+                      consoleRef={consoleRef}
+                      testRowsRef={testRowsRef}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       <PlaybookQuickDrawer

@@ -4,6 +4,7 @@ import type {
   AssessmentStartResponse,
   AssessmentSubmitResponse,
   CodeChallengeOut,
+  CodeSandboxRunResponse,
   CodeSandboxSubmitResponse,
   ConceptPlaybookDetailResponse,
   DomainRoadmapResponse,
@@ -208,6 +209,23 @@ export async function apiGetCodeChallenge(
     `/api/v2/concepts/${encodeURIComponent(conceptSlug)}/code-challenge${query}`,
     { signal },
     'Chủ đề này chưa có bài tập thực hành lập trình',
+  )
+}
+
+export async function apiRunCodeSandbox(
+  conceptSlug: string,
+  payload: {
+    challenge_id: string
+    language: 'python' | 'sql' | 'javascript'
+    source_code: string
+  },
+  domainSlug?: string,
+): Promise<CodeSandboxRunResponse> {
+  const query = domainSlug ? `?domain_slug=${encodeURIComponent(domainSlug)}` : ''
+  return requestJson(
+    `/api/v2/concepts/${encodeURIComponent(conceptSlug)}/code-sandbox/run${query}`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Lỗi chạy thử bài tập lập trình',
   )
 }
 

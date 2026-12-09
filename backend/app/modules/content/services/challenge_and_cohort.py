@@ -380,7 +380,16 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
                 .limit(5000)
             ).all()
             filtered_comps = [c for c in comp_rows if cohorts_map.get(str(c.user_id)) != "demo"]
-            depth_by_uc = {(c.user_id, c.concept_slug): float(c.depth_level_norm) for c in filtered_comps}
+            resolved_by_uc = {
+                (c.user_id, c.concept_slug): (
+                    float(c.depth_level_norm) >= 1.0
+                    or (
+                        float(c.depth_level_norm) >= 0.75
+                        and int(getattr(c, "highest_verified_tier", 0) or 0) >= 5
+                    )
+                )
+                for c in filtered_comps
+            }
             bn_sessions = db.scalars(
                 select(AssessmentSessionModel)
                 .where(
@@ -395,6 +404,7 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
                     "user_id": str(c.user_id),
                     "concept_slug": c.concept_slug,
                     "depth_level_norm": float(c.depth_level_norm),
+                    "highest_verified_tier": int(getattr(c, "highest_verified_tier", 0) or 0),
                     "stability_s": float(c.stability_s),
                     "last_practiced_at": c.last_practiced_at,
                 }
@@ -403,7 +413,7 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
             for s_row in bn_sessions:
                 if cohorts_map.get(str(s_row.user_id)) == "demo":
                     continue
-                if not s_row.concept_slug or depth_by_uc.get((s_row.user_id, str(s_row.concept_slug)), 0.0) >= 0.75:
+                if not s_row.concept_slug or resolved_by_uc.get((s_row.user_id, str(s_row.concept_slug)), False):
                     continue
                 bottleneck_agg.setdefault(str(s_row.concept_slug), {})[int(s_row.current_depth_tier)] = (
                     bottleneck_agg.get(str(s_row.concept_slug), {}).get(int(s_row.current_depth_tier), 0) + 1
@@ -421,6 +431,8 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
         surface = applied = deep = mastery = needs_rev = 0
         for c in n_comps:
             depth_norm = float(c.get("depth_level_norm", 0.0))
+            raw_tier = c.get("highest_verified_tier")
+            verified_tier = int(raw_tier) if raw_tier is not None else (5 if depth_norm >= 0.75 else 0)
             if depth_norm >= 0.25:
                 active_learners.add(str(c["user_id"]))
             stab_s = float(c.get("stability_s", 3.0))
@@ -433,7 +445,7 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
 
             if depth_norm >= 1.0:
                 mastery += 1
-            elif depth_norm >= 0.75:
+            elif depth_norm >= 0.75 and verified_tier >= 5:
                 deep += 1
             elif depth_norm >= 0.50:
                 applied += 1

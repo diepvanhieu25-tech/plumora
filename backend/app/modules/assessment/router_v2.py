@@ -27,6 +27,8 @@ from app.modules.assessment.schemas_v2 import (
     AssessmentSubmitRequest,
     AssessmentSubmitResponse,
     CodeChallengeOut,
+    CodeSandboxRunRequest,
+    CodeSandboxRunResponse,
     CodeSandboxSubmitRequest,
     CodeSandboxSubmitResponse,
     EngineeringLabReviewSubmitRequest,
@@ -50,6 +52,7 @@ from app.modules.assessment.services import (
     submit_engineering_lab_review,
     submit_placement_answer,
 )
+from app.modules.assessment.services.code_sandbox_run import run_code_sandbox_readonly
 from app.modules.assessment.services.learning_path import (
     get_active_learning_path_for_user,
     get_user_learning_path_for_domain,
@@ -180,6 +183,18 @@ def get_code_challenge(
 ) -> CodeChallengeOut:
     """Get active public Code Sandbox challenge for a concept."""
     return get_code_challenge_for_concept(db, user, slug, domain_slug=domain_slug)
+
+
+@router.post("/concepts/{slug}/code-sandbox/run", response_model=CodeSandboxRunResponse)
+def post_code_sandbox_run(
+    slug: str,
+    payload: CodeSandboxRunRequest,
+    user: CurrentUser,
+    db: DbSession,
+    domain_slug: str | None = Query(default=None),
+) -> CodeSandboxRunResponse:
+    """Read-only public test execution without persisting attempts or RL telemetry."""
+    return run_code_sandbox_readonly(db, user, slug, payload, domain_slug=domain_slug)
 
 
 @router.post("/concepts/{slug}/code-sandbox/submit", response_model=CodeSandboxSubmitResponse)
@@ -350,6 +365,7 @@ def post_cohort_analytics_internal(
                 "user_id": str(c.user_id),
                 "concept_slug": c.concept_slug,
                 "depth_level_norm": float(c.depth_level_norm),
+                "highest_verified_tier": int(getattr(c, "highest_verified_tier", 0) or 0),
                 "stability_s": float(c.stability_s),
                 "last_practiced_at": c.last_practiced_at.isoformat() if c.last_practiced_at else None,
             }
@@ -401,6 +417,7 @@ def get_pilot_metrics_internal(
             {
                 "concept_slug": c.concept_slug,
                 "depth_level_norm": float(c.depth_level_norm),
+                "highest_verified_tier": int(getattr(c, "highest_verified_tier", 0) or 0),
                 "code_practice_score": float(c.code_practice_score),
                 "fail_streak": int(c.fail_streak),
             }

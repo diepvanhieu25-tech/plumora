@@ -110,7 +110,7 @@ export function DepthProbeStepperBar({
 
               <div className="min-w-0 leading-tight">
                 <div
-                  className={`text-xs truncate ${
+                  className={`text-xs leading-snug ${
                     active
                       ? 'font-semibold text-on-surface'
                       : passed
@@ -122,8 +122,8 @@ export function DepthProbeStepperBar({
                 >
                   T{t} · {info.short}
                 </div>
-                <div className="text-[10px] font-mono text-outline tabular-nums">
-                  {active ? 'Đang làm' : passed ? info.depthTarget : stoppedAtCeiling ? 'Chưa đạt' : 'Chờ mở'}
+                <div className="text-[10px] font-mono text-outline">
+                  {active ? 'Đang làm' : passed ? 'Hoàn tất' : stoppedAtCeiling ? 'Chưa đạt' : 'Khóa'}
                 </div>
               </div>
             </div>

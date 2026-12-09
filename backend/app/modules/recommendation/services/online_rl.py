@@ -224,14 +224,17 @@ def _derive_candidate_checkpoint(
     valid_transition_count = 0
     measured_buffer_kl: float | None = None
     if samples:
-        # Keep only the latest homogeneous graph_version per domain (never mix 2 graph_versions in 1 minibatch)
-        latest_gv: dict[str, int] = {}
+        # Keep only the latest homogeneous (graph_version, content_version) per domain
+        latest_ver: dict[str, tuple[int, int]] = {}
         for s in samples:
-            gv = int(getattr(s, "graph_version", 1))
-            if gv > latest_gv.get(s.domain_slug, 0):
-                latest_gv[s.domain_slug] = gv
+            ver = (int(getattr(s, "graph_version", 1)), int(getattr(s, "content_version", 1)))
+            if ver > latest_ver.get(s.domain_slug, (0, 0)):
+                latest_ver[s.domain_slug] = ver
         homogeneous_samples = [
-            s for s in samples if int(getattr(s, "graph_version", 1)) == latest_gv.get(s.domain_slug, 1)
+            s
+            for s in samples
+            if (int(getattr(s, "graph_version", 1)), int(getattr(s, "content_version", 1)))
+            == latest_ver.get(s.domain_slug, (1, 1))
         ]
         built = _build_transition_tensors(db, homogeneous_samples)
         transitions: list[ActorTransition] = built["transitions"]
@@ -292,7 +295,7 @@ def run_micro_batch_online_rl(
         db.scalar(
             select(func.count())
             .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type != "demo")
+            .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
         )
         or 0
     )
@@ -307,7 +310,7 @@ def run_micro_batch_online_rl(
 
     samples = db.scalars(
         select(RlExperienceBufferModel)
-        .where(RlExperienceBufferModel.cohort_type != "demo")
+        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
         .order_by(RlExperienceBufferModel.created_at.desc())
         .limit(payload.batch_size)
     ).all()

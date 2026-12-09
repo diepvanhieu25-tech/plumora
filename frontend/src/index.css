@@ -2,7 +2,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Plumora Unified Brand System (D-71): MSU Green (#164437) × Gradient Green (#238108 -> #B5E930) × Green Lizard (#B5E930) × White + Light Green */
+  /* Plumora Unified Modern Calm Engineering System (v11.0 D-73): MSU Brand Identity × Neutral Cool Slate Surfaces × Dark Slate IDE */
   --color-brand: #164437;
   --color-brand-deep: #0e2e25;
   --color-brand-soft: #1f5949;
@@ -12,62 +12,62 @@
 
   --color-accent: #b5e930;
   --color-accent-hover: #a3db22;
-  --color-on-accent: #164437;
+  --color-on-accent: #0f172a;
   --color-accent-soft: #ecf9c8;
 
-  --color-background: #f3f8f4;
-  --color-surface: #f3f8f4;
+  --color-background: #f8fafc;
+  --color-surface: #f8fafc;
   --color-surface-bright: #ffffff;
-  --color-surface-container-low: #eaf4ec;
-  --color-surface-container: #dff0e3;
-  --color-surface-container-high: #cfe3d5;
-  --color-surface-container-highest: #b9d5c2;
+  --color-surface-container-low: #f1f5f9;
+  --color-surface-container: #e2e8f0;
+  --color-surface-container-high: #cbd5e1;
+  --color-surface-container-highest: #94a3b8;
 
-  --color-on-surface: #164437;
-  --color-on-surface-variant: #255244;
-  --color-outline: #3f6055;
-  --color-outline-variant: #cfe3d5;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #334155;
+  --color-outline: #64748b;
+  --color-outline-variant: #e2e8f0;
 
-  /* Primary: Readable Deep Forest Green on Light Surfaces (5.90:1 on White, 4.98:1+ on all light-green tints) */
-  --color-primary: #1f7407;
-  --color-primary-dim: #185c05;
+  /* Primary: Deep Forest Emerald (AA on White & Cool Slate Tints) */
+  --color-primary: #15803d;
+  --color-primary-dim: #166534;
   --color-on-primary: #ffffff;
-  --color-primary-container: #e8f4ea;
-  --color-on-primary-container: #164437;
-  --color-primary-fixed: #c5e6cb;
-  --color-primary-fixed-dim: #1f7407;
+  --color-primary-container: #dcfce7;
+  --color-on-primary-container: #14532d;
+  --color-primary-fixed: #bbf7d0;
+  --color-primary-fixed-dim: #15803d;
 
-  /* Secondary: Harmonious MSU Green (Selected Nodes, Expert Role, Copilot & Secondary Actions) */
+  /* Secondary: Cool Deep Slate-Brand */
   --color-secondary: #164437;
   --color-on-secondary: #ffffff;
-  --color-secondary-container: #e3f0e7;
-  --color-on-secondary-container: #164437;
-  --color-secondary-fixed: #c2dccb;
-  --color-secondary-fixed-dim: #1f7407;
+  --color-secondary-container: #f1f5f9;
+  --color-on-secondary-container: #0f172a;
+  --color-secondary-fixed: #cbd5e1;
+  --color-secondary-fixed-dim: #15803d;
 
-  /* Tertiary: Warm Botanical Amber (Spaced Review & Alerts — 5.02:1 AA with white) */
+  /* Tertiary: Calm Warm Amber (Spaced Review & Alerts) */
   --color-tertiary: #b45309;
   --color-tertiary-dim: #92400e;
   --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #fef3c7;
-  --color-on-tertiary-container: #78350f;
-  --color-tertiary-fixed: #f59e0b;
+  --color-tertiary-container: #fffbeb;
+  --color-on-tertiary-container: #92400e;
+  --color-tertiary-fixed: #fde68a;
 
   /* Semantic Review & Cross-Domain Shared Tokens */
-  --color-ai-sunlit-bg: #f1f9dd;
-  --color-ai-sunlit-border: #9ad126;
-  --color-ai-sunlit-text: #164437;
-  --color-shared-bg: #e3f0e7;
-  --color-shared-border: #bdd7c6;
-  --color-shared-text: #164437;
+  --color-ai-sunlit-bg: #fffbeb;
+  --color-ai-sunlit-border: #fde68a;
+  --color-ai-sunlit-text: #92400e;
+  --color-shared-bg: #f1f5f9;
+  --color-shared-border: #cbd5e1;
+  --color-shared-text: #334155;
 
-  /* MSU Green Deep Surfaces (Dark Chapters, Code IDE, Rail & Spotlight Cards) */
-  --color-obsidian: #164437;
-  --color-obsidian-surface: #1f5949;
-  --color-obsidian-border: #2a6856;
-  --color-obsidian-ink: #ffffff;
-  --color-obsidian-muted: #b8d6c9;
-  --color-obsidian-accent: #b5e930;
+  /* Dark Slate IDE & Spotlight Surfaces */
+  --color-obsidian: #0f172a;
+  --color-obsidian-surface: #1e293b;
+  --color-obsidian-border: #334155;
+  --color-obsidian-ink: #f8fafc;
+  --color-obsidian-muted: #94a3b8;
+  --color-obsidian-accent: #4ade80;
 
   /* Error: High-Contrast Crimson */
   --color-error: #b91c1c;
@@ -77,28 +77,28 @@
   --color-on-error-container: #991b1b;
 
   /* Inverse */
-  --color-inverse-surface: #164437;
+  --color-inverse-surface: #0f172a;
 
   /* Chart & Domain Visualization Series Tokens */
   --color-chart-1: #164437;
-  --color-chart-2: #238108;
-  --color-chart-3: #65a30d;
+  --color-chart-2: #15803d;
+  --color-chart-3: #0284c7;
   --color-chart-4: #0f766e;
   --color-chart-5: #b45309;
-  --color-chart-grid: #cfe3d5;
-  --color-chart-muted: #5b7b6e;
-  --color-chart-tint-1: #e4f2e8;
-  --color-chart-tint-2: #e8f5e3;
-  --color-chart-tint-3: #f1fae0;
-  --color-chart-tint-4: #e4f4f2;
-  --color-chart-tint-5: #fef3c7;
+  --color-chart-grid: #e2e8f0;
+  --color-chart-muted: #64748b;
+  --color-chart-tint-1: #ecfdf5;
+  --color-chart-tint-2: #f0fdf4;
+  --color-chart-tint-3: #f0f9ff;
+  --color-chart-tint-4: #f0fdfa;
+  --color-chart-tint-5: #fffbeb;
 
-  /* Syntax Highlight Tokens (MSU Deep IDE) */
-  --color-syntax-keyword: #b5e930;
+  /* Syntax Highlight Tokens (Dark Slate IDE) */
+  --color-syntax-keyword: #c4b5fd;
   --color-syntax-string: #86efac;
-  --color-syntax-number: #fde047;
-  --color-syntax-comment: #8ab0a1;
-  --color-syntax-function: #d9f99d;
+  --color-syntax-number: #fcd34d;
+  --color-syntax-comment: #64748b;
+  --color-syntax-function: #93c5fd;
   --color-syntax-operator: #5eead4;
 
   /* Typography */
@@ -110,29 +110,42 @@
 }
 
 :root {
-  --bg-canvas: #f3f8f4;
-  --text-primary: #164437;
+  --bg-canvas: #f8fafc;
+  --text-primary: #0f172a;
   --ease-unslop: cubic-bezier(0.22, 1, 0.36, 1);
-  --gradient-brand-bar: linear-gradient(90deg, #238108 0%, #b5e930 100%);
+  --gradient-brand-bar: linear-gradient(90deg, #15803d 0%, #4ade80 100%);
 }
 
-[data-portal="public"],
-[data-portal="learner"] {
+[data-portal="public"] {
   --bg-canvas: #f3f8f4;
+  --text-primary: #164437;
   --color-background: #f3f8f4;
   --color-surface: #f3f8f4;
   --color-surface-container-low: #eaf4ec;
   --color-surface-container: #dff0e3;
+  --color-surface-container-high: #cfe3d5;
+  --color-on-surface: #164437;
+  --color-on-surface-variant: #255244;
+  --color-outline: #3f6055;
   --color-outline-variant: #cfe3d5;
+  --color-primary: #1f7407;
+  --color-primary-dim: #185c05;
+  --color-primary-container: #e8f4ea;
+  --color-on-primary-container: #164437;
+  --color-ai-sunlit-bg: #f1f9dd;
+  --color-ai-sunlit-border: #9ad126;
+  --color-ai-sunlit-text: #164437;
 }
 
+[data-portal="learner"],
 [data-portal="backoffice"] {
-  --bg-canvas: #ebf4ee;
-  --color-background: #ebf4ee;
-  --color-surface: #ebf4ee;
-  --color-surface-container-low: #e2efe6;
-  --color-surface-container: #d6e8dc;
-  --color-outline-variant: #c4dccb;
+  --bg-canvas: #f8fafc;
+  --text-primary: #0f172a;
+  --color-background: #f8fafc;
+  --color-surface: #f8fafc;
+  --color-surface-container-low: #f1f5f9;
+  --color-surface-container: #e2e8f0;
+  --color-outline-variant: #e2e8f0;
 }
 
 @layer components {

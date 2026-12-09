@@ -194,8 +194,8 @@ export function MultiDomainKgNodeCard({
               disabled={!node.is_eligible || isGoalLocked}
               onClick={() => onOpenPlaybook(node)}
               data-testid={primaryStep === 'playbook' ? undefined : `open-playbook-${node.slug}`}
-              aria-label="Bài giảng Playbook"
-              title={node.playbook_completed ? 'Xem lại Bài giảng Playbook' : 'Mở Bài giảng Playbook'}
+              aria-label="Bước 1: Lý thuyết"
+              title={node.playbook_completed ? 'Xem lại Lý thuyết' : 'Mở Lý thuyết'}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
                 node.playbook_completed
                   ? 'bg-primary-container/80 text-on-primary-container font-semibold'
@@ -203,7 +203,7 @@ export function MultiDomainKgNodeCard({
               }`}
             >
               <BookOpen className="w-3 h-3" aria-hidden="true" />
-              <span>1·Bài</span>
+              <span>1 · Lý thuyết</span>
             </button>
           )}
           <button
@@ -214,8 +214,8 @@ export function MultiDomainKgNodeCard({
               (!node.playbook_completed && node.depth_level_norm < 0.25)
             }
             onClick={() => onStartDepthProbe(node.slug)}
-            aria-label="Kiểm tra 5 tầng"
-            title="Kiểm tra Đào sâu 5 tầng"
+            aria-label="Bước 2: Đào sâu 5 tầng"
+            title="Đào sâu 5 tầng"
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
               hasVerifiedLabUnlock(node)
                 ? 'bg-primary-container/80 text-on-primary-container font-semibold'
@@ -223,18 +223,18 @@ export function MultiDomainKgNodeCard({
             }`}
           >
             <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-            <span>2·5 tầng</span>
+            <span>2 · 5 tầng</span>
           </button>
           {node.has_code_challenge && (
             <button
               type="button"
               disabled={!node.is_eligible || isGoalLocked || !hasVerifiedLabUnlock(node)}
               onClick={() => onStartCodeSandbox(node.slug)}
-              aria-label="Engineering Lab"
+              aria-label="Bước 3: Thực hành Lab"
               title={
                 !hasVerifiedLabUnlock(node)
-                  ? 'Hoàn thành Kiểm tra Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) để mở khóa Lab'
-                  : 'Thực hành Engineering Lab'
+                  ? 'Hoàn thành Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) để mở khóa Thực hành Lab'
+                  : 'Thực hành Lab'
               }
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
                 node.depth_level_norm >= 1.0
@@ -247,7 +247,7 @@ export function MultiDomainKgNodeCard({
               ) : (
                 <Code2 className="w-3 h-3" aria-hidden="true" />
               )}
-              <span>3·Lab</span>
+              <span>3 · Lab</span>
             </button>
           )}
         </div>
@@ -292,7 +292,7 @@ export function MultiDomainKgNodeCard({
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Học Bài giảng</span>
+            <span>Học Lý thuyết</span>
           </button>
         ) : primaryStep === 'depth_probe' ? (
           <button
@@ -305,7 +305,7 @@ export function MultiDomainKgNodeCard({
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Thử thách 5 tầng</span>
+            <span>Đào sâu 5 tầng</span>
           </button>
         ) : primaryStep === 'engineering_lab' ? (
           <button
@@ -318,7 +318,7 @@ export function MultiDomainKgNodeCard({
             }`}
           >
             <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Mở Lab</span>
+            <span>Thực hành Lab</span>
           </button>
         ) : (
           <div className="flex items-center gap-1.5">

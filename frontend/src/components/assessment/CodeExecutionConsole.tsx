@@ -1,25 +1,41 @@
 import { useState, type RefObject } from 'react'
 import {
   AlertTriangle,
-  Award,
+  ArrowRight,
   Check,
   CheckCircle2,
   Cpu,
+  Loader2,
   XCircle,
 } from 'lucide-react'
-import type { CodeSandboxSubmitResponse } from '../../types'
+import type { StagedRunnerPhase } from '../../hooks/useStagedTestRunner'
+import type { CodeSandboxRunResponse, CodeSandboxSubmitResponse } from '../../types'
 import { formatTestInputCall, formatTestValue } from '../../utils/labFormatting'
 import { QuickZpdFeedbackBar } from '../learner/QuickZpdFeedbackBar'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
 import { StatusAlertBanner } from '../ui/StatusAlertBanner'
+
+export interface CodeSandboxConsoleResult {
+  attempt_id?: string
+  passed_tests: number
+  total_tests: number
+  code_score?: number
+  all_public_passed?: boolean
+  runtime_ms: number
+  memory_kb: number
+  test_results: CodeSandboxSubmitResponse['test_results']
+}
 
 interface CodeExecutionConsoleProps {
   language: string
   timeoutMs: number
   running: boolean
   runCount: number
+  runMode?: 'try' | 'submit'
+  stagePhase?: StagedRunnerPhase
+  revealedCount?: number
   runError: string | null
-  result: CodeSandboxSubmitResponse | null
+  result: CodeSandboxConsoleResult | CodeSandboxSubmitResponse | CodeSandboxRunResponse | null
   hasCompletionState: boolean
   onOpenCompletionModal: () => void
   consoleRef: RefObject<HTMLDivElement | null>
@@ -31,6 +47,9 @@ export function CodeExecutionConsole({
   timeoutMs,
   running,
   runCount,
+  runMode = 'submit',
+  stagePhase = 'done',
+  revealedCount,
   runError,
   result,
   hasCompletionState,
@@ -39,6 +58,20 @@ export function CodeExecutionConsole({
   testRowsRef,
 }: CodeExecutionConsoleProps) {
   const [zpdResolved, setZpdResolved] = useState(false)
+
+  const totalTests = result?.total_tests ?? 0
+  const passedTests = result?.passed_tests ?? 0
+  const isAllPassed = Boolean(
+    result && (totalTests > 0 ? passedTests >= totalTests : (result as CodeSandboxSubmitResponse).code_score >= 1.0),
+  )
+  const scorePct = totalTests > 0 ? Math.round((passedTests / totalTests) * 100) : isAllPassed ? 100 : 0
+  const isAnimating = running || stagePhase === 'initializing' || stagePhase === 'revealing'
+  const visibleCount =
+    stagePhase === 'done' || stagePhase === 'idle' || revealedCount === undefined
+      ? (result?.test_results.length ?? 0)
+      : Math.min(revealedCount, result?.test_results.length ?? 0)
+  const visibleTests = result ? result.test_results.slice(0, visibleCount) : []
+  const submitAttemptId = (result as CodeSandboxSubmitResponse | null)?.attempt_id
 
   return (
     <div ref={consoleRef} className="border-t border-outline-variant flex-1 flex flex-col">
@@ -56,8 +89,13 @@ export function CodeExecutionConsole({
               Lần chạy #{runCount}
             </span>
           )}
+          {result && runMode === 'try' && (
+            <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant font-mono text-[11px] font-medium text-on-surface-variant">
+              Chạy thử (chưa lưu điểm)
+            </span>
+          )}
         </div>
-        {result && (
+        {result && stagePhase === 'done' && (
           <span className="font-mono text-xs font-medium text-on-surface-variant tabular-nums">
             <strong className="text-on-surface">
               <AnimatedCounter value={result.runtime_ms} duration={0.35} suffix="ms" />
@@ -69,85 +107,96 @@ export function CodeExecutionConsole({
       </div>
 
       <div className="p-4 space-y-3" role="status" aria-live="polite">
-        {running && (
-          <div className="p-3.5 rounded-lg bg-obsidian text-obsidian-ink text-xs font-mono">
-            Đang thực thi trong sandbox cô lập và đối chiếu các bộ kiểm thử...
+        {(running || stagePhase === 'initializing') && (
+          <div className="p-3.5 rounded-lg bg-obsidian text-obsidian-ink text-xs font-mono flex items-center gap-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-obsidian-accent shrink-0" aria-hidden="true" />
+            <span>Đang khởi tạo môi trường thực thi cô lập...</span>
           </div>
         )}
 
-        {!running && !result && !runError && (
+        {!isAnimating && !result && !runError && (
           <p className="text-xs text-on-surface-variant">
-            Nhấn &ldquo;Chạy Kiểm thử &amp; Nộp bài&rdquo; (hoặc{' '}
+            Nhấn &ldquo;Chạy thử&rdquo; (hoặc{' '}
             <kbd className="px-1.5 py-0.5 rounded bg-surface-container border border-outline-variant font-mono text-xs">
               Ctrl+Enter
             </kbd>
-            ) để chấm bài trên máy chủ.
+            ) để kiểm thử nhanh, hoặc &ldquo;Nộp bài&rdquo; để chấm chính thức trên máy chủ.
           </p>
         )}
 
         {runError && <StatusAlertBanner variant="error" message={runError} />}
 
-        {result && !running && (
+        {result && !running && stagePhase !== 'initializing' && (
           <div
-            key={result.attempt_id}
+            key={`${submitAttemptId ?? 'try'}-${runCount}`}
             className={`space-y-3 rounded-lg ${
-              result.code_score >= 1.0 ? 'pl-flash-pass' : 'pl-flash-fail'
+              stagePhase === 'done'
+                ? isAllPassed
+                  ? 'pl-flash-pass'
+                  : 'pl-flash-fail'
+                : ''
             }`}
           >
-            <div
-              className={`p-3 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${
-                result.code_score >= 1.0
-                  ? 'bg-primary-container/50 border-primary/35'
-                  : 'bg-ai-sunlit-bg border-outline-variant border-l-[3px] border-l-ai-sunlit-border'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {result.code_score >= 1.0 ? (
-                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
-                )}
-                <div>
-                  <h3 className="text-xs font-semibold text-on-surface tabular-nums">
-                    Vượt qua {result.passed_tests} / {result.total_tests} bài kiểm thử (
-                    {Math.round(result.code_score * 100)}%)
-                  </h3>
-                  {result.code_score < 1.0 && (
-                    <p className="text-xs text-ai-sunlit-text">
-                      Xem bảng đối chiếu Thực tế / Kỳ vọng bên dưới để sửa đúng nguyên nhân.
-                    </p>
+            {stagePhase === 'done' && (
+              <div
+                className={`p-3.5 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${
+                  isAllPassed
+                    ? 'bg-primary-container/50 border-primary/35'
+                    : 'bg-ai-sunlit-bg border-outline-variant border-l-[3px] border-l-ai-sunlit-border'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {isAllPassed ? (
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
                   )}
+                  <div>
+                    <h3 className="text-xs font-semibold text-on-surface tabular-nums">
+                      Vượt qua {passedTests} / {totalTests} bài kiểm thử ({scorePct}%)
+                    </h3>
+                    {!isAllPassed && (
+                      <p className="text-xs text-ai-sunlit-text">
+                        Xem bảng đối chiếu Thực tế / Kỳ vọng bên dưới để sửa đúng nguyên nhân.
+                      </p>
+                    )}
+                    {isAllPassed && runMode === 'try' && (
+                      <p className="text-xs text-primary font-medium">
+                        Kiểm thử công khai đã đạt. Nhấn &ldquo;Nộp bài&rdquo; để ghi nhận Mastery 100%.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {runMode === 'submit' && isAllPassed && hasCompletionState && (
+                    <button
+                      type="button"
+                      data-testid="open-lab-outcome-btn"
+                      onClick={onOpenCompletionModal}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      <span>Hoàn tất &amp; Xem bước tiếp theo</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-semibold font-mono ${
+                      isAllPassed
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-tertiary text-on-tertiary'
+                    }`}
+                  >
+                    {isAllPassed ? 'PASSED (100%)' : 'CHƯA ĐẠT'}
+                  </span>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {result.code_score >= 1.0 && hasCompletionState && (
-                  <button
-                    type="button"
-                    data-testid="open-lab-completion-modal-btn"
-                    onClick={onOpenCompletionModal}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-bright border border-primary/40 text-xs font-semibold text-primary cursor-pointer"
-                  >
-                    <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Xem tổng kết</span>
-                  </button>
-                )}
-                <span
-                  className={`px-2 py-0.5 rounded text-xs font-semibold font-mono ${
-                    result.code_score >= 1.0
-                      ? 'bg-primary text-on-primary'
-                      : 'bg-tertiary text-on-tertiary'
-                  }`}
-                >
-                  {result.code_score >= 1.0 ? 'PASSED (100%)' : 'CHƯA ĐẠT'}
-                </span>
-              </div>
-            </div>
+            )}
 
             <div
               ref={testRowsRef}
               className="divide-y divide-outline-variant border border-outline-variant rounded-lg overflow-hidden"
             >
-              {result.test_results.map((tr, idx) => {
+              {visibleTests.map((tr, idx) => {
                 const inputCall = formatTestInputCall(tr.call, language)
                 return (
                   <div
@@ -218,17 +267,31 @@ export function CodeExecutionConsole({
                   </div>
                 )
               })}
+
+              {stagePhase === 'revealing' && visibleCount < result.test_results.length && (
+                <div className="px-3 py-2.5 bg-surface-container-low/60 flex items-center gap-2 text-xs font-mono text-on-surface-variant">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" aria-hidden="true" />
+                  <span>
+                    Đang chạy kiểm thử #{visibleCount + 1}/{result.test_results.length}...
+                  </span>
+                </div>
+              )}
             </div>
 
-            {!zpdResolved && runCount >= 3 && result.passed_tests < result.total_tests && (
-              <div className="pt-1">
-                <QuickZpdFeedbackBar
-                  attemptId={result.attempt_id}
-                  allowSkip
-                  onResolved={() => setZpdResolved(true)}
-                />
-              </div>
-            )}
+            {stagePhase === 'done' &&
+              runMode === 'submit' &&
+              submitAttemptId &&
+              !zpdResolved &&
+              runCount >= 3 &&
+              passedTests < totalTests && (
+                <div className="pt-1">
+                  <QuickZpdFeedbackBar
+                    attemptId={submitAttemptId}
+                    allowSkip
+                    onResolved={() => setZpdResolved(true)}
+                  />
+                </div>
+              )}
           </div>
         )}
       </div>

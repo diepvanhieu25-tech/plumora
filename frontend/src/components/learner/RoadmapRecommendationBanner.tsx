@@ -4,19 +4,19 @@ import { formatNextReviewCountdown } from '../../utils/learningUiFormatters'
 
 const MODE_META: Record<string, { title: string; ctaLabel: string }> = {
   Learn_New: {
-    title: 'Đọc Bài giảng Lý thuyết',
-    ctaLabel: 'Học Bài giảng Ngay',
+    title: 'Lý thuyết',
+    ctaLabel: 'Học Lý thuyết Ngay',
   },
   Deep_Probe: {
-    title: 'Kiểm tra Đào sâu 5 Tầng',
-    ctaLabel: 'Vào Kiểm tra 5 Tầng',
+    title: 'Đào sâu 5 tầng',
+    ctaLabel: 'Vào Đào sâu 5 tầng',
   },
   Code_Practice: {
-    title: 'Thực hành Engineering Lab',
-    ctaLabel: 'Mở Engineering Lab',
+    title: 'Thực hành Lab',
+    ctaLabel: 'Mở Thực hành Lab',
   },
   Spaced_Review: {
-    title: 'Ôn tập Củng cố Trí nhớ',
+    title: 'Ôn tập',
     ctaLabel: 'Ôn tập Nhanh Ngay',
   },
 }

@@ -22,6 +22,10 @@ from app.db.models import (
 from app.modules.content.dag_validator import DagCycleError, validate_dag_acyclic
 from app.modules.content.expert_schemas import ExpertDeprecateConceptRequest
 from app.modules.content.services.domain_graph import _flush_content_caches_after_commit
+from app.modules.content.services.readiness_validators import (
+    evaluate_node_diagram_readiness,
+    evaluate_node_lab_readiness,
+)
 from app.modules.content.services.shadow_check import run_shadow_topology_check
 from app.shared.events.outbox import record_outbox_event_in_tx
 
@@ -110,18 +114,19 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
         if q_ids
         else set()
     )
-    ch_slugs = (
-        set(
+    ch_by_slug = {
+        c.concept_slug: c
+        for c in (
             db.scalars(
-                select(CodeChallengeModel.concept_slug).where(
+                select(CodeChallengeModel).where(
                     CodeChallengeModel.concept_slug.in_(slugs),
                     CodeChallengeModel.is_active.is_(True),
                 )
             ).all()
+            if slugs
+            else []
         )
-        if slugs
-        else set()
-    )
+    }
 
     tiers_by_slug: dict[str, set[int]] = {s: set() for s in slugs}
     open_qs_by_slug: dict[str, list[uuid.UUID]] = {s: [] for s in slugs}
@@ -136,19 +141,12 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
 
     for n in active_nodes:
         has_playbook = len((n.lesson_markdown or "").strip()) >= 40
-        dsl_nodes = n.diagram_dsl_json.get("nodes") if isinstance(n.diagram_dsl_json, dict) else None
-        dsl_steps = n.diagram_dsl_json.get("steps") if isinstance(n.diagram_dsl_json, dict) else None
-        has_diagram = (
-            isinstance(dsl_nodes, list)
-            and len(dsl_nodes) >= 2
-            and isinstance(dsl_steps, list)
-            and len(dsl_steps) >= 1
-        )
+        has_diagram = evaluate_node_diagram_readiness(n.diagram_dsl_json)
         tiers = tiers_by_slug.get(n.concept_slug, set())
         has_questions = len(tiers) == 5
         open_ids = open_qs_by_slug.get(n.concept_slug, [])
         has_rubrics = len(open_ids) > 0 and all(qid in rubric_q_ids for qid in open_ids)
-        has_lab = n.concept_slug in ch_slugs
+        has_lab, lab_missing_msg = evaluate_node_lab_readiness(ch_by_slug.get(n.concept_slug))
 
         # Strict 5-pillar Readiness Gate: all 5 pillars are mandatory before Learn release
         node_missing: list[str] = []
@@ -160,8 +158,8 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
             node_missing.append(f"Câu hỏi 5 tầng ({len(tiers)}/5 tầng)")
         if not has_rubrics:
             node_missing.append("Rubric chấm tự luận (Tầng 3–5)")
-        if not has_lab:
-            node_missing.append("Bài tập Engineering Lab")
+        if not has_lab and lab_missing_msg:
+            node_missing.append(lab_missing_msg)
         is_ready = len(node_missing) == 0
         if is_ready:
             ready_count += 1

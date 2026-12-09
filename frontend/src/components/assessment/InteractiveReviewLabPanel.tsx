@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   CheckCircle2,
   Code2,
@@ -18,7 +19,18 @@ import type {
 } from '../../types'
 import { validateExplanation } from '../../utils/explanationValidation'
 import { generateSubmissionId } from '../../utils/submission'
+import { tokenizeCodeLine, type SyntaxTokenType } from '../../utils/syntaxTokenizer'
 import { InlineMarkdownText } from '../ui/MarkdownRenderer'
+
+const TOKEN_COLOR_CLASS: Record<SyntaxTokenType, string> = {
+  keyword: 'text-syntax-keyword font-semibold',
+  string: 'text-syntax-string',
+  number: 'text-syntax-number',
+  comment: 'text-syntax-comment italic',
+  function: 'text-syntax-function',
+  operator: 'text-syntax-operator',
+  plain: 'text-obsidian-ink',
+}
 
 interface InteractiveReviewLabPanelProps {
   domainSlug: string
@@ -26,6 +38,8 @@ interface InteractiveReviewLabPanelProps {
   challenge: CodeChallengeOut
   isLocked: boolean
   openedAtMs: number
+  hasCompletionState?: boolean
+  onOpenOutcomeView?: () => void
   onSubmitted: (res: EngineeringLabReviewSubmitResponse) => void
   onNotify?: (message: string, type?: ToastType) => void
   onSwitchToCodeMode?: () => void
@@ -37,6 +51,8 @@ export function InteractiveReviewLabPanel({
   challenge,
   isLocked,
   openedAtMs,
+  hasCompletionState = false,
+  onOpenOutcomeView,
   onSubmitted,
   onNotify,
   onSwitchToCodeMode,
@@ -210,7 +226,17 @@ export function InteractiveReviewLabPanel({
                 <span className="w-7 pr-2 border-r border-obsidian-border shrink-0 text-right select-none text-obsidian-muted tabular-nums">
                   {lineNo}
                 </span>
-                <span className="whitespace-pre-wrap break-words flex-1">{lineText || ' '}</span>
+                <span className="whitespace-pre-wrap break-words flex-1">
+                  {lineText ? (
+                    tokenizeCodeLine(lineText, challenge.language).map((tok, tIdx) => (
+                      <span key={tIdx} className={TOKEN_COLOR_CLASS[tok.type]}>
+                        {tok.value}
+                      </span>
+                    ))
+                  ) : (
+                    ' '
+                  )}
+                </span>
                 {isSelected && (
                   <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-accent text-on-accent">
                     Đã chọn
@@ -343,6 +369,17 @@ export function InteractiveReviewLabPanel({
                 </p>
               </div>
             </div>
+            {reviewResult.passed && (hasCompletionState || onOpenOutcomeView) && onOpenOutcomeView && (
+              <button
+                type="button"
+                data-testid="open-lab-outcome-btn"
+                onClick={onOpenOutcomeView}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <span>Hoàn tất &amp; Xem bước tiếp theo</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           <div className="rounded-xl border border-outline-variant bg-surface-bright p-3.5 space-y-2.5">

@@ -94,6 +94,7 @@ def _load_competencies_and_attempts_safe(
                 {
                     "concept_slug": c.concept_slug,
                     "depth_level_norm": float(c.depth_level_norm),
+                    "highest_verified_tier": int(getattr(c, "highest_verified_tier", 0) or 0),
                     "code_practice_score": float(c.code_practice_score),
                     "fail_streak": int(c.fail_streak),
                 }
@@ -185,7 +186,12 @@ def list_admin_learners(
         avg_mastery = (
             round(sum(c["depth_level_norm"] for c in comps) / len(comps), 4) if comps else 0.0
         )
-        proficient_count = sum(1 for c in comps if c["depth_level_norm"] >= 0.75)
+        proficient_count = sum(
+            1
+            for c in comps
+            if c["depth_level_norm"] >= 1.0
+            or (c["depth_level_norm"] >= 0.75 and int(c.get("highest_verified_tier", 0) or 0) >= 5)
+        )
         mastered_count = sum(1 for c in comps if c["depth_level_norm"] >= 1.0)
         zpd_counts = {"just_right": 0, "too_hard": 0, "too_easy": 0}
         for a in atts:
