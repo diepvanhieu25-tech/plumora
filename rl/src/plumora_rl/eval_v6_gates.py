@@ -39,7 +39,7 @@ def _guarded_softmax(logits: np.ndarray, valid_mask: np.ndarray) -> np.ndarray:
 
 
 def run_4_sanity_checks_on_predictor(ckpt: NumpyGnnPredictor) -> dict[str, Any]:
-    """Run all 4 Pedagogical Monotonicity Sanity Checks on NumpyGnnPredictor (D-47, D-65)."""
+    """Run all 5 Pedagogical Monotonicity Sanity Checks on NumpyGnnPredictor (D-47, D-65, D-73)."""
     graph = DOMAIN_GRAPHS["backend"]
     ordered = sorted(graph.nodes, key=lambda n: n.node_idx)
     n_nodes = len(ordered)

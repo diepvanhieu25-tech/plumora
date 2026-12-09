@@ -203,15 +203,21 @@ def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusRespo
     buf_count = repo.count_experience_buffer()
     models = repo.list_models(limit=limit)
     active = repo.get_active_model()
-    v6_report_path = REPO_ROOT / "rl" / "artifacts" / "evaluation_v6_report.json"
-    v5_report_path = REPO_ROOT / "rl" / "artifacts" / "evaluation_phase3_report.json"
-    report_path = v6_report_path if v6_report_path.exists() else v5_report_path
+    active_tag = active.version_tag if active is not None else ""
+    if active_tag == "gnn_ppo_v6_base":
+        report_candidates = ("evaluation_v6_report.json", "evaluation_v6_1_report.json", "evaluation_phase3_report.json")
+    elif active_tag == "gnn_ppo_v5_base":
+        report_candidates = ("evaluation_phase3_report.json", "evaluation_v6_1_report.json", "evaluation_v6_report.json")
+    else:
+        report_candidates = ("evaluation_v6_1_report.json", "evaluation_v6_report.json", "evaluation_phase3_report.json")
     benchmark_report: dict[str, Any] | None = None
-    if report_path.exists():
-        try:
-            benchmark_report = json.loads(report_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            benchmark_report = None
+    for candidate_name in report_candidates:
+        loaded = _load_json_artifact(candidate_name)
+        if loaded is not None:
+            benchmark_report = loaded
+            break
+    if benchmark_report is None and active is not None and isinstance(active.benchmark_4tier_json, dict) and active.benchmark_4tier_json:
+        benchmark_report = dict(active.benchmark_4tier_json)
 
     kl_target_val = 0.02
     for candidate in ([active] if active else []) + list(models):

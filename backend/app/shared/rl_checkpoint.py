@@ -110,6 +110,8 @@ class LRUCheckpointProvider:
             else:
                 if manifest_path_override:
                     manifest_path = _resolve_path(manifest_path_override)
+                elif _V6_1_GNN_CKPT_PATH.exists() and ckpt_path == _V6_1_GNN_CKPT_PATH.resolve() and _V6_1_GNN_MANIFEST_PATH.exists():
+                    manifest_path = _V6_1_GNN_MANIFEST_PATH
                 elif _V6_GNN_CKPT_PATH.exists() and ckpt_path == _V6_GNN_CKPT_PATH.resolve() and _V6_GNN_MANIFEST_PATH.exists():
                     manifest_path = _V6_GNN_MANIFEST_PATH
                 else:

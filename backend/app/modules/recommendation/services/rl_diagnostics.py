@@ -1,4 +1,4 @@
-"""Admin RL Observability (4-Layer Scientific Evidence), 3 Sanity Checks & LLM Monitor (D-45, D-47)."""
+"""Admin RL Observability (4-Layer Scientific Evidence), 5 Sanity Checks & LLM Monitor (D-45, D-47, D-73)."""
 
 from __future__ import annotations
 
@@ -221,7 +221,7 @@ def run_policy_sanity_checks(
     checkpoint_model_id: uuid.UUID | None = None,
     domain_slug: str = "backend",
 ) -> dict[str, Any]:
-    """Run 4 Pedagogical Monotonicity Sanity Checks on the selected RL checkpoint (D-47, D-65)."""
+    """Run 5 Pedagogical Monotonicity Sanity Checks on the selected RL checkpoint (D-47, D-65, D-73)."""
     _ensure_prod_model_seeded(db)
     target_row: ModelRegistryModel | None = None
     if checkpoint_model_id is not None:

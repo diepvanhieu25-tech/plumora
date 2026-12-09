@@ -157,7 +157,7 @@ export function CounterfactualDualInspector({
             className="inline-flex items-center gap-1.5 rounded-lg border border-secondary bg-secondary-container px-3 py-1.5 text-xs font-semibold text-secondary hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
-            {runningSanity ? 'Đang kiểm thử...' : 'Kiểm tra 4 nguyên tắc sư phạm'}
+            {runningSanity ? 'Đang kiểm thử...' : 'Kiểm tra 5 nguyên tắc sư phạm'}
           </button>
           <button
             type="button"
