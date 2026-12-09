@@ -374,10 +374,12 @@ def test_f10_rollback_restores_previous_active_model_not_newest_unactivated_pass
         activate_candidate_model,
         rollback_active_model,
     )
+    from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
 
     real_sha = hashlib.sha256(BASE_CKPT_PATH.read_bytes()).hexdigest()
 
     with SessionLocal() as db:
+        _ensure_prod_model_seeded(db)
         now = datetime.now(UTC)
         prev_active_ids = [
             m.id for m in db.query(ModelRegistryModel).filter(ModelRegistryModel.is_active.is_(True)).all()
@@ -437,6 +439,10 @@ def test_f10_rollback_restores_previous_active_model_not_newest_unactivated_pass
                 db.query(ModelRegistryModel).filter(ModelRegistryModel.id.in_(prev_active_ids)).update(
                     {ModelRegistryModel.is_active: True}, synchronize_session=False
                 )
+            else:
+                base = db.query(ModelRegistryModel).order_by(ModelRegistryModel.created_at.asc()).first()
+                if base is not None:
+                    base.is_active = True
             db.commit()
 
 
@@ -455,12 +461,14 @@ def test_f10_concurrent_activate_and_rollback_preserves_single_active() -> None:
         activate_candidate_model,
         rollback_active_model,
     )
+    from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
 
     real_sha = hashlib.sha256(BASE_CKPT_PATH.read_bytes()).hexdigest()
     base_rel = f"rl/artifacts/{BASE_CKPT_PATH.name}"
     now = datetime.now(UTC)
 
     with SessionLocal() as db:
+        _ensure_prod_model_seeded(db)
         prev_active_ids = [
             m.id for m in db.query(ModelRegistryModel).filter(ModelRegistryModel.is_active.is_(True)).all()
         ]
@@ -519,4 +527,8 @@ def test_f10_concurrent_activate_and_rollback_preserves_single_active() -> None:
                 db.query(ModelRegistryModel).filter(ModelRegistryModel.id.in_(prev_active_ids)).update(
                     {ModelRegistryModel.is_active: True}, synchronize_session=False
                 )
+            else:
+                base = db.query(ModelRegistryModel).order_by(ModelRegistryModel.created_at.asc()).first()
+                if base is not None:
+                    base.is_active = True
             db.commit()
