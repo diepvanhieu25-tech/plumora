@@ -374,11 +374,16 @@ def test_f10_rollback_restores_previous_active_model_not_newest_unactivated_pass
         activate_candidate_model,
         rollback_active_model,
     )
+    from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
 
     real_sha = hashlib.sha256(BASE_CKPT_PATH.read_bytes()).hexdigest()
 
     with SessionLocal() as db:
+        _ensure_prod_model_seeded(db)
         now = datetime.now(UTC)
+        prev_active_ids = [
+            m.id for m in db.query(ModelRegistryModel).filter(ModelRegistryModel.is_active.is_(True)).all()
+        ]
         # Clear active flags for isolated test
         for m in db.query(ModelRegistryModel).all():
             m.is_active = False
@@ -416,34 +421,84 @@ def test_f10_rollback_restores_previous_active_model_not_newest_unactivated_pass
             is_active=False,
             created_at=now - timedelta(minutes=1),
         )
+        temp_ids = [m_a.id, m_b.id, m_c.id]
         db.add_all([m_a, m_b, m_c])
         db.commit()
 
-        # Activate B -> previously active was A
-        activate_candidate_model(db, m_b.id)
-        # Now rollback from B -> MUST restore A, NOT C!
-        rb = rollback_active_model(db)
-        assert rb["active_model_id"] == str(m_a.id)
+        try:
+            # Activate B -> previously active was A
+            activate_candidate_model(db, m_b.id)
+            # Now rollback from B -> MUST restore A, NOT C!
+            rb = rollback_active_model(db)
+            assert rb["active_model_id"] == str(m_a.id)
+        finally:
+            db.query(ModelRegistryModel).filter(ModelRegistryModel.id.in_(temp_ids)).delete(
+                synchronize_session=False
+            )
+            if prev_active_ids:
+                db.query(ModelRegistryModel).filter(ModelRegistryModel.id.in_(prev_active_ids)).update(
+                    {ModelRegistryModel.is_active: True}, synchronize_session=False
+                )
+            else:
+                base = db.query(ModelRegistryModel).order_by(ModelRegistryModel.created_at.asc()).first()
+                if base is not None:
+                    base.is_active = True
+            db.commit()
 
 
 def test_f10_concurrent_activate_and_rollback_preserves_single_active() -> None:
     """F10: Concurrent activate/rollback calls on PostgreSQL must keep strictly 1 active model."""
+    import hashlib
     from concurrent.futures import ThreadPoolExecutor
+    from datetime import UTC, datetime, timedelta
 
     from fastapi import HTTPException
     from sqlalchemy.exc import SQLAlchemyError
 
     from app.db.models import ModelRegistryModel, SessionLocal
     from app.modules.recommendation.admin_service import (
+        BASE_CKPT_PATH,
         activate_candidate_model,
         rollback_active_model,
     )
+    from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
+
+    real_sha = hashlib.sha256(BASE_CKPT_PATH.read_bytes()).hexdigest()
+    base_rel = f"rl/artifacts/{BASE_CKPT_PATH.name}"
+    now = datetime.now(UTC)
 
     with SessionLocal() as db:
-        passed_rows = db.query(ModelRegistryModel).filter(ModelRegistryModel.gate_verdict == "PASSED").all()
-        if len(passed_rows) < 2:
-            pytest.skip("Need at least 2 PASSED models for concurrent test")
-        target_ids = [r.id for r in passed_rows[:2]]
+        _ensure_prod_model_seeded(db)
+        prev_active_ids = [
+            m.id for m in db.query(ModelRegistryModel).filter(ModelRegistryModel.is_active.is_(True)).all()
+        ]
+        for m in db.query(ModelRegistryModel).all():
+            m.is_active = False
+        m_1 = ModelRegistryModel(
+            id=uuid.uuid4(),
+            version_tag=f"f10_conc_a_{uuid.uuid4().hex[:6]}",
+            checkpoint_path=base_rel,
+            checkpoint_sha256=real_sha,
+            kl_divergence=0.0,
+            gate_verdict="PASSED",
+            is_active=True,
+            activated_at=now - timedelta(minutes=5),
+            created_at=now - timedelta(minutes=10),
+        )
+        m_2 = ModelRegistryModel(
+            id=uuid.uuid4(),
+            version_tag=f"f10_conc_b_{uuid.uuid4().hex[:6]}",
+            checkpoint_path=base_rel,
+            checkpoint_sha256=real_sha,
+            kl_divergence=0.004,
+            gate_verdict="PASSED",
+            is_active=False,
+            created_at=now - timedelta(minutes=2),
+        )
+        temp_ids = [m_1.id, m_2.id]
+        db.add_all([m_1, m_2])
+        db.commit()
+        target_ids = [m_2.id, m_1.id]
 
     def _worker(idx: int) -> None:
         with SessionLocal() as wdb:
@@ -455,9 +510,25 @@ def test_f10_concurrent_activate_and_rollback_preserves_single_active() -> None:
             except (SQLAlchemyError, HTTPException):
                 wdb.rollback()
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(_worker, range(6)))
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            list(pool.map(_worker, range(6)))
 
-    with SessionLocal() as db:
-        active_count = db.query(ModelRegistryModel).filter(ModelRegistryModel.is_active.is_(True)).count()
-        assert active_count == 1, f"Expected strictly 1 active model after concurrent ops, got {active_count}"
+        with SessionLocal() as db:
+            active_count = db.query(ModelRegistryModel).filter(ModelRegistryModel.is_active.is_(True)).count()
+            assert active_count == 1, f"Expected strictly 1 active model after concurrent ops, got {active_count}"
+    finally:
+        with SessionLocal() as db:
+            db.query(ModelRegistryModel).filter(ModelRegistryModel.id.in_(temp_ids)).delete(
+                synchronize_session=False
+            )
+            db.query(ModelRegistryModel).update({ModelRegistryModel.is_active: False}, synchronize_session=False)
+            if prev_active_ids:
+                db.query(ModelRegistryModel).filter(ModelRegistryModel.id.in_(prev_active_ids)).update(
+                    {ModelRegistryModel.is_active: True}, synchronize_session=False
+                )
+            else:
+                base = db.query(ModelRegistryModel).order_by(ModelRegistryModel.created_at.asc()).first()
+                if base is not None:
+                    base.is_active = True
+            db.commit()
