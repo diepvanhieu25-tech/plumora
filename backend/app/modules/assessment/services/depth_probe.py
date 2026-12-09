@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import HTTPException, status
 from plumora_rl.domain import LearningMode
@@ -156,7 +157,8 @@ def start_depth_or_review_session(
         session_status="active",
         already_completed=False,
         attempts_used_at_tier=0,
-        max_attempts_at_tier=2,
+        max_attempts_at_tier=3,
+        steps_completed_in_session=0,
     )
 
 
@@ -313,7 +315,10 @@ def submit_depth_or_review_step(
 
     # Phase 2: Execute Rubric/LLM grading OUTSIDE any DB transaction lock
     is_first_miss_hint_mode = (
-        session_preview.session_mode in ("depth_probe", "spaced_review")
+        session_preview.session_mode == "depth_probe"
+        and session_preview.consecutive_fails_at_tier < 2
+    ) or (
+        session_preview.session_mode == "spaced_review"
         and session_preview.consecutive_fails_at_tier == 0
     )
     grader = _GRADER_REGISTRY.get(q.task_type)
@@ -368,12 +373,30 @@ def submit_depth_or_review_step(
             )
             comp = _get_or_create_competency(db, user.id, concept_slug)
             depth_before = float(comp.depth_level_norm)
+            verified_before = int(getattr(comp, "highest_verified_tier", 0) or 0)
             ret_before = _compute_real_retention(comp)
             code_before = float(comp.code_practice_score)
             stab_before = float(comp.stability_s)
 
             session.steps_completed += 1
             sess_state = dict(session.state_json or {})
+            from app.modules.assessment.services.remediation_helpers import (
+                build_remediation_plan,
+                merge_cumulative_rubric_grade,
+            )
+
+            grade_out, updated_criteria_map = merge_cumulative_rubric_grade(
+                q, grade_out, sess_state
+            )
+            sess_state["passed_criteria_by_q"] = updated_criteria_map
+            effective_tutor_feedback = (
+                TutorFeedbackOut(
+                    summary=grade_out.tutor_summary,
+                    criteria_results=grade_out.criteria_results or [],
+                )
+                if grade_out.tutor_summary is not None
+                else tutor_feedback
+            )
             seen_ids: set[str] = set(sess_state.get("seen_question_ids", []))
             seen_ids.add(str(q.id))
             now = datetime.now(UTC)
@@ -392,7 +415,11 @@ def submit_depth_or_review_step(
 
             unlocked: list[dict[str, str]] = []
             concept_completed_now = False
-            is_mastered_practice = session.session_mode == "depth_probe" and depth_before >= 1.0
+            is_mastered_practice = (
+                session.session_mode == "depth_probe"
+                and depth_before >= 1.0
+                and verified_before >= 5
+            )
 
             from app.modules.assessment.services.completion_helpers import (
                 emit_competency_outbox_event_in_tx,
@@ -424,6 +451,20 @@ def submit_depth_or_review_step(
             _bump_user_state_version_if_accessible(db, user.id)
             db.flush()
 
+            remediation_plan: dict[str, Any] | None = None
+            if session.status == "ceiling_reached" and session.session_mode == "depth_probe":
+                remediation_plan = build_remediation_plan(
+                    db,
+                    user_id=user.id,
+                    domain_slug=session.domain_slug,
+                    concept_slug=concept_slug,
+                    failed_tier=int(session.current_depth_tier),
+                    highest_passed_tier=int(session.highest_passed_tier),
+                    bundle=bundle,
+                    grade_out=grade_out,
+                    catalog=catalog,
+                )
+
             attempt_id = uuid.uuid4()
             resp_obj = AssessmentSubmitResponse(
                 attempt_id=attempt_id, idempotent_replay=False,
@@ -431,10 +472,12 @@ def submit_depth_or_review_step(
                 grader_source=grade_out.grader_source, session_status=session.status,
                 next_depth_tier=next_tier_val, next_step_item=next_step_item,
                 updated_competency=_build_competency_out(comp, stability_before=stab_before),
-                tutor_feedback=tutor_feedback, unlocked_concepts=unlocked,
+                tutor_feedback=effective_tutor_feedback, unlocked_concepts=unlocked,
                 concept_completed_now=concept_completed_now,
                 attempts_used_at_tier=int(session.consecutive_fails_at_tier),
-                max_attempts_at_tier=2,
+                max_attempts_at_tier=3,
+                steps_completed_in_session=int(session.steps_completed),
+                remediation_plan=remediation_plan,
             )
 
             # INV-DEPTH-01: Emit CompetencyUpdatedEvent ONLY on completed / ceiling transitions (skip mastered practice)!

@@ -28,12 +28,18 @@ interface MultiDomainKgNodeCardProps {
 
 type PrimaryStep = 'locked' | 'review' | 'playbook' | 'depth_probe' | 'engineering_lab' | 'done'
 
+function hasVerifiedLabUnlock(node: DomainRoadmapNode): boolean {
+  return node.depth_level_norm >= 0.75 && (node.highest_verified_tier ?? 0) >= 5
+}
+
 function getPrimaryStep(node: DomainRoadmapNode): PrimaryStep {
   if (!node.is_eligible) return 'locked'
   if (node.needs_review) return 'review'
   if (!node.playbook_completed && node.depth_level_norm < 0.25) return 'playbook'
   if (node.depth_level_norm < 0.75) return 'depth_probe'
-  if (node.has_code_challenge && node.depth_level_norm < 1.0) return 'engineering_lab'
+  if (node.has_code_challenge && node.depth_level_norm < 1.0 && hasVerifiedLabUnlock(node)) {
+    return 'engineering_lab'
+  }
   return 'done'
 }
 
@@ -122,7 +128,7 @@ export function MultiDomainKgNodeCard({
         <div className="pl-6 text-xs text-on-surface-variant flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {!node.is_eligible && prereqItems.length > 0 ? (
             <span className="flex flex-wrap items-center gap-1">
-              <span className="text-outline">Cần đạt 75%:</span>
+              <span className="text-outline">Điều kiện mở:</span>
               {prereqItems.map((p, idx) => (
                 <span key={p.slug}>
                   {onFocusPrerequisite ? (
@@ -142,12 +148,14 @@ export function MultiDomainKgNodeCard({
             </span>
           ) : (
             <span className="inline-flex flex-wrap items-center gap-1.5">
-              <span>
-                {depthMeta.label}
-                {node.playbook_completed && node.depth_level_norm < 0.75
+            <span>
+              {depthMeta.label}
+              {node.placement_cleared && node.depth_level_norm < 0.75
+                ? ' · Mở nhánh từ Định vị (50%)'
+                : node.playbook_completed && node.depth_level_norm < 0.75
                   ? ' · Đã xong bài giảng'
                   : ''}
-              </span>
+            </span>
             {node.is_shared && (
               <span className="inline-flex items-center gap-1 text-on-surface-variant font-medium">
                 · <GitMerge className="w-3 h-3" aria-hidden="true" /> Liên thông
@@ -209,7 +217,7 @@ export function MultiDomainKgNodeCard({
             aria-label="Kiểm tra 5 tầng"
             title="Kiểm tra Đào sâu 5 tầng"
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
-              node.depth_level_norm >= 0.75
+              hasVerifiedLabUnlock(node)
                 ? 'bg-primary-container/80 text-on-primary-container font-semibold'
                 : 'text-on-surface-variant hover:bg-surface-bright'
             }`}
@@ -220,12 +228,12 @@ export function MultiDomainKgNodeCard({
           {node.has_code_challenge && (
             <button
               type="button"
-              disabled={!node.is_eligible || isGoalLocked || node.depth_level_norm < 0.75}
+              disabled={!node.is_eligible || isGoalLocked || !hasVerifiedLabUnlock(node)}
               onClick={() => onStartCodeSandbox(node.slug)}
               aria-label="Engineering Lab"
               title={
-                node.depth_level_norm < 0.75
-                  ? 'Đạt Hiểu bản chất (75%) ở Kiểm tra 5 tầng để mở khóa Lab'
+                !hasVerifiedLabUnlock(node)
+                  ? 'Hoàn thành Kiểm tra Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) để mở khóa Lab'
                   : 'Thực hành Engineering Lab'
               }
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
@@ -234,7 +242,7 @@ export function MultiDomainKgNodeCard({
                   : 'text-on-surface-variant hover:bg-surface-bright'
               }`}
             >
-              {node.depth_level_norm < 0.75 ? (
+              {!hasVerifiedLabUnlock(node) ? (
                 <Lock className="w-3 h-3" aria-hidden="true" />
               ) : (
                 <Code2 className="w-3 h-3" aria-hidden="true" />

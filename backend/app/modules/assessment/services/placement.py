@@ -151,6 +151,7 @@ def start_placement_session(
         current_question=PlacementQuestionItem(
             question_id=q.id,
             concept_slug=first_slug,
+            concept_title=first_node.title,
             tier=first_node.tier,
             prompt=q.prompt,
             options=q.options_json or {},
@@ -280,13 +281,12 @@ def submit_placement_answer(
             for node_init in inits:
                 comp = _get_or_create_competency(db, user.id, node_init.concept_slug)
                 is_direct = node_init.concept_slug == q.concept_slug
-                # Cautious transitive initialization: transitive ancestors cap at 0.50 (Applied) with higher uncertainty
-                effective_init_depth = (
-                    node_init.depth_level_norm
-                    if is_direct
-                    else min(0.50, node_init.depth_level_norm)
-                )
+                # Cautious initialization (v10.7): direct & transitive placement cap at 0.50 (Applied),
+                # while setting placement_cleared=True to unlock DAG descendants without inflating 75% mastery.
+                effective_init_depth = min(0.50, node_init.depth_level_norm)
                 init_uncertainty = 0.25 if (passed and is_direct) else (0.55 if passed else 0.90)
+                if node_init.placement_cleared:
+                    comp.placement_cleared = True
                 if effective_init_depth > comp.depth_level_norm:
                     comp.depth_level_norm = effective_init_depth
                     comp.peak_depth_level_norm = max(
@@ -303,13 +303,16 @@ def submit_placement_answer(
                     comp.confidence = node_init.confidence
                     comp.uncertainty = 1.0 if is_unsure else 0.85
                 comp.updated_at = now
+                node_meta = node_map.get(node_init.concept_slug)
                 initialized.append(
                     {
                         "concept_slug": node_init.concept_slug,
+                        "concept_title": node_meta.title if node_meta is not None else node_init.concept_slug,
                         "depth_level_norm": effective_init_depth,
                         "confidence": node_init.confidence,
                         "stability_s": node_init.stability_s,
                         "uncertainty": init_uncertainty,
+                        "placement_cleared": bool(comp.placement_cleared),
                     }
                 )
 
@@ -346,6 +349,7 @@ def submit_placement_answer(
                         next_q_item = PlacementQuestionItem(
                             question_id=nxt_q.id,
                             concept_slug=nxt_slug,
+                            concept_title=node_map[nxt_slug].title,
                             tier=node_map[nxt_slug].tier,
                             prompt=nxt_q.prompt,
                             options=nxt_q.options_json or {},
@@ -378,6 +382,7 @@ def submit_placement_answer(
             resp_obj = PlacementAnswerResponse(
                 idempotent_replay=False,
                 step_passed=passed,
+                is_unsure=is_unsure,
                 placement_status=placement_status,
                 next_question=next_q_item,
                 initialized_nodes=[PlacementInitializedNode(**item) for item in initialized],

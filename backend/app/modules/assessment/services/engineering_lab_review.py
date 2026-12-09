@@ -102,12 +102,12 @@ def submit_engineering_lab_review(
                 "message": "Complete the concept Playbook lesson before submitting Engineering Lab solutions.",
             },
         )
-    if comp_preview is None or comp_preview.depth_level_norm < 0.75:
+    if comp_preview is None or comp_preview.depth_level_norm < 0.75 or int(getattr(comp_preview, "highest_verified_tier", 0) or 0) < 5:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "error_code": "SEQUENTIAL_PREREQUISITE_REQUIRED",
-                "message": "Bạn cần đạt mức Hiểu bản chất (>= 75%) ở Kiểm tra Đào sâu 5 tầng trước khi nộp bài Engineering Lab.",
+                "message": "Bạn cần hoàn thành Kiểm tra Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) trước khi nộp bài Engineering Lab.",
             },
         )
 

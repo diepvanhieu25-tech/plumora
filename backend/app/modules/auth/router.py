@@ -106,6 +106,8 @@ def register_user(
         )
 
     requires_verification = email is not None
+    from app.modules.auth.security import resolve_signup_cohort
+
     user = repo.create(
         username=username,
         display_name=payload.display_name,
@@ -113,6 +115,7 @@ def register_user(
         email=email,
         email_verified=not requires_verification,
         auth_provider="local",
+        cohort_type=resolve_signup_cohort(payload.pilot_code, settings),
     )
     try:
         db.commit()
@@ -244,10 +247,13 @@ def resend_verification(payload: ResendVerificationRequest, db: DbSession) -> JS
 
 
 @router.get("/oauth/{provider}/start")
-def oauth_start(provider: str) -> Any:
+def oauth_start(
+    provider: str,
+    pilot_code: str | None = Query(default=None, max_length=64),
+) -> Any:
     """Start Google or GitHub OAuth 2.0 + PKCE authorization redirect (D-50)."""
     try:
-        url = build_oauth_authorize_url(provider)
+        url = build_oauth_authorize_url(provider, pilot_code=pilot_code)
     except (ValueError, RuntimeError) as exc:
         origin = settings.frontend_origin.rstrip("/")
         return RedirectResponse(

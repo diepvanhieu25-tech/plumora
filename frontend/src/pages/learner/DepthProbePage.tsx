@@ -18,6 +18,8 @@ import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
 import type {
   DepthStepItem,
+  PriorCriterionStatus,
+  RemediationPlanOut,
   ToastType,
   TutorFeedbackOut,
   UnlockedConceptRef,
@@ -74,7 +76,10 @@ export function DepthProbePage({
   const [lastSubmittedTier, setLastSubmittedTier] = useState<number>(1)
   const [alreadyCompletedMode, setAlreadyCompletedMode] = useState<boolean>(false)
   const [attemptsUsed, setAttemptsUsed] = useState<number>(0)
-  const [maxAttempts, setMaxAttempts] = useState<number>(2)
+  const [maxAttempts, setMaxAttempts] = useState<number>(3)
+  const [stepsCompletedInSession, setStepsCompletedInSession] = useState<number>(0)
+  const [priorCriteriaStatus, setPriorCriteriaStatus] = useState<Record<string, PriorCriterionStatus> | null>(null)
+  const [remediationPlan, setRemediationPlan] = useState<RemediationPlanOut | null>(null)
   const [retryBannerText, setRetryBannerText] = useState<string | null>(null)
   const [hintCount, setHintCount] = useState<number>(0)
   const stepStartedAtRef = useRef<number>(Date.now())
@@ -108,7 +113,10 @@ export function DepthProbePage({
     setLastSubmittedTier(1)
     setAlreadyCompletedMode(false)
     setAttemptsUsed(0)
-    setMaxAttempts(2)
+    setMaxAttempts(3)
+    setStepsCompletedInSession(0)
+    setPriorCriteriaStatus(null)
+    setRemediationPlan(null)
     setRetryBannerText(null)
     try {
       const [res, pbRes] = await Promise.all([
@@ -123,7 +131,9 @@ export function DepthProbePage({
       setSessionId(res.session_id)
       setPendingSubmissionId(generateSubmissionId())
       setAttemptsUsed(res.attempts_used_at_tier ?? 0)
-      setMaxAttempts(res.max_attempts_at_tier ?? 2)
+      setMaxAttempts(res.max_attempts_at_tier ?? 3)
+      setStepsCompletedInSession(res.steps_completed_in_session ?? 0)
+      setPriorCriteriaStatus(res.prior_criteria_status ?? null)
       if (res.already_completed && !res.step_item) {
         setAlreadyCompletedMode(true)
         setSessionStatus(res.session_status ?? 'completed')
@@ -206,7 +216,11 @@ export function DepthProbePage({
       setLastAttemptId(res.attempt_id)
       setLastSubmittedTier(submittedTier)
       setAttemptsUsed(res.attempts_used_at_tier ?? 0)
-      setMaxAttempts(res.max_attempts_at_tier ?? 2)
+      setMaxAttempts(res.max_attempts_at_tier ?? 3)
+      setStepsCompletedInSession(
+        res.steps_completed_in_session ?? stepsCompletedInSession + 1,
+      )
+      setRemediationPlan(res.remediation_plan ?? null)
       setHintCount(0)
       stepStartedAtRef.current = Date.now()
       setCompletedTiers((prev) => [...prev, { tier: submittedTier, score: res.step_score }])
@@ -217,11 +231,25 @@ export function DepthProbePage({
         !res.step_passed &&
         res.next_step_item?.question_id === stepItem.question_id
 
+      if (isSameQuestionRetry && res.tutor_feedback?.criteria_results) {
+        const nextCriteriaMap: Record<string, PriorCriterionStatus> = {}
+        for (const cr of res.tutor_feedback.criteria_results) {
+          nextCriteriaMap[cr.name] = {
+            score: cr.score,
+            weight: cr.weight ?? 0,
+            preserved_from_prior: cr.preserved_from_prior,
+          }
+        }
+        setPriorCriteriaStatus(nextCriteriaMap)
+      } else {
+        setPriorCriteriaStatus(null)
+      }
+
       if (!wasMcq && !isSameQuestionRetry) clearEssayDraft()
       setRetryBannerText(
         isSameQuestionRetry
           ? (res.tutor_feedback?.summary ??
-              'Bạn có thêm 1 lượt chỉnh sửa và nộp lại câu trả lời theo gợi mở Socratic.')
+              'Bạn có thể chỉnh sửa và nộp lại câu trả lời theo gợi mở Socratic — các tiêu chí đã đạt vẫn được giữ lại.')
           : null,
       )
 
@@ -307,6 +335,7 @@ export function DepthProbePage({
         currentStep="depth_probe"
         playbookCompleted
         depthNorm={updatedComp?.depth_level_norm ?? 0.25}
+        highestVerifiedTier={updatedComp?.highest_verified_tier ?? 0}
         hasCodeChallenge={hasCodeChallenge}
         showStepper={!isSpacedReview}
         onSelectStep={(step) => {
@@ -376,6 +405,7 @@ export function DepthProbePage({
                   attemptsUsed={attemptsUsed}
                   maxAttempts={maxAttempts}
                   retryBannerText={retryBannerText}
+                  priorCriteriaStatus={priorCriteriaStatus}
                   onContinueAfterMcq={handleContinueAfterMcq}
                   onRequestAbandon={() => setShowAbandonModal(true)}
                   onSubmit={() => void handleSubmit()}
@@ -396,6 +426,7 @@ export function DepthProbePage({
                 lastScore={lastScore}
                 lastAttemptId={lastAttemptId}
                 failedTier={lastSubmittedTier}
+                remediationPlan={remediationPlan}
                 tutorFeedback={tutorFeedback}
                 updatedComp={updatedComp}
                 conceptCompletedNow={conceptCompletedNow}
@@ -446,13 +477,13 @@ export function DepthProbePage({
 
       <SafetyConfirmModal
         isOpen={showAbandonModal}
-        title="Dừng phiên đánh giá sớm?"
+        title="Kết thúc & Chốt kết quả sớm?"
         description={
-          completedTiers.length < 2
-            ? 'Bạn mới hoàn thành dưới 2 bước kiểm chứng nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó.'
-            : 'Hệ thống sẽ chốt kết quả tại tầng cao nhất bạn vừa vượt qua trong phiên này.'
+          stepsCompletedInSession < 2
+            ? `Bạn mới hoàn thành ${stepsCompletedInSession}/2 bước tối thiểu nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó (không trừ hay cộng điểm).`
+            : `Bạn đã hoàn thành ${stepsCompletedInSession} bước. Nếu kết thúc ngay, hệ thống sẽ chốt mốc năng lực ở Tầng đã vượt qua cao nhất và đóng phiên hiện tại.`
         }
-        confirmLabel="Xác nhận dừng phiên"
+        confirmLabel="Xác nhận kết thúc sớm"
         cancelLabel="Tiếp tục làm bài"
         variant="warning"
         isSubmitting={abandoning}

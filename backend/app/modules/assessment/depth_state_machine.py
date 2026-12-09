@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 PASS_THRESHOLD: float = 0.75
 MAX_DEPTH_TIER: int = 5
-MAX_CONSECUTIVE_FAILS_AT_TIER: int = 2
+MAX_CONSECUTIVE_FAILS_AT_TIER: int = 3
 
 
 @dataclass(frozen=True)

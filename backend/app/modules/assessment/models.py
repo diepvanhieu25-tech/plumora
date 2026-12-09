@@ -51,6 +51,8 @@ class UserNodeCompetencyModel(Base):
     fail_streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     hint_usage_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     avg_latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    placement_cleared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    highest_verified_tier: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

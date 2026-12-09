@@ -134,6 +134,8 @@ class UserNodeCompetencyDTO(BaseModel):
     last_practiced_at: datetime | None = None
     playbook_completed_at: datetime | None = None
     code_practice_score: float = 0.0
+    placement_cleared: bool = False
+    highest_verified_tier: int = 0
 
 
 class UserCompetencySnapshotDTO(BaseModel):
@@ -146,6 +148,7 @@ class UserCompetencySnapshotDTO(BaseModel):
     completed_placement_domains: tuple[str, ...] = ()
     competencies: tuple[UserNodeCompetencyDTO, ...] = ()
     active_goal_domain_slug: str | None = None
+    active_goal_path_mode: str = "focused_domain"
     goal_targets_by_domain: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
     def by_slug(self) -> dict[str, UserNodeCompetencyDTO]:

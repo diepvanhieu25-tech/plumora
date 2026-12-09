@@ -182,6 +182,7 @@ export function LessonPlaybookPage({
         currentStep="playbook"
         playbookCompleted={isPlaybookCompleted}
         depthNorm={node?.depth_level_norm ?? 0}
+        highestVerifiedTier={node?.highest_verified_tier ?? 0}
         hasCodeChallenge={Boolean(node?.has_code_challenge)}
         showStepper={Boolean(node)}
         readingProgress={node ? readProgress : undefined}
@@ -498,23 +499,27 @@ export function LessonPlaybookPage({
                 {node.has_code_challenge && (
                   <button
                     type="button"
-                    disabled={!node.is_eligible || node.depth_level_norm < 0.75}
+                    disabled={
+                      !node.is_eligible ||
+                      node.depth_level_norm < 0.75 ||
+                      (node.highest_verified_tier ?? 0) < 5
+                    }
                     onClick={() => onStartCodeSandbox(node.slug)}
                     title={
-                      node.depth_level_norm < 0.75
-                        ? 'Đạt mức Hiểu bản chất (>= 75%) ở Kiểm tra Đào sâu 5 tầng để mở khóa Engineering Lab'
+                      node.depth_level_norm < 0.75 || (node.highest_verified_tier ?? 0) < 5
+                        ? 'Hoàn thành Kiểm tra Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) để mở khóa Engineering Lab'
                         : 'Thực hành Engineering Lab'
                     }
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
                   >
-                    {node.depth_level_norm < 0.75 ? (
+                    {node.depth_level_norm < 0.75 || (node.highest_verified_tier ?? 0) < 5 ? (
                       <Lock className="w-4 h-4 text-outline" aria-hidden="true" />
                     ) : (
                       <Code2 className="w-4 h-4 text-primary" aria-hidden="true" />
                     )}
                     <span>
-                      {node.depth_level_norm < 0.75
-                        ? 'Engineering Lab (Mở ở 75%)'
+                      {node.depth_level_norm < 0.75 || (node.highest_verified_tier ?? 0) < 5
+                        ? 'Engineering Lab (Mở ở Tầng 5)'
                         : 'Thực hành Lập trình'}
                     </span>
                   </button>

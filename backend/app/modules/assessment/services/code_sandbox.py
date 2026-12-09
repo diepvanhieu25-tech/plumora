@@ -7,10 +7,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from plumora_rl.domain import (
-    LearningMode,
-    MultiObjectiveRewardCalculator,
-)
+from plumora_rl.domain import LearningMode
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -47,7 +44,6 @@ from app.modules.assessment.services.competency_helpers import (
 )
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.contracts.ports import ContentCatalogPort
-from app.shared.events.outbox import record_outbox_event_in_tx
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +90,7 @@ def complete_concept_playbook(
         # Evaluate Quick Concept Check answers against Diagram Micro-Checks & Tier 1-2 MCQs (D-53 Anti-Skip Gate)
         from app.modules.assessment.services.completion_helpers import (
             compute_unlocked_next_concepts,
+            emit_competency_outbox_event_in_tx,
             evaluate_quick_check_with_guidance,
         )
 
@@ -152,35 +149,20 @@ def complete_concept_playbook(
 
         # Skip polluting RL buffer when learner merely re-reads an already completed Playbook
         if not already_completed or float(comp.depth_level_norm) > depth_before:
-            obs_after = _build_domain_obs_snapshot(
-                db, user.id, domain_slug, catalog, target_concept_slug=concept_slug
-            )
-            reward_bd = MultiObjectiveRewardCalculator.compute(
-                depth_before=depth_before,
-                depth_after=float(comp.depth_level_norm),
-                retention_before=ret_before,
-                retention_after=ret_after,
-                code_before=code_before,
-                code_after=float(comp.code_practice_score),
-                mode=LearningMode.LEARN_NEW,
-                step_passed=True,
-            )
-            record_outbox_event_in_tx(
+            emit_competency_outbox_event_in_tx(
                 db,
-                event_type="CompetencyUpdatedEvent",
-                stream_name="plumora:competency_events",
-                payload={
-                    "user_id": str(user.id),
-                    "domain_slug": domain_slug,
-                    "concept_slug": concept_slug,
-                    "action_mode": "Learn_New",
-                    "action_node_idx": obs_before.get("action_node_idx"),
-                    "reward": reward_bd.total_reward,
-                    "depth_level_norm": round(comp.depth_level_norm, 4),
-                    "stability_s": round(comp.stability_s, 4),
-                    "obs_before": obs_before,
-                    "obs_after": obs_after,
-                },
+                user_id=user.id,
+                domain_slug=domain_slug,
+                concept_slug=concept_slug,
+                action_mode="Learn_New",
+                rl_mode=LearningMode.LEARN_NEW,
+                comp=comp,
+                obs_before=obs_before,
+                depth_before=depth_before,
+                ret_before=ret_before,
+                code_before=code_before,
+                step_passed=True,
+                catalog=catalog,
             )
         resp_obj = PlaybookCompleteResponse(
             domain_slug=domain_slug,
@@ -248,9 +230,10 @@ def get_code_challenge_for_concept(
     )
     comp = db.get(UserNodeCompetencyModel, (user.id, concept_slug))
     current_depth = float(comp.depth_level_norm) if comp is not None else 0.0
-    is_locked = current_depth < 0.75
+    verified_tier = int(getattr(comp, "highest_verified_tier", 0) or 0) if comp is not None else 0
+    is_locked = current_depth < 0.75 or verified_tier < 5
     lock_reason = (
-        "Bạn cần đạt mức Hiểu bản chất (>= 75%) ở Kiểm tra Đào sâu 5 tầng trước khi mở khóa Engineering Lab."
+        "Bạn cần hoàn thành Kiểm tra Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) trước khi mở khóa Engineering Lab."
         if is_locked
         else None
     )
@@ -277,6 +260,7 @@ def get_code_challenge_for_concept(
         setup_sql=resolved_setup_sql,
         is_locked=is_locked,
         current_depth_norm=current_depth,
+        highest_verified_tier=verified_tier,
         required_depth_norm=0.75,
         lock_reason=lock_reason,
         already_passed=already_passed_db or (comp is not None and comp.code_practice_score >= 1.0),
@@ -334,12 +318,16 @@ def submit_code_sandbox(
                 "message": "Complete the concept Playbook lesson before submitting Engineering Lab solutions.",
             },
         )
-    if comp_preview is None or comp_preview.depth_level_norm < 0.75:
+    if (
+        comp_preview is None
+        or comp_preview.depth_level_norm < 0.75
+        or int(getattr(comp_preview, "highest_verified_tier", 0) or 0) < 5
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "error_code": "SEQUENTIAL_PREREQUISITE_REQUIRED",
-                "message": "Bạn cần đạt mức Hiểu bản chất (>= 75%) ở Kiểm tra Đào sâu 5 tầng trước khi nộp bài Engineering Lab.",
+                "message": "Bạn cần hoàn thành Kiểm tra Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) trước khi nộp bài Engineering Lab.",
             },
         )
 

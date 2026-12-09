@@ -62,6 +62,11 @@ export function LearnerAppShell({
     }
   }
 
+  const activeViewRef = useRef(activeView)
+  activeViewRef.current = activeView
+  const onNavigateRef = useRef(onNavigate)
+  onNavigateRef.current = onNavigate
+
   useEffect(() => {
     let active = true
     void apiGetDiscoveryStatus()
@@ -69,12 +74,12 @@ export function LearnerAppShell({
         if (!active) return
         setDiscoveryStatus(st)
         if (
-          activeView === 'domains' &&
+          activeViewRef.current === 'domains' &&
           discoveryCheckedRef.current !== user.id &&
           st.should_prompt_discovery
         ) {
           discoveryCheckedRef.current = user.id
-          onNavigate('onboarding_discover')
+          onNavigateRef.current('onboarding_discover')
         } else {
           discoveryCheckedRef.current = user.id
         }
@@ -83,7 +88,7 @@ export function LearnerAppShell({
     return () => {
       active = false
     }
-  }, [activeView, user.id, onNavigate])
+  }, [user.id, progressVersion])
 
   const { data: domainsData } = useAsyncQuery(
     (signal) => apiGetDomains(signal),

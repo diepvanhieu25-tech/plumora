@@ -65,7 +65,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
       setCached(cacheKey, data)
       setAnalytics(data)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích đoàn hệ'
+      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích nhóm học viên'
       if (!silent && !cached) {
         setError(msg)
         onNotify?.(msg, 'error')
@@ -129,7 +129,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
 
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto min-w-0">
           <select
-            aria-label="Chọn lĩnh vực phân tích đoàn hệ"
+            aria-label="Chọn lĩnh vực phân tích nhóm học viên"
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
             className="w-full sm:w-auto max-w-full min-w-0 rounded-lg bg-surface-bright px-3.5 py-1.5 text-xs font-medium text-on-surface border border-outline-variant focus:border-primary focus:outline-none cursor-pointer"

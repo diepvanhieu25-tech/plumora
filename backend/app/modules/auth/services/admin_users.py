@@ -12,7 +12,11 @@ from sqlalchemy.orm import Session
 
 from app.core.observability import emit_audit_event
 from app.modules.auth.models import UserModel
-from app.shared.events.internal_client import purge_user_cross_schema_data_internal
+from app.modules.auth.security import clear_user_token_revocation, revoke_user_tokens
+from app.shared.events.internal_client import (
+    purge_user_cross_schema_data_internal,
+    sync_user_cohort_internal,
+)
 
 ALLOWED_ROLES = frozenset({"learner", "expert", "admin"})
 ALLOWED_COHORTS = frozenset({"pilot", "standard", "demo"})
@@ -127,6 +131,13 @@ def patch_admin_user(
 
     db.commit()
     db.refresh(target)
+    if "is_active" in changes:
+        if target.is_active:
+            clear_user_token_revocation(target.id)
+        else:
+            revoke_user_tokens(target.id)
+    if "cohort_type" in changes:
+        sync_user_cohort_internal(target.id, target.cohort_type, db=db)
     emit_audit_event(
         action="admin.patch_user",
         actor_id=str(actor_id),
@@ -185,6 +196,7 @@ def delete_admin_user(
 
     db.delete(target)
     db.commit()
+    revoke_user_tokens(target_user_id)
     emit_audit_event(
         action="admin.delete_user",
         actor_id=str(actor_id),

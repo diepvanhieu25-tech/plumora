@@ -127,7 +127,7 @@ def test_pl3_assess_01_five_depth_state_machine_ceiling_and_idempotency() -> Non
         assert r1_replay.status_code == 200
         assert r1_replay.json()["idempotent_replay"] is True
 
-        # Second consecutive fail at tier 1 (rotated to 2nd Tier 1 question) -> ceiling_reached at d=0.25
+        # Second consecutive fail at tier 1 -> still active (MAX_CONSECUTIVE_FAILS_AT_TIER = 3 in v10.7)
         q2 = r1.json()["next_step_item"]
         assert q2["question_id"] != q1["question_id"]
         r2 = client.post(
@@ -140,9 +140,24 @@ def test_pl3_assess_01_five_depth_state_machine_ceiling_and_idempotency() -> Non
             },
         )
         assert r2.status_code == 200
-        assert r2.json()["session_status"] == "ceiling_reached"
-        assert r2.json()["updated_competency"]["depth_level_norm"] == 0.25
-        assert r2.json()["updated_competency"]["confidence"] >= 0.50
+        assert r2.json()["session_status"] == "active"
+
+        # Third consecutive fail at tier 1 -> ceiling_reached at d=0.25 with remediation_plan
+        q3 = r2.json()["next_step_item"]
+        r3 = client.post(
+            f"/api/v2/assessments/{session_id}/submit",
+            json={
+                "submission_id": str(uuid.uuid4()),
+                "question_id": q3["question_id"],
+                "selected_option": "Z",
+                "written_explanation": None,
+            },
+        )
+        assert r3.status_code == 200
+        assert r3.json()["session_status"] == "ceiling_reached"
+        assert r3.json()["updated_competency"]["depth_level_norm"] == 0.25
+        assert r3.json()["updated_competency"]["confidence"] >= 0.50
+        assert r3.json()["remediation_plan"] is not None
 
 
 def test_pl3_assess_01_insufficient_evidence_preserves_existing_competency() -> None:

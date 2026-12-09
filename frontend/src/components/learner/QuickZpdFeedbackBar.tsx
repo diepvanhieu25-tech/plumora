@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Gauge, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { apiSubmitZpdFeedback } from '../../api'
+import { ApiDomainError, apiSubmitZpdFeedback } from '../../api'
 
 export type ZpdFeedbackChoice = 'too_easy' | 'just_right' | 'too_hard' | 'skipped'
 
@@ -51,7 +51,16 @@ export function QuickZpdFeedbackBar({
       setSaved(true)
       onResolved?.(val)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Không thể lưu phản hồi')
+      const isNotFound =
+        (e instanceof ApiDomainError && e.status === 404) ||
+        (e instanceof Error && e.message.toLowerCase().includes('not found'))
+      setErr(
+        isNotFound
+          ? 'Phiên làm bài đã thay đổi hoặc hết hạn — hãy tải lại trang để tiếp tục.'
+          : e instanceof Error
+            ? e.message
+            : 'Không thể lưu phản hồi',
+      )
       setSelected(null)
     } finally {
       setSaving(false)

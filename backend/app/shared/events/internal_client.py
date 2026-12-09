@@ -332,3 +332,35 @@ def purge_user_cross_schema_data_internal(
                 counts[name] = int(getattr(res, "rowcount", 0) or 0)
 
     return counts
+
+
+def sync_user_cohort_internal(
+    user_id: uuid.UUID,
+    cohort_type: str,
+    db: Any = None,
+) -> int:
+    """Backfill rl_experience_buffer.cohort_type when Admin updates a user's cohort."""
+    rec_base = recommendation_service_url()
+    if rec_base:
+        data = _post_json(
+            f"{rec_base}/api/v2/internal/users/{user_id}/sync-cohort",
+            {"cohort_type": cohort_type},
+        )
+        return int(data.get("updated_rows", 0)) if data else 0
+    if db is not None:
+        from sqlalchemy import update
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from app.modules.recommendation.models import RlExperienceBufferModel
+
+        try:
+            res = db.execute(
+                update(RlExperienceBufferModel)
+                .where(RlExperienceBufferModel.user_id == user_id)
+                .values(cohort_type=cohort_type)
+            )
+            db.commit()
+            return int(getattr(res, "rowcount", 0) or 0)
+        except SQLAlchemyError:
+            db.rollback()
+    return 0

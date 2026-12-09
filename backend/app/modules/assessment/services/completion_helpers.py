@@ -124,13 +124,18 @@ def compute_unlocked_next_concepts(
         select(UserNodeCompetencyModel).where(UserNodeCompetencyModel.user_id == user_id)
     ).all()
     depth_by_slug = {c.concept_slug: float(c.depth_level_norm) for c in comps}
+    cleared_slugs = {
+        c.concept_slug
+        for c in comps
+        if c.depth_level_norm >= 0.75 or bool(getattr(c, "placement_cleared", False))
+    }
     unlocked: list[dict[str, str]] = []
     for node in topo.nodes:
         if completed_slug not in node.prerequisites:
             continue
         if depth_by_slug.get(node.concept_slug, 0.0) >= 0.75:
             continue
-        if all(depth_by_slug.get(p, 0.0) >= 0.75 for p in node.prerequisites):
+        if all(p in cleared_slugs for p in node.prerequisites):
             unlocked.append({"slug": node.concept_slug, "title": node.title})
     return unlocked
 
@@ -291,7 +296,8 @@ def apply_lab_completion_in_tx(
 
     comp.code_practice_score = max(comp.code_practice_score, lab_score)
     if passed_lab:
-        new_depth = 1.00 if comp.depth_level_norm >= 0.75 else max(comp.depth_level_norm, 0.50)
+        verified_t5 = int(getattr(comp, "highest_verified_tier", 0) or 0) >= 5
+        new_depth = 1.00 if (comp.depth_level_norm >= 0.75 and verified_t5) else comp.depth_level_norm
         new_depth = max(comp.peak_depth_level_norm, new_depth)
         comp.depth_level_norm = new_depth
         comp.peak_depth_level_norm = new_depth
@@ -444,6 +450,10 @@ def resolve_step_transition(
     session.status = trans.next_status
     session.consecutive_fails_at_tier = trans.consecutive_fails_at_tier
     session.highest_passed_tier = trans.highest_passed_tier
+    comp.highest_verified_tier = max(
+        int(getattr(comp, "highest_verified_tier", 0) or 0),
+        int(session.highest_passed_tier),
+    )
     next_tier_val = trans.next_depth_tier
     next_step_item: DepthStepItem | None = None
     if trans.next_depth_tier is not None:

@@ -201,7 +201,7 @@ export function SafetyAnalyticsCharts({
                 <span>
                   {metric === 'kl'
                     ? `Zoom tự động theo giá trị thực (Max ${maxKl.toFixed(4)})`
-                    : 'So sánh tỷ lệ phần thưởng trung bình trên 200 kịch bản'}
+                    : 'Mốc gốc (Base = 1.000): bản nền huấn luyện chuẩn hóa về 1.000; Online-RL so sánh trực tiếp trên 200 kịch bản'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-primary-container text-primary font-mono text-[10px] font-semibold">
                   {metric === 'kl' ? `Ngưỡng an toàn <= ${klMax.toFixed(3)}` : 'Ngưỡng đạt >= 0.980'}

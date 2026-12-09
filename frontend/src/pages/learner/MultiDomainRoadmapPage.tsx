@@ -107,8 +107,12 @@ export function MultiDomainRoadmapPage({
   const learningPath = pathOverride ?? data?.learningPath ?? null
   const activeGoalPath = data?.activeGoalRes?.active_path ?? null
   const blueprints = data?.blueprints ?? []
+  const isSeAdaptive =
+    activeGoalPath?.path_mode === 'se_adaptive' ||
+    activeGoalPath?.goal_blueprint_slug === 'fresher-se-core'
   const isLockedByOtherGoal = Boolean(
-    data?.activeGoalRes?.has_active_goal &&
+    !isSeAdaptive &&
+      data?.activeGoalRes?.has_active_goal &&
       activeGoalPath &&
       activeGoalPath.domain_slug !== domainSlug,
   )

@@ -96,6 +96,8 @@ class DomainRoadmapNode(BaseModel):
     code_practice_score: float
     has_code_challenge: bool = False
     playbook_completed: bool = False
+    placement_cleared: bool = False
+    highest_verified_tier: int = 0
     last_practiced_at: datetime | None = None
     next_review_due_at: datetime | None = None
 

@@ -164,7 +164,10 @@ class GraphObservationBuilder:
             else:
                 ret = 1.0
 
-            eligible = all(float(depths[p]) >= PASS_DEPTH_THRESHOLD for p in prereqs_by_idx[i])
+            eligible = all(
+                float(depths[p]) >= PASS_DEPTH_THRESHOLD or bool(ordered[p].placement_cleared)
+                for p in prereqs_by_idx[i]
+            )
             needs_rev = EbbinghausMemoryModel.is_review_needed(depth, ret)
 
             feats[i, NodeFeatureIdx.DEPTH_NORM] = depth

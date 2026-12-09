@@ -38,7 +38,7 @@ const CAPABILITY_HIGHLIGHTS = [
   },
   {
     icon: BarChart3,
-    title: 'Phân tích Đoàn hệ & Pilot',
+    title: 'Phân tích Nhóm học viên & Pilot',
     detail: 'Độ nhớ Ebbinghaus · Phân bố ZPD thực tế',
   },
 ] as const

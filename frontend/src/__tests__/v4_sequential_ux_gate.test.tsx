@@ -50,7 +50,7 @@ describe('Plumora v5.0 Explicit Sequential UX Gate (D-36 & D-45)', () => {
     expect(labBtn).toBeDisabled()
   })
 
-  it('unlocks 5-Depth Probe after Playbook (0.25) and Engineering Lab after Deep Understanding (0.75)', () => {
+  it('unlocks 5-Depth Probe after Playbook (0.25) and keeps Engineering Lab locked until T5 verified (0.75 + tier 5)', () => {
     const { rerender } = render(
       <MultiDomainKgNodeCard
         node={makeNode({ is_eligible: true, playbook_completed: true, depth_level_norm: 0.25 })}
@@ -66,7 +66,28 @@ describe('Plumora v5.0 Explicit Sequential UX Gate (D-36 & D-45)', () => {
 
     rerender(
       <MultiDomainKgNodeCard
-        node={makeNode({ is_eligible: true, playbook_completed: true, depth_level_norm: 0.75 })}
+        node={makeNode({
+          is_eligible: true,
+          playbook_completed: true,
+          depth_level_norm: 0.75,
+          highest_verified_tier: 4,
+        })}
+        onOpenPlaybook={vi.fn()}
+        onStartDepthProbe={vi.fn()}
+        onStartCodeSandbox={vi.fn()}
+        onStartReview={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /Engineering Lab/i })).toBeDisabled()
+
+    rerender(
+      <MultiDomainKgNodeCard
+        node={makeNode({
+          is_eligible: true,
+          playbook_completed: true,
+          depth_level_norm: 0.75,
+          highest_verified_tier: 5,
+        })}
         onOpenPlaybook={vi.fn()}
         onStartDepthProbe={vi.fn()}
         onStartCodeSandbox={vi.fn()}

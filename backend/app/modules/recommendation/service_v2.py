@@ -123,6 +123,7 @@ def build_domain_graph_observation(
                 hint_latency_friction=friction,
                 cluster_pass_rate=float(c_rates.get(n.concept_slug, 0.5)),
                 session_fatigue_signal=float(session_fatigue_signal),
+                placement_cleared=bool(getattr(c, "placement_cleared", False)) if c else False,
             )
         )
     return GraphObservationBuilder.build(

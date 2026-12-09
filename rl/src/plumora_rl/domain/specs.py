@@ -78,6 +78,7 @@ class NodeCompetencyInput:
     hint_latency_friction: float = 0.0
     cluster_pass_rate: float = 0.5
     session_fatigue_signal: float = 0.0
+    placement_cleared: bool = False
 
 
 @dataclass(frozen=True)

@@ -4,6 +4,7 @@ interface ConceptJourneyStepperProps {
   currentStep: 'playbook' | 'depth_probe' | 'engineering_lab'
   playbookCompleted?: boolean
   depthNorm?: number
+  highestVerifiedTier?: number
   hasCodeChallenge?: boolean
   variant?: 'card' | 'inline'
   onSelectStep?: (step: 'playbook' | 'depth_probe' | 'engineering_lab') => void
@@ -13,12 +14,14 @@ export function ConceptJourneyStepper({
   currentStep,
   playbookCompleted = false,
   depthNorm = 0,
+  highestVerifiedTier = 0,
   hasCodeChallenge = true,
   variant = 'card',
   onSelectStep,
 }: ConceptJourneyStepperProps) {
   const probeUnlocked = playbookCompleted || depthNorm >= 0.25 || currentStep !== 'playbook'
-  const labUnlocked = depthNorm >= 0.75 || currentStep === 'engineering_lab'
+  const labUnlocked =
+    (depthNorm >= 0.75 && highestVerifiedTier >= 5) || currentStep === 'engineering_lab'
 
   const steps = [
     {
@@ -33,7 +36,7 @@ export function ConceptJourneyStepper({
       id: 'depth_probe' as const,
       num: 2,
       label: 'Đào sâu 5 tầng',
-      done: depthNorm >= 0.75,
+      done: depthNorm >= 0.75 && highestVerifiedTier >= 5,
       unlocked: probeUnlocked,
       icon: ShieldCheck,
     },
@@ -149,7 +152,7 @@ export function ConceptJourneyStepper({
                         ? 'Đã đạt chuẩn'
                         : step.unlocked
                           ? 'Sẵn sàng'
-                          : 'Mở ở mốc 75%'}
+                          : 'Đạt Tầng 5 (75%)'}
                   </span>
                 </div>
                 <Icon className="w-3.5 h-3.5 shrink-0 opacity-60 hidden sm:block" aria-hidden="true" />

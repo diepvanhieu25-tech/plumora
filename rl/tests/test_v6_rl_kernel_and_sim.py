@@ -205,3 +205,35 @@ def test_v6_rl_production_files_respect_550_loc_guard() -> None:
     for py_file in sorted(src_root.rglob("*.py")):
         loc = len(py_file.read_text(encoding="utf-8").splitlines())
         assert loc <= 550, f"{py_file} has {loc} LOC (> 550 LOC limit)"
+
+
+def test_v10_7_placement_cleared_unlocks_child_while_keeping_parent_in_deep_probe() -> None:
+    """v10.7: depth=0.50 with placement_cleared=True unlocks DAG child while keeping Deep_Probe on parent."""
+    from plumora_rl.domain import PolicyGuardrailStrategy
+
+    nodes = (
+        NodeCompetencyInput(
+            node_idx=0,
+            concept_slug="root-node",
+            tier=1,
+            prerequisites=(),
+            depth_level_norm=0.50,
+            confidence=0.60,
+            has_code_challenge=True,
+            placement_cleared=True,
+        ),
+        NodeCompetencyInput(
+            node_idx=1,
+            concept_slug="child-node",
+            tier=2,
+            prerequisites=("root-node",),
+            depth_level_norm=0.0,
+            confidence=0.0,
+            has_code_challenge=True,
+        ),
+    )
+    obs = GraphObservationBuilder.build(nodes)
+    assert obs.node_features[1, NodeFeatureIdx.IS_ELIGIBLE] == 1.0
+    mask = PolicyGuardrailStrategy.compute_valid_action_mask(obs)
+    assert bool(mask[0, int(LearningMode.DEEP_PROBE)]) is True
+    assert bool(mask[0, int(LearningMode.CODE_PRACTICE)]) is False

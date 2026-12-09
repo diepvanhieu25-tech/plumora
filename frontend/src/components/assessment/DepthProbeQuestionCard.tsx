@@ -8,7 +8,7 @@ import {
   Target,
   XCircle,
 } from 'lucide-react'
-import type { DepthStepItem } from '../../types'
+import type { DepthStepItem, PriorCriterionStatus } from '../../types'
 import { validateExplanation } from '../../utils/explanationValidation'
 import { MarkdownRenderer } from '../ui/MarkdownRenderer'
 
@@ -50,6 +50,7 @@ export interface DepthProbeQuestionCardProps {
   attemptsUsed?: number
   maxAttempts?: number
   retryBannerText?: string | null
+  priorCriteriaStatus?: Record<string, PriorCriterionStatus> | null
   onContinueAfterMcq: () => void
   onRequestAbandon: () => void
   onSubmit: () => void
@@ -67,8 +68,9 @@ export function DepthProbeQuestionCard({
   canSubmit,
   submitting,
   attemptsUsed = 0,
-  maxAttempts = 2,
+  maxAttempts = 3,
   retryBannerText = null,
+  priorCriteriaStatus = null,
   onContinueAfterMcq,
   onRequestAbandon,
   onSubmit,
@@ -222,9 +224,56 @@ export function DepthProbeQuestionCard({
               className="rounded-lg border border-outline-variant border-l-[3px] border-l-tertiary bg-ai-sunlit-bg/75 px-4 py-3 text-xs space-y-1"
             >
               <p className="font-semibold text-ai-sunlit-text">
-                Chưa đạt ở lượt 1/{maxAttempts} — Bạn còn 1 lượt thử lại với gợi mở Socratic từ Gia sư AI
+                Chưa đạt ở lượt {Math.min(attemptsUsed, maxAttempts)}/{maxAttempts} — Còn{' '}
+                {Math.max(1, maxAttempts - attemptsUsed)} lượt thử lại (tiêu chí đã đạt vẫn được bảo lưu)
               </p>
               <p className="text-on-surface-variant leading-relaxed">{retryBannerText}</p>
+            </div>
+          )}
+          {stepItem.rubric_summary && stepItem.rubric_summary.length > 0 && (
+            <div
+              data-testid="rubric-cumulative-checklist"
+              className="rounded-lg border border-outline-variant bg-surface-container-low/65 p-3 space-y-1.5 text-xs"
+            >
+              <span className="font-semibold text-on-surface block">
+                Tiêu chí đánh giá câu này (tích lũy qua các lượt):
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {stepItem.rubric_summary.map((rc) => {
+                  const st = priorCriteriaStatus?.[rc.name]
+                  const sc = st?.score ?? 0
+                  const passedCriterion = sc >= 1.0
+                  const partialCriterion = !passedCriterion && sc >= 0.5
+                  return (
+                    <div
+                      key={rc.name}
+                      className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border ${
+                        passedCriterion
+                          ? 'bg-primary-container/35 border-primary/30 text-on-surface'
+                          : partialCriterion
+                            ? 'bg-ai-sunlit-bg/60 border-ai-sunlit-border/50 text-on-surface'
+                            : 'bg-surface-bright border-outline-variant/70 text-on-surface-variant'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0 truncate font-medium">
+                        {passedCriterion ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                        ) : (
+                          <XCircle className="w-3.5 h-3.5 text-outline shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">{rc.name}</span>
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold shrink-0">
+                        {passedCriterion
+                          ? 'Đã bảo lưu'
+                          : partialCriterion
+                            ? 'Đạt 50%'
+                            : `${Math.round(rc.weight * 100)}%`}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           )}
           <div className="flex items-center justify-between flex-wrap gap-2">
@@ -260,16 +309,20 @@ export function DepthProbeQuestionCard({
       {!mcqFeedback && (
         <div className="space-y-2.5 pt-2">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={onRequestAbandon}
-              className="w-full sm:w-auto px-4 py-2 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
-              data-testid="abandon-assessment-btn"
-            >
-              <LogOut className="w-4 h-4 text-outline" aria-hidden="true" />
-              <span>Dừng phiên sớm</span>
-            </button>
+            {!isSpacedReview ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onRequestAbandon}
+                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
+                data-testid="abandon-assessment-btn"
+              >
+                <LogOut className="w-4 h-4 text-outline" aria-hidden="true" />
+                <span>Kết thúc &amp; Chốt kết quả sớm?</span>
+              </button>
+            ) : (
+              <span />
+            )}
 
             <button
               type="button"

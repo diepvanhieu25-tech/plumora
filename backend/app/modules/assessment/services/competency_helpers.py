@@ -145,6 +145,8 @@ def _build_competency_out(
         stability_s_after=round(comp.stability_s, 4),
         retention_ebbinghaus=round(ret_now, 4),
         next_review_due_at=next_due,
+        highest_verified_tier=int(getattr(comp, "highest_verified_tier", 0) or 0),
+        placement_cleared=bool(getattr(comp, "placement_cleared", False)),
     )
 
 
@@ -180,12 +182,13 @@ def _check_concept_eligible(
         prereq_map = {r.concept_slug: r for r in prereq_rows}
         for prereq_slug in node.prerequisites:
             comp = prereq_map.get(prereq_slug)
-            if comp is None or comp.depth_level_norm < 0.75:
+            cleared = bool(getattr(comp, "placement_cleared", False)) if comp is not None else False
+            if comp is None or (comp.depth_level_norm < 0.75 and not cleared):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail={
                         "error_code": "CONCEPT_LOCKED",
-                        "message": f"Prerequisite '{prereq_slug}' must reach Deep Understanding (>= 0.75) first.",
+                        "message": f"Prerequisite '{prereq_slug}' must reach Deep Understanding (>= 0.75) or pass Placement first.",
                     },
                 )
     return node
@@ -282,7 +285,13 @@ def _build_domain_obs_snapshot(
         elig = (
             1.0
             if all(
-                (comp_map.get(p) is not None and comp_map[p].depth_level_norm >= 0.75)
+                (
+                    comp_map.get(p) is not None
+                    and (
+                        comp_map[p].depth_level_norm >= 0.75
+                        or bool(getattr(comp_map[p], "placement_cleared", False))
+                    )
+                )
                 for p in n.prerequisites
             )
             else 0.0
@@ -399,6 +408,8 @@ def _resume_session_response(
             db.commit()
     if cur_q is None:
         return None
+    prior_map = sess_state.get("passed_criteria_by_q") or {}
+    prior_for_q = prior_map.get(str(cur_q.id)) if isinstance(prior_map, dict) else None
     return AssessmentStartResponse(
         session_id=sess.id,
         concept_slug=concept_slug,
@@ -408,7 +419,9 @@ def _resume_session_response(
         session_status=sess.status,
         already_completed=False,
         attempts_used_at_tier=int(sess.consecutive_fails_at_tier),
-        max_attempts_at_tier=2,
+        max_attempts_at_tier=3,
+        steps_completed_in_session=int(sess.steps_completed),
+        prior_criteria_status=prior_for_q if isinstance(prior_for_q, dict) else None,
     )
 
 
@@ -478,7 +491,7 @@ def resume_active_or_resolve_start_tier(
                     session_status="completed",
                     already_completed=True,
                     attempts_used_at_tier=0,
-                    max_attempts_at_tier=2,
+                    max_attempts_at_tier=3,
                     updated_competency=_build_competency_out(comp) if comp is not None else None,
                 ),
                 5,
@@ -508,9 +521,6 @@ def resume_active_or_resolve_start_tier(
                 return resumed_sr, retry_sess.current_depth_tier
         return None, 3
 
-    if comp is not None and comp.depth_level_norm >= 1.0:
-        return None, 3
-
     max_passed = db.scalar(
         select(func.max(AssessmentSessionModel.highest_passed_tier)).where(
             AssessmentSessionModel.user_id == user_id,
@@ -518,8 +528,14 @@ def resume_active_or_resolve_start_tier(
             AssessmentSessionModel.session_mode == "depth_probe",
         )
     )
-    if max_passed is not None and 1 <= int(max_passed) <= 4:
-        return None, min(5, int(max_passed) + 1)
+    verified_max = max(
+        int(max_passed or 0),
+        int(getattr(comp, "highest_verified_tier", 0) or 0) if comp is not None else 0,
+    )
+    if 1 <= verified_max <= 4:
+        return None, min(5, verified_max + 1)
+    if comp is not None and comp.depth_level_norm >= 1.0 and verified_max >= 5:
+        return None, 3
     if comp is not None and comp.depth_level_norm >= 0.50:
         return None, 3
     return None, 1

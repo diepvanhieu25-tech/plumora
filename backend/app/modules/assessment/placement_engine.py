@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from app.shared.contracts.dtos import ConceptNodeDTO
 
 MAX_PLACEMENT_QUESTIONS: int = 6
-PLACEMENT_DEPTH_CAP: float = 0.75
+PLACEMENT_DEPTH_CAP: float = 0.50
 PLACEMENT_PASS_CONFIDENCE: float = 0.60
 PLACEMENT_FAIL_CONFIDENCE: float = 0.30
 INITIAL_STABILITY_DAYS: float = 3.0
@@ -16,12 +16,13 @@ INITIAL_STABILITY_DAYS: float = 3.0
 
 @dataclass(frozen=True)
 class PlacementNodeInit:
-    """Initialized competency produced by Adaptive Placement (capped at 0.75)."""
+    """Initialized competency produced by Adaptive Placement (capped at 0.50)."""
 
     concept_slug: str
     depth_level_norm: float
     confidence: float
     stability_s: float
+    placement_cleared: bool = False
 
 
 def build_placement_node_init(
@@ -29,10 +30,11 @@ def build_placement_node_init(
     node_tier: int,
     passed: bool,
 ) -> PlacementNodeInit:
-    """Compute initialized depth capped at 0.75 (Deep Understanding) with confidence=0.60 on pass.
+    """Compute initialized depth capped at 0.50 (Applied) with confidence=0.60 on pass.
 
-    Passing Tier 1 or higher yields depth_level_norm=0.75 (Deep Understanding, confidence=0.60)
-    so that Tier 2 dependent nodes are genuinely unlocked per INV-DAG-01 while never granting 1.00 Mastery.
+    Passing Tier 1 or higher yields depth_level_norm=0.50 and placement_cleared=True so that
+    Tier 2 dependent nodes are unlocked in the DAG without inflating mastery to 0.75 or
+    prematurely unlocking the Engineering Lab before 5-Depth Probing is completed.
     """
     _ = node_tier
     if not passed:
@@ -41,12 +43,14 @@ def build_placement_node_init(
             depth_level_norm=0.0,
             confidence=PLACEMENT_FAIL_CONFIDENCE,
             stability_s=INITIAL_STABILITY_DAYS,
+            placement_cleared=False,
         )
     return PlacementNodeInit(
         concept_slug=concept_slug,
         depth_level_norm=PLACEMENT_DEPTH_CAP,
         confidence=PLACEMENT_PASS_CONFIDENCE,
         stability_s=INITIAL_STABILITY_DAYS,
+        placement_cleared=True,
     )
 
 

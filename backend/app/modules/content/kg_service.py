@@ -95,7 +95,13 @@ def _build_roadmap_node(
     prereqs = list(n.prerequisites_json or [])
     prereq_titles = [{"slug": p, "title": title_by_slug.get(p, p)} for p in prereqs]
     eligible = all(
-        (comp_map.get(p) is not None and comp_map[p].depth_level_norm >= 0.75)
+        (
+            comp_map.get(p) is not None
+            and (
+                comp_map[p].depth_level_norm >= 0.75
+                or bool(getattr(comp_map[p], "placement_cleared", False))
+            )
+        )
         for p in prereqs
     )
     review_flag = EbbinghausMemoryModel.is_review_needed(depth_norm, ret)
@@ -131,6 +137,8 @@ def _build_roadmap_node(
         playbook_completed=playbook_done,
         last_practiced_at=last_practiced,
         next_review_due_at=next_due,
+        highest_verified_tier=int(getattr(c, "highest_verified_tier", 0) or 0) if c is not None else 0,
+        placement_cleared=bool(getattr(c, "placement_cleared", False)) if c is not None else False,
     )
 
 
@@ -178,6 +186,7 @@ def list_domains_for_user(
     retention_by_slug: dict[str, float] = {}
     due_candidates: dict[str, DueReviewItemOut] = {}
     active_goal_domain = snapshot.active_goal_domain_slug
+    active_goal_path_mode = snapshot.active_goal_path_mode
 
     for d in sorted_domains:
         nodes = nodes_by_domain.get(d.slug, [])
@@ -209,7 +218,11 @@ def list_domains_for_user(
             if c.last_practiced_at is not None and c.depth_level_norm >= EbbinghausMemoryModel.MIN_DEPTH_FOR_RETENTION:
                 dt = EbbinghausMemoryModel.compute_elapsed_days(c.last_practiced_at, 0.0)
                 ret = EbbinghausMemoryModel.compute_retention(dt, c.stability_s)
-                is_in_hub_scope = not active_goal_domain or d.slug == active_goal_domain
+                is_in_hub_scope = (
+                    active_goal_path_mode == "se_adaptive"
+                    or not active_goal_domain
+                    or d.slug == active_goal_domain
+                )
                 if is_in_hub_scope:
                     retention_by_slug[n.concept_slug] = round(ret, 4)
                 if EbbinghausMemoryModel.is_review_needed(c.depth_level_norm, ret):
