@@ -451,7 +451,9 @@ def test_v10_gate3_notification_idor_and_online_rl_path_guard() -> None:
                 db.commit()
 
     with SessionLocal() as db:
-        from sqlalchemy import select
+        from datetime import UTC, datetime
+
+        from sqlalchemy import select, update
 
         _ensure_prod_model_seeded(db)
         real_user = db.scalars(select(UserModel).where(UserModel.cohort_type != "demo").limit(1)).first()
@@ -468,9 +470,23 @@ def test_v10_gate3_notification_idor_and_online_rl_path_guard() -> None:
             )
             db.add(real_user)
             db.flush()
-        active_m = db.scalars(select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True))).first()
-        assert active_m is not None
-        orig_path = active_m.checkpoint_path
+        prev_active_ids = list(
+            db.scalars(select(ModelRegistryModel.id).where(ModelRegistryModel.is_active.is_(True))).all()
+        )
+        db.execute(update(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True)).values(is_active=False))
+        bad_model_id = uuid.uuid4()
+        db.add(
+            ModelRegistryModel(
+                id=bad_model_id,
+                version_tag=f"gate3_path_guard_{uuid.uuid4().hex[:6]}",
+                checkpoint_path=str(Path("/etc/passwd")),
+                checkpoint_sha256="0" * 64,
+                kl_divergence=0.0,
+                gate_verdict="PASSED",
+                is_active=True,
+                activated_at=datetime.now(UTC),
+            )
+        )
         sample_ev = uuid.uuid4()
         db.add(
             RlExperienceBufferModel(
@@ -490,7 +506,6 @@ def test_v10_gate3_notification_idor_and_online_rl_path_guard() -> None:
                 obs_after_json={},
             )
         )
-        active_m.checkpoint_path = str(Path("/etc/passwd"))
         db.commit()
         try:
             with pytest.raises(HTTPException) as exc_info:
@@ -499,7 +514,13 @@ def test_v10_gate3_notification_idor_and_online_rl_path_guard() -> None:
             detail = exc_info.value.detail
             assert isinstance(detail, dict) and detail.get("error_code") == "MODEL_ARTIFACT_INVALID"
         finally:
-            active_m.checkpoint_path = orig_path
+            db.execute(delete(ModelRegistryModel).where(ModelRegistryModel.id == bad_model_id))
+            if prev_active_ids:
+                db.execute(
+                    update(ModelRegistryModel)
+                    .where(ModelRegistryModel.id.in_(prev_active_ids))
+                    .values(is_active=True)
+                )
             db.execute(delete(RlExperienceBufferModel).where(RlExperienceBufferModel.event_id == sample_ev))
             if created_uid is not None:
                 db.execute(delete(UserModel).where(UserModel.id == created_uid))
