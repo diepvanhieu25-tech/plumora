@@ -59,7 +59,7 @@ def _pkce_challenge(verifier: str) -> str:
 def _store_oauth_state(state: str, payload: dict[str, str]) -> None:
     try:
         client = get_redis_client(decode_responses=True, socket_timeout=0.5)
-        client.setex(f"plumora:oauth_state:{state}", _OAUTH_STATE_TTL_S, json.dumps(payload))
+        client.set(f"plumora:oauth_state:{state}", json.dumps(payload), ex=_OAUTH_STATE_TTL_S)
         return
     except RedisError:
         pass

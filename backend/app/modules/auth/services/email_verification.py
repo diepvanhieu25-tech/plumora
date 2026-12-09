@@ -35,7 +35,7 @@ def check_and_mark_resend_cooldown(email: str) -> tuple[bool, int]:
         ttl = client.ttl(key)
         if isinstance(ttl, int) and ttl > 0:
             return False, ttl
-        client.setex(key, _RESEND_COOLDOWN_S, "1")
+        client.set(key, "1", ex=_RESEND_COOLDOWN_S)
         return True, 0
     except RedisError:
         pass
