@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { parseRoute } from '../core/router'
+import { CAREER_TRACKS, SHARED_BRIDGE_TOPICS } from '../data/publicStoryData'
 
 const EMOJI_REGEX = /\p{Extended_Pictographic}/u
 
@@ -34,7 +35,7 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(parseRoute('/backoffice/login').publicPage).toBeUndefined()
   })
 
-  it('renders PUB-01 storytelling Home Page on / with zero emoji, zero demo credentials, and navigates to /login', () => {
+  it('renders PUB-01 Botanical Editorial Home Page with Interactive Curriculum Index and Product Stage', () => {
     window.history.pushState({}, '', '/')
     render(<App />)
 
@@ -45,6 +46,24 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(home.textContent).not.toContain('learner_new')
     expect(home.textContent).not.toContain('Critic R²')
     expect(home.textContent).toContain('Học lập trình từ gốc rễ')
+    expect(home.textContent).toContain('Fresher SE Core')
+
+    // Interactive Editorial Curriculum Index
+    fireEvent.click(screen.getByTestId('pub-home-track-backend'))
+    expect(home.textContent).toContain('Kỹ sư Backend & Hệ thống Chịu tải Cao')
+
+    // Full-Width Product Proof Stage (Diagram -> Depth -> Engineering Lab)
+    const stage = screen.getByTestId('pub-product-stage')
+    expect(stage).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('pub-stage-fault-toggle'))
+    expect(stage.textContent).toContain('Đang mô phỏng sự cố')
+
+    fireEvent.click(screen.getByTestId('pub-stage-tab-depth'))
+    expect(stage.textContent).toContain('Phản hồi từ Gia sư gợi mở')
+
+    fireEvent.click(screen.getByTestId('pub-stage-tab-lab'))
+    expect(stage.textContent).toContain('PR Review')
+    expect(stage.textContent).toContain('Incident Triage')
 
     fireEvent.click(screen.getByTestId('pub-nav-login-btn'))
     expect(screen.getByTestId('learner-auth-page')).toBeInTheDocument()
@@ -53,7 +72,22 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(screen.getByTestId('pub01-home-page')).toBeInTheDocument()
   })
 
-  it('navigates across storytelling PUB-02 (/how-it-works), PUB-03 (/curriculum), and PUB-04 (/about) without internal system jargon', () => {
+  it('syncs public curriculum with 47 DAG domain-concept mappings, 6 Core Spine bridges, and 3 lab modes', () => {
+    const counts = CAREER_TRACKS.map((t) => ({
+      slug: t.slug,
+      count: t.stages.reduce((acc, st) => acc + st.concepts.length, 0),
+    }))
+    expect(counts).toEqual([
+      { slug: 'backend', count: 12 },
+      { slug: 'frontend', count: 10 },
+      { slug: 'devops', count: 9 },
+      { slug: 'data_engineering', count: 8 },
+      { slug: 'testing_qa', count: 8 },
+    ])
+    expect(SHARED_BRIDGE_TOPICS).toHaveLength(6)
+  })
+
+  it('navigates across PUB-02 (/how-it-works), PUB-03 (/curriculum), and PUB-04 (/about) without internal system jargon', () => {
     window.history.pushState({}, '', '/')
     render(<App />)
 
@@ -70,10 +104,16 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(EMOJI_REGEX.test(curriculum.textContent || '')).toBe(false)
     expect(curriculum.textContent).not.toContain('net-internet')
     expect(curriculum.textContent).toContain('Giao thức Web HTTP & HTTPS')
+    expect(curriculum.textContent).toContain('Code Fix')
+    expect(curriculum.textContent).toContain('PR Review')
     fireEvent.click(screen.getByTestId('pub-curriculum-tab-frontend'))
     expect(curriculum.textContent).toContain('Cây giao diện DOM & Cơ chế Sự kiện')
     fireEvent.click(screen.getByTestId('pub-curriculum-tab-devops'))
     expect(curriculum.textContent).toContain('Đóng gói Ứng dụng với Container')
+    fireEvent.click(screen.getByTestId('pub-curriculum-tab-data_engineering'))
+    expect(curriculum.textContent).toContain('Xử lý Phân tán Quy mô lớn')
+    fireEvent.click(screen.getByTestId('pub-curriculum-tab-testing_qa'))
+    expect(curriculum.textContent).toContain('Kiểm thử Hợp đồng Dịch vụ')
 
     fireEvent.click(screen.getByTestId('pub-nav-about'))
     const about = screen.getByTestId('pub04-about-page')
@@ -83,6 +123,7 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(about.textContent).not.toContain('API Gateway')
     expect(about.textContent).not.toContain('Microservices')
     expect(about.textContent).not.toContain('PostgreSQL')
+    expect(screen.getByTestId('pub-about-backoffice-link')).toBeInTheDocument()
   })
 
   it('toggles mobile navigation menu cleanly', () => {
@@ -94,5 +135,21 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(screen.getByTestId('pub-mobile-menu')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('pub-mobile-menu-toggle'))
     expect(screen.queryByTestId('pub-mobile-menu')).toBeNull()
+  })
+
+  it('renders Back to Top button in PublicShowcaseShell and toggles visibility cleanly', () => {
+    window.history.pushState({}, '', '/')
+    render(<App />)
+
+    const backToTop = screen.getByTestId('pub-back-to-top-btn')
+    expect(backToTop).toBeInTheDocument()
+    expect(backToTop.className).toContain('opacity-0')
+
+    Object.defineProperty(window, 'scrollY', { value: 600, writable: true, configurable: true })
+    fireEvent.scroll(window)
+    expect(backToTop.className).toContain('opacity-100')
+
+    Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
+    fireEvent.scroll(window)
   })
 })

@@ -33,7 +33,7 @@ Tên gọi **Plumora** bắt nguồn từ *Plumule* (chồi cây non) — biểu
 | **Đồ thị Tri thức SE 5 Cụm** | Quản lý **33 khái niệm lõi** trải rộng trên **5 cụm chuyên ngành** (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`) với **47 ánh xạ chủ đề–cụm** (4 tầng DAG), **6 Goal Blueprints** (gồm lộ trình tổng hợp `fresher-se-core` chế độ `se_adaptive`), và đồ thị giữ ngoài **10 nút** (`heldout_cloud_security_10`) để kiểm chứng *Zero-Shot Transfer*. |
 | **Học liệu Thời đại AI & Phòng Lab Cô lập** | **33 Playbook Doanh nghiệp 5 khối** (kèm từ khóa tự học & nguồn tham khảo chính thống), **33 sơ đồ kiến trúc SVG tương tác** (`ArchitectureMotionPlayer`), **275 câu hỏi đào sâu** (**110 trắc nghiệm cân bằng** `<= 35%` mỗi phương án + **165 tự luận chấm rubric**), và **33 Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) bằng Python/JS/SQL (`128MB` RAM, `<= 3000ms`), tách biệt **`Chạy thử`** chỉ đọc (`/code-sandbox/run`) với **`Nộp bài`** + màn hình kết quả nội tuyến `LabOutcomeView`. |
 | **Động cơ Thích ứng `GNN-PPO v6.1` & Rào chắn Sư phạm** | Dùng chung lõi toán học Zero-Torch `plumora_rl` (`rl/src/plumora_rl/`) với **14 đặc trưng/nút**, chuẩn hóa đồ thị $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$, **suy giảm trí nhớ *Ebbinghaus*** $R(t) = e^{-\Delta t/S}$, **ZPD Fatigue Safety Guardrail**, checkpoint `gnn_ppo_v6_1_base.zip` huấn luyện `3 seeds × 350,000` bước (**8/8 Hard Exit Gates**, **5/5 Sanity Checks Đạt**), đồng thời bảo toàn `gnn_ppo_v6_base.zip` để **1-Click Rollback**. |
-| **Kiến trúc Microservices & Giao diện Hiện đại** | Monorepo mô-đun triển khai thành **4 Microservices FastAPI cô lập + API Gateway + `db-migrate-seed` (Alembic `0001`–`0006`) + Frontend React 19 Nginx non-root**, **4 Schema & 4 Role PostgreSQL 16 riêng biệt**, **Redis 7 Streams** kèm *Ghost-JWT Revocation*, Google/GitHub OAuth, giao diện **Modern Calm Light + Dark Slate IDE** đồng bộ Learn & Back-Office, cùng Public Showcase nền xanh editorial. |
+| **Kiến trúc Microservices & Giao diện Hiện đại** | Monorepo mô-đun triển khai thành **4 Microservices FastAPI cô lập + API Gateway + `db-migrate-seed` (Alembic `0001`–`0006`) + Frontend React 19 Nginx non-root**, **4 Schema & 4 Role PostgreSQL 16 riêng biệt**, **Redis 7 Streams** kèm *Ghost-JWT Revocation*, Google/GitHub OAuth, giao diện **Modern Calm Light + Dark Slate IDE** đồng bộ Learn & Back-Office, Public Showcase bảng màu Botanical Forest (kèm khung xem trước sản phẩm tương tác & Back-to-Top), cùng luồng Auth split-screen & Đăng xuất an toàn đồng bộ. |
 
 ---
 
@@ -266,7 +266,7 @@ plumora/
 ├── rl/            # Zero-Torch plumora_rl kernel, GNN-PPO v6.1, 8 Hard Gates & artifacts
 ├── scripts/       # Script chạy CI 7 cổng, kiểm thử Chromium E2E & tạo biểu đồ SVG luận văn
 ├── k8s/           # Manifest Kubernetes ở mức Experimental Production Blueprint
-└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-73), Báo cáo RL & Kế hoạch
+└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-73), Báo cáo RL & Runbook
 ```
 
 ### Cấu hình Biến Môi trường (Chấm tự luận LLM & OAuth)
@@ -296,7 +296,7 @@ Các tài khoản demo học viên và nút điền nhanh demo đã được g�
 
 - **Bộ kiểm thử tự động hiện có (`Plumora v11.0`):**
   - **Kiểm tra Tĩnh & Bảo mật:** `ruff` (`0` lỗi), `eslint` (`0` lỗi/cảnh báo), `npm audit` (`0` lỗ hổng mức high), `mypy` (`171` file Backend + `24` file RL sạch lỗi), `tsc --noEmit` (`0` lỗi).
-  - **Bộ Test Chức năng & Kiến trúc:** **`171` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, 5 guard chất lượng học liệu `v11.0`, RL parity, Safe Online RL), **`26` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`100` Frontend Vitest unit tests** (`23` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E + Negative-Control probe**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
+  - **Bộ Test Chức năng & Kiến trúc:** **`171` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, 5 guard chất lượng học liệu `v11.0`, RL parity, Safe Online RL), **`26` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`102` Frontend Vitest unit tests** (`23` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E + Negative-Control probe**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
 
 <details>
 <summary><strong>Danh mục Tài liệu Dự án Đầy đủ (docs/)</strong></summary>
@@ -308,12 +308,10 @@ Các tài khoản demo học viên và nút điền nhanh demo đã được g�
 | [docs/spec.md](docs/spec.md) | Tiêu chí hành vi, bất biến tuần tự & hợp đồng nghiệp vụ |
 | [docs/design.md](docs/design.md) | Kiến trúc Hexagonal, ERD 4 Schema (Alembic `0001`–`0006`) & Redis Streams |
 | [docs/ui-design-system.md](docs/ui-design-system.md) | Hệ thống token giao diện, Modern Calm Light/Dark Slate IDE |
-| [docs/decisions.md](docs/decisions.md) | Sổ quyết định (`D-01`–`D-73`) & phê duyệt Gate 1/Gate 3 |
-| [docs/V11_IMPLEMENTATION_TRACKER.md](docs/V11_IMPLEMENTATION_TRACKER.md) | Bảng theo dõi 10 slices (`SLICE-A1`..`SLICE-D2`) |
+| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.0`, `D-01`–`D-73`) & phê duyệt Gate 1–4 |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | Thiết kế `UnifiedSEStudentSimulatorEnv` 14 chiều, `GNN-PPO v6.1` & Online RL |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Báo cáo thực nghiệm 3 seeds, 8 Hard Gates, ablation & Zero-Shot |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Kịch bản trình diễn & bảo vệ đồ án |
 | [docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md](docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | Kịch bản kiểm thử thủ công theo vai trò |
-| [docs/archive/v1/](docs/archive/v1/) | Bản lưu trữ lịch sử MVP `v1.0.0` (chỉ đọc) |
 
 </details>
