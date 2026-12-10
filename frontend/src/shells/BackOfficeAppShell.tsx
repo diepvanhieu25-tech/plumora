@@ -290,7 +290,9 @@ function BackOfficeShellInner({
         <div className="flex flex-row lg:flex-col items-center gap-2 lg:pt-3 lg:border-t lg:border-white/10 lg:w-10">
           <button
             type="button"
-            onClick={() => void onLogout()}
+            onClick={() => studio.requestGuardedAction(() => {
+              void onLogout()
+            })}
             data-testid="logout-btn"
             aria-label="Đăng xuất khỏi Back-Office"
             title={`Đăng xuất (${user.username})`}

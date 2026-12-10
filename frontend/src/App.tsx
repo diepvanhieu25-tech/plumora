@@ -50,6 +50,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const [displayNameInput, setDisplayNameInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
   const [authError, setAuthError] = useState<string | null>(route.oauthError ?? null)
+  const [logoutNotice, setLogoutNotice] = useState<string | null>(null)
   const [verificationPending, setVerificationPending] =
     useState<VerificationPendingInfo | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -119,6 +120,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   function handleChangeAuthMode(mode: 'login' | 'register'): void {
     setAuthMode(mode)
     setAuthError(null)
+    setLogoutNotice(null)
     setVerificationPending(null)
     pushPath(mode === 'register' ? '/register' : '/login')
   }
@@ -129,11 +131,16 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     if (path === '/register') {
       setAuthMode('register')
       setAuthError(null)
+      setLogoutNotice(null)
       setVerificationPending(null)
     } else if (path === '/login') {
       setAuthMode('login')
       setAuthError(null)
+      setLogoutNotice(null)
       setVerificationPending(null)
+    } else if (path === '/backoffice/login') {
+      setAuthError(null)
+      setLogoutNotice(null)
     }
     pushPath(path)
   }
@@ -168,6 +175,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   async function handleAuthSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault()
     setAuthError(null)
+    setLogoutNotice(null)
     setIsLoading(true)
     try {
       if (authMode === 'login' || isBackOfficeRoute) {
@@ -222,6 +230,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     setAuthError(null)
     setVerificationPending(null)
     setAuthMode('login')
+    setLogoutNotice('Bạn đã đăng xuất an toàn khỏi phiên làm việc.')
     pushPath(wasBackOffice ? loginPathForPortal('admin') : loginPathForPortal('learner'))
     showToast('Đã đăng xuất an toàn.', 'info')
   }
@@ -277,10 +286,14 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           <Toast toasts={toasts} onClose={dismissToast} />
           <BackOfficeLoginPage
             usernameInput={usernameInput}
-            setUsernameInput={setUsernameInput}
+            setUsernameInput={(val) => {
+              setUsernameInput(val)
+              if (logoutNotice) setLogoutNotice(null)
+            }}
             passwordInput={passwordInput}
             setPasswordInput={setPasswordInput}
             authError={authError}
+            logoutNotice={logoutNotice}
             isLoading={isLoading}
             onSubmit={handleAuthSubmit}
             portalHint={route.portal === 'expert' ? 'expert' : 'admin'}
@@ -291,37 +304,29 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     }
 
     return (
-      <div className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col justify-between overflow-x-hidden w-full">
+      <>
         <Toast toasts={toasts} onClose={dismissToast} />
-        <div className="flex-1 flex items-center justify-center px-4 py-6">
-          <LearnerAuthPage
-            authMode={authMode}
-            setAuthMode={handleChangeAuthMode}
-            usernameInput={usernameInput}
-            setUsernameInput={setUsernameInput}
-            displayNameInput={displayNameInput}
-            setDisplayNameInput={setDisplayNameInput}
-            passwordInput={passwordInput}
-            setPasswordInput={setPasswordInput}
-            authError={authError}
-            isLoading={isLoading}
-            verificationPending={verificationPending}
-            onClearVerificationPending={() => setVerificationPending(null)}
-            onSubmit={handleAuthSubmit}
-            onBackHome={() => handlePublicNavigate('/')}
-          />
-        </div>
-        <footer className="w-full bg-white border-t border-outline-variant/50 py-3.5 px-6 text-xs text-outline">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span className="font-semibold text-on-surface">
-              Plumora — Nền tảng Học tập Thích ứng Cá nhân hóa
-            </span>
-            <span className="text-[11px] text-on-surface-variant">
-              Lộ trình Chuyên môn • Đánh giá 5 Tầng • Thực hành Trực tiếp
-            </span>
-          </div>
-        </footer>
-      </div>
+        <LearnerAuthPage
+          authMode={authMode}
+          setAuthMode={handleChangeAuthMode}
+          usernameInput={usernameInput}
+          setUsernameInput={(val) => {
+            setUsernameInput(val)
+            if (logoutNotice) setLogoutNotice(null)
+          }}
+          displayNameInput={displayNameInput}
+          setDisplayNameInput={setDisplayNameInput}
+          passwordInput={passwordInput}
+          setPasswordInput={setPasswordInput}
+          authError={authError}
+          logoutNotice={logoutNotice}
+          isLoading={isLoading}
+          verificationPending={verificationPending}
+          onClearVerificationPending={() => setVerificationPending(null)}
+          onSubmit={handleAuthSubmit}
+          onBackHome={() => handlePublicNavigate('/')}
+        />
+      </>
     )
   }
 

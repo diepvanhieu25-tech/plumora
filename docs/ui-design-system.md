@@ -17,7 +17,7 @@ Phiên bản hiện hành: **`11.0.0`** — **Modern Calm Engineering & Zero-Har
 
 | Cổng ứng dụng | Bộ chọn CSS | Ngôn ngữ Thiết kế & Bảng màu |
 | :--- | :--- | :--- |
-| **1. Public Showcase** (`/`, `/how-it-works`, `/curriculum`, `/about`) | `[data-portal="public"]` | **Editorial Botanical:** Nền xanh nhạt `#F3F8F4`, thương hiệu MSU Green `#164437`, CTA `#B5E930` (`on-accent #164437` 7.65:1), đường cong *Ebbinghaus* tương tác (`Recharts`). |
+| **1. Public Showcase** (`/`, `/how-it-works`, `/curriculum`, `/about`) | `[data-portal="public"]` | **Botanical Forest (7 màu thương hiệu):** Nightly Woods `#06311D`, Zucchini `#17482C`, Genever Green `#346841`, Irish Charm `#638F5D`, Watercolour Green `#95B47D`, Cricket Field `#BFD59E`, Green Eggs `#E1ECC5`; khung xem trước sản phẩm tương tác (`PublicProductStage`), nút Back-to-Top, và các màn hình Auth split-screen đồng bộ (`/login`, `/register`, `/verify-email`, `/backoffice/login`) kèm cơ chế Đăng xuất an toàn. |
 | **2. Web Client Học viên** (`/login`, `/register`, `/onboarding/discover`, `/domains/*`) | `[data-portal="learner"]` | **Modern Calm Light (`#F8FAFC` / `#F1F5F9` / `#FFFFFF`, viền `#E2E8F0`, chữ `#0F172A`/`#334155`, primary `#15803D`) + Dark Slate IDE (`#0F172A`)** cho khu vực soạn code. Thanh bên thu gọn tự động khi vào chế độ tập trung (Playbook / 5-Depth / Code Lab). |
 | **3. Back-Office Console** (`/backoffice/*`) | `[data-portal="backoffice"]` | **Modern Calm Light + Static Charcoal/Brand Rail (`w-[64px]`):** Nền `#F8FAFC`/`#FFFFFF` sạch, nhấn `#15803D`, tiêu điểm `.pl-bo-spotlight` tối, topbar 1 dòng tối giản kèm chuông Alert Center. |
 

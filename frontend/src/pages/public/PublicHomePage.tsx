@@ -1,433 +1,442 @@
-import { ArrowRight, ArrowUpRight, Compass, Layers, Sprout } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CheckCircle2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { InteractiveEbbinghausCurve } from '../../components/ui/InteractiveEbbinghausCurve'
-import { StoryJourneyShowcase } from '../../components/ui/StoryJourneyShowcase'
-import { LEARNER_CHALLENGES } from '../../data/publicStoryData'
+import { PublicProductStage } from '../../components/ui/PublicProductStage'
+import {
+  CAREER_TRACKS,
+  FRESHER_CORE_TRACK,
+  PUBLIC_METRICS,
+} from '../../data/publicStoryData'
 import { useLandingChoreography } from '../../hooks/useMotion'
 
 interface PublicHomePageProps {
   onNavigatePath: (path: string) => void
 }
 
-const EDITORIAL_STORY_CARDS = [
+type HomeTrackItem = {
+  id: string
+  index: string
+  shortLabel: string
+  title: string
+  tagline: string
+  conceptCount: string
+  labSummary: string
+  highlights: readonly string[]
+  outcome: string
+  ctaPath: string
+}
+
+const HOME_TRACK_ITEMS: HomeTrackItem[] = [
   {
-    id: 'roots',
-    badge: 'Đúng gốc rễ',
-    title: 'Bắt đầu từ đúng chỗ bạn đang đứng',
-    summary: 'Nhận diện kiến thức đã vững để mở sẵn, tập trung đúng khoảng trống cốt lõi.',
-    image: '/images/story-sprout-water.jpg',
-    alt: 'Chồi cây xanh nảy mầm trong ly nước tinh khiết',
-    tint: 'from-brand-deep/95 via-brand/75 to-transparent',
-    icon: Sprout,
-    path: '/how-it-works',
+    id: FRESHER_CORE_TRACK.id,
+    index: '01',
+    shortLabel: FRESHER_CORE_TRACK.shortLabel,
+    title: FRESHER_CORE_TRACK.title,
+    tagline: FRESHER_CORE_TRACK.tagline,
+    conceptCount: '33 chủ đề tổng hợp',
+    labSummary: FRESHER_CORE_TRACK.labSummary,
+    highlights: FRESHER_CORE_TRACK.highlights,
+    outcome: FRESHER_CORE_TRACK.outcome,
+    ctaPath: '/curriculum',
+  },
+  ...CAREER_TRACKS.map((track, idx) => ({
+    id: track.slug,
+    index: `0${idx + 2}`,
+    shortLabel: track.shortLabel,
+    title: track.title,
+    tagline: track.tagline,
+    conceptCount: `${track.stages.reduce((acc, st) => acc + st.concepts.length, 0)} chủ đề`,
+    labSummary: track.labSummary,
+    highlights: track.highlights,
+    outcome: track.outcome,
+    ctaPath: '/curriculum',
+  })),
+]
+
+const MILESTONE_VIEWS = [
+  {
+    id: 'placement',
+    step: '01 · Định vị thông minh',
+    title: 'Không phải học lại những gì bạn đã biết',
+    summary:
+      'Khảo sát nhanh mở sẵn các nhánh kiến thức bạn đã có nền tảng ở mức tối đa 50% để rút ngắn lộ trình nhưng vẫn giữ chặt chất lượng đầu ra.',
+    bars: [
+      { label: 'Mạng & Giao thức HTTP', pct: 50, state: 'Đã định vị · Cần đào sâu' },
+      { label: 'CSDL Quan hệ & SQL', pct: 45, state: 'Mở khóa nhánh con' },
+      { label: 'Thiết kế REST API', pct: 25, state: 'Đề xuất học tiếp' },
+    ],
+    badge: 'Định vị trần 50%',
   },
   {
-    id: 'flow',
-    badge: 'Hiểu bản chất',
-    title: 'Đối thoại & trực quan hóa mạch tư duy',
-    summary: 'Nhìn thấu cơ chế hoạt động và rèn lập luận kỹ thuật qua câu hỏi gợi mở 5 tầng.',
-    image: '/images/pub-story-dialogue.jpg',
-    alt: 'Người học ghi chú và phân tích bài toán kỹ thuật trên sổ tay cạnh laptop',
-    tint: 'from-brand/95 via-brand-soft/75 to-transparent',
-    icon: Layers,
-    path: '/how-it-works',
+    id: 'depth',
+    step: '02 · Hiểu sâu 5 tầng',
+    title: 'Trả lời được chữ "Tại sao" trước khi viết mã',
+    summary:
+      'Vượt qua kiểm tra nhanh 80% trên Playbook, bạn đi qua 5 mức đào sâu cùng Gia sư gợi mở (3 lượt cộng dồn) để rèn tư duy phản biện thực tế.',
+    bars: [
+      { label: 'Đọc Playbook 5 khối & Sơ đồ', pct: 100, state: 'Kiểm tra nhanh 90%' },
+      { label: 'Phân tích 5 tầng (T1 → T5)', pct: 82, state: 'Mở khóa phòng Lab' },
+      { label: 'Mức độ nắm vững hiện tại', pct: 75, state: 'Sẵn sàng thực hành' },
+    ],
+    badge: 'Tầng 5 >= 75%',
   },
   {
-    id: 'craft',
-    badge: 'Làm chủ thực tế',
-    title: 'Thực hành xử lý sự cố như kỹ sư thật',
-    summary: 'Mỗi chủ đề khép lại bằng bài toán thực tế cô lập, rèn phản xạ sửa lỗi bền vững.',
-    image: '/images/pub-story-practice.jpg',
-    alt: 'Bàn tay lập trình viên thực hành viết mã trên bàn làm việc',
-    tint: 'from-brand-deep/95 via-brand-soft/70 to-transparent',
-    icon: Compass,
-    path: '/curriculum',
+    id: 'mastery',
+    step: '03 · Lab 100% & Nhắc ôn bền vững',
+    title: 'Vượt qua kiểm thử thật mới mở sáng nhánh mới',
+    summary:
+      'Hoàn thành bài Lab cô lập (Code Fix / PR Review / Incident Triage) giúp mở khóa đồng thời các chuyên ngành liên thông và kích hoạt nhắc ôn ngắt quãng.',
+    bars: [
+      { label: 'Engineering Lab cô lập', pct: 100, state: '4/4 kiểm thử biên đạt' },
+      { label: 'Độ bền trí nhớ Ebbinghaus', pct: 94, state: 'Nhắc ôn sau 14 ngày' },
+      { label: 'Chuyên ngành hưởng lợi liên thông', pct: 100, state: 'Backend · Frontend · DevOps' },
+    ],
+    badge: 'Làm chủ 100%',
   },
 ] as const
 
 export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
   const pageRef = useRef<HTMLDivElement | null>(null)
-  const [heroStageIdx, setHeroStageIdx] = useState(1)
+  const [selectedTrackId, setSelectedTrackId] = useState<string>('fresher')
+  const [milestoneIdx, setMilestoneIdx] = useState(0)
   useLandingChoreography(pageRef)
 
-  const heroStages = ['Định vị năng lực', 'Hiểu bản chất', 'Thực hành thật']
+  const activeTrack =
+    HOME_TRACK_ITEMS.find((t) => t.id === selectedTrackId) ?? HOME_TRACK_ITEMS[0]
+  const activeMilestone = MILESTONE_VIEWS[milestoneIdx] ?? MILESTONE_VIEWS[0]
 
   return (
     <div ref={pageRef} data-testid="pub01-home-page" className="w-full">
-      {/* SECTION 1: FULL-BLEED ROUNDED HERO WITH NESTED FLOATING PILL NAVBAR SPACE */}
-      <section className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-3 pb-14 lg:pb-16">
-        <div className="relative overflow-hidden rounded-[30px] min-h-[600px] lg:min-h-[660px] pt-24 sm:pt-28 pb-10 sm:pb-14 px-6 sm:px-10 lg:px-14 shadow-2xl flex flex-col justify-end">
-          <img
-            src="/images/pub-hero-editorial.jpg"
-            alt="Kỹ sư phần mềm làm việc tập trung với laptop và cây xanh bên cửa sổ nắng sáng"
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-brand-deep/95 via-brand/80 to-brand/20"
-          />
-
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-            <div className="lg:col-span-7 space-y-6 text-on-brand">
-              <div
-                data-anim="hero-stagger"
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-soft/80 backdrop-blur-sm border border-brand-border text-xs font-medium text-accent-soft"
-              >
-                <span className="w-2 h-2 rounded-full bg-accent" />
-                <span>Học Kỹ sư Phần mềm thích ứng từ nền tảng</span>
-              </div>
-
-              <h1
-                data-anim="hero-stagger"
-                className="text-3xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.025em] leading-[1.08] text-on-brand"
-              >
-                Học lập trình từ gốc rễ,
-                <br />
-                <span className="font-editorial italic font-normal text-accent">
-                  lớn lên theo nhịp riêng.
-                </span>
-              </h1>
-
-              <p
-                data-anim="hero-stagger"
-                className="text-sm sm:text-[17px] text-on-brand-muted leading-relaxed max-w-xl"
-              >
-                Không ép đọc lại những gì bạn đã biết, cũng không để bạn nhảy cóc qua phần nền móng.
-                Plumora dẫn dắt từng chặng bằng trực quan dòng chảy, đối thoại gợi mở và thực hành cô lập.
-              </p>
-
-              <div
-                data-anim="hero-stagger"
-                className="flex flex-wrap items-center gap-5 pt-2"
-              >
-                <button
-                  type="button"
-                  data-testid="pub-hero-cta-register"
-                  onClick={() => onNavigatePath('/register')}
-                  className="inline-flex items-center gap-3 pl-6 pr-2 py-2 min-h-[48px] rounded-full pl-cta-lizard text-sm sm:text-base font-semibold cursor-pointer"
-                >
-                  <span>Bắt đầu hành trình học</span>
-                  <span className="w-8 h-8 rounded-full bg-brand text-accent flex items-center justify-center shrink-0">
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="pub-hero-cta-how-it-works"
-                  onClick={() => onNavigatePath('/how-it-works')}
-                  className="inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-on-brand hover:text-accent underline underline-offset-4 decoration-on-brand-muted/50 transition-colors cursor-pointer"
-                >
-                  <span>Xem phương pháp học</span>
-                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            {/* Bottom-right Subtle Frosted Path Preview Pill Card */}
-            <div className="lg:col-span-5 flex lg:justify-end" data-anim="hero-stagger">
-              <div className="w-full sm:w-[340px] rounded-2xl bg-brand-deep/85 backdrop-blur-md border border-brand-border p-4 text-on-brand space-y-3 shadow-2xl">
-                <div className="flex items-center justify-between text-[11px] text-on-brand-muted">
-                  <span className="font-medium">Mạch học thích ứng</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-accent">
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                    <span>Vững từng chặng</span>
-                  </span>
-                </div>
-
-                <svg viewBox="0 0 300 58" className="w-full h-auto block" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="heroPathGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="var(--color-primary)" />
-                      <stop offset="55%" stopColor="var(--color-chart-3)" />
-                      <stop offset="100%" stopColor="var(--color-accent)" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M 24 38 C 76 38, 86 16, 148 22 C 206 28, 224 40, 276 18"
-                    stroke="url(#heroPathGrad)"
-                    strokeWidth="2.4"
-                    fill="none"
-                    className="pl-water-flow"
-                  />
-                  {[
-                    { cx: 24, cy: 38, active: heroStageIdx === 0 },
-                    { cx: 148, cy: 22, active: heroStageIdx === 1 },
-                    { cx: 276, cy: 18, active: heroStageIdx === 2 },
-                  ].map((pt, i) => (
-                    <g key={i}>
-                      {pt.active && (
-                        <circle
-                          cx={pt.cx}
-                          cy={pt.cy}
-                          r="9"
-                          fill="var(--color-accent)"
-                          fillOpacity={0.28}
-                        />
-                      )}
-                      <circle
-                        cx={pt.cx}
-                        cy={pt.cy}
-                        r={pt.active ? '5' : '3.8'}
-                        fill={pt.active ? 'var(--color-accent)' : 'var(--color-on-brand-muted)'}
-                        stroke="var(--color-on-brand)"
-                        strokeWidth="1.5"
-                      />
-                    </g>
-                  ))}
-                </svg>
-
-                <div className="grid grid-cols-3 gap-1 text-[10.5px]">
-                  {heroStages.map((lbl, idx) => (
-                    <button
-                      key={lbl}
-                      type="button"
-                      onClick={() => setHeroStageIdx(idx)}
-                      className={`px-2 py-1 rounded-full font-medium truncate transition-colors cursor-pointer ${
-                        heroStageIdx === idx
-                          ? 'bg-accent text-on-accent font-semibold'
-                          : 'bg-brand-soft/60 text-on-brand-muted hover:bg-brand-soft'
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 2: QUIET EDITORIAL PHILOSOPHY BAND (public.jpg About Rhythm) */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 lg:pb-20">
+      {/* SECTION 1: FULL-BLEED EDITORIAL SCENE HERO ON NIGHTLY WOODS */}
+      <section className="relative overflow-hidden bg-pub-woods text-pub-paper border-b border-pub-genever/50">
+        <img
+          src="/images/pub-hero-scene.webp"
+          alt="Sổ tay thiết kế kiến trúc phần mềm cùng nhành lá xanh trên bàn làm việc tối"
+          className="absolute inset-0 w-full h-full object-cover object-left lg:object-right scale-[1.14] origin-top-left"
+        />
         <div
-          data-anim="reveal"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
-        >
-          <div className="lg:col-span-4 space-y-4">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-primary">
-              <span className="w-2 h-2 rounded-full bg-primary" />
-              <span>Triết lý tự học từ gốc</span>
-            </div>
-            <div className="overflow-hidden rounded-2xl w-52 h-36 shadow-md">
-              <img
-                src="/images/story-sprout-water.jpg"
-                alt="Mầm cây xanh vươn lên trong dòng nước sạch"
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-pub-woods/95 via-pub-woods/85 lg:via-pub-woods/55 to-pub-woods/15"
+        />
 
-          <div className="lg:col-span-8 space-y-6">
-            <p className="text-xl sm:text-[26px] font-normal text-on-surface leading-[1.45]">
-              Nhiều tài liệu hơn chưa bao giờ đồng nghĩa với việc hiểu sâu hơn.{' '}
-              <span className="text-on-surface-variant">
-                Plumora giúp bạn đi qua từng chặng đúng với năng lực thật — bồi đắp nền tảng vững vàng trước khi mở rộng sang 5 chuyên ngành Kỹ sư Phần mềm.
-              </span>
+        <div className="relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
+          <div className="max-w-xl space-y-6">
+            <p data-anim="hero-stagger" className="text-sm font-medium text-pub-cricket">
+              Lộ trình Kỹ sư Phần mềm thích ứng
             </p>
-            <div className="flex flex-wrap items-center gap-4">
+
+            <h1
+              data-anim="hero-stagger"
+              className="text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.025em] leading-[1.08] text-pub-paper"
+            >
+              Học lập trình từ gốc rễ, vững bản chất để làm việc thật.
+            </h1>
+
+            <p
+              data-anim="hero-stagger"
+              className="text-base sm:text-[17px] text-pub-eggs/90 leading-relaxed"
+            >
+              Không ép học lại phần bạn đã biết, cũng không cho phép nhảy cóc qua nền móng. Plumora dẫn dắt từng chặng bằng sơ đồ dòng chảy, đối thoại 5 tầng và phòng Lab xử lý sự cố thực tế.
+            </p>
+
+            <div data-anim="hero-stagger" className="flex flex-wrap items-center gap-6 pt-1">
               <button
                 type="button"
-                onClick={() => onNavigatePath('/curriculum')}
-                className="inline-flex items-center gap-2.5 pl-5 pr-2 py-1.5 min-h-[42px] rounded-full pl-cta-lizard text-sm font-semibold cursor-pointer"
+                data-testid="pub-hero-cta-register"
+                onClick={() => onNavigatePath('/register')}
+                className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-lg bg-pub-cricket hover:bg-pub-eggs text-pub-woods text-sm sm:text-base font-semibold transition-colors duration-150 cursor-pointer"
               >
-                <span>Khám phá 5 lộ trình</span>
-                <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center">
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </span>
+                <span>Bắt đầu học miễn phí</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
+
               <button
                 type="button"
-                onClick={() => onNavigatePath('/about')}
-                className="inline-flex items-center gap-1 text-sm font-medium text-on-surface hover:text-primary underline underline-offset-4 decoration-outline-variant cursor-pointer"
+                data-testid="pub-hero-cta-how-it-works"
+                onClick={() => onNavigatePath('/how-it-works')}
+                className="inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-pub-paper hover:text-pub-cricket underline underline-offset-4 decoration-pub-watercolour/60 transition-colors cursor-pointer"
               >
-                <span>Đọc câu chuyện Plumora</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Xem phương pháp học</span>
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
               </button>
+            </div>
+
+            <div
+              data-anim="hero-stagger"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-7 border-t border-pub-genever/55"
+            >
+              {PUBLIC_METRICS.map((m) => (
+                <div key={m.label} className="space-y-0.5">
+                  <div className="text-lg sm:text-xl font-semibold font-mono text-pub-paper tabular-nums">
+                    {m.value}
+                  </div>
+                  <div className="text-xs text-pub-watercolour leading-snug">{m.label}</div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 3: 3 TALL VERTICAL FULL-BLEED PHOTOGRAPHIC STORY CARDS */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 lg:pb-22 space-y-8">
-        <div
-          data-anim="reveal"
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
-        >
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-secondary">
-              <span className="w-2 h-2 rounded-full bg-secondary" />
-              <span>Hành trình trưởng thành</span>
+      {/* SECTION 2: INTERACTIVE EDITORIAL CURRICULUM INDEX (ASYMMETRIC 2-COL, ZERO REPETITIVE CARD GRID) */}
+      <section className="bg-pub-paper border-b border-pub-cricket/60 py-18 lg:py-22">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div
+            data-anim="reveal"
+            className="flex flex-col md:flex-row md:items-end justify-between gap-4"
+          >
+            <div className="space-y-2 max-w-2xl">
+              <p className="text-xs font-semibold text-pub-genever">
+                Chương trình đào tạo theo đồ thị liên thông
+              </p>
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-pub-woods">
+                Chọn hướng sự nghiệp bạn muốn chinh phục
+              </h2>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-on-surface leading-[1.15]">
-              Hành trình{' '}
-              <span className="font-editorial italic font-normal text-secondary">
-                trưởng thành của bạn
-              </span>
-            </h2>
+
+            <button
+              type="button"
+              onClick={() => onNavigatePath('/curriculum')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-pub-zucchini hover:text-pub-woods transition-colors cursor-pointer shrink-0"
+            >
+              <span>Xem đầy đủ 33 chủ đề</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
-          <p className="text-sm text-on-surface-variant max-w-md">
-            Từ lúc nhận diện năng lực đến khi tự tay xử lý các tình huống kỹ thuật thực tế — mọi bước đều liền mạch và vừa sức.
-          </p>
-        </div>
 
-        <div data-anim="reveal" className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {EDITORIAL_STORY_CARDS.map((card) => {
-            const Icon = card.icon
-            return (
-              <article
-                key={card.id}
-                className="group relative overflow-hidden rounded-[26px] min-h-[410px] flex flex-col justify-between p-6 text-on-brand shadow-xl"
-              >
-                <img
-                  src={card.image}
-                  alt={card.alt}
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div
-                  aria-hidden="true"
-                  className={`absolute inset-0 bg-gradient-to-t ${card.tint}`}
-                />
-
-                <div className="relative z-10 flex items-center justify-between gap-2">
-                  <span className="px-3 py-1 rounded-full bg-brand-soft/80 backdrop-blur-sm border border-brand-border text-[11px] font-semibold text-on-brand">
-                    {card.badge}
-                  </span>
-                  <span className="w-9 h-9 rounded-full bg-surface-bright text-brand flex items-center justify-center shadow-sm">
-                    <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                </div>
-
-                <div className="relative z-10 space-y-3 pt-20">
-                  <h3 className="text-xl font-semibold leading-snug">{card.title}</h3>
-                  <p className="text-xs sm:text-sm text-on-brand-muted leading-relaxed">
-                    {card.summary}
-                  </p>
+          <div data-anim="reveal" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left Index List */}
+            <div className="lg:col-span-5 border-t border-b border-pub-cricket/75 divide-y divide-pub-cricket/65">
+              {HOME_TRACK_ITEMS.map((item) => {
+                const selected = item.id === activeTrack.id
+                return (
                   <button
+                    key={item.id}
                     type="button"
-                    onClick={() => onNavigatePath(card.path)}
-                    className="inline-flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full bg-accent text-on-accent hover:bg-accent-hover text-xs font-semibold transition-colors cursor-pointer"
+                    data-testid={`pub-home-track-${item.id}`}
+                    onClick={() => setSelectedTrackId(item.id)}
+                    className={`w-full text-left px-4 py-4 flex items-center justify-between gap-3 transition-colors cursor-pointer border-l-2 ${
+                      selected
+                        ? 'bg-pub-eggs/60 border-l-pub-zucchini text-pub-woods'
+                        : 'border-l-transparent text-pub-ink-muted hover:bg-pub-stone/70 hover:text-pub-woods'
+                    }`}
                   >
-                    <span>Khám phá</span>
-                    <span className="w-6 h-6 rounded-full bg-brand text-accent flex items-center justify-center">
-                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-mono text-xs text-pub-genever shrink-0">
+                        {item.index}
+                      </span>
+                      <span className={`text-sm sm:text-base truncate ${selected ? 'font-semibold text-pub-woods' : 'font-medium'}`}>
+                        {item.shortLabel}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-pub-genever tabular-nums shrink-0">
+                      {item.conceptCount}
                     </span>
                   </button>
+                )
+              })}
+            </div>
+
+            {/* Right Expanded Editorial Spotlight Panel */}
+            <div
+              key={activeTrack.id}
+              className="lg:col-span-7 pl-step-enter rounded-2xl bg-pub-eggs/55 border border-pub-cricket/80 p-6 sm:p-9 space-y-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-pub-genever">
+                <span>{activeTrack.index} · {activeTrack.conceptCount}</span>
+                <span>{activeTrack.labSummary}</span>
+              </div>
+
+              <div className="space-y-2.5">
+                <h3 className="text-2xl sm:text-3xl font-semibold text-pub-woods leading-snug">
+                  {activeTrack.title}
+                </h3>
+                <p className="text-sm sm:text-base text-pub-ink-muted leading-relaxed">
+                  {activeTrack.tagline}
+                </p>
+              </div>
+
+              <div className="border-t border-pub-watercolour/45 pt-5 space-y-3">
+                <div className="text-xs font-semibold text-pub-zucchini">
+                  Trọng tâm làm chủ trong lộ trình
                 </div>
-              </article>
-            )
-          })}
-        </div>
-      </section>
+                <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {activeTrack.highlights.map((skill) => (
+                    <li
+                      key={skill}
+                      className="rounded-lg bg-surface-bright border border-pub-cricket/70 px-3.5 py-2.5 text-xs font-medium text-pub-woods flex items-start gap-2"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-pub-genever shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{skill}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-      {/* SECTION 4: 4-STEP EDITORIAL BENTO PROCESS GRID (Replaces Old Box Diagrams) */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 lg:pb-22 space-y-8">
-        <div
-          data-anim="reveal"
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
-        >
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-primary">
-              <span className="w-2 h-2 rounded-full bg-primary" />
-              <span>Quy trình 4 chặng liền mạch</span>
+              <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 text-xs sm:text-sm text-pub-ink-muted">
+                <strong className="text-pub-woods font-semibold">Đầu ra: </strong>
+                {activeTrack.outcome}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigatePath(activeTrack.ctaPath)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors cursor-pointer"
+                >
+                  <span>Khám phá chi tiết lộ trình</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePath('/register')}
+                  className="text-sm font-medium text-pub-woods hover:text-pub-genever underline underline-offset-4 decoration-pub-watercolour cursor-pointer"
+                >
+                  Bắt đầu định vị đầu vào
+                </button>
+              </div>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-on-surface leading-[1.15]">
-              Từ lúc bắt đầu đến khi{' '}
-              <span className="font-editorial italic font-normal text-primary">
-                tự tay làm chủ
-              </span>
-            </h2>
           </div>
-          <div className="text-xs sm:text-sm text-on-surface-variant max-w-sm">
-            {LEARNER_CHALLENGES[0].title} · {LEARNER_CHALLENGES[1].title} · {LEARNER_CHALLENGES[2].title}
-          </div>
-        </div>
-
-        <div data-anim="reveal">
-          <StoryJourneyShowcase />
         </div>
       </section>
 
-      {/* SECTION 5: INTERACTIVE RECHARTS EBBINGHAUS CURVE */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 lg:pb-20">
-        <div
-          data-anim="reveal"
-          className="pl-surface-card p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center"
-        >
-          <div className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-primary">
-              <span className="w-2 h-2 rounded-full bg-primary" />
-              <span>Trí nhớ bền vững</span>
+      {/* SECTION 3: FULL-WIDTH PRODUCT PROOF THEATRE */}
+      <section className="bg-pub-stone/65 border-b border-pub-cricket/60 py-18 lg:py-22">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div
+            data-anim="reveal"
+            className="flex flex-col md:flex-row md:items-end justify-between gap-4"
+          >
+            <div className="space-y-2 max-w-2xl">
+              <p className="text-xs font-semibold text-pub-genever">Bên trong không gian học tập</p>
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-pub-woods">
+                Quan sát dòng chảy, phản biện 5 tầng và sửa lỗi thực tế
+              </h2>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-on-surface leading-tight">
-              Nhắc ôn đúng lúc,{' '}
-              <span className="font-editorial italic font-normal text-secondary">
-                giữ kiến thức ở lại lâu.
-              </span>
-            </h2>
-            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
-              Thay vì đợi đến lúc quên sạch mới học lại từ đầu, Plumora ước lượng nhịp mờ dần của từng chủ đề qua thời gian. Chỉ một phiên ôn ngắn đúng nhịp sẽ kéo dài độ bền trí nhớ thêm gấp nhiều lần.
-            </p>
-            <p className="text-xs text-outline leading-relaxed">
-              Kéo thanh trượt hoặc chạm lên đường cong Recharts bên cạnh để xem tỷ lệ ghi nhớ thực tế.
+            <p className="text-sm text-pub-ink-muted max-w-md">
+              Thử chuyển đổi trực tiếp giữa 3 công cụ học tập cốt lõi mà mọi học viên sử dụng cho từng chủ đề.
             </p>
           </div>
 
-          <div className="lg:col-span-7">
-            <InteractiveEbbinghausCurve theme="light" />
+          <div data-anim="reveal">
+            <PublicProductStage />
           </div>
         </div>
       </section>
 
-      {/* SECTION 6: CLOSING INVITATION BAND */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+      {/* SECTION 4: INTERACTIVE PROGRESS & RETENTION RHYTHM */}
+      <section className="bg-pub-paper border-b border-pub-cricket/60 py-18 lg:py-22">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div data-anim="reveal" className="lg:col-span-5 space-y-5">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-pub-genever">Nhịp học tạo tiến bộ thật</p>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-pub-woods">
+                Mỗi cột mốc đều được kiểm chứng độc lập
+              </h2>
+            </div>
+
+            <div className="border-t border-b border-pub-cricket/75 divide-y divide-pub-cricket/65">
+              {MILESTONE_VIEWS.map((mv, idx) => {
+                const active = milestoneIdx === idx
+                return (
+                  <button
+                    key={mv.id}
+                    type="button"
+                    onClick={() => setMilestoneIdx(idx)}
+                    className={`w-full text-left px-4 py-4 transition-colors cursor-pointer border-l-2 ${
+                      active
+                        ? 'bg-pub-eggs/60 border-l-pub-zucchini text-pub-woods'
+                        : 'border-l-transparent text-pub-ink-muted hover:text-pub-woods hover:bg-pub-stone/60'
+                    }`}
+                  >
+                    <div className="text-xs font-mono font-medium text-pub-genever">{mv.step}</div>
+                    <div className="text-sm font-semibold text-pub-woods mt-0.5">{mv.title}</div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div data-anim="reveal" className="lg:col-span-7">
+            <div className="pl-step-enter rounded-2xl bg-pub-woods text-pub-paper border border-pub-genever/70 p-6 sm:p-8 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-mono text-pub-cricket font-semibold">
+                  {activeMilestone.step}
+                </span>
+                <span className="text-xs font-mono text-pub-watercolour">
+                  {activeMilestone.badge}
+                </span>
+              </div>
+
+              <p className="text-sm sm:text-base text-pub-eggs/90 leading-relaxed">
+                {activeMilestone.summary}
+              </p>
+
+              <div className="space-y-4 pt-1">
+                {activeMilestone.bars.map((bar) => (
+                  <div key={bar.label} className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-pub-paper">{bar.label}</span>
+                      <span className="font-mono text-pub-cricket tabular-nums">
+                        {bar.state} · {bar.pct}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-pub-zucchini overflow-hidden border border-pub-genever/50">
+                      <div
+                        className="h-full rounded-full bg-pub-cricket transition-[width] duration-300"
+                        style={{ width: `${bar.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5: SUNLIT CLOSING SCENE BANNER ON GREEN EGGS */}
+      <section className="relative overflow-hidden bg-pub-eggs text-pub-woods">
+        <img
+          src="/images/pub-closing-scene.webp"
+          alt="Máy tính xách tay, sổ tay kiến trúc và bóng lá ban mai trên bàn đá sáng"
+          className="absolute inset-0 w-full h-full object-cover object-left lg:object-right scale-[1.14] origin-top-left"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-pub-eggs/95 via-pub-eggs/90 lg:via-pub-eggs/72 to-pub-eggs/10"
+        />
+
         <div
           data-anim="reveal"
-          className="rounded-[30px] pl-brand-panel overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center"
+          className="relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24"
         >
-          <div className="lg:col-span-7 p-8 sm:p-12 space-y-5">
-            <p className="text-xs font-medium text-accent">
+          <div className="max-w-xl space-y-5">
+            <p className="text-sm font-medium text-pub-genever">
               Bắt đầu nhẹ nhàng chỉ trong vài phút
             </p>
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight leading-[1.15]">
-              Hãy để buổi học đầu tiên bắt đầu{' '}
-              <span className="font-editorial italic font-normal text-accent">
-                đúng với năng lực hiện tại
-              </span>{' '}
-              của bạn.
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.15] text-pub-woods">
+              Hãy để buổi học đầu tiên bắt đầu đúng với năng lực thật của bạn.
             </h2>
-            <p className="text-sm sm:text-base text-on-brand-muted leading-relaxed max-w-xl">
-              Tạo tài khoản miễn phí, làm bài khám phá đầu vào ngắn gọn và nhận ngay bản đồ học tập riêng cho hướng đi bạn lựa chọn.
+            <p className="text-sm sm:text-base text-pub-ink-muted leading-relaxed">
+              Tạo tài khoản miễn phí, hoàn thành bài định vị đầu vào ngắn gọn và nhận ngay bản đồ học tập riêng cho hướng nghề bạn lựa chọn.
             </p>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-5 pt-1">
               <button
                 type="button"
                 onClick={() => onNavigatePath('/register')}
-                className="inline-flex items-center justify-center gap-3 pl-6 pr-2 py-2 min-h-[46px] rounded-full pl-cta-lizard text-sm font-semibold cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm sm:text-base font-medium transition-colors cursor-pointer"
               >
                 <span>Tạo tài khoản miễn phí</span>
-                <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center">
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigatePath('/about')}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/15 text-sm font-medium transition-colors cursor-pointer"
+                className="text-sm sm:text-base font-medium text-pub-woods hover:text-pub-genever underline underline-offset-4 decoration-pub-irish cursor-pointer"
               >
-                <span>Tìm hiểu câu chuyện Plumora</span>
+                Đọc câu chuyện Plumora
               </button>
             </div>
-          </div>
-
-          <div className="lg:col-span-5 h-64 lg:h-full min-h-[280px]">
-            <img
-              src="/images/story-sprout-water.jpg"
-              alt="Chồi cây xanh nảy mầm trong ly nước tinh khiết trên nền đá sáng"
-              className="w-full h-full object-cover"
-            />
           </div>
         </div>
       </section>

@@ -1,7 +1,9 @@
-import { ArrowRight, CheckCircle2, Droplets, GitMerge, Sprout } from 'lucide-react'
+import { ArrowRight, CheckCircle2, GitMerge } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   CAREER_TRACKS,
+  FRESHER_CORE_TRACK,
+  LAB_KIND_LABELS,
   SHARED_BRIDGE_TOPICS,
   type CareerTrackStory,
 } from '../../data/publicStoryData'
@@ -21,6 +23,7 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
     CAREER_TRACKS.find((t) => t.slug === selectedSlug) ?? CAREER_TRACKS[0]
   const activeBridge =
     SHARED_BRIDGE_TOPICS.find((b) => b.id === bridgeId) ?? SHARED_BRIDGE_TOPICS[0]
+  const activeConceptCount = activeTrack.stages.reduce((acc, st) => acc + st.concepts.length, 0)
 
   useLandingChoreography(pageRef)
   useStaggerGrid(gridRef, '[data-stagger-card]', [selectedSlug])
@@ -31,44 +34,65 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
       data-testid="pub03-curriculum-page"
       className="w-full"
     >
-      {/* Header */}
-      <section className="bg-background border-b border-outline-variant py-14 lg:py-18">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl space-y-4">
+      {/* Nightly Woods Editorial Header + Fresher SE Core Band */}
+      <section className="bg-pub-woods text-pub-paper border-b border-pub-genever/50 py-14 lg:py-16">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="max-w-3xl space-y-4">
+            <p data-anim="hero-stagger" className="text-sm font-medium text-pub-cricket">
+              Bản đồ 33 khái niệm cốt lõi · 5 chuyên ngành &amp; Fresher SE Core
+            </p>
+            <h1
+              data-anim="hero-stagger"
+              className="text-3xl sm:text-5xl font-semibold tracking-tight text-pub-paper leading-[1.12]"
+            >
+              Chọn hướng đi bạn muốn theo đuổi, lớn lên từ nền tảng chung.
+            </h1>
+            <p
+              data-anim="hero-stagger"
+              className="text-base text-pub-eggs/85 leading-relaxed max-w-2xl"
+            >
+              Năm chuyên ngành Kỹ sư Phần mềm dùng chung 6 chủ đề Lõi. Khi đã làm chủ một chủ đề nền tảng, tiến độ tự động mở khóa sang các hướng nghề nghiệp liên quan.
+            </p>
+          </div>
+
           <div
             data-anim="hero-stagger"
-            className="inline-flex items-center gap-2 text-xs font-medium text-primary"
+            className="rounded-2xl border border-pub-genever/70 bg-pub-zucchini/60 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
           >
-            <Sprout className="w-4 h-4" aria-hidden="true" />
-            <span>Bản đồ trưởng thành 5 hướng nghề nghiệp</span>
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="text-xs font-mono font-semibold text-pub-cricket">
+                Lộ trình thứ 6 · Đa chuyên ngành thích ứng
+              </div>
+              <h2 className="text-lg font-semibold text-pub-paper">{FRESHER_CORE_TRACK.title}</h2>
+              <p className="text-sm text-pub-eggs/85 leading-relaxed">
+                {FRESHER_CORE_TRACK.summary}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              {FRESHER_CORE_TRACK.highlights.map((item) => (
+                <span
+                  key={item}
+                  className="px-3 py-1.5 rounded-lg bg-pub-woods/70 border border-pub-genever/65 text-xs font-medium text-pub-eggs"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
           </div>
-          <h1
-            data-anim="hero-stagger"
-            className="text-3xl sm:text-5xl font-semibold tracking-tight text-on-surface leading-[1.12]"
-          >
-            Chọn hướng đi bạn muốn theo đuổi,{' '}
-            <span className="font-editorial italic font-normal text-secondary">
-              lớn lên từ nền tảng chung.
-            </span>
-          </h1>
-          <p
-            data-anim="hero-stagger"
-            className="text-base sm:text-[17px] text-on-surface-variant leading-relaxed max-w-2xl"
-          >
-            Năm chuyên ngành kỹ sư phần mềm không đứng tách rời nhau. Những kiến thức gốc rễ khi đã nắm vững sẽ tự động nối mạch sang các hướng đi khác, giúp bạn mở rộng nghề nghiệp mà không phải học lại từ đầu.
-          </p>
         </div>
       </section>
 
-      {/* Interactive 5 Career Tracks */}
-      <section className="bg-surface-bright border-b border-outline-variant py-14 lg:py-16">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      {/* Clean Editorial Underline Tab Bar + 4-Tier Concept Grid */}
+      <section className="bg-pub-paper border-b border-pub-cricket/60 py-14 lg:py-16">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div
             role="tablist"
             aria-label="Chọn hướng nghề nghiệp"
-            className="inline-flex flex-wrap p-1.5 rounded-full bg-surface-container-low gap-1"
+            className="flex items-center gap-6 border-b border-pub-cricket/75 overflow-x-auto max-w-full"
           >
             {CAREER_TRACKS.map((track) => {
               const isActive = track.slug === activeTrack.slug
+              const count = track.stages.reduce((acc, st) => acc + st.concepts.length, 0)
               return (
                 <button
                   key={track.slug}
@@ -77,72 +101,88 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                   aria-selected={isActive}
                   data-testid={`pub-curriculum-tab-${track.slug}`}
                   onClick={() => setSelectedSlug(track.slug)}
-                  className={`px-4 py-2 min-h-[40px] rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 py-3 text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-brand text-on-brand shadow-xs'
-                      : 'text-on-surface-variant hover:text-on-surface'
+                      ? 'border-pub-zucchini text-pub-woods font-semibold'
+                      : 'border-transparent text-pub-ink-muted font-medium hover:text-pub-woods'
                   }`}
                 >
-                  {track.shortLabel}
+                  <span>{track.shortLabel}</span>
+                  <span className="font-mono text-xs text-pub-genever tabular-nums">
+                    {count}
+                  </span>
                 </button>
               )
             })}
           </div>
 
-          <div className="pl-surface-card p-6 sm:p-8 space-y-8">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-outline-variant">
+          <div className="rounded-2xl border border-pub-cricket/75 bg-surface-bright p-5 sm:p-8 space-y-8">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-pub-cricket/60">
               <div className="space-y-1.5 max-w-2xl">
-                <h2 className="text-2xl font-semibold text-on-surface">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-semibold text-pub-genever">
+                  <span>{activeTrack.shortLabel} · {activeConceptCount} chủ đề</span>
+                  <span className="text-pub-watercolour">·</span>
+                  <span>{activeTrack.labSummary}</span>
+                </div>
+                <h2 className="text-2xl font-semibold text-pub-woods">
                   {activeTrack.title}
                 </h2>
-                <p className="text-sm text-on-surface-variant leading-relaxed">
+                <p className="text-sm text-pub-ink-muted leading-relaxed">
                   {activeTrack.summary}
                 </p>
               </div>
-              <div className="rounded-xl bg-primary-container/80 border border-primary-fixed px-4 py-3 text-xs text-on-primary-container max-w-sm">
-                <span className="font-semibold block mb-0.5">Đích đến của lộ trình</span>
+              <div className="rounded-xl bg-pub-eggs/75 border border-pub-watercolour/65 px-4 py-3 text-xs text-pub-woods max-w-sm">
+                <span className="font-semibold block mb-0.5 text-pub-zucchini">
+                  Đích đến của lộ trình
+                </span>
                 <span>{activeTrack.outcome}</span>
               </div>
             </div>
 
-            {/* 4 Growth Stages */}
+            {/* 4 Growth Tiers */}
             <div ref={gridRef} className="space-y-8">
               {activeTrack.stages.map((st, sIdx) => (
                 <div key={st.stage} className="space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-medium">
+                  <div className="flex items-center gap-2.5 text-xs">
                     <span
-                      className={`px-2 py-0.5 rounded font-mono font-semibold ${
+                      className={`px-2.5 py-0.5 rounded-md font-mono font-semibold border ${
                         sIdx < 2
-                          ? 'bg-secondary-container text-on-secondary-container'
-                          : 'bg-primary-container text-on-primary-container'
+                          ? 'bg-pub-paper border-pub-cricket text-pub-woods'
+                          : 'bg-pub-eggs border-pub-watercolour text-pub-zucchini'
                       }`}
                     >
                       {st.stage}
                     </span>
-                    <span className="text-on-surface font-semibold">{st.name}</span>
+                    <span className="text-pub-woods font-semibold text-sm">{st.name}</span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {st.concepts.map((c) => (
                       <div
                         key={c.title}
                         data-stagger-card
-                        className="rounded-2xl bg-surface-container-low/60 p-4 space-y-2.5 flex flex-col justify-between hover:bg-secondary-container/40 transition-colors"
+                        className="pl-card-lift rounded-xl border border-pub-cricket/75 bg-pub-paper/75 p-4 space-y-3 flex flex-col justify-between"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-sm font-semibold text-on-surface leading-snug">
+                        <div className="space-y-1.5">
+                          <h3 className="text-sm font-semibold text-pub-woods leading-snug">
                             {c.title}
                           </h3>
+                          <p className="text-xs text-pub-ink-muted leading-relaxed">
+                            {c.focus}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                          <span className="font-mono font-medium text-pub-genever bg-surface-bright border border-pub-cricket/75 px-2 py-0.5 rounded-md">
+                            {LAB_KIND_LABELS[c.labType]}
+                          </span>
                           {c.shared && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-secondary-container border border-secondary-fixed text-on-secondary-container text-[11px] font-medium shrink-0">
-                              <GitMerge className="w-3 h-3 text-secondary" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-pub-eggs border border-pub-watercolour/65 text-pub-woods font-medium">
+                              <GitMerge className="w-3 h-3 text-pub-zucchini" aria-hidden="true" />
                               <span>Liên thông</span>
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                          {c.focus}
-                        </p>
                       </div>
                     ))}
                   </div>
@@ -153,25 +193,25 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
         </div>
       </section>
 
-      {/* Interactive Cross-Track Knowledge Bridges */}
-      <section className="bg-obsidian text-obsidian-ink border-b border-obsidian-border py-16 lg:py-20">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      {/* Interactive 6-Core-Spine Cross-Track Bridges */}
+      <section className="bg-pub-woods text-pub-paper border-b border-pub-genever/50 py-16">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div data-anim="reveal" className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-obsidian-accent">
-              <Droplets className="w-4 h-4" aria-hidden="true" />
-              <span>Học một lần, mở khóa nhiều hướng đi</span>
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-pub-cricket">
+              <GitMerge className="w-4 h-4" aria-hidden="true" />
+              <span>6 Chủ đề Lõi Liên thông (Core Spine)</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-semibold leading-tight">
-              Kiến thức liên thông xuyên suốt các chuyên ngành
+              Học một lần ở gốc rễ, mở khóa đồng thời nhiều chuyên ngành
             </h2>
-            <p className="text-sm text-obsidian-muted leading-relaxed">
-              Khi bạn làm chủ một khái niệm nền tảng ở Backend, hệ thống tự động ghi nhận phần năng lực tương ứng khi bạn khám phá Frontend, DevOps hay Kiểm thử. Chọn một chủ đề gốc bên cạnh để xem những hướng đi được hưởng lợi.
+            <p className="text-sm text-pub-eggs/85 leading-relaxed">
+              Khi bạn làm chủ một chủ đề Lõi ở chuyên ngành đang học, hệ thống tự động đồng bộ phần năng lực tương ứng sang các hướng nghề nghiệp dùng chung nền tảng đó.
             </p>
           </div>
 
           <div
             data-anim="reveal"
-            className="lg:col-span-7 rounded-2xl bg-obsidian-surface border border-obsidian-border p-6 space-y-5"
+            className="lg:col-span-7 rounded-2xl bg-pub-zucchini/55 border border-pub-genever/70 p-6 space-y-5"
           >
             <div className="flex flex-wrap gap-2">
               {SHARED_BRIDGE_TOPICS.map((topic) => {
@@ -181,10 +221,10 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                     key={topic.id}
                     type="button"
                     onClick={() => setBridgeId(topic.id)}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-accent border-accent text-on-accent font-semibold'
-                        : 'bg-brand-deep/60 border-brand-border text-on-brand-muted hover:text-on-brand'
+                        ? 'bg-pub-cricket border-pub-cricket text-pub-woods font-semibold'
+                        : 'bg-pub-woods/70 border-pub-genever/70 text-pub-eggs/80 hover:text-pub-paper'
                     }`}
                   >
                     {topic.label}
@@ -193,7 +233,7 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
               })}
             </div>
 
-            <p className="text-sm text-obsidian-ink/90 leading-relaxed">
+            <p className="text-sm text-pub-eggs/90 leading-relaxed">
               {activeBridge.note}
             </p>
 
@@ -203,15 +243,15 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                 return (
                   <div
                     key={t.slug}
-                    className={`px-3.5 py-2.5 rounded-xl border text-xs flex items-center gap-2 transition-colors ${
+                    className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center gap-2 transition-colors ${
                       connected
-                        ? 'bg-brand-soft border-accent text-on-brand font-semibold'
-                        : 'bg-brand-deep/40 border-brand-border text-on-brand-muted opacity-55'
+                        ? 'bg-pub-woods border-pub-cricket text-pub-paper font-semibold'
+                        : 'bg-pub-woods/35 border-pub-genever/45 text-pub-watercolour opacity-60'
                     }`}
                   >
                     <CheckCircle2
                       className={`w-3.5 h-3.5 shrink-0 ${
-                        connected ? 'text-accent' : 'text-on-brand-muted'
+                        connected ? 'text-pub-cricket' : 'text-pub-watercolour'
                       }`}
                       aria-hidden="true"
                     />
@@ -225,25 +265,23 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
       </section>
 
       {/* Bottom Invitation */}
-      <section className="bg-background py-14">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+      <section className="bg-pub-eggs/65 py-14">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-semibold text-on-surface">
+            <h2 className="text-xl sm:text-2xl font-semibold text-pub-woods">
               Chưa chắc mình hợp với hướng nghề nào nhất?
             </h2>
-            <p className="text-sm text-on-surface-variant">
-              Bài khám phá đầu vào 2 bước sẽ giúp bạn tìm ra lộ trình phù hợp chỉ trong 3 phút.
+            <p className="text-sm text-pub-ink-muted">
+              Khảo sát đầu vào và định vị năng lực sẽ giúp bạn chọn đúng điểm khởi đầu chỉ trong vài phút.
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigatePath('/register')}
-            className="inline-flex items-center gap-2.5 pl-6 pr-2 py-2 min-h-[46px] rounded-full pl-cta-lizard text-sm font-semibold cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors cursor-pointer shrink-0"
           >
             <span>Làm bài khám phá đầu vào</span>
-            <span className="w-7 h-7 rounded-full bg-brand text-accent flex items-center justify-center">
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </section>

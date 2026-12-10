@@ -101,6 +101,18 @@
   --color-syntax-function: #93c5fd;
   --color-syntax-operator: #5eead4;
 
+  /* Web Public Editorial Botanical Forest System (User 7-Color Palette) */
+  --color-pub-woods: #06311d;
+  --color-pub-zucchini: #17482c;
+  --color-pub-genever: #346841;
+  --color-pub-irish: #638f5d;
+  --color-pub-watercolour: #95b47d;
+  --color-pub-cricket: #bfd59e;
+  --color-pub-eggs: #e1ecc5;
+  --color-pub-paper: #f7faf2;
+  --color-pub-stone: #edf2e5;
+  --color-pub-ink-muted: #2d4c3b;
+
   /* Typography */
   --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
   --font-headline: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
@@ -117,24 +129,34 @@
 }
 
 [data-portal="public"] {
-  --bg-canvas: #f3f8f4;
-  --text-primary: #164437;
-  --color-background: #f3f8f4;
-  --color-surface: #f3f8f4;
-  --color-surface-container-low: #eaf4ec;
-  --color-surface-container: #dff0e3;
-  --color-surface-container-high: #cfe3d5;
-  --color-on-surface: #164437;
-  --color-on-surface-variant: #255244;
-  --color-outline: #3f6055;
-  --color-outline-variant: #cfe3d5;
-  --color-primary: #1f7407;
-  --color-primary-dim: #185c05;
-  --color-primary-container: #e8f4ea;
-  --color-on-primary-container: #164437;
-  --color-ai-sunlit-bg: #f1f9dd;
-  --color-ai-sunlit-border: #9ad126;
-  --color-ai-sunlit-text: #164437;
+  --bg-canvas: #f7faf2;
+  --text-primary: #06311d;
+  --color-background: #f7faf2;
+  --color-surface: #f7faf2;
+  --color-surface-bright: #ffffff;
+  --color-surface-container-low: #edf2e5;
+  --color-surface-container: #e1ecc5;
+  --color-on-surface: #06311d;
+  --color-on-surface-variant: #2d4c3b;
+  --color-outline: #346841;
+  --color-outline-variant: #bfd59e;
+  --color-primary: #17482c;
+  --color-primary-dim: #06311d;
+  --color-primary-container: #e1ecc5;
+  --color-on-primary-container: #06311d;
+  --color-secondary: #346841;
+  --color-chart-4: #638f5d;
+  --color-chart-grid: #d4e0c2;
+  --color-obsidian: #06311d;
+  --color-obsidian-surface: #17482c;
+  --color-obsidian-border: #346841;
+  --color-obsidian-ink: #f7faf2;
+  --color-obsidian-muted: #95b47d;
+  --color-obsidian-accent: #bfd59e;
+  --color-ai-sunlit-bg: #e1ecc5;
+  --color-ai-sunlit-border: #95b47d;
+  --color-ai-sunlit-text: #06311d;
+  --gradient-brand-bar: linear-gradient(90deg, #346841 0%, #bfd59e 100%);
 }
 
 [data-portal="learner"],
@@ -190,6 +212,29 @@
 
   .pl-nav-pill {
     box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--color-brand) 22%, transparent);
+  }
+
+  .pl-public-grid {
+    background-image: radial-gradient(
+      color-mix(in srgb, var(--color-outline-variant) 75%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 24px 24px;
+  }
+
+  .pl-card-lift {
+    transition:
+      transform 160ms var(--ease-unslop),
+      border-color 160ms var(--ease-unslop),
+      background-color 160ms var(--ease-unslop);
+  }
+
+  .pl-card-lift:hover {
+    transform: translateY(-2px);
+  }
+
+  .pl-card-lift:active {
+    transform: scale(0.99);
   }
 }
 
@@ -380,5 +425,8 @@ pre,
   .pl-flash-pass,
   .pl-flash-fail {
     animation: none !important;
+  }
+  .pl-card-lift {
+    transition: none !important;
   }
 }

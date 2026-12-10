@@ -32,7 +32,7 @@ Plumora (*inspired by the Plumule*) models Software Engineering mastery as a gat
 | **Unified 5-Cluster SE Knowledge Graph** | **33 core SE concepts** across `backend`, `frontend`, `devops`, `data_engineering`, and `testing_qa` (**47 domain-concept mappings**, 4 DAG tiers), **6 Goal Blueprints** (including cross-cluster `fresher-se-core` in `se_adaptive` mode), and a held-out **10-node Cloud Security graph** (`heldout_cloud_security_10`) for Zero-Shot transfer evaluation. |
 | **AI-Era Curriculum & Isolated Labs** | **33 Enterprise 5-Block Playbooks** (with keywords and primary engineering references), **33 interactive SVG architecture diagrams** (`ArchitectureMotionPlayer`), **275 depth items** (**110 balanced MCQs** `<= 35%` per option + **165 rubric-graded essays**), and **33 isolated Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) in Python/JS/SQL (`128MB` RAM, `<= 3000ms`), separating read-only **`Run`** (`/code-sandbox/run`) from persisted **`Submit`** + inline `LabOutcomeView`. |
 | **Graph RL (`GNN-PPO v6.1`) & Safety Guards** | Shared Zero-Torch `plumora_rl` kernel (`rl/src/plumora_rl/`) with **14-dim node features**, row-normalized graph propagation $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$, **Ebbinghaus memory decay** $R(t) = e^{-\Delta t/S}$, **ZPD Fatigue Safety Guardrail**, `gnn_ppo_v6_1_base.zip` trained across `3 seeds × 350k` steps (**8/8 Hard Exit Gates**, **5/5 Sanity Checks PASS**), plus `gnn_ppo_v6_base.zip` preserved for 1-Click Rollback. |
-| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0006`) + non-root Nginx React 19 SPA**, backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation, Google/GitHub OAuth, **Modern Calm Light + Dark Slate IDE** Learn/Back-Office workspaces, and an editorial green Public Showcase. |
+| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0006`) + non-root Nginx React 19 SPA**, backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation, Google/GitHub OAuth, **Modern Calm Light + Dark Slate IDE** Learn/Back-Office workspaces, and a Botanical Forest Public Showcase (interactive product preview stage & Back-to-Top), plus unified split-screen Auth & Safe Logout flows. |
 
 ---
 
@@ -265,7 +265,7 @@ plumora/
 ├── rl/            # Zero-Torch plumora_rl kernel, GNN-PPO v6.1 trainer, 8 Hard Gates & artifacts
 ├── scripts/       # 7-gate CI runner, Chromium E2E audits & thesis SVG chart generator
 ├── k8s/           # Experimental production Kubernetes manifests
-└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-73), RL Reports & Plans
+└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-73), RL Reports & Runbooks
 ```
 
 ### Environment Configuration (Optional External LLM & OAuth)
@@ -295,7 +295,7 @@ Demo learner quick-fill buttons and demo learner accounts have been permanently 
 
 - **Verified Test & Quality Suite (Plumora `v11.0`):**
   - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`171` backend + `24` RL source files clean), `tsc --noEmit` (`0` errors).
-  - **Automated Suites:** **`171` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0` 5 content quality guards, RL parity, Safe Online RL), **`26` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`100` Frontend Vitest unit tests** (`23` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E + Negative-Control probe**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
+  - **Automated Suites:** **`171` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0` 5 content quality guards, RL parity, Safe Online RL), **`26` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`102` Frontend Vitest unit tests** (`23` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E + Negative-Control probe**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
 
 <details>
 <summary><strong>Full Project Documentation Index (docs/)</strong></summary>

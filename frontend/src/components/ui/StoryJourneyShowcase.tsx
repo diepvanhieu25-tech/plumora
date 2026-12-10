@@ -1,51 +1,80 @@
-import { ArrowUpRight, CheckCircle2, Code2, Compass, MessageCircle, Sprout } from 'lucide-react'
+import { CheckCircle2, Code2, Compass, Layers, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { JOURNEY_CHAPTERS } from '../../data/publicStoryData'
 
-/**
- * 4-Step Editorial Bento Process Grid (public.jpg DNA):
- * 3 airy borderless top bento cards + 1 wide Deep Emerald-Pine bottom Practice Bento.
- */
+const LAB_PREVIEW_MODES = [
+  {
+    id: 'code_fix',
+    label: '15 Code Fix',
+    file: 'tx_booking.sql',
+    snippet: `BEGIN;
+SELECT seats_left FROM events
+WHERE id = :id FOR UPDATE;
+UPDATE events SET seats_left = seats_left - 1;
+COMMIT;`,
+    badge: '4/4 kiểm thử đạt',
+  },
+  {
+    id: 'pr_review',
+    label: '10 PR Review',
+    file: 'session_middleware.py',
+    snippet: `- token = request.cookies.get("session")
++ if not hmac.compare_digest(sig, expected_sig):
++     raise HTTPException(status_code=401)`,
+    badge: 'Phát hiện 2/2 bẫy PR',
+  },
+  {
+    id: 'incident_triage',
+    label: '8 Incident Triage',
+    file: 'ingress_metrics.log',
+    snippet: `p99_latency=2140ms upstream_connect_timeout=true
+pool_exhausted=64/64 -> Cô lập nhánh query thiếu Index`,
+    badge: 'Khoanh vùng đúng gốc lỗi',
+  },
+] as const
+
 export function StoryJourneyShowcase() {
   const [showFaultTip, setShowFaultTip] = useState(false)
+  const [activeLabIdx, setActiveLabIdx] = useState(0)
   const ch1 = JOURNEY_CHAPTERS[0]
   const ch2 = JOURNEY_CHAPTERS[1]
   const ch3 = JOURNEY_CHAPTERS[2]
   const ch4 = JOURNEY_CHAPTERS[3]
+  const activeLab = LAB_PREVIEW_MODES[activeLabIdx] ?? LAB_PREVIEW_MODES[0]
 
   return (
-    <div className="space-y-5">
-      {/* Top 3-Column Airy Bento Cards */}
+    <div className="space-y-6">
+      {/* Top 3-Column Sequential Gates */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* Step 01: Discovery Portrait Bento */}
-        <article className="pl-surface-card p-6 sm:p-7 flex flex-col justify-between gap-6">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-mono text-secondary font-semibold">
+        {/* Step 01: Placement with 50% Cap */}
+        <article className="rounded-2xl border border-pub-cricket/75 bg-pub-paper p-6 flex flex-col justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-mono text-pub-genever font-semibold">
               <span>{ch1.step}</span>
-              <Compass className="w-4 h-4 text-secondary" strokeWidth={1.75} aria-hidden="true" />
+              <Compass className="w-4 h-4 text-pub-irish" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h3 className="text-lg font-semibold text-on-surface leading-snug">{ch1.title}</h3>
-            <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+            <h3 className="text-lg font-semibold text-pub-woods leading-snug">{ch1.title}</h3>
+            <p className="text-xs sm:text-sm text-pub-ink-muted leading-relaxed">
               {ch1.description}
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-2xl bg-surface-container-low border border-outline-variant p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-secondary">
-              <span>Khảo sát 5 mảng kỹ năng</span>
-              <span className="font-mono">3 phút</span>
+          <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-pub-woods">
+              <span>Kết quả định vị 5 mảng</span>
+              <span className="font-mono text-pub-genever">Trần 50%</span>
             </div>
             {[
-              { label: 'Nền tảng Mạng & Web', pct: 85, cls: 'bg-primary' },
-              { label: 'Cơ sở dữ liệu & SQL', pct: 68, cls: 'bg-secondary' },
-              { label: 'Kiến trúc Dịch vụ', pct: 32, cls: 'bg-secondary/70' },
+              { label: 'Mạng & HTTP', pct: 50, cls: 'bg-pub-zucchini' },
+              { label: 'CSDL Quan hệ', pct: 46, cls: 'bg-pub-genever' },
+              { label: 'Bảo mật Dịch vụ', pct: 24, cls: 'bg-pub-watercolour' },
             ].map((row) => (
               <div key={row.label} className="space-y-1">
-                <div className="flex justify-between text-[11px] text-on-surface-variant">
+                <div className="flex justify-between text-[11px] text-pub-ink-muted">
                   <span>{row.label}</span>
-                  <span className="font-mono font-semibold">{row.pct}%</span>
+                  <span className="font-mono font-semibold tabular-nums">{row.pct}%</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-white">
+                <div className="h-1.5 rounded-full bg-pub-stone">
                   <div className={`h-1.5 rounded-full ${row.cls}`} style={{ width: `${row.pct}%` }} />
                 </div>
               </div>
@@ -53,116 +82,123 @@ export function StoryJourneyShowcase() {
           </div>
         </article>
 
-        {/* Step 02: Interactive Flow Toggle over Real Botanical Photo */}
-        <article className="pl-surface-card p-6 sm:p-7 flex flex-col justify-between gap-6">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-mono text-primary font-semibold">
+        {/* Step 02: Playbook + SVG Diagram + Quick Check 80% */}
+        <article className="rounded-2xl border border-pub-cricket/75 bg-pub-paper p-6 flex flex-col justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-mono text-pub-genever font-semibold">
               <span>{ch2.step}</span>
-              <Sprout className="w-4 h-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              <Layers className="w-4 h-4 text-pub-irish" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h3 className="text-lg font-semibold text-on-surface leading-snug">{ch2.title}</h3>
-            <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+            <h3 className="text-lg font-semibold text-pub-woods leading-snug">{ch2.title}</h3>
+            <p className="text-xs sm:text-sm text-pub-ink-muted leading-relaxed">
               {ch2.description}
             </p>
           </div>
 
-          <div className="relative overflow-hidden rounded-2xl min-h-[168px] flex flex-col justify-between p-4 bg-surface-container">
+          <div className="rounded-xl border border-pub-cricket/70 bg-surface-bright p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-surface-bright text-[11px] font-semibold text-brand border border-outline-variant">
-                {showFaultTip ? 'Mô phỏng sự cố' : 'Luồng chuẩn'}
+              <span
+                className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${
+                  showFaultTip
+                    ? 'bg-error-container border-error/30 text-error'
+                    : 'bg-pub-eggs border-pub-watercolour/70 text-pub-woods'
+                }`}
+              >
+                {showFaultTip ? 'Chế độ Sự cố' : 'Luồng chuẩn'}
               </span>
               <button
                 type="button"
                 onClick={() => setShowFaultTip((v) => !v)}
-                className="px-3 py-1 rounded-full bg-brand text-on-brand text-[11px] font-semibold hover:bg-brand-soft transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-md bg-pub-paper border border-pub-cricket text-pub-woods text-[11px] font-medium hover:bg-pub-eggs/60 transition-colors cursor-pointer"
               >
                 {showFaultTip ? 'Khôi phục' : 'Bật sự cố'}
               </button>
             </div>
-            <p className="text-xs leading-relaxed text-on-surface bg-surface-bright/95 rounded-xl p-3">
+            <p className="text-xs leading-relaxed text-pub-ink-muted bg-pub-paper border border-pub-cricket/60 rounded-lg p-2.5">
               {showFaultTip
                 ? 'Khi truy vấn thiếu chỉ mục, bảng bị khóa ghi làm hàng chờ tăng vọt theo cấp số nhân.'
-                : 'Người dùng gửi yêu cầu -> Máy chủ kiểm tra hợp lệ -> Cơ sở dữ liệu ghi an toàn trong giao dịch.'}
+                : 'Client gửi yêu cầu -> Máy chủ xác thực -> Giao dịch CSDL ghi an toàn kèm kiểm tra nhanh >= 80%.'}
             </p>
           </div>
         </article>
 
-        {/* Step 03: Socratic Dialogue Bento */}
-        <article className="pl-surface-card p-6 sm:p-7 flex flex-col justify-between gap-6">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-mono text-secondary font-semibold">
+        {/* Step 03: 5-Depth Socratic Dialogue */}
+        <article className="rounded-2xl border border-pub-cricket/75 bg-pub-paper p-6 flex flex-col justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-mono text-pub-genever font-semibold">
               <span>{ch3.step}</span>
-              <MessageCircle className="w-4 h-4 text-secondary" strokeWidth={1.75} aria-hidden="true" />
+              <MessageCircle className="w-4 h-4 text-pub-irish" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h3 className="text-lg font-semibold text-on-surface leading-snug">{ch3.title}</h3>
-            <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+            <h3 className="text-lg font-semibold text-pub-woods leading-snug">{ch3.title}</h3>
+            <p className="text-xs sm:text-sm text-pub-ink-muted leading-relaxed">
               {ch3.description}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-surface-container-low p-4 space-y-2.5 text-xs">
-            <div className="rounded-xl bg-surface-bright p-3 text-on-surface shadow-2xs">
-              <span className="font-semibold block text-[11px] text-secondary mb-0.5">
-                Hỏi đào sâu
+          <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 space-y-2.5 text-xs">
+            <div className="rounded-lg bg-pub-paper border border-pub-cricket/60 p-2.5 text-pub-woods">
+              <span className="font-semibold block text-[11px] text-pub-genever mb-0.5">
+                Đào sâu Tầng 5 · Lượt 2/3
               </span>
               Vì sao cần khóa hàng dữ liệu trước khi trừ số lượng tồn kho?
             </div>
-            <div className="rounded-xl bg-primary-container border border-outline-variant p-3 text-on-primary-container">
-              <span className="font-semibold block text-[11px] mb-0.5">Gợi mở tư duy</span>
+            <div className="rounded-lg bg-pub-eggs border border-pub-watercolour/70 p-2.5 text-pub-woods">
+              <span className="font-semibold block text-[11px] text-pub-zucchini mb-0.5">
+                Gia sư gợi mở
+              </span>
               Nếu hai yêu cầu đọc cùng số dư tại một thời điểm, điều gì xảy ra khi cả hai cùng ghi đè?
             </div>
           </div>
         </article>
       </div>
 
-      {/* Bottom Wide Featured Bento Card: Step 04 Engineering Practice */}
-      <article className="relative overflow-hidden rounded-[28px] bg-brand text-on-brand grid grid-cols-1 lg:grid-cols-12 items-center shadow-xl">
-        <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft border border-brand-border text-accent text-xs font-mono font-semibold">
-            <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{ch4.step} · Chạm tay vào thực tế</span>
+      {/* Step 04: Nightly Woods Engineering Lab */}
+      <article className="rounded-2xl bg-pub-woods text-pub-paper border border-pub-genever/70 grid grid-cols-1 lg:grid-cols-12 items-center overflow-hidden">
+        <div className="lg:col-span-6 p-6 sm:p-9 space-y-4">
+          <div className="text-xs font-mono font-semibold text-pub-cricket flex items-center gap-2">
+            <Code2 className="w-4 h-4" aria-hidden="true" />
+            <span>{ch4.step} · {ch4.subtitle}</span>
           </div>
-          <h3 className="text-2xl sm:text-3xl font-semibold leading-tight">
-            {ch4.title} —{' '}
-            <span className="font-editorial italic font-normal text-accent">
-              không bỏ dở giữa chừng.
-            </span>
+          <h3 className="text-xl sm:text-2xl font-semibold leading-tight">
+            {ch4.title}
           </h3>
-          <p className="text-sm text-on-brand-muted leading-relaxed max-w-xl">
+          <p className="text-sm text-pub-eggs/85 leading-relaxed max-w-xl">
             {ch4.description}
           </p>
-          <div className="flex items-center gap-2 text-xs text-accent font-medium pt-1">
+          <div className="flex items-center gap-2 text-xs text-pub-cricket font-medium pt-1">
             <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{ch4.takeaway}</span>
           </div>
         </div>
 
-        <div className="lg:col-span-6 relative h-full min-h-[260px] p-6 sm:p-8 flex items-center justify-center">
-          <img
-            src="/images/pub-story-practice.jpg"
-            alt="Thực hành lập trình giải quyết bài toán kỹ thuật thực tế"
-            className="absolute inset-0 w-full h-full object-cover opacity-45"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-brand via-brand/70 to-brand/30"
-          />
-
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-brand-deep/90 backdrop-blur-md border border-brand-border p-5 font-mono text-xs space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between text-on-brand-muted">
-              <span>Phòng thực hành cô lập</span>
-              <span className="inline-flex items-center gap-1 text-accent font-semibold">
-                <span>4/4 kiểm thử đạt</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </span>
+        <div className="lg:col-span-6 p-6 sm:p-8 bg-pub-zucchini/45 border-t lg:border-t-0 lg:border-l border-pub-genever/60 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-mono text-pub-cricket">{activeLab.file}</span>
+            <div className="flex items-center gap-1 rounded-lg bg-pub-woods border border-pub-genever/70 p-0.5">
+              {LAB_PREVIEW_MODES.map((m, idx) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setActiveLabIdx(idx)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                    activeLabIdx === idx
+                      ? 'bg-pub-cricket text-pub-woods font-semibold'
+                      : 'text-pub-watercolour hover:text-pub-paper'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
-            <pre className="leading-relaxed text-on-brand overflow-x-auto text-[11.5px]">
-{`BEGIN;
-SELECT seats_left FROM events
-WHERE id = :id FOR UPDATE;
-UPDATE events SET seats_left = seats_left - 1;
-COMMIT;`}
-            </pre>
+          </div>
+
+          <pre className="rounded-xl bg-pub-woods border border-pub-genever/65 p-4 leading-relaxed text-pub-eggs overflow-x-auto text-xs font-mono">
+            {activeLab.snippet}
+          </pre>
+
+          <div className="flex items-center justify-between text-xs font-mono text-pub-cricket">
+            <span>{activeLab.badge}</span>
+            <span className="text-pub-watercolour">Chạy tách biệt khỏi điểm nộp bài</span>
           </div>
         </div>
       </article>

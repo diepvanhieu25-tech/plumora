@@ -46,6 +46,7 @@ export function LearnerAppShell({
   const [playbookNode, setPlaybookNode] = useState<DomainRoadmapNode | null>(null)
   const [discoveryStatus, setDiscoveryStatus] = useState<DiscoveryStatusResponse | null>(null)
   const [progressVersion, setProgressVersion] = useState(0)
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
   const discoveryCheckedRef = useRef<string | null>(null)
 
   const handleProgressMutated = () => setProgressVersion((v) => v + 1)
@@ -180,7 +181,7 @@ export function LearnerAppShell({
               }}
             />
 
-            <div className="flex items-center gap-1 pl-1.5 sm:pl-2 border-l border-outline-variant">
+            <div className="relative flex items-center gap-1.5 pl-1.5 sm:pl-2 border-l border-outline-variant">
               <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-1.5 rounded-full max-w-[96px] sm:max-w-[165px]">
                 <span className="w-2 h-2 rounded-full bg-primary-fixed-dim shrink-0" />
                 <span
@@ -192,14 +193,58 @@ export function LearnerAppShell({
               </div>
               <button
                 type="button"
-                onClick={() => void onLogout()}
-                className="inline-flex items-center justify-center w-8 h-8 text-outline hover:text-error rounded-lg hover:bg-error-container/40 transition-colors cursor-pointer"
+                onClick={() => {
+                  if (isFocusView) {
+                    setConfirmLogoutOpen((prev) => !prev)
+                  } else {
+                    void onLogout()
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-1.5 h-8 px-2 md:px-2.5 text-outline hover:text-error rounded-lg hover:bg-error-container/40 transition-colors cursor-pointer text-xs font-medium"
                 title="Đăng xuất"
                 data-testid="logout-btn"
                 aria-label="Đăng xuất khỏi tài khoản"
+                aria-expanded={isFocusView ? confirmLogoutOpen : undefined}
               >
-                <LogOut className="w-4 h-4" aria-hidden="true" />
+                <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden md:inline">Thoát</span>
               </button>
+
+              {confirmLogoutOpen && isFocusView && (
+                <div
+                  role="dialog"
+                  aria-label="Xác nhận đăng xuất"
+                  data-testid="logout-confirm-popover"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-outline-variant bg-surface-bright shadow-lg p-3.5 space-y-2.5 z-50"
+                >
+                  <p className="text-xs font-semibold text-on-surface">
+                    Bạn đang trong phiên học tập trung
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                    Xác nhận đăng xuất ngay? Các nội dung chưa bấm nộp sẽ không được lưu.
+                  </p>
+                  <div className="flex items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmLogoutOpen(false)}
+                      className="px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-xs font-medium text-on-surface hover:bg-surface-container-low cursor-pointer"
+                    >
+                      Ở lại
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="confirm-logout-btn"
+                      onClick={() => {
+                        setConfirmLogoutOpen(false)
+                        void onLogout()
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-error text-on-error text-xs font-semibold hover:opacity-90 cursor-pointer"
+                    >
+                      Đăng xuất ngay
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

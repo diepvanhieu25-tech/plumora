@@ -1,19 +1,16 @@
-export const LEARNER_CHALLENGES = [
-  {
-    index: '01',
-    title: 'Học nhảy cóc dễ mất gốc',
-    body: 'Rất nhiều người mới vội vàng làm ứng dụng ngay khi chưa hiểu dòng chảy dữ liệu, để rồi kẹt cứng mỗi khi gặp lỗi thật.',
-  },
-  {
-    index: '02',
-    title: 'Học xong rồi nhanh quên',
-    body: 'Kiến thức mới cần được gợi nhắc đúng khoảnh khắc trí nhớ bắt đầu mờ đi, thay vì dồn hết vào một buổi rồi bỏ bẵng.',
-  },
-  {
-    index: '03',
-    title: 'Xem nhiều nhưng khó tự viết',
-    body: 'Đọc qua bài giảng hay xem video chỉ tạo cảm giác quen mắt; năng lực thật chỉ nảy nở khi bạn tự giải thích và tự sửa mã.',
-  },
+export type PublicLabKind = 'code_fix' | 'pr_review' | 'incident_triage'
+
+export const LAB_KIND_LABELS: Record<PublicLabKind, string> = {
+  code_fix: 'Code Fix',
+  pr_review: 'PR Review',
+  incident_triage: 'Incident Triage',
+}
+
+export const PUBLIC_METRICS = [
+  { value: '33', label: 'Khái niệm cốt lõi liên thông' },
+  { value: '5 + 1', label: 'Lộ trình & Fresher SE Core' },
+  { value: '275', label: 'Câu hỏi đào sâu 5 tầng' },
+  { value: '33', label: 'Phòng Lab thực chiến cô lập' },
 ] as const
 
 export interface JourneyChapterItem {
@@ -29,38 +26,38 @@ export const JOURNEY_CHAPTERS: JourneyChapterItem[] = [
   {
     id: 'discover',
     step: 'Chặng 01',
-    title: 'Bắt đầu từ đúng chỗ bạn đang đứng',
-    subtitle: 'Không ép học lại những phần đã biết',
+    title: 'Định vị đúng chỗ bạn đang đứng',
+    subtitle: 'Trần 50% — mở nhánh nhưng không cấp làm chủ ảo',
     description:
-      'Một cuộc khảo sát ngắn giúp phác họa bức tranh năng lực hiện tại qua 5 mảng kỹ năng, mở sẵn những phần bạn đã vững và chỉ giữ lại đúng khoảng trống cần lấp.',
-    takeaway: 'Tiết kiệm thời gian, đi thẳng vào phần mang lại tiến bộ rõ nhất.',
+      'Khảo sát đầu vào phác họa năng lực hiện tại qua 5 mảng kỹ năng, mở sẵn các chặng đã vững với trần công nhận 50% để bạn vẫn chứng minh độ sâu trước khi nhận chứng nhận.',
+    takeaway: 'Tiết kiệm thời gian ở phần đã biết, khóa chặt lỗ hổng nền tảng.',
   },
   {
     id: 'visualize',
     step: 'Chặng 02',
-    title: 'Hiểu bản chất qua sơ đồ chuyển động',
-    subtitle: 'Nhìn thấy dòng chảy trước khi học thuộc',
+    title: 'Playbook 5 khối & Sơ đồ chuyển động',
+    subtitle: 'Kiểm tra nhanh >= 80% mới mở bài đào sâu',
     description:
-      'Mỗi khái niệm mở đầu bằng bài đọc cô đọng kèm sơ đồ tương tác cho phép bạn bấm qua từng nhịp hoạt động lẫn tình huống sự cố thực tế.',
-    takeaway: 'Trả lời câu hỏi nhanh trước khi mở bài thử thách, chấm dứt học lướt.',
+      'Mỗi chủ đề mở bằng tài liệu kỹ thuật 5 khối gắn bài toán doanh nghiệp và sơ đồ SVG chuyển động cho phép bật tình huống sự cố. Đạt tối thiểu 80% câu kiểm tra nhanh mới mở bước tiếp theo.',
+    takeaway: 'Thấy rõ đường đi dữ liệu và bẫy production trước khi viết mã.',
   },
   {
     id: 'dialogue',
     step: 'Chặng 03',
-    title: 'Đào sâu tư duy cùng Gia sư gợi mở',
-    subtitle: 'Từ nhận diện khái niệm đến phân tích đánh đổi',
+    title: 'Đào sâu 5 tầng cùng Gia sư gợi mở',
+    subtitle: 'Tối đa 3 lượt cộng dồn, mở khóa Lab ở Tầng 5',
     description:
-      'Thay vì khoanh trắc nghiệm may rủi, bạn đi qua 5 mức câu hỏi tăng dần. Khi câu trả lời còn thiếu ý, gia sư chỉ gợi hướng suy nghĩ để bạn tự hoàn thiện.',
-    takeaway: 'Rèn thói quen lập luận kỹ thuật mạch lạc như khi phỏng vấn thật.',
+      'Đi qua thang 5 mức từ khái niệm đến phân tích đánh đổi hệ thống. Khi còn thiếu ý ở mỗi tầng, bạn có tới 3 lượt bổ sung theo gợi ý Socratic; đạt Tầng 5 và từ 75% trở lên mới mở khóa Lab.',
+    takeaway: 'Rèn tư duy phản biện kỹ thuật mạch lạc như khi phỏng vấn thật.',
   },
   {
     id: 'practice',
     step: 'Chặng 04',
-    title: 'Thực hành sửa lỗi trong phòng Lab riêng',
-    subtitle: 'Chạm tay vào đoạn mã gần với công việc thực tế',
+    title: 'Thực hành 3 dạng Engineering Lab cô lập',
+    subtitle: '15 Code Fix · 10 PR Review · 8 Incident Triage',
     description:
-      'Mỗi bài thực hành đặt bạn vào một tình huống có vấn đề rõ ràng: truy vấn chậm, lỗi xử lý đồng thời hay lỗ hổng an toàn. Hoàn thành trọn vẹn bộ kiểm thử mới mở khóa mức làm chủ.',
-    takeaway: 'Gắn chặt lý thuyết đã hiểu với khả năng tự tay xử lý sự cố.',
+      'Thực hành trực tiếp trên không gian IDE với giới hạn thời gian chặt: tự sửa lỗi thực thi (Code Fix), rà soát Pull Request có bẫy ẩn (PR Review) hoặc khoanh vùng sự cố hệ thống (Incident Triage).',
+    takeaway: 'Vượt qua 100% kiểm thử ẩn trong Lab mới ghi nhận làm chủ chủ đề.',
   },
 ]
 
@@ -68,34 +65,45 @@ export const ADAPTIVE_SITUATIONS = [
   {
     id: 'stuck',
     label: 'Khi bạn gặp một khái niệm quá khó',
-    learnerSignal: 'Trả lời chưa trọn vẹn ở mức phân tích tình huống thực tế.',
-    plumoraResponse: 'Hệ thống không phạt nặng hay đẩy bạn đi tiếp vội vàng.',
+    learnerSignal: 'Chưa đủ ý ở tầng phân tích kiến trúc hoặc đánh đổi thực tế.',
+    plumoraResponse: 'Hệ thống giữ nguyên thành tích cao nhất và mở đường ôn đúng chỗ hổng.',
     nextSteps: [
-      'Gia sư chỉ ra phần kiến thức nền cần đọc lại để nối mạch hiểu.',
-      'Gợi ý quay về chặng ôn ngắn thay vì mở bài nâng cao quá sức.',
-      'Giữ trọn thành tích cao nhất bạn từng đạt ở chủ đề này.',
+      'Gia sư gợi mở nêu đúng khía cạnh còn thiếu thay vì đưa sẵn đáp án.',
+      'Cho phép bổ sung tới 3 lượt cộng dồn và gợi ý đọc lại khối Playbook tương ứng.',
+      'Ưu tiên củng cố khái niệm nền liên quan trước khi mở nhánh nâng cao.',
     ],
   },
   {
     id: 'rusty',
     label: 'Khi lâu ngày bạn chưa ôn lại bài cũ',
-    learnerSignal: 'Độ bền ghi nhớ tự nhiên giảm dần sau nhiều ngày không chạm tới.',
-    plumoraResponse: 'Nhắc nhẹ đúng lúc trước khi kiến thức rơi khỏi trí nhớ.',
+    learnerSignal: 'Độ bền ghi nhớ giảm dần theo thời gian khi chưa chạm lại chủ đề.',
+    plumoraResponse: 'Nhắc ôn ngắn đúng thời điểm trước khi kiến thức trượt khỏi ngưỡng nhớ.',
     nextSteps: [
-      'Tạo một phiên ôn nhanh chỉ khoảng 3 phút với một tình huống trọng tâm.',
-      'Không bắt bạn làm lại cả bài kiểm tra dài dòng.',
-      'Giãn chu kỳ nhắc ôn ra xa hơn mỗi lần bạn nhớ lại vững vàng.',
+      'Tạo phiên ôn trọng tâm chỉ với một tình huống ngắn thay vì làm lại từ đầu.',
+      'Kéo dài chu kỳ nhắc ôn sau mỗi lần bạn trả lời chuẩn xác.',
+      'Đồng bộ trạng thái sẵn sàng sang các chuyên ngành dùng chung nền tảng.',
     ],
   },
   {
     id: 'ready',
-    label: 'Khi bạn vừa chinh phục một cột mốc mới',
-    learnerSignal: 'Hiểu sâu bản chất và vượt qua 100% bài thực hành trong phòng Lab.',
-    plumoraResponse: 'Những nhánh kiến thức kế tiếp tự động mở sáng trên bản đồ.',
+    label: 'Khi bạn vượt qua Tầng 5 và 100% bài Lab',
+    learnerSignal: 'Hoàn tất phân tích 5 tầng (>= 75%) và toàn bộ kiểm thử trong Lab.',
+    plumoraResponse: 'Chủ đề đạt mức làm chủ trọn vẹn và tự động mở sáng các nhánh kế tiếp.',
     nextSteps: [
-      'Tự động đồng bộ phần kiến thức chung sang các hướng nghề nghiệp liên quan.',
-      'Đề xuất chặng học tiếp theo phù hợp nhất với mục tiêu bạn đã chọn.',
-      'Ghi nhận độ bền trí nhớ mới để đồng hành lâu dài.',
+      'Nếu là chủ đề Lõi liên thông, tiến độ tự động mở khóa sang các chuyên ngành khác.',
+      'Đề xuất chặng tiếp theo bám sát mục tiêu nghề nghiệp bạn đã chọn.',
+      'Bắt đầu theo dõi độ bền trí nhớ dài hạn cho chủ đề vừa chinh phục.',
+    ],
+  },
+  {
+    id: 'fatigue',
+    label: 'Khi phiên học kéo dài và độ chính xác giảm',
+    learnerSignal: 'Liên tiếp trả lời sai hoặc thời gian phản hồi chậm dần trong cùng phiên.',
+    plumoraResponse: 'Hệ thống tự giảm độ dốc gợi ý để giữ nhịp học bền vững.',
+    nextSteps: [
+      'Tạm ưu tiên các chủ đề ôn tập nhẹ hoặc củng cố nền tảng vừa sức.',
+      'Tránh đẩy liên tiếp các bài Lab nặng khi tín hiệu tập trung suy giảm.',
+      'Giữ trọn tiến độ đã đạt để bạn tiếp tục nhẹ nhàng ở phiên kế tiếp.',
     ],
   },
 ] as const
@@ -104,8 +112,11 @@ export interface CareerTrackStory {
   slug: 'backend' | 'frontend' | 'devops' | 'data_engineering' | 'testing_qa'
   shortLabel: string
   title: string
+  tagline: string
   summary: string
   outcome: string
+  labSummary: string
+  highlights: readonly string[]
   stages: Array<{
     stage: string
     name: string
@@ -113,52 +124,73 @@ export interface CareerTrackStory {
       title: string
       focus: string
       shared: boolean
+      labType: PublicLabKind
     }>
   }>
 }
+
+export const FRESHER_CORE_TRACK = {
+  id: 'fresher' as const,
+  shortLabel: 'Fresher SE Core',
+  title: 'Software Engineer Toàn Diện (Fresher SE Core)',
+  tagline: 'Khởi đầu từ 6 chủ đề Lõi liên thông, sau đó tự động mở nhánh qua cả 33 khái niệm theo năng lực thật.',
+  summary:
+    'Dành cho sinh viên hoặc kỹ sư mới chưa chốt một chuyên ngành cố định: nắm chắc Mạng, Hệ điều hành, HTTP, SQL, Container và REST API trước khi đi sâu vào thế mạnh cá nhân.',
+  outcome: 'Làm chủ nền tảng kỹ sư toàn diện xuyên suốt 5 hướng nghề nghiệp.',
+  labSummary: '15 Code Fix · 10 PR Review · 8 Incident',
+  highlights: [
+    '6 chủ đề Lõi làm nền móng chung',
+    '33 khái niệm bao phủ 5 chuyên ngành',
+    'Tự động mở nhánh theo năng lực thật',
+  ],
+} as const
 
 export const CAREER_TRACKS: CareerTrackStory[] = [
   {
     slug: 'backend',
     shortLabel: 'Backend',
-    title: 'Kỹ sư Backend & Hệ thống Phân tán',
-    summary: 'Từ nền tảng mạng và cơ sở dữ liệu đến xây dựng dịch vụ bền vững, bảo mật và chịu tải cao.',
-    outcome: 'Tự tin thiết kế dịch vụ Web, tối ưu dữ liệu và bảo vệ hệ thống trước sự cố.',
+    title: 'Kỹ sư Backend & Hệ thống Chịu tải Cao',
+    tagline: 'Thiết kế API vững vàng, kiểm soát giao dịch dữ liệu và giữ hệ thống sống khỏe dưới tải lớn.',
+    summary:
+      'Từ nền tảng mạng, hệ điều hành và cơ sở dữ liệu đến thiết kế API mạch lạc, caching và bảo mật dịch vụ.',
+    outcome: 'Tự tin thiết kế dịch vụ Web, kiểm soát giao dịch dữ liệu và xử lý sự cố hiệu năng.',
+    labSummary: '9 Code Fix · 2 PR Review · 1 Incident',
+    highlights: ['ACID & Chỉ mục SQL', 'REST API & Redis Cache', 'AuthN, RBAC & Phòng thủ API'],
     stages: [
       {
         stage: 'Tầng 1',
-        name: 'Gốc rễ máy tính & Mạng',
+        name: 'Gốc rễ Máy tính & Mạng',
         concepts: [
-          { title: 'Cách Internet vận hành (IP, DNS, TCP/UDP)', focus: 'Hiểu đường đi của từng gói tin', shared: true },
-          { title: 'Hệ điều hành, Tiến trình & Luồng xử lý', focus: 'Nền tảng CPU, bộ nhớ và đồng thời', shared: true },
+          { title: 'Cách Internet vận hành (IP, DNS, TCP/UDP)', focus: 'Đường đi gói tin, bắt tay TCP/TLS và độ trễ', shared: true, labType: 'code_fix' },
+          { title: 'Hệ điều hành, Tiến trình & Luồng xử lý', focus: 'CPU, bộ nhớ, đồng thời và tránh nghẽn I/O', shared: true, labType: 'incident_triage' },
         ],
       },
       {
         stage: 'Tầng 2',
         name: 'Giao tiếp Web & Dữ liệu',
         concepts: [
-          { title: 'Giao thức Web HTTP & HTTPS', focus: 'Chu kỳ Request–Response an toàn', shared: true },
-          { title: 'Cơ sở dữ liệu Quan hệ & SQL chuẩn', focus: 'Thiết kế bảng và truy vấn chuẩn xác', shared: true },
-          { title: 'An toàn Giao dịch & Đánh chỉ mục DB', focus: 'Tránh sai lệch dữ liệu và tăng tốc truy vấn', shared: false },
-          { title: 'Cơ sở dữ liệu Phi quan hệ (NoSQL)', focus: 'Chọn đúng mô hình lưu trữ cho từng bài toán', shared: false },
+          { title: 'Giao thức Web HTTP & HTTPS', focus: 'Methods, Status Codes, Headers và Keep-Alive', shared: true, labType: 'code_fix' },
+          { title: 'Cơ sở dữ liệu Quan hệ & SQL chuẩn', focus: 'Thiết kế bảng chuẩn hóa và truy vấn JOIN/Aggregate', shared: true, labType: 'code_fix' },
+          { title: 'An toàn Giao dịch (ACID) & Đánh chỉ mục DB', focus: 'Cô lập giao dịch, khóa hàng và tối ưu B-Tree Index', shared: false, labType: 'code_fix' },
+          { title: 'Cơ sở dữ liệu Phi quan hệ (NoSQL)', focus: 'Chọn đúng Document / Key-Value store theo mẫu đọc ghi', shared: false, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 3',
         name: 'Thiết kế Dịch vụ & Tốc độ',
         concepts: [
-          { title: 'Thiết kế REST API mạch lạc', focus: 'Quy ước tài nguyên và hợp đồng giao tiếp', shared: true },
-          { title: 'Kiểm soát dữ liệu & Xử lý lỗi API', focus: 'Giữ giao tiếp rõ ràng, không rò rỉ lỗi nội bộ', shared: false },
-          { title: 'Kết nối Dịch vụ với Dữ liệu hiệu quả', focus: 'Tránh nghẽn truy vấn khi lượng người dùng tăng', shared: false },
-          { title: 'Bộ nhớ đệm Redis & Trạng thái hệ thống', focus: 'Giảm tải cho dữ liệu gốc và phản hồi tức thì', shared: true },
+          { title: 'Thiết kế REST API mạch lạc', focus: 'Tài nguyên, tính lũy đẳng và phiên bản hợp đồng', shared: true, labType: 'code_fix' },
+          { title: 'Kiểm soát dữ liệu & Xử lý lỗi API', focus: 'Validation ranh giới, Serialization và mã lỗi chuẩn', shared: false, labType: 'code_fix' },
+          { title: 'Kết nối Dịch vụ với Dữ liệu & Tối ưu Truy vấn', focus: 'Tránh N+1 query, quản lý Connection Pool', shared: false, labType: 'code_fix' },
+          { title: 'Bộ nhớ đệm Redis & Trạng thái hệ thống', focus: 'Chiến lược TTL, Cache-Aside và tránh Cache Stampede', shared: true, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 4',
         name: 'Bảo vệ Hệ thống Thực tế',
         concepts: [
-          { title: 'Xác thực & Phân quyền người dùng', focus: 'Phiên đăng nhập an toàn và ranh giới vai trò', shared: true },
-          { title: 'Phòng thủ API & Giới hạn truy cập', focus: 'Chặn tấn công phổ biến và bảo vệ hạ tầng', shared: false },
+          { title: 'Xác thực & Phân quyền (Session/JWT, RBAC)', focus: 'Quản lý phiên, thu hồi token và ranh giới vai trò', shared: true, labType: 'pr_review' },
+          { title: 'Phòng thủ API & Giới hạn truy cập', focus: 'Chặn SQLi, Rate Limit và chính sách CORS an toàn', shared: true, labType: 'pr_review' },
         ],
       },
     ],
@@ -167,41 +199,45 @@ export const CAREER_TRACKS: CareerTrackStory[] = [
     slug: 'frontend',
     shortLabel: 'Frontend',
     title: 'Kỹ sư Frontend & Trải nghiệm Web',
-    summary: 'Làm chủ trình duyệt, luồng dữ liệu giao diện và tối ưu tốc độ hiển thị cho người dùng cuối.',
-    outcome: 'Xây dựng ứng dụng Web phản hồi mượt mà, an toàn và kết nối chặt chẽ với dịch vụ.',
+    tagline: 'Làm chủ trình duyệt, luồng dữ liệu giao diện mượt mà và bảo vệ người dùng khỏi XSS/CSRF.',
+    summary:
+      'Làm chủ DOM, bất đồng bộ Event Loop, quản lý trạng thái, caching client và tối ưu Core Web Vitals.',
+    outcome: 'Xây dựng ứng dụng Web phản hồi mượt mà, an toàn trước XSS/CSRF và đạt chuẩn hiệu năng.',
+    labSummary: '7 Code Fix · 2 PR Review · 1 Incident',
+    highlights: ['DOM & Event Loop', 'Fetching & Optimistic UI', 'XSS/CSRF & Web Vitals'],
     stages: [
       {
         stage: 'Tầng 1',
         name: 'Nền tảng Trình duyệt & Kết nối',
         concepts: [
-          { title: 'Cách Internet vận hành (IP, DNS, TCP/UDP)', focus: 'Hiểu điều gì xảy ra khi gõ địa chỉ Web', shared: true },
-          { title: 'Cây giao diện DOM & Cơ chế Sự kiện', focus: 'Cách trình duyệt dựng và cập nhật trang', shared: false },
+          { title: 'Cách Internet vận hành (IP, DNS, TCP/UDP)', focus: 'Hiểu chuỗi DNS–TCP–TLS trước khi trang bắt đầu tải', shared: true, labType: 'code_fix' },
+          { title: 'Cây giao diện DOM & Cơ chế Sự kiện', focus: 'Rendering Pipeline, Event Bubbling và tránh Reflow thừa', shared: false, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 2',
         name: 'Giao tiếp & Bất đồng bộ',
         concepts: [
-          { title: 'Giao thức Web HTTP & HTTPS', focus: 'Hiểu header, cache và trạng thái phản hồi', shared: true },
-          { title: 'Xử lý Bất đồng bộ & Hàng đợi sự kiện', focus: 'Giữ giao diện luôn mượt khi chờ dữ liệu', shared: false },
-          { title: 'Quản lý Trạng thái Giao diện Hiện đại', focus: 'Đồng bộ dữ liệu gọn gàng giữa các màn hình', shared: false },
+          { title: 'Giao thức Web HTTP & HTTPS', focus: 'Headers, Cache-Control, Content-Type và CORS Preflight', shared: true, labType: 'code_fix' },
+          { title: 'Xử lý Bất đồng bộ JavaScript (Async/Await, Microtasks)', focus: 'Thứ tự Event Loop, Promise Race và hủy request cũ', shared: false, labType: 'code_fix' },
+          { title: 'Kiến trúc Component & Quản lý Trạng thái Giao diện', focus: 'Luồng dữ liệu một chiều và tách bạch state hợp lý', shared: false, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 3',
-        name: 'Hiệu năng & Kết nối Dữ liệu',
+        name: 'Kết nối Dữ liệu & Trải nghiệm',
         concepts: [
-          { title: 'Thiết kế REST API mạch lạc', focus: 'Phối hợp chuẩn xác giữa giao diện và máy chủ', shared: true },
-          { title: 'Tối ưu Tốc độ tải & Hiển thị Trang', focus: 'Giảm giật lag và rút ngắn thời gian chờ', shared: false },
-          { title: 'Khả năng Tiếp cận & Chuẩn Giao diện', focus: 'Mọi người dùng đều thao tác thuận tiện', shared: false },
+          { title: 'Thiết kế REST API mạch lạc', focus: 'Đọc hiểu hợp đồng API và xử lý phân trang/lỗi gọn gàng', shared: true, labType: 'code_fix' },
+          { title: 'Tải dữ liệu Client, Caching & Optimistic UI', focus: 'Stale-While-Revalidate, dedup request và rollback lỗi', shared: false, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 4',
-        name: 'An toàn Phía Người dùng',
+        name: 'An toàn & Hiệu năng Trình duyệt',
         concepts: [
-          { title: 'Xác thực & Phân quyền người dùng', focus: 'Giữ phiên làm việc an toàn trên trình duyệt', shared: true },
-          { title: 'Phòng chống Lỗ hổng Giao diện (XSS/CSRF)', focus: 'Bảo vệ người dùng khỏi mã độc và giả mạo', shared: false },
+          { title: 'Xác thực & Phân quyền (Session/JWT, RBAC)', focus: 'Bảo vệ phiên đăng nhập và phân luồng quyền trên UI', shared: true, labType: 'pr_review' },
+          { title: 'Bảo mật Giao diện Web (XSS, CSRF, CSP)', focus: 'Làm sạch đầu vào, Cookie SameSite và Content Security Policy', shared: false, labType: 'pr_review' },
+          { title: 'Tối ưu Hiệu năng Web & Core Web Vitals', focus: 'Code Splitting, Memoization và xử lý nghẽn LCP/INP', shared: false, labType: 'incident_triage' },
         ],
       },
     ],
@@ -210,40 +246,44 @@ export const CAREER_TRACKS: CareerTrackStory[] = [
     slug: 'devops',
     shortLabel: 'DevOps',
     title: 'Kỹ sư DevOps & Hạ tầng Đám mây',
-    summary: 'Đóng gói, tự động hóa phát hành và quan sát sức khỏe hệ thống khi vận hành thực tế.',
-    outcome: 'Đưa sản phẩm từ máy cá nhân lên môi trường chạy thật an toàn và dễ theo dõi.',
+    tagline: 'Đóng gói container sạch, tự động hóa CI/CD và giữ cụm dịch vụ luôn sẵn sàng phục hồi.',
+    summary:
+      'Đóng gói ứng dụng, cấu hình Reverse Proxy, tự động hóa CI/CD và điều phối cụm container tin cậy.',
+    outcome: 'Đưa dịch vụ lên môi trường chạy thật an toàn, tự phục hồi và dễ kiểm soát lưu lượng.',
+    labSummary: '3 Code Fix · 3 PR Review · 3 Incident',
+    highlights: ['Docker & Bảo mật Non-Root', 'Nginx Proxy & CI/CD', 'Kubernetes & Rate Limit'],
     stages: [
       {
         stage: 'Tầng 1',
-        name: 'Môi trường Hệ thống',
+        name: 'Nền tảng Hệ thống & Mạng',
         concepts: [
-          { title: 'Cách Internet vận hành (IP, DNS, TCP/UDP)', focus: 'Nền tảng định tuyến và phân giải mạng', shared: true },
-          { title: 'Hệ điều hành, Tiến trình & Luồng xử lý', focus: 'Quản lý tài nguyên và tiến trình chạy nền', shared: true },
-          { title: 'Hệ điều hành Linux & Dòng lệnh Thực chiến', focus: 'Làm chủ quyền truy cập, nhật ký và tự động hóa', shared: false },
+          { title: 'Hệ điều hành, Tiến trình & Luồng xử lý', focus: 'Quản lý tiến trình nền, tín hiệu dừng sạch và tài nguyên', shared: true, labType: 'incident_triage' },
+          { title: 'Cách Internet vận hành (IP, DNS, TCP/UDP)', focus: 'Định tuyến, cổng dịch vụ và kiểm tra kết nối tầng mạng', shared: true, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 2',
-        name: 'Đóng gói & Lưu lượng',
+        name: 'Lưu lượng Web & Đóng gói',
         concepts: [
-          { title: 'Giao thức Web HTTP & HTTPS', focus: 'Hiểu chứng chỉ và đường truyền dịch vụ', shared: true },
-          { title: 'Đóng gói Ứng dụng với Container', focus: 'Môi trường chạy đồng nhất mọi nơi', shared: false },
+          { title: 'Giao thức Web HTTP & HTTPS', focus: 'TLS termination, HTTP/2 và header chuyển tiếp chuẩn', shared: true, labType: 'code_fix' },
+          { title: 'Đóng gói Ứng dụng với Container', focus: 'Namespaces/Cgroups, multi-stage build và non-root security', shared: true, labType: 'pr_review' },
         ],
       },
       {
         stage: 'Tầng 3',
-        name: 'Điều phối & Tự động hóa',
+        name: 'Điều phối Lưu lượng & CI/CD',
         concepts: [
-          { title: 'Điều phối Cụm Container Quy mô lớn', focus: 'Tự phục hồi và mở rộng theo lưu lượng', shared: false },
-          { title: 'Quy trình Kiểm thử & Phát hành Tự động', focus: 'Đưa thay đổi ra môi trường thật không gián đoạn', shared: false },
-          { title: 'Bộ nhớ đệm Redis & Trạng thái hệ thống', focus: 'Quản lý dữ liệu tốc độ cao trong cụm dịch vụ', shared: true },
+          { title: 'Reverse Proxy, Cân bằng tải & Edge Caching', focus: 'Upstream healthcheck, timeout và phòng chống nghẽn cổ chai', shared: false, labType: 'incident_triage' },
+          { title: 'Bộ nhớ đệm Redis & Trạng thái hệ thống', focus: 'Giữ trạng thái chia sẻ nhanh và giới hạn bộ nhớ cụm', shared: true, labType: 'code_fix' },
+          { title: 'Tự động hóa Kiểm thử & Đường ống CI/CD', focus: 'Cổng kiểm chứng tự động, artifact tái lập và rollback an toàn', shared: false, labType: 'pr_review' },
         ],
       },
       {
         stage: 'Tầng 4',
-        name: 'Quan sát & Độ tin cậy',
+        name: 'Cụm Dịch vụ & Bảo vệ Biên',
         concepts: [
-          { title: 'Giám sát Nhật ký, Chỉ số & Truy vết Lỗi', focus: 'Phát hiện sớm nút thắt trước khi người dùng gặp sự cố', shared: false },
+          { title: 'Điều phối Cụm Container với Kubernetes', focus: 'Pods, Deployments, Readiness Probe và tự mở rộng HPA', shared: false, labType: 'incident_triage' },
+          { title: 'Phòng thủ API & Giới hạn truy cập', focus: 'Rate limiting tại lớp biên và bảo vệ dịch vụ nội bộ', shared: true, labType: 'pr_review' },
         ],
       },
     ],
@@ -252,38 +292,43 @@ export const CAREER_TRACKS: CareerTrackStory[] = [
     slug: 'data_engineering',
     shortLabel: 'Data Engineering',
     title: 'Kỹ sư Dữ liệu & Đường ống Xử lý',
-    summary: 'Xây dựng luồng thu thập, làm sạch và phân tích dữ liệu tin cậy ở quy mô lớn.',
-    outcome: 'Thiết kế kho dữ liệu và đường ống chuyển hóa thông tin sạch sẽ, ổn định.',
+    tagline: 'Thiết kế kho dữ liệu chuẩn xác, đường ống Batch/Stream lũy đẳng và xử lý dữ liệu quy mô lớn.',
+    summary:
+      'Xây dựng mô hình dữ liệu phân tích, đường ống Batch/Stream lũy đẳng và bảo đảm chất lượng dữ liệu.',
+    outcome: 'Thiết kế kho dữ liệu tin cậy, truy vết nguồn gốc rõ ràng và xử lý lệch dữ liệu phân tán.',
+    labSummary: '3 Code Fix · 2 PR Review · 3 Incident',
+    highlights: ['Star Schema & Batch ETL', 'Stream Exactly-Once & OLAP', 'Data Contracts & Skew'],
     stages: [
       {
         stage: 'Tầng 1',
-        name: 'Nền tảng Lưu trữ',
+        name: 'Nền tảng Hệ thống & Đọc ghi',
         concepts: [
-          { title: 'Hệ điều hành, Tiến trình & Luồng xử lý', focus: 'Hiểu hiệu năng đọc ghi và xử lý song song', shared: true },
-          { title: 'Cơ sở dữ liệu Quan hệ & SQL chuẩn', focus: 'Nền tảng mô hình hóa dữ liệu có cấu trúc', shared: true },
+          { title: 'Hệ điều hành, Tiến trình & Luồng xử lý', focus: 'Hiệu năng I/O đĩa, bộ nhớ đệm và xử lý song song', shared: true, labType: 'incident_triage' },
         ],
       },
       {
         stage: 'Tầng 2',
-        name: 'Mô hình hóa & Kho Dữ liệu',
+        name: 'Mô hình hóa & Đường ống Batch',
         concepts: [
-          { title: 'Mô hình hóa Dữ liệu Chuyên sâu', focus: 'Tổ chức dữ liệu rõ nghĩa cho phân tích', shared: false },
-          { title: 'Phân tích SQL & Kho Dữ liệu Hiện đại', focus: 'Truy vấn tổng hợp nhanh trên dữ liệu lớn', shared: false },
+          { title: 'Cơ sở dữ liệu Quan hệ & SQL chuẩn', focus: 'Truy vấn tổng hợp, cửa sổ phân tích và khóa toàn vẹn', shared: true, labType: 'code_fix' },
+          { title: 'Mô hình hóa Dữ liệu Phân tích (Star Schema & SCD)', focus: 'Fact/Dimension, Grain chuẩn và lịch sử biến đổi chậm', shared: false, labType: 'code_fix' },
+          { title: 'Đường ống Batch ETL/ELT & Tính Lũy đẳng', focus: 'Chạy lại an toàn (Idempotency) và cơ chế Backfill sạch', shared: false, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 3',
-        name: 'Đường ống & Xử lý Luồng',
+        name: 'Dữ liệu Thời gian thực & Kho Cột',
         concepts: [
-          { title: 'Xây dựng Đường ống Dữ liệu Bền vững', focus: 'Thu thập, biến đổi và tự phục hồi khi lỗi', shared: false },
-          { title: 'Xử lý Sự kiện & Dòng Dữ liệu Thời gian thực', focus: 'Phản ứng tức thì trước biến động mới', shared: false },
+          { title: 'Xử lý Sự kiện & Dòng Dữ liệu Thời gian thực', focus: 'Watermark, dữ liệu đến muộn và ngữ nghĩa Exactly-Once', shared: false, labType: 'incident_triage' },
+          { title: 'Kiến trúc Kho Dữ liệu & Lưu trữ Cột (OLAP)', focus: 'Columnar format, Partitioning và Clustering giảm chi phí quét', shared: false, labType: 'pr_review' },
         ],
       },
       {
         stage: 'Tầng 4',
-        name: 'Tin cậy & Quản trị Dữ liệu',
+        name: 'Tin cậy & Xử lý Phân tán',
         concepts: [
-          { title: 'Kiểm soát Chất lượng & Truy vết Dữ liệu', focus: 'Đảm bảo số liệu luôn chính xác trước khi ra quyết định', shared: false },
+          { title: 'Chất lượng Dữ liệu, Data Contracts & Truy vết', focus: 'Kiểm tra schema, freshness và Data Lineage đầu cuối', shared: false, labType: 'pr_review' },
+          { title: 'Xử lý Phân tán Quy mô lớn (Shuffle & Data Skew)', focus: 'Giảm Shuffle mạng và cân bằng phân vùng bị lệch khóa', shared: false, labType: 'incident_triage' },
         ],
       },
     ],
@@ -291,39 +336,44 @@ export const CAREER_TRACKS: CareerTrackStory[] = [
   {
     slug: 'testing_qa',
     shortLabel: 'Testing & QA',
-    title: 'Kỹ sư Đảm bảo Chất lượng Phần mềm',
-    summary: 'Bảo vệ chất lượng sản phẩm từ tầng đơn vị mã nguồn đến kiểm thử tự động toàn diện.',
-    outcome: 'Phát hiện lỗi sớm, tự động hóa kiểm chứng và đồng hành cùng đội ngũ phát hành.',
+    title: 'Kỹ sư Đảm bảo Chất lượng & Độ tin cậy',
+    tagline: 'Ngăn lỗi hồi quy từ hợp đồng API, kiểm thử container thực tế đến đo độ trễ p99 & SLO.',
+    summary:
+      'Kiểm chứng hệ thống từ kiểm thử đơn vị, hợp đồng dịch vụ đến chịu tải p95/p99 và mục tiêu SLO.',
+    outcome: 'Phát hiện hồi quy sớm bằng container thực tế, làm chủ kiểm thử hỗn loạn và quan sát lỗi.',
+    labSummary: '2 Code Fix · 4 PR Review · 2 Incident',
+    highlights: ['Test Pyramid & Contract', 'Integration Containers', 'Load Chaos & SLO'],
     stages: [
       {
         stage: 'Tầng 1',
-        name: 'Hiểu Đường đi Sản phẩm',
+        name: 'Hiểu Giao thức & Hợp đồng Hệ thống',
         concepts: [
-          { title: 'Giao thức Web HTTP & HTTPS', focus: 'Đọc hiểu chính xác các trao đổi giữa client và server', shared: true },
-          { title: 'Cơ sở dữ liệu Quan hệ & SQL chuẩn', focus: 'Kiểm chứng tính đúng đắn trực tiếp ở tầng dữ liệu', shared: true },
+          { title: 'Giao thức Web HTTP & HTTPS', focus: 'Đọc chính xác mã trạng thái, header và chu kỳ request', shared: true, labType: 'code_fix' },
+          { title: 'Thiết kế REST API mạch lạc', focus: 'Xác minh ranh giới tài nguyên, schema và mã lỗi trả về', shared: true, labType: 'code_fix' },
         ],
       },
       {
         stage: 'Tầng 2',
-        name: 'Tư duy Kiểm thử & Hợp đồng',
+        name: 'Môi trường Sạch & Chiến lược Kiểm thử',
         concepts: [
-          { title: 'Chiến lược Kiểm thử từ Đơn vị đến Tích hợp', focus: 'Thiết kế bộ kiểm thử gọn, trúng điểm yếu', shared: false },
-          { title: 'Thiết kế REST API mạch lạc', focus: 'Kiểm tra ranh giới dữ liệu và hợp đồng dịch vụ', shared: true },
+          { title: 'Đóng gói Ứng dụng với Container', focus: 'Dựng môi trường phụ thuộc đồng nhất cho mọi lần chạy thử', shared: true, labType: 'pr_review' },
+          { title: 'Chiến lược Kiểm thử (Test Pyramid & Boundary)', focus: 'Phân tầng Unit/Integration, kiểm thử biên và Mutation Testing', shared: false, labType: 'pr_review' },
         ],
       },
       {
         stage: 'Tầng 3',
-        name: 'Tự động hóa Toàn trình',
+        name: 'Hợp đồng Dịch vụ & Tích hợp Thực tế',
         concepts: [
-          { title: 'Kiểm thử Tự động Trình duyệt Đầu cuối', focus: 'Xác nhận luồng người dùng thật không hồi quy', shared: false },
-          { title: 'Đóng gói Ứng dụng với Container', focus: 'Dựng môi trường kiểm thử sạch mỗi lần chạy', shared: true },
+          { title: 'Kiểm thử Hợp đồng Dịch vụ (Contract Testing)', focus: 'Ngăn phá vỡ giao tiếp giữa dịch vụ phát và dịch vụ tiêu thụ', shared: false, labType: 'pr_review' },
+          { title: 'Kiểm thử Tích hợp Thực tế với Container', focus: 'Chạy với dữ liệu thật, kiểm soát bài thử chập chờn (flaky)', shared: false, labType: 'pr_review' },
         ],
       },
       {
         stage: 'Tầng 4',
-        name: 'Kiểm thử Chịu tải & Bền bỉ',
+        name: 'Chịu tải, Hỗn loạn & Độ tin cậy',
         concepts: [
-          { title: 'Đánh giá Hiệu năng & Sức chịu tải Hệ thống', focus: 'Tìm ngưỡng giới hạn trước khi mở rộng người dùng', shared: false },
+          { title: 'Kiểm thử Chịu tải, Độ trễ p95/p99 & Hỗn loạn', focus: 'Đo ngưỡng bão hòa tải và tiêm lỗi để kiểm chứng phục hồi', shared: false, labType: 'incident_triage' },
+          { title: 'Giám sát Nhật ký, Chỉ số & Mục tiêu Độ tin cậy (SLO)', focus: 'Thiết lập Logs, Metrics, Traces và ngân sách lỗi SLI/SLO', shared: false, labType: 'incident_triage' },
         ],
       },
     ],
@@ -333,74 +383,56 @@ export const CAREER_TRACKS: CareerTrackStory[] = [
 export const SHARED_BRIDGE_TOPICS = [
   {
     id: 'network',
-    label: 'Mạng & Giao thức HTTP',
-    note: 'Nắm vững một lần là bạn đã đi trước ở cả Backend, Frontend lẫn vận hành hệ thống.',
+    label: 'Mạng & Internet',
+    note: 'Hiểu rõ DNS, TCP và độ trễ gói tin giúp bạn làm chủ từ gọi API phía Client đến gỡ lỗi hạ tầng.',
+    tracks: ['Backend', 'Frontend', 'DevOps'],
+  },
+  {
+    id: 'os',
+    label: 'Hệ điều hành & Tiến trình',
+    note: 'Nền tảng CPU, bộ nhớ và luồng I/O dùng chung cho thiết kế dịch vụ chịu tải, vận hành container và xử lý dữ liệu.',
+    tracks: ['Backend', 'DevOps', 'Data Engineering'],
+  },
+  {
+    id: 'http',
+    label: 'Giao thức HTTP & HTTPS',
+    note: 'Cầu nối trực tiếp giúp kỹ sư máy chủ, giao diện, hạ tầng và kiểm thử đọc chung một bản tin truyền tải.',
     tracks: ['Backend', 'Frontend', 'DevOps', 'Testing & QA'],
   },
   {
     id: 'sql',
-    label: 'Cơ sở dữ liệu & SQL',
-    note: 'Kiến thức nền chung giúp hiểu dữ liệu ở Backend, xây đường ống Data lẫn kiểm chứng lỗi QA.',
-    tracks: ['Backend', 'Data Engineering', 'Testing & QA'],
-  },
-  {
-    id: 'api',
-    label: 'Thiết kế REST API',
-    note: 'Cầu nối trực tiếp giúp đội giao diện, đội máy chủ và đội kiểm thử nói chung một ngôn ngữ.',
-    tracks: ['Backend', 'Frontend', 'Testing & QA'],
+    label: 'CSDL Quan hệ & SQL',
+    note: 'Nắm vững chuẩn hóa bảng và truy vấn SQL giúp liên thông tức thì giữa xây dịch vụ Backend và phân tích Data Engineering.',
+    tracks: ['Backend', 'Data Engineering'],
   },
   {
     id: 'container',
     label: 'Đóng gói Container',
-    note: 'Kỹ năng mở khóa cả lộ trình triển khai hệ thống lẫn tự động hóa môi trường kiểm thử.',
+    note: 'Kỹ năng mở khóa song song lộ trình phát hành hạ tầng lẫn dựng môi trường kiểm thử tích hợp sạch.',
     tracks: ['DevOps', 'Testing & QA'],
+  },
+  {
+    id: 'api',
+    label: 'Thiết kế REST API',
+    note: 'Hợp đồng giao tiếp chuẩn giúp đội Backend, Frontend và Testing & QA phối hợp không lệch quy ước.',
+    tracks: ['Backend', 'Frontend', 'Testing & QA'],
   },
 ] as const
 
 export const ABOUT_MANIFESTO = [
   {
     number: '01',
-    title: 'Hiểu bản chất trước khi ghi nhớ cú pháp',
-    body: 'Công nghệ thay đổi từng năm, nhưng tư duy về dòng chảy dữ liệu, đánh đổi thiết kế và xử lý sự cố luôn ở lại rất lâu.',
+    title: 'Hiểu bản chất trước khi học thuộc cú pháp',
+    body: 'Công cụ và framework thay đổi nhanh, nhưng tư duy về dòng chảy dữ liệu, giới hạn hệ thống và đánh đổi kiến trúc luôn bền vững.',
   },
   {
     number: '02',
-    title: 'Tiến độ thật được đo bằng thực hành',
-    body: 'Không có nút đánh dấu hoàn thành dễ dãi. Mọi cột mốc đều đi kèm giải thích bằng lời của chính bạn và bài sửa mã thực tế.',
+    title: 'Năng lực thật phải vượt qua kiểm chứng thực tế',
+    body: 'Không có nút đánh dấu hoàn thành dễ dãi: mỗi cột mốc đều đòi hỏi đọc hiểu Playbook, lập luận qua 5 tầng và vượt qua Lab kiểm thử độc lập.',
   },
   {
     number: '03',
-    title: 'Học tập không phải cuộc đua giống nhau',
-    body: 'Mỗi người xuất phát từ một nền tảng khác nhau. Con đường học cần co giãn theo nhịp hiểu, quỹ thời gian và trí nhớ riêng của bạn.',
-  },
-] as const
-
-export const ABOUT_PORTAL_ROLES = [
-  {
-    role: 'Dành cho Người học',
-    title: 'Không gian học tập thích ứng',
-    description:
-      'Định vị năng lực ban đầu, theo dõi bản đồ trưởng thành cá nhân, đọc bài giảng trực quan, đối thoại với Gia sư gợi mở và luyện tập sửa mã.',
-    ctaLabel: 'Vào học ngay',
-    ctaPath: '/login',
-    accent: 'primary' as const,
-  },
-  {
-    role: 'Dành cho Chuyên gia',
-    title: 'Xưởng biên soạn học liệu',
-    description:
-      'Thiết kế bản đồ kiến thức liên thông, soạn sơ đồ minh họa chuyển động, xây dựng thang câu hỏi 5 tầng và bài tập thực hành.',
-    ctaLabel: 'Vào cổng Chuyên gia',
-    ctaPath: '/expert/login',
-    accent: 'secondary' as const,
-  },
-  {
-    role: 'Dành cho Quản trị viên',
-    title: 'Trung tâm theo dõi chất lượng',
-    description:
-      'Quan sát mức độ phù hợp của gợi ý, quản lý phân quyền người dùng và đảm bảo chất lượng trải nghiệm học tập toàn hệ thống.',
-    ctaLabel: 'Vào cổng Quản trị',
-    ctaPath: '/admin/login',
-    accent: 'secondary' as const,
+    title: 'Học thích ứng theo nhịp hiểu, không chạy đua đồng loạt',
+    body: 'Mỗi kỹ sư xuất phát từ một nền tảng riêng. Lộ trình cần co giãn theo điểm mạnh đã có, lỗ hổng thật và độ bền trí nhớ theo thời gian.',
   },
 ] as const
