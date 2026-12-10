@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/plumora-banner.jpg" alt="Plumora — Nền tảng Quản lý và Khuyến nghị Lộ trình Học Cá nhân hóa" width="100%" />
+  <img src="docs/assets/plumora-banner.png" alt="Plumora — Nền tảng Quản lý và Khuyến nghị Lộ trình Học Cá nhân hóa" width="100%" />
 </p>
 
 # Plumora

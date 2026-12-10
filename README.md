@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/plumora-banner.jpg" alt="Plumora — Adaptive Personalized Learning Path Platform" width="100%" />
+  <img src="docs/assets/plumora-banner.png" alt="Plumora — Adaptive Personalized Learning Path Platform" width="100%" />
 </p>
 
 # Plumora
