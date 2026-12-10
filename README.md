@@ -307,12 +307,10 @@ Demo learner quick-fill buttons and demo learner accounts have been permanently 
 | [docs/spec.md](docs/spec.md) | Behavioral specs, `INV-SEQ` invariants & domain contracts |
 | [docs/design.md](docs/design.md) | Hexagonal architecture, 4-schema ERD (Alembic `0001`–`0006`) & Redis Streams |
 | [docs/ui-design-system.md](docs/ui-design-system.md) | Visual tokens, Modern Calm Light/Dark Slate IDE & UI architecture |
-| [docs/decisions.md](docs/decisions.md) | Decision registry (`D-01`–`D-73`) & Gate 1/3 approvals |
-| [docs/V11_IMPLEMENTATION_TRACKER.md](docs/V11_IMPLEMENTATION_TRACKER.md) | `v11.0` 10-slice tracker (`SLICE-A1`..`SLICE-D2`) |
+| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.0`, `D-01`–`D-73`) & Gate 1–4 approvals |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | 14-dim `UnifiedSEStudentSimulatorEnv`, Maskable `GNN-PPO v6.1` & Online RL spec |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Training history, 8 Hard Exit Gates, ablations & Zero-Shot evaluation |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Defense demonstration & live walkthrough runbook |
 | [docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md](docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | Role-based manual verification script |
-| [docs/archive/v1/](docs/archive/v1/) | Read-only MVP `v1.0.0` historical specifications |
 
 </details>

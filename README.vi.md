@@ -308,12 +308,10 @@ Các tài khoản demo học viên và nút điền nhanh demo đã được g�
 | [docs/spec.md](docs/spec.md) | Tiêu chí hành vi, bất biến tuần tự & hợp đồng nghiệp vụ |
 | [docs/design.md](docs/design.md) | Kiến trúc Hexagonal, ERD 4 Schema (Alembic `0001`–`0006`) & Redis Streams |
 | [docs/ui-design-system.md](docs/ui-design-system.md) | Hệ thống token giao diện, Modern Calm Light/Dark Slate IDE |
-| [docs/decisions.md](docs/decisions.md) | Sổ quyết định (`D-01`–`D-73`) & phê duyệt Gate 1/Gate 3 |
-| [docs/V11_IMPLEMENTATION_TRACKER.md](docs/V11_IMPLEMENTATION_TRACKER.md) | Bảng theo dõi 10 slices (`SLICE-A1`..`SLICE-D2`) |
+| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.0`, `D-01`–`D-73`) & phê duyệt Gate 1–4 |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | Thiết kế `UnifiedSEStudentSimulatorEnv` 14 chiều, `GNN-PPO v6.1` & Online RL |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Báo cáo thực nghiệm 3 seeds, 8 Hard Gates, ablation & Zero-Shot |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Kịch bản trình diễn & bảo vệ đồ án |
 | [docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md](docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md) | Kịch bản kiểm thử thủ công theo vai trò |
-| [docs/archive/v1/](docs/archive/v1/) | Bản lưu trữ lịch sử MVP `v1.0.0` (chỉ đọc) |
 
 </details>

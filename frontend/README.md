@@ -1,45 +1,36 @@
-# Plumora Frontend (`v4.0` — Dual-Portal React 19 SPA)
+# Plumora Frontend (`v11.0` — Public + Learn + Back-Office React 19 SPA)
 
-Giao diện người dùng của **Plumora** được xây dựng bằng **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (`@theme`) + `lucide-react`**, tuân thủ hệ thống thiết kế **Chồi Cây Non (*Botanical Sprout & Sunlit Canopy*)**:
-- Bảng màu chuẩn `WCAG 2.1 AA`: Xanh Chồi Rừng `#15803D`, Vàng Nắng Sớm `#D97706`, Xanh Ngọc Lá Mạ `#0D9488`, Xám Đá Ấm `#57534E` trên nền `#F6F8F5`.
-- **100% Vector SVG Icons (`lucide-react`)** — không sử dụng ký tự Unicode emoji trên toàn bộ giao diện (`INV-UI-01`).
-- Khôi phục phiên mượt mà khi tải lại trang (`F5`) qua trạng thái `isBootstrappingAuth` chống nháy màn hình đăng nhập (*Anti-FOUC*).
-
----
-
-## 1. Kiến trúc Hai Cổng Độc lập (`Dual-Portal Separation`)
-
-1. **Web Client — Cổng Học viên (`LearnerAppShell`):**
-   - `/login`, `/register` (`LearnerAuthPage` — sạch hoàn toàn, không chứa nút điền nhanh hay mật khẩu demo).
-   - `/domains` (`MultiDomainHubPage` — `SCR-09`).
-   - `/domains/:domain/placement` (`AdaptivePlacementPage` — `SCR-10`).
-   - `/domains/:domain/roadmap` (`MultiDomainRoadmapPage` — `SCR-11` kèm Banner khuyến nghị `GNN-PPO` và lịch ôn tập *Ebbinghaus* thực tế `next_review_due_at`).
-   - `/domains/:domain/concepts/:slug/playbook` (`LessonPlaybookPage` — hoàn thành lý thuyết 5 phần mở khóa `INV-SEQ-01`).
-   - `/domains/:domain/concepts/:slug/depth-probe` (`DepthProbePage` — `SCR-12` + `PlaybookQuickDrawer` + `AiTutorRubricDrawer` `SCR-14`).
-   - `/domains/:domain/concepts/:slug/code-sandbox` (`CodeSandboxPage` — `SCR-13` hỗ trợ `Python`, `JavaScript`, `SQL`).
-2. **Back-Office Console — Cổng Chuyên gia & Quản trị (`BackOfficeAppShell`):**
-   - `/backoffice/login` (`BackOfficeLoginPage` — không có tab đăng ký công khai, từ chối tài khoản `learner` với `403`).
-   - `/backoffice/studio/domains`, `/backoffice/studio/questions`, `/backoffice/studio/code-challenges` (`SCR-15`..`SCR-17`: Full CRUD đồ thị DAG, Playbook, câu hỏi 5 tầng + Live Rubric Dry-Run, Code Sandbox + Dual Sandbox Verification).
-   - `/backoffice/cohort` (`CohortAnalyticsPage`: Bản đồ nhiệt năng lực 4 bậc, phát hiện tầng nghẽn *Bottleneck Tier* & số lượng suy giảm trí nhớ $R(t) < 60\%$).
-   - `/backoffice/mlops/online-rl`, `/backoffice/mlops/model-registry`, `/backoffice/infra/system-health` (`SCR-18`..`SCR-20` dành riêng cho `admin`: Experience Buffer, Policy Inspector + What-If Time Clock, Safety Evaluation Gate, `1-Click Rollback`, giám sát 4 Microservices/4 Schema, Outbox Relay & DLQ).
+Giao diện **Plumora `v11.0`** xây dựng bằng **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (`@theme`) + `lucide-react`**, áp dụng **Zero-Hardcode CSS Token Architecture** tại `src/index.css` & `src/utils/chartTheme.ts` (được bảo vệ bởi `frontend_architecture_guard.test.ts`):
+- **Public Showcase (`/`):** Nền xanh editorial (`#F3F8F4`, `#164437`, CTA `#B5E930`) + đường cong *Ebbinghaus* (`Recharts`).
+- **Learn & Back-Office:** Thống nhất **Modern Calm Light (`#F8FAFC` / `#FFFFFF`, primary `#15803D`) + Dark Slate IDE (`#0F172A`)**.
+- **100% Vector SVG Icons (`lucide-react`)** (`0` emoji Unicode) và `<= 550 LOC/file`.
 
 ---
 
-## 2. Đóng gói Container Non-Root Nginx (`frontend/Dockerfile`)
+## Kiến trúc Cổng Ứng dụng
 
-- Container chạy dưới user không đặc quyền `nginx` trên cổng nội bộ `:8080` (ánh xạ ra host `:3000`).
-- Cấu hình mẫu đặt tại `/etc/nginx/templates/default.conf.template` với `NGINX_ENVSUBST_FILTER=API_UPSTREAM_URL` (mặc định `API_UPSTREAM_URL=http://api-gateway:8000`), tự động sinh `/etc/nginx/conf.d/default.conf` an toàn ở mọi lần khởi động lại mà không ghi đè file mẫu gốc, đồng thời chặn cứng `/api/v2/internal/*` (`403`) ngay tại biên Nginx.
+1. **Web Client Học viên (`LearnerAppShell`):**
+   - `/login`, `/register` (email & Google/GitHub OAuth — sạch không chứa nút demo).
+   - `/onboarding/discover` (Khảo sát + FitScore) & `/domains` (`ActiveMissionHero`, 1 Active Goal).
+   - `/domains/:domain/placement` (Placement `<= 50%` cap + `placement_cleared`).
+   - `/domains/:domain/roadmap` (Gợi ý `GNN-PPO v6.1`, `planned_next_steps`, lịch *Ebbinghaus*).
+   - `/domains/:domain/concepts/:slug/playbook` (Interactive SVG `ArchitectureMotionPlayer`, 5 khối Playbook, `#playbook-sec-5` không lặp, Server Quick Check).
+   - `/domains/:domain/concepts/:slug/depth-probe` (`5-Depth Focus Studio`, `ConceptModeBanner`, 1 cột MCQ, Split-Pane Tự luận 3 lượt + Remediation).
+   - `/domains/:domain/concepts/:slug/code-sandbox` (Split-Pane IDE khoá chiều cao, tách `Chạy thử` read-only vs `Nộp bài`, PR diff highlight & inline `LabOutcomeView`).
+2. **Back-Office Console (`BackOfficeAppShell`):**
+   - `/backoffice/login` (cấm `learner` `403`, không có tab đăng ký).
+   - `/backoffice/studio/domains` (**2-Space CMS**: *Domain Workspace* vs *Concept Focus Studio* + `AI Copilot` + `Readiness Gate` + `Shadow Check`).
+   - `/backoffice/cohort` (Heatmap 4 bậc & điểm nghẽn 30 ngày).
+   - `/backoffice/mlops/online-rl` (**Trung tâm AI**: `5/5 Đạt` Sanity Checks, Safe Online RL, `gnn_ppo_v6_1_base` active + `gnn_ppo_v6_base` 1-Click Rollback).
+   - `/backoffice/admin/users`, `/backoffice/admin/pilot`, `/backoffice/notifications`.
 
----
-
-## 3. Lệnh Phát triển & Kiểm thử
+## Lệnh Phát triển & Kiểm thử
 
 ```bash
 cd frontend
-
 npm ci
-npm run lint          # ESLint
+npm run lint          # ESLint (0 errors / 0 warnings)
 npm run typecheck     # TypeScript tsc --noEmit
-npm run test:unit     # Vitest unit tests (bao gồm RBAC routing & F5 auth bootstrap)
-npm run build         # Production bundle build
+npm run test:unit     # 23 files / 100 unit tests (Vitest)
+npm run build         # Production Vite bundle
 ```
