@@ -220,8 +220,28 @@ def apply_v11_schema(conn: Connection) -> None:
         )
     )
 
-    # 5. Drop redundant public.schema_migrations table (auth_svc.schema_migrations & auth_svc.alembic_version remain SSoT)
-    conn.execute(text("DROP TABLE IF EXISTS public.schema_migrations;"))
+    # 5. Consolidate schema_migrations into auth_svc before dropping public.schema_migrations
+    #    so first-boot fresh PostgreSQL runs (where search_path starts as public) keep resolving schema_migrations.
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS auth_svc.schema_migrations (
+                version VARCHAR(64) PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL
+            );
+            DO $$
+            BEGIN
+                IF to_regclass('public.schema_migrations') IS NOT NULL THEN
+                    INSERT INTO auth_svc.schema_migrations (version, applied_at)
+                    SELECT version, applied_at FROM public.schema_migrations
+                    ON CONFLICT (version) DO NOTHING;
+                    DROP TABLE public.schema_migrations;
+                END IF;
+            END $$;
+            SET search_path TO auth_svc, content_svc, assess_svc, rec_ai_svc, public;
+            """
+        )
+    )
 
     # 6. Re-grant privileges to isolated service DB roles
     conn.execute(
@@ -229,6 +249,9 @@ def apply_v11_schema(conn: Connection) -> None:
             """
             DO $$
             BEGIN
+                IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth_svc_user') THEN
+                    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA auth_svc TO auth_svc_user;
+                END IF;
                 IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'assess_svc_user') THEN
                     GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA assess_svc TO assess_svc_user;
                 END IF;
