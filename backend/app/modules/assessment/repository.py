@@ -85,12 +85,21 @@ class AssessmentRepository:
 
         cohorts = fetch_user_cohorts_map_internal(self.db)
         comp_rows = self.list_cohort_competencies(slugs, limit=5000)
-        depth_by_uc = {(c.user_id, c.concept_slug): float(c.depth_level_norm) for c in comp_rows}
+        resolved_by_uc = {
+            (c.user_id, c.concept_slug): (
+                float(c.depth_level_norm) >= 1.0
+                or (
+                    float(c.depth_level_norm) >= 0.75
+                    and int(getattr(c, "highest_verified_tier", 0) or 0) >= 5
+                )
+            )
+            for c in comp_rows
+        }
         counts: dict[tuple[str, int], int] = {}
         for s in sessions:
             if cohorts.get(str(s.user_id)) == "demo":
                 continue
-            if not s.concept_slug or depth_by_uc.get((s.user_id, str(s.concept_slug)), 0.0) >= 0.75:
+            if not s.concept_slug or resolved_by_uc.get((s.user_id, str(s.concept_slug)), False):
                 continue
             key = (str(s.concept_slug), int(s.current_depth_tier))
             counts[key] = counts.get(key, 0) + 1

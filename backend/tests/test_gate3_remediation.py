@@ -82,6 +82,9 @@ def test_fg3_01_sandbox_blocks_dunder_escape_builtins_and_200mb_ram() -> None:
                     )
                 )
                 db.commit()
+            from app.modules.recommendation.service_v2 import invalidate_active_model_cache
+
+            invalidate_active_model_cache()
             ch = client.get("/api/v2/concepts/net-internet/code-challenge").json()
 
             # 1. getattr(__builtins__, ...)
@@ -269,6 +272,9 @@ def test_fg3_03_concurrent_duplicate_submissions_never_return_500() -> None:
                     )
                 )
                 db.commit()
+            from app.modules.recommendation.service_v2 import invalidate_active_model_cache
+
+            invalidate_active_model_cache()
             ch = client.get("/api/v2/concepts/net-internet/code-challenge", headers=headers).json()
             sb_sub_id = str(uuid.uuid4())
 
@@ -388,6 +394,9 @@ def test_fg3_04_active_model_registry_serving_redis_cache_and_real_online_rl() -
                         )
                     )
                 db.commit()
+            from app.modules.recommendation.service_v2 import invalidate_active_model_cache
+
+            invalidate_active_model_cache()
 
             # Admin login with explicit portal="admin"
             adm = client.post(
@@ -480,6 +489,9 @@ def test_fg3_04_active_model_registry_serving_redis_cache_and_real_online_rl() -
                     .values(is_active=True)
                 )
             db.commit()
+            from app.modules.recommendation.service_v2 import invalidate_active_model_cache
+
+            invalidate_active_model_cache()
         if cand_file is not None and cand_file.exists():
             cand_file.unlink(missing_ok=True)
         if uname:
@@ -510,6 +522,9 @@ def test_fg3_06_outbox_records_competency_updated_event() -> None:
                 for ev in matching:
                     db.delete(ev)
                 db.commit()
+            from app.modules.recommendation.service_v2 import invalidate_active_model_cache
+
+            invalidate_active_model_cache()
     finally:
         if uname:
             _cleanup_user(uname)

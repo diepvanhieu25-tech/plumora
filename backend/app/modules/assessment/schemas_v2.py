@@ -221,6 +221,27 @@ class CodeChallengeOut(BaseModel):
     passed_at: str | None = None
 
 
+class CodeSandboxRunRequest(BaseModel):
+    """Request for read-only POST /api/v2/concepts/{slug}/code-sandbox/run."""
+
+    challenge_id: uuid.UUID
+    language: str = Field(pattern="^(python|sql|javascript)$")
+    source_code: str = Field(min_length=1, max_length=20000)
+
+
+class CodeSandboxRunResponse(BaseModel):
+    """Response for read-only POST /api/v2/concepts/{slug}/code-sandbox/run."""
+
+    challenge_id: uuid.UUID
+    language: str
+    passed_tests: int
+    total_tests: int
+    all_public_passed: bool
+    runtime_ms: int
+    memory_kb: int
+    test_results: list[dict[str, Any]]
+
+
 class CodeSandboxSubmitRequest(BaseModel):
     """Request for POST /api/v2/concepts/{slug}/code-sandbox/submit."""
 

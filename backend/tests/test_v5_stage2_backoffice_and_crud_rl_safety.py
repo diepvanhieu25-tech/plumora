@@ -415,7 +415,7 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         )
         assert res_insp_30.status_code == 200
 
-        # 3. 4 Pedagogical Sanity Checks (v6.0)
+        # 3. 5 Pedagogical Sanity Checks (v6.1)
         res_sanity = client.post(
             "/api/v2/admin/policy-inspector/sanity-checks",
             headers=admin_headers,
@@ -423,8 +423,8 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         )
         assert res_sanity.status_code == 200, res_sanity.text
         sanity = res_sanity.json()
-        assert sanity["total_checks"] == 4
-        assert len(sanity["checks"]) == 4
+        assert sanity["total_checks"] == 5
+        assert len(sanity["checks"]) == 5
 
         # 4. LLM Monitor & Ping (never exposes API keys)
         res_llm = client.get("/api/v2/admin/llm-monitor", headers=admin_headers)

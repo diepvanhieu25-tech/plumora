@@ -174,7 +174,13 @@ def _upsert_domain_and_nodes(
             c_slug = str(n["slug"])
             row = db.get(DomainConceptMapModel, (slug, c_slug))
             if row is not None:
-                if row.diagram_dsl_json is None:
+                existing_nodes = (row.diagram_dsl_json or {}).get("nodes") or []
+                has_generic_placeholder = any(
+                    str(node.get("label", "")) == "Kiểm soát & Giám sát"
+                    for node in existing_nodes
+                    if isinstance(node, dict)
+                )
+                if row.diagram_dsl_json is None or (c_slug in diagrams_by_slug and has_generic_placeholder):
                     prereqs = list(row.prerequisites_json or [])
                     dsl_obj = dict(
                         diagrams_by_slug.get(c_slug)
@@ -195,6 +201,15 @@ def _upsert_domain_and_nodes(
                         updated_dsl = dict(row.diagram_dsl_json)
                         updated_dsl["micro_checks"] = target_checks
                         row.diagram_dsl_json = updated_dsl
+                seed_md = str(n.get("lesson_markdown", ""))
+                existing_md = row.lesson_markdown or ""
+                is_legacy_playbook = (
+                    "### Bổ sung" in existing_md
+                    or "## 5. Bảng Đánh đổi" in existing_md
+                    or "## 4. Từ khóa Tự học" not in existing_md
+                )
+                if seed_md and is_legacy_playbook and existing_md != seed_md:
+                    row.lesson_markdown = seed_md
                 if bool(n.get("is_shared")) and not row.is_shared:
                     row.is_shared = True
         return
@@ -230,7 +245,11 @@ def _upsert_domain_and_nodes(
             )
             db.add(row)
         else:
-            if row.diagram_dsl_json is None:
+            existing_nodes = (row.diagram_dsl_json or {}).get("nodes") or []
+            has_generic_placeholder = any(
+                str(node.get("label", "")) == "Kiểm soát & Giám sát" for node in existing_nodes if isinstance(node, dict)
+            )
+            if row.diagram_dsl_json is None or (c_slug in diagrams_by_slug and (domain.graph_version == 1 or has_generic_placeholder)):
                 row.diagram_dsl_json = dsl
             else:
                 existing_checks = (row.diagram_dsl_json or {}).get("micro_checks") or []
@@ -240,7 +259,7 @@ def _upsert_domain_and_nodes(
                     updated_dsl["micro_checks"] = target_checks
                     row.diagram_dsl_json = updated_dsl
             seed_md = str(n.get("lesson_markdown", ""))
-            if seed_md and len(row.lesson_markdown or "") < len(seed_md):
+            if seed_md and domain.graph_version == 1 and (row.lesson_markdown or "") != seed_md:
                 row.lesson_markdown = seed_md
             if not row.implicit_review_weights_json and weights:
                 row.implicit_review_weights_json = weights
@@ -381,6 +400,21 @@ def seed_phase3_v2_data(db: Session) -> None:
             db.add(existing_q)
             db.flush()
 
+        else:
+            if bool(existing_q.is_active) and int(existing_q.version) == 1:
+                new_prompt = str(q["prompt"])
+                new_opts = q.get("options")
+                new_key = q.get("correct_option_key")
+                new_pl = bool(q.get("is_placement_eligible", False))
+                if existing_q.prompt != new_prompt:
+                    existing_q.prompt = new_prompt
+                if existing_q.options_json != new_opts:
+                    existing_q.options_json = new_opts
+                if existing_q.correct_option_key != new_key:
+                    existing_q.correct_option_key = new_key
+                if existing_q.is_placement_eligible != new_pl:
+                    existing_q.is_placement_eligible = new_pl
+
         rubric_data = q.get("rubric")
         if rubric_data is not None:
             existing_r = db.scalars(
@@ -394,10 +428,13 @@ def seed_phase3_v2_data(db: Session) -> None:
                         reference_explanation=str(rubric_data["reference_explanation"]),
                     )
                 )
-            elif int(existing_q.version) == 1 and existing_r.reference_explanation != str(
-                rubric_data["reference_explanation"]
-            ):
-                existing_r.reference_explanation = str(rubric_data["reference_explanation"])
+            elif bool(existing_q.is_active) and int(existing_q.version) == 1:
+                new_crit = list(rubric_data["criteria"])
+                new_ref = str(rubric_data["reference_explanation"])
+                if existing_r.criteria_json != new_crit:
+                    existing_r.criteria_json = new_crit
+                if existing_r.reference_explanation != new_ref:
+                    existing_r.reference_explanation = new_ref
 
     # Seed Engineering Labs / Code Challenges (22 v4 + 11 v5 = 33 challenges across all 33 concepts)
     cc_raw = json.loads((SEED_DIR / "code_challenges.json").read_text(encoding="utf-8"))
@@ -440,8 +477,25 @@ def seed_phase3_v2_data(db: Session) -> None:
                     display_order=int(ch.get("display_order", idx)),
                 )
             )
-        elif cfg_override and not (existing_ch.lab_config_json or {}).get("artifact_lines") and not (existing_ch.lab_config_json or {}).get("requirements"):
-            existing_ch.lab_type = resolved_lab_type
-            existing_ch.lab_config_json = resolved_lab_cfg
+        elif bool(existing_ch.is_active) and int(existing_ch.version) == 1:
+            if existing_ch.lab_type != resolved_lab_type:
+                existing_ch.lab_type = resolved_lab_type
+            if existing_ch.lab_config_json != resolved_lab_cfg:
+                existing_ch.lab_config_json = resolved_lab_cfg
+            new_prompt = str(ch["prompt"])
+            new_starter = str(ch["buggy_starter_code"])
+            new_sol = str(ch["solution_code"])
+            new_tests = list(ch["test_cases"])
+            new_sql = ch.get("setup_sql")
+            if existing_ch.prompt != new_prompt:
+                existing_ch.prompt = new_prompt
+            if existing_ch.buggy_starter_code != new_starter:
+                existing_ch.buggy_starter_code = new_starter
+            if existing_ch.solution_code != new_sol:
+                existing_ch.solution_code = new_sol
+            if existing_ch.test_cases_json != new_tests:
+                existing_ch.test_cases_json = new_tests
+            if existing_ch.setup_sql != new_sql:
+                existing_ch.setup_sql = new_sql
 
     db.commit()

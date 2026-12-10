@@ -796,6 +796,7 @@ def test_v9_completed_guard_retry_mechanism_zpd_telemetry_and_expert_pr_review()
                     row = db.get(CodeChallengeModel, pub_id)
                     if row is not None:
                         db.delete(row)
+                        db.flush()
                 orig_row = db.get(CodeChallengeModel, orig_id)
                 if orig_row is not None:
                     orig_row.is_active = True

@@ -23,7 +23,7 @@ from plumora_rl.inference import NumpyGnnPredictor
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import DomainConceptMapModel, DomainModel
+from app.db.models import CodeChallengeModel, DomainConceptMapModel, DomainModel
 from app.modules.auth.security import create_internal_service_token
 from app.shared.events.outbox import record_outbox_event_in_tx, relay_pending_outbox_events
 from app.shared.rl_checkpoint import load_verified_gnn_checkpoint
@@ -84,6 +84,16 @@ def run_shadow_topology_check(
     adj_in = normalize_adjacency_rows(raw_in)
     adj_out = normalize_adjacency_rows(raw_out)
     tiers = [n.tier for n in active_nodes]
+    active_lab_slugs = set(
+        db.scalars(
+            select(CodeChallengeModel.concept_slug).where(
+                CodeChallengeModel.concept_slug.in_(slugs),
+                CodeChallengeModel.is_active.is_(True),
+            )
+        ).all()
+    )
+    has_code_arr = np.array([s in active_lab_slugs for s in slugs], dtype=bool)
+    target_completion_vec = np.where(has_code_arr, 1.0, 0.75)
 
     n_eps = max(20, min(episodes, 50))
     rng = np.random.default_rng(2026)
@@ -118,17 +128,21 @@ def run_shadow_topology_check(
                 feats[i, NodeFeatureIdx.TIER_DIFFICULTY] = float(tiers[i]) / 4.0
                 feats[i, NodeFeatureIdx.CODE_SCORE] = code_score[i]
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
-                feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
+                feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0 if has_code_arr[i] else 0.0
                 feats[i, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.5
                 feats[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.0
 
             logits = ckpt.predict_logits(feats, adj_in, adj_out)
-            valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats)
+            valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(
+                feats, has_code_challenge=has_code_arr
+            )
             raw_flat = int(np.argmax(logits.reshape(-1)))
             raw_v, raw_m = divmod(raw_flat, logits.shape[1])
             if bool(valid_mask[raw_v, raw_m]):
                 unmasked_valid_steps += 1
-            decision = PolicyGuardrailStrategy.select_action(logits, feats)
+            decision = PolicyGuardrailStrategy.select_action(
+                logits, feats, has_code_challenge=has_code_arr
+            )
             if not bool(valid_mask[decision.node_idx, int(decision.mode)]):
                 masked_violations += 1
             total_steps += 1
@@ -139,15 +153,19 @@ def run_shadow_topology_check(
             dt_days[sel_v] = 0.0
             passed = bool(rng.random() < 0.78)
             if passed:
-                if sel_m in (LearningMode.LEARN_NEW, LearningMode.DEEP_PROBE):
-                    depth[sel_v] = min(1.0, float(depth[sel_v]) + 0.25)
+                if sel_m == LearningMode.LEARN_NEW:
+                    target = 0.50 if depth[sel_v] >= 0.25 else 0.25
+                    depth[sel_v] = max(float(depth[sel_v]), target)
+                elif sel_m == LearningMode.DEEP_PROBE:
+                    target = 1.0 if (not has_code_arr[sel_v] or code_score[sel_v] >= 1.0) else 0.75
+                    depth[sel_v] = max(float(depth[sel_v]), target)
                 elif sel_m == LearningMode.CODE_PRACTICE:
                     code_score[sel_v] = 1.0
                     depth[sel_v] = max(float(depth[sel_v]), 1.0)
                 stability[sel_v] = EbbinghausMemoryModel.update_stability(
                     float(stability[sel_v]), 0.85, passed=True
                 )
-            if bool(np.all(depth >= 0.75)):
+            if bool(np.all(depth >= target_completion_vec)):
                 completed_eps += 1
                 break
 

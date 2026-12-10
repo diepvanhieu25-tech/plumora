@@ -1,22 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="440" viewBox="0 0 880 440" role="img" aria-label="Fig 5. CleanRL Maskable GNN-PPO Learning Curve &amp; Critic Convergence (v6.0.0)">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="440" viewBox="0 0 880 440" role="img" aria-label="Fig 5. CleanRL Maskable GNN-PPO Learning Curve &amp; Critic Convergence (v6.1.0)">
   <rect width="880" height="440" rx="12" fill="#FAFAF9" stroke="#E7E5E4"/>
-  <text x="36" y="38" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#1C1917">Fig 5. CleanRL Maskable GNN-PPO Learning Curve &amp; Critic Convergence (v6.0.0)</text>
-  <text x="36" y="60" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#57534E">Selected seed=101 | Strict TRAIN_SCENARIOS validation (zero held-out leakage)</text>
+  <text x="36" y="38" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#1C1917">Fig 5. CleanRL Maskable GNN-PPO Learning Curve &amp; Critic Convergence (v6.1.0)</text>
+  <text x="36" y="60" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#57534E">Selected seed=303 | Strict TRAIN_SCENARIOS validation (zero held-out leakage)</text>
 <text x="65" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#15803D">A. Validation Reward (TRAIN_SCENARIOS, 3 Seeds)</text>
   <line x1="65" y1="350" x2="420" y2="350" stroke="#A8A29E"/>
   <text x="475" y="92" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0D9488">B. Critic Explained Variance R^2 (Target &gt;= 0.90)</text>
   <line x1="475" y1="350" x2="830" y2="350" stroke="#A8A29E"/>
   <line x1="475" y1="152.0" x2="830" y2="152.0" stroke="#DC2626" stroke-dasharray="5,4" stroke-width="1.4"/>
-  <polyline fill="none" stroke="#15803D" stroke-width="2.2" points="104.2,188.9 127.3,164.1 150.4,142.7 173.5,166.5 196.6,150.1 219.6,139.1 242.5,132.5 265.6,135.0 288.7,136.4 311.7,131.3 334.9,130.0 358.0,130.0 381.0,130.0 404.0,130.0"/>
-  <polyline fill="none" stroke="#15803D" stroke-width="2.2" points="514.2,159.9 537.3,166.3 560.4,177.3 583.5,170.3 606.6,148.3 629.6,165.0 652.5,150.2 675.6,141.5 698.7,136.7 721.7,140.1 744.9,137.0 768.0,140.8 791.0,139.0 814.0,134.8"/>
+  <polyline fill="none" stroke="#15803D" stroke-width="2.2" points="104.2,179.1 127.5,149.2 150.5,145.1 173.7,137.4 197.0,140.2 220.1,134.4 243.3,134.9 266.4,136.4 289.3,130.0 312.4,137.9 335.5,132.9 358.5,132.9 381.6,132.9 404.0,132.9"/>
+  <polyline fill="none" stroke="#15803D" stroke-width="2.2" points="514.2,149.6 537.5,163.2 560.5,142.8 583.7,145.8 607.0,141.5 630.1,137.7 653.3,141.2 676.4,140.4 699.3,143.1 722.4,139.0 745.5,139.5 768.5,137.8 791.6,137.8 814.0,139.2"/>
   <rect x="590" y="46" width="10" height="10" rx="2" fill="#15803D"/>
   <text x="604" y="55" font-family="Inter, Arial, sans-serif" font-size="11" fill="#1C1917">Seed 101</text>
-  <polyline fill="none" stroke="#0D9488" stroke-width="2.2" points="104.3,227.6 127.4,212.2 150.7,172.8 173.9,189.2 196.9,162.9 220.0,161.3 243.2,154.3 266.3,159.0 289.3,159.1 312.3,158.2 335.3,144.1 358.5,144.1 381.6,144.1 404.0,144.1"/>
-  <polyline fill="none" stroke="#0D9488" stroke-width="2.2" points="514.3,166.3 537.4,193.1 560.7,207.3 583.9,206.6 606.9,167.9 630.0,142.3 653.2,143.0 676.3,139.7 699.3,141.1 722.3,143.8 745.3,141.4 768.5,143.4 791.6,142.7 814.0,138.7"/>
+  <polyline fill="none" stroke="#0D9488" stroke-width="2.2" points="104.4,185.2 127.5,164.4 150.5,148.0 173.6,150.2 196.7,146.8 219.6,138.7 242.6,133.5 265.8,135.8 289.0,132.3 312.1,140.9 335.0,130.6 358.2,130.6 381.4,130.6 404.0,130.6"/>
+  <polyline fill="none" stroke="#0D9488" stroke-width="2.2" points="514.4,146.5 537.5,153.2 560.5,159.1 583.6,140.7 606.7,139.8 629.6,137.8 652.6,139.4 675.8,136.3 699.0,136.5 722.1,138.7 745.0,138.4 768.2,139.8 791.4,135.8 814.0,137.6"/>
   <rect x="682" y="46" width="10" height="10" rx="2" fill="#0D9488"/>
   <text x="696" y="55" font-family="Inter, Arial, sans-serif" font-size="11" fill="#1C1917">Seed 202</text>
-  <polyline fill="none" stroke="#D97706" stroke-width="2.2" points="104.1,211.6 129.1,172.9 150.3,163.9 173.3,153.9 196.4,155.8 219.5,153.3 242.6,154.2 265.7,145.3 288.7,134.5 313.6,137.5 334.8,148.6 359.7,137.5 382.8,137.5 404.0,137.5"/>
-  <polyline fill="none" stroke="#D97706" stroke-width="2.2" points="514.1,170.4 539.1,187.0 560.3,170.1 583.3,159.8 606.4,172.1 629.5,154.1 652.6,158.6 675.7,136.5 698.7,141.4 723.6,136.3 744.8,163.3 769.7,146.5 792.8,144.2 814.0,141.7"/>
+  <polyline fill="none" stroke="#D97706" stroke-width="2.2" points="104.2,157.9 127.4,141.1 150.6,143.6 173.6,150.7 196.6,153.0 219.7,151.2 242.8,150.0 266.0,143.0 289.1,147.4 312.1,147.2 335.1,140.9 358.1,140.9 381.2,140.9 404.0,140.9"/>
+  <polyline fill="none" stroke="#D97706" stroke-width="2.2" points="514.2,170.7 537.4,158.1 560.6,149.6 583.6,141.3 606.6,144.5 629.7,147.8 652.8,143.5 676.0,135.5 699.1,137.9 722.1,137.9 745.1,137.9 768.1,137.1 791.2,138.4 814.0,135.8"/>
   <rect x="774" y="46" width="10" height="10" rx="2" fill="#D97706"/>
   <text x="788" y="55" font-family="Inter, Arial, sans-serif" font-size="11" fill="#1C1917">Seed 303</text>
   <text x="242.5" y="374" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#44403C">Environment Steps (0 -> 350,000)</text>

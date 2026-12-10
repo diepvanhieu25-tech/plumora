@@ -169,7 +169,9 @@ async def security_headers_middleware(
                         headers={"Retry-After": str(retry_after), "X-Request-ID": request_id},
                     )
                     return resp_429
-            elif path.startswith("/api/v2/concepts/") and path.endswith("/code-sandbox/submit"):
+            elif path.startswith("/api/v2/concepts/") and (
+                path.endswith("/code-sandbox/submit") or path.endswith("/code-sandbox/run")
+            ):
                 sb_limit = int(os.environ.get("GATEWAY_SANDBOX_RATE_LIMIT_PER_MIN", "30"))
                 allowed, retry_after = await asyncio.to_thread(
                     _check_sliding_window_rate_limit,

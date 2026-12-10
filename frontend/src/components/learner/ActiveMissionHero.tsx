@@ -10,10 +10,10 @@ import type {
 } from '../../types'
 
 const MODE_META: Record<string, { label: string; ctaPrefix: string }> = {
-  Learn_New: { label: 'Học Lý thuyết', ctaPrefix: 'Học bài' },
-  Deep_Probe: { label: 'Kiểm tra 5 tầng', ctaPrefix: 'Kiểm tra 5 tầng' },
-  Code_Practice: { label: 'Thực hành Engineering Lab', ctaPrefix: 'Mở Engineering Lab' },
-  Spaced_Review: { label: 'Ôn tập Củng cố', ctaPrefix: 'Ôn tập ngay' },
+  Learn_New: { label: 'Lý thuyết', ctaPrefix: 'Học Lý thuyết' },
+  Deep_Probe: { label: 'Đào sâu 5 tầng', ctaPrefix: 'Vào Đào sâu 5 tầng' },
+  Code_Practice: { label: 'Thực hành Lab', ctaPrefix: 'Mở Thực hành Lab' },
+  Spaced_Review: { label: 'Ôn tập', ctaPrefix: 'Ôn tập ngay' },
 }
 
 interface ActiveMissionHeroProps {

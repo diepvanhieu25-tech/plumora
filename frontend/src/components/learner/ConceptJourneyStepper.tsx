@@ -45,7 +45,7 @@ export function ConceptJourneyStepper({
           {
             id: 'engineering_lab' as const,
             num: 3,
-            label: 'Engineering Lab',
+            label: 'Thực hành Lab',
             done: depthNorm >= 1.0,
             unlocked: labUnlocked,
             icon: Code2,

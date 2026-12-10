@@ -182,13 +182,13 @@ def train_gnn_ppo_with_history(
     actor_params = model.actor_parameters()
     critic_params = model.critic_parameters()
     actor_opt = torch.optim.Adam(actor_params, lr=lr, eps=1e-5)
-    critic_lr_start, critic_lr_end = 1.5e-3, 8.0e-5
+    critic_lr_start, critic_lr_end = 1.5e-3, 1.0e-4
     critic_opt = torch.optim.Adam(critic_params, lr=critic_lr_start, eps=1e-5)
     env = MultiDomainStudentSimulatorEnv(domain_slug=None, seed=seed, max_steps=None)
 
     episode_rewards: list[float] = []
     history_points: list[dict[str, Any]] = []
-    recent_critic_pairs: deque[tuple[np.ndarray, np.ndarray]] = deque(maxlen=3)
+    recent_critic_pairs: deque[tuple[np.ndarray, np.ndarray]] = deque(maxlen=2)
     env_steps_used, ep = 0, 0
     budget_steps = total_timesteps if total_timesteps is not None else total_episodes * 45
     next_eval_step = eval_interval_steps
@@ -204,6 +204,7 @@ def train_gnn_ppo_with_history(
         consol = progress >= 0.85
         if consol and not consol_entered:
             consol_entered = True
+            recent_critic_pairs.clear()
             if best_val_score > -1e8:
                 model.load_state_dict(best_state_dict)
         sample_temp = 0.25 if consol else 1.0
@@ -430,7 +431,7 @@ def train_gnn_ppo_with_history(
         # Multi-domain gradient-accumulated Critic update (4 epochs -> 6 in final 15% frozen-Actor calibration)
         total_n = sum(int(t[0].shape[0]) for t in stacked_domains)
         n_chunks = 8
-        for _ in range(6 if consol else 4):
+        for _ in range(6 if consol else 5):
             perms = [
                 torch.from_numpy(rng.permutation(int(t[0].shape[0]))).long()
                 for t in stacked_domains
@@ -457,7 +458,7 @@ def train_gnn_ppo_with_history(
                     last_v_loss = float(vl.item())
                     step_has_grad = True
                 if step_has_grad:
-                    torch.nn.utils.clip_grad_norm_(critic_params, 1.0)
+                    torch.nn.utils.clip_grad_norm_(critic_params, 0.5)
                     critic_opt.step()
 
         if eval_interval_steps > 0 and env_steps_used >= next_eval_step:
@@ -469,11 +470,12 @@ def train_gnn_ppo_with_history(
                 "batch_entropy": round(last_ent, 4), "approx_kl": round(last_kl, 5),
                 "policy_loss": round(last_pg_loss, 4), "value_loss": round(last_v_loss, 4),
             })
-            if consol or (progress >= 0.70 and val_rew > best_val_score + 0.10):
-                best_val_score = max(best_val_score, val_rew)
+            val_metric = val_rew + 25.0 * val_comp
+            if consol or (progress >= 0.65 and val_metric > best_val_score + 0.10):
+                best_val_score = max(best_val_score, val_metric)
                 best_state_dict = copy.deepcopy(model.state_dict())
                 no_improve_evals = 0
-            elif progress >= 0.70:
+            elif progress >= 0.65:
                 no_improve_evals += 1
             next_eval_step += eval_interval_steps
             if (

@@ -51,6 +51,8 @@ export interface DepthProbeQuestionCardProps {
   maxAttempts?: number
   retryBannerText?: string | null
   priorCriteriaStatus?: Record<string, PriorCriterionStatus> | null
+  showInlineRubric?: boolean
+  showAbandonButton?: boolean
   onContinueAfterMcq: () => void
   onRequestAbandon: () => void
   onSubmit: () => void
@@ -71,6 +73,8 @@ export function DepthProbeQuestionCard({
   maxAttempts = 3,
   retryBannerText = null,
   priorCriteriaStatus = null,
+  showInlineRubric = true,
+  showAbandonButton = true,
   onContinueAfterMcq,
   onRequestAbandon,
   onSubmit,
@@ -230,7 +234,7 @@ export function DepthProbeQuestionCard({
               <p className="text-on-surface-variant leading-relaxed">{retryBannerText}</p>
             </div>
           )}
-          {stepItem.rubric_summary && stepItem.rubric_summary.length > 0 && (
+          {showInlineRubric && stepItem.rubric_summary && stepItem.rubric_summary.length > 0 && (
             <div
               data-testid="rubric-cumulative-checklist"
               className="rounded-lg border border-outline-variant bg-surface-container-low/65 p-3 space-y-1.5 text-xs"
@@ -247,7 +251,7 @@ export function DepthProbeQuestionCard({
                   return (
                     <div
                       key={rc.name}
-                      className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border ${
+                      className={`flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-md border ${
                         passedCriterion
                           ? 'bg-primary-container/35 border-primary/30 text-on-surface'
                           : partialCriterion
@@ -255,13 +259,13 @@ export function DepthProbeQuestionCard({
                             : 'bg-surface-bright border-outline-variant/70 text-on-surface-variant'
                       }`}
                     >
-                      <span className="inline-flex items-center gap-1.5 min-w-0 truncate font-medium">
+                      <span className="inline-flex items-start gap-1.5 min-w-0 font-medium leading-snug break-words">
                         {passedCriterion ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                         ) : (
-                          <XCircle className="w-3.5 h-3.5 text-outline shrink-0" aria-hidden="true" />
+                          <XCircle className="w-3.5 h-3.5 text-outline shrink-0 mt-0.5" aria-hidden="true" />
                         )}
-                        <span className="truncate">{rc.name}</span>
+                        <span>{rc.name}</span>
                       </span>
                       <span className="font-mono text-[10px] font-semibold shrink-0">
                         {passedCriterion
@@ -308,20 +312,18 @@ export function DepthProbeQuestionCard({
       {/* Action Buttons */}
       {!mcqFeedback && (
         <div className="space-y-2.5 pt-2">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            {!isSpacedReview ? (
+          <div className="flex flex-col sm:flex-row items-center justify-end gap-3">
+            {showAbandonButton && !isSpacedReview && (
               <button
                 type="button"
                 disabled={submitting}
                 onClick={onRequestAbandon}
-                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
+                className="w-full sm:w-auto sm:mr-auto px-4 py-2 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
                 data-testid="abandon-assessment-btn"
               >
                 <LogOut className="w-4 h-4 text-outline" aria-hidden="true" />
                 <span>Kết thúc &amp; Chốt kết quả sớm?</span>
               </button>
-            ) : (
-              <span />
             )}
 
             <button

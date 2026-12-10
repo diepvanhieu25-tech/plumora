@@ -38,6 +38,8 @@ from app.modules.recommendation.service_v2 import (
 logger = logging.getLogger(__name__)
 
 def _version_tag_for_ckpt(ckpt_path: Path) -> str:
+    if ckpt_path.name == "gnn_ppo_v6_1_base.zip":
+        return "gnn_ppo_v6_1_base"
     if ckpt_path.name == "gnn_ppo_v6_base.zip":
         return "gnn_ppo_v6_base"
     if ckpt_path.name == "gnn_ppo_v5_base.zip":
@@ -64,6 +66,10 @@ def _load_json_artifact(filename: str) -> dict[str, Any]:
 
 
 def _load_rl_artifacts_for_version(version_tag: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    if version_tag == "gnn_ppo_v6_1_base":
+        hist = _load_json_artifact("training_history_v6_1.json") or _load_json_artifact("training_history_v6.json")
+        bench = _load_json_artifact("evaluation_v6_1_report.json") or _load_json_artifact("evaluation_v6_report.json")
+        return hist, bench
     if version_tag == "gnn_ppo_v6_base":
         hist = _load_json_artifact("training_history_v6.json") or _load_json_artifact("training_history.json")
         bench = _load_json_artifact("evaluation_v6_report.json") or _load_json_artifact("evaluation_phase3_report.json")
@@ -141,6 +147,7 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
     upgrade_legacy_base = active_row is not None and active_row.version_tag in (
         "gnn_ppo_v2_base",
         "gnn_ppo_v5_base",
+        "gnn_ppo_v6_base",
     )
     should_activate = active_row is None or upgrade_legacy_base
     eval_metrics = _extract_initial_eval_metrics(bench_json)
@@ -196,15 +203,21 @@ def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusRespo
     buf_count = repo.count_experience_buffer()
     models = repo.list_models(limit=limit)
     active = repo.get_active_model()
-    v6_report_path = REPO_ROOT / "rl" / "artifacts" / "evaluation_v6_report.json"
-    v5_report_path = REPO_ROOT / "rl" / "artifacts" / "evaluation_phase3_report.json"
-    report_path = v6_report_path if v6_report_path.exists() else v5_report_path
+    active_tag = active.version_tag if active is not None else ""
+    if active_tag == "gnn_ppo_v6_base":
+        report_candidates = ("evaluation_v6_report.json", "evaluation_v6_1_report.json", "evaluation_phase3_report.json")
+    elif active_tag == "gnn_ppo_v5_base":
+        report_candidates = ("evaluation_phase3_report.json", "evaluation_v6_1_report.json", "evaluation_v6_report.json")
+    else:
+        report_candidates = ("evaluation_v6_1_report.json", "evaluation_v6_report.json", "evaluation_phase3_report.json")
     benchmark_report: dict[str, Any] | None = None
-    if report_path.exists():
-        try:
-            benchmark_report = json.loads(report_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            benchmark_report = None
+    for candidate_name in report_candidates:
+        loaded = _load_json_artifact(candidate_name)
+        if loaded is not None:
+            benchmark_report = loaded
+            break
+    if benchmark_report is None and active is not None and isinstance(active.benchmark_4tier_json, dict) and active.benchmark_4tier_json:
+        benchmark_report = dict(active.benchmark_4tier_json)
 
     kl_target_val = 0.02
     for candidate in ([active] if active else []) + list(models):

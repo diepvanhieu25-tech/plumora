@@ -393,6 +393,17 @@ export interface CodeSandboxSubmitResponse {
   max_attempts_at_tier?: number
 }
 
+export interface CodeSandboxRunResponse {
+  challenge_id: string
+  language: 'python' | 'sql' | 'javascript' | string
+  passed_tests: number
+  total_tests: number
+  all_public_passed: boolean
+  runtime_ms: number
+  memory_kb: number
+  test_results: CodeSandboxSubmitResponse['test_results']
+}
+
 export interface EngineeringLabReviewSubmitResponse {
   attempt_id: string
   idempotent_replay: boolean
@@ -410,6 +421,17 @@ export interface EngineeringLabReviewSubmitResponse {
   concept_completed_now?: boolean
   attempts_used_at_tier?: number
   max_attempts_at_tier?: number
+}
+
+export interface CodeSandboxRunResponse {
+  challenge_id: string
+  language: 'python' | 'sql' | 'javascript' | string
+  passed_tests: number
+  total_tests: number
+  all_public_passed: boolean
+  runtime_ms: number
+  memory_kb: number
+  test_results: CodeSandboxSubmitResponse['test_results']
 }
 
 export interface V2PlannedStep {

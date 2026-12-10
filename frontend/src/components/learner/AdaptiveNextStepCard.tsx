@@ -9,10 +9,10 @@ interface AdaptiveNextStepCardProps {
 }
 
 const MODE_LABELS: Record<string, { label: string; cta: string }> = {
-  Learn_New: { label: 'Học Playbook mới', cta: 'Mở Bài giảng Lý thuyết' },
-  Deep_Probe: { label: 'Luyện tập Đào sâu 5 cấp độ', cta: 'Vào Luyện tập Đào sâu' },
-  Code_Practice: { label: 'Thực hành Code Sandbox', cta: 'Mở Phòng Thực hành Code' },
-  Spaced_Review: { label: 'Ôn tập Củng cố Trí nhớ', cta: 'Ôn tập nhanh ngay' },
+  Learn_New: { label: 'Lý thuyết', cta: 'Mở Lý thuyết' },
+  Deep_Probe: { label: 'Đào sâu 5 tầng', cta: 'Vào Đào sâu 5 tầng' },
+  Code_Practice: { label: 'Thực hành Lab', cta: 'Mở Thực hành Lab' },
+  Spaced_Review: { label: 'Ôn tập', cta: 'Ôn tập ngay' },
 }
 
 export function AdaptiveNextStepCard({ domainSlug, onAction }: AdaptiveNextStepCardProps) {

@@ -14,17 +14,21 @@ from plumora_rl.inference import NumpyGnnPredictor
 
 from app.core.config import REPO_ROOT, settings
 
+_V6_1_GNN_CKPT_PATH = REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v6_1_base.zip"
 _V6_GNN_CKPT_PATH = REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v6_base.zip"
 _V5_GNN_CKPT_PATH = REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v5_base.zip"
 _V2_GNN_CKPT_PATH = REPO_ROOT / "rl" / "artifacts" / "gnn_ppo_v2_base.zip"
+_V6_1_GNN_MANIFEST_PATH = REPO_ROOT / "rl" / "artifacts" / "manifest_v6_1.json"
 _V6_GNN_MANIFEST_PATH = REPO_ROOT / "rl" / "artifacts" / "manifest_v6.json"
-DEFAULT_GNN_MANIFEST_PATH = REPO_ROOT / "rl" / "artifacts" / "manifest_v6.json"
+DEFAULT_GNN_MANIFEST_PATH = REPO_ROOT / "rl" / "artifacts" / "manifest_v6_1.json"
 
 VerifiedGnnPpoCheckpoint = NumpyGnnPredictor
 
 
 def resolve_default_checkpoint_path() -> Path:
     """Single source of truth for resolving the default base GNN-PPO checkpoint path."""
+    if _V6_1_GNN_CKPT_PATH.exists():
+        return _V6_1_GNN_CKPT_PATH
     if _V6_GNN_CKPT_PATH.exists():
         return _V6_GNN_CKPT_PATH
     if _V5_GNN_CKPT_PATH.exists():
@@ -37,6 +41,8 @@ def resolve_default_checkpoint_path() -> Path:
 
 def resolve_default_manifest_path() -> Path:
     """Resolve matching manifest JSON for default base GNN-PPO checkpoint."""
+    if _V6_1_GNN_CKPT_PATH.exists() and _V6_1_GNN_MANIFEST_PATH.exists():
+        return _V6_1_GNN_MANIFEST_PATH
     if _V6_GNN_CKPT_PATH.exists() and _V6_GNN_MANIFEST_PATH.exists():
         return _V6_GNN_MANIFEST_PATH
     return DEFAULT_GNN_MANIFEST_PATH
@@ -104,6 +110,8 @@ class LRUCheckpointProvider:
             else:
                 if manifest_path_override:
                     manifest_path = _resolve_path(manifest_path_override)
+                elif _V6_1_GNN_CKPT_PATH.exists() and ckpt_path == _V6_1_GNN_CKPT_PATH.resolve() and _V6_1_GNN_MANIFEST_PATH.exists():
+                    manifest_path = _V6_1_GNN_MANIFEST_PATH
                 elif _V6_GNN_CKPT_PATH.exists() and ckpt_path == _V6_GNN_CKPT_PATH.resolve() and _V6_GNN_MANIFEST_PATH.exists():
                     manifest_path = _V6_GNN_MANIFEST_PATH
                 else:

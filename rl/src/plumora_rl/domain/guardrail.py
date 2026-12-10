@@ -83,6 +83,15 @@ class PolicyGuardrailStrategy:
             needs_review
             | ((depth >= 0.50) & ((retention < 0.72) | (fatigue_ok & (retention < 0.96))))
         )
+        # ZPD Fatigue Safety Guard: shield fatigued learners from Tier >= 3 overload if relief exists
+        if feats.ndim == 2 and feats.shape[1] > int(NodeFeatureIdx.TIER_DIFFICULTY) and bool(np.any(fatigue_ok)):
+            tier_hard = feats[:, NodeFeatureIdx.TIER_DIFFICULTY] >= 0.74
+            alt_mask = mask.copy()
+            alt_mask[tier_hard, LearningMode.LEARN_NEW] = False
+            alt_mask[tier_hard, LearningMode.DEEP_PROBE] = False
+            alt_mask[tier_hard, LearningMode.CODE_PRACTICE] = False
+            if bool(np.any(alt_mask)):
+                mask = alt_mask
         return mask
 
     @staticmethod
@@ -132,6 +141,20 @@ class PolicyGuardrailStrategy:
                 policy_source="gnn_ppo" if raw_matches else "gnn_ppo_masked",
                 guardrail_applied=not raw_matches,
             )
+
+        # 1b. Goal-Retention Completion Seal: if all goal nodes reached depth >= 1.0, seal retention >= 0.65
+        if bool(np.all(depth_col[in_scope] >= 1.0)):
+            low_goal_ret = in_scope & (retention < 0.65)
+            if bool(np.any(low_goal_ret)):
+                seal_v = int(np.argmin(np.where(low_goal_ret, retention, np.inf)))
+                raw_seal = int(np.argmax(logits.reshape(-1)))
+                raw_ok = (raw_seal // NUM_MODES) == seal_v and (raw_seal % NUM_MODES) == int(LearningMode.SPACED_REVIEW)
+                return GuardedActionDecision(
+                    node_idx=seal_v,
+                    mode=LearningMode.SPACED_REVIEW,
+                    policy_source="gnn_ppo" if raw_ok else "gnn_ppo_masked",
+                    guardrail_applied=not raw_ok,
+                )
 
         # 2. Compute valid mask (allow proactive SPACED_REVIEW when R(t) < 0.72 or fatigued < 0.96)
         mask = PolicyGuardrailStrategy.compute_valid_action_mask(

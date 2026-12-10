@@ -35,6 +35,24 @@
             8000
           ],
           "is_hidden": true
+        },
+        {
+          "name": "HTTPS explicit custom port extracted",
+          "call": "parse_host_port('https://auth.plumora.dev:8443/callback')",
+          "expected": [
+            "auth.plumora.dev",
+            8443
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden bare host without trailing slash defaults to 80 or 443",
+          "call": "parse_host_port('https://docs.plumora.dev')",
+          "expected": [
+            "docs.plumora.dev",
+            443
+          ],
+          "is_hidden": true
         }
       ],
       "timeout_ms": 3000,
@@ -53,7 +71,10 @@
           "name": "Reject open when FD limit reached",
           "call": "allocate_fds([('open', 's1'), ('open', 's2'), ('open', 's3')], 2)",
           "expected": {
-            "active": ["s1", "s2"],
+            "active": [
+              "s1",
+              "s2"
+            ],
             "rejected": 1
           },
           "is_hidden": false
@@ -62,7 +83,10 @@
           "name": "Closing FD frees slot for next socket",
           "call": "allocate_fds([('open', 's1'), ('open', 's2'), ('close', 's1'), ('open', 's3')], 2)",
           "expected": {
-            "active": ["s2", "s3"],
+            "active": [
+              "s2",
+              "s3"
+            ],
             "rejected": 0
           },
           "is_hidden": false
@@ -71,7 +95,10 @@
           "name": "Ignore unknown close and duplicate open",
           "call": "allocate_fds([('close', 'ghost'), ('open', 'b'), ('open', 'b'), ('open', 'a'), ('open', 'c')], 2)",
           "expected": {
-            "active": ["a", "b"],
+            "active": [
+              "a",
+              "b"
+            ],
             "rejected": 1
           },
           "is_hidden": true
@@ -85,7 +112,7 @@
       "concept_slug": "web-http",
       "title": "Chuẩn hóa Kiểm tra CORS Origin Cho phép",
       "language": "python",
-      "prompt": "Sửa hàm `is_allowed_origin(origin: str, allowlist: list[str]) -> bool` để không bị qua mặt bởi tiền tố giả mạo (ví dụ `https://plumora.dev.evil.com`) và bỏ qua dấu `/` thừa ở cuối.",
+      "prompt": "Sửa hàm `is_allowed_origin(origin: str, allowlist: list[str]) -> bool` để so sánh không phân biệt hoa thường, bỏ qua dấu `/` thừa ở cuối và chặn tiền tố/hậu tố giả mạo (ví dụ `https://plumora.dev.evil.com`).",
       "buggy_starter_code": "def is_allowed_origin(origin: str, allowlist: list[str]) -> bool:\n    return any(origin.startswith(item) for item in allowlist)\n",
       "solution_code": "def is_allowed_origin(origin: str, allowlist: list[str]) -> bool:\n    normalized = origin.strip().rstrip('/').lower()\n    return normalized in {item.strip().rstrip('/').lower() for item in allowlist}\n",
       "test_cases": [
@@ -104,6 +131,18 @@
         {
           "name": "Reject http downgrade",
           "call": "is_allowed_origin('http://plumora.dev', ['https://plumora.dev'])",
+          "expected": false,
+          "is_hidden": true
+        },
+        {
+          "name": "Normalize trailing slash and uppercase scheme/host",
+          "call": "is_allowed_origin('HTTPS://PLUMORA.DEV/', ['https://plumora.dev'])",
+          "expected": true,
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden reject prefix spoof domain",
+          "call": "is_allowed_origin('https://evil-plumora.dev', ['https://plumora.dev'])",
           "expected": false,
           "is_hidden": true
         }
@@ -125,8 +164,14 @@
           "call": "SQL_QUERY",
           "setup_sql": "CREATE TABLE competencies (concept_slug TEXT, depth_level_norm REAL, stability_s REAL); INSERT INTO competencies VALUES ('net-internet', 0.75, 3.0), ('web-http', 0.50, 1.8), ('os-basics', 0.25, 3.0);",
           "expected": [
-            ["web-http", 1.8],
-            ["net-internet", 3.0]
+            [
+              "web-http",
+              1.8
+            ],
+            [
+              "net-internet",
+              3.0
+            ]
           ],
           "is_hidden": false
         },
@@ -135,8 +180,14 @@
           "call": "SQL_QUERY",
           "setup_sql": "CREATE TABLE competencies (concept_slug TEXT, depth_level_norm REAL, stability_s REAL); INSERT INTO competencies VALUES ('sec-api', 1.0, 4.5), ('api-rest', 0.75, 4.5), ('db-nosql', 0.49, 1.5);",
           "expected": [
-            ["api-rest", 4.5],
-            ["sec-api", 4.5]
+            [
+              "api-rest",
+              4.5
+            ],
+            [
+              "sec-api",
+              4.5
+            ]
           ],
           "is_hidden": false
         },
@@ -145,6 +196,42 @@
           "call": "SQL_QUERY",
           "setup_sql": "CREATE TABLE competencies (concept_slug TEXT, depth_level_norm REAL, stability_s REAL); INSERT INTO competencies VALUES ('docker-containers', 0.25, 3.0), ('k8s-orchestration', 0.0, 3.0);",
           "expected": [],
+          "is_hidden": true
+        },
+        {
+          "name": "Exact boundary depth 0.50 included",
+          "call": "SQL_QUERY",
+          "setup_sql": "CREATE TABLE competencies (concept_slug TEXT, depth_level_norm REAL, stability_s REAL); INSERT INTO competencies VALUES ('b', 0.50, 2.0), ('a', 0.49, 1.0), ('c', 0.75, 2.0);",
+          "expected": [
+            [
+              "b",
+              2.0
+            ],
+            [
+              "c",
+              2.0
+            ]
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden multiple rows ordered by stability then slug",
+          "call": "SQL_QUERY",
+          "setup_sql": "CREATE TABLE competencies (concept_slug TEXT, depth_level_norm REAL, stability_s REAL); INSERT INTO competencies VALUES ('z-node', 0.9, 5.0), ('a-node', 0.8, 5.0), ('m-node', 0.6, 2.5);",
+          "expected": [
+            [
+              "m-node",
+              2.5
+            ],
+            [
+              "a-node",
+              5.0
+            ],
+            [
+              "z-node",
+              5.0
+            ]
+          ],
           "is_hidden": true
         }
       ],
@@ -165,8 +252,14 @@
           "call": "SQL_QUERY",
           "setup_sql": "CREATE TABLE ledger_tx (account_id TEXT, status TEXT, amount INT); INSERT INTO ledger_tx VALUES ('acc_a', 'COMMITTED', 60), ('acc_a', 'COMMITTED', 50), ('acc_a', 'ROLLED_BACK', 500), ('acc_b', 'COMMITTED', 90), ('acc_c', 'COMMITTED', 200);",
           "expected": [
-            ["acc_a", 110],
-            ["acc_c", 200]
+            [
+              "acc_a",
+              110
+            ],
+            [
+              "acc_c",
+              200
+            ]
           ],
           "is_hidden": false
         },
@@ -175,7 +268,10 @@
           "call": "SQL_QUERY",
           "setup_sql": "CREATE TABLE ledger_tx (account_id TEXT, status TEXT, amount INT); INSERT INTO ledger_tx VALUES ('acc_x', 'COMMITTED', 100), ('acc_y', 'PENDING', 300);",
           "expected": [
-            ["acc_x", 100]
+            [
+              "acc_x",
+              100
+            ]
           ],
           "is_hidden": false
         },
@@ -184,8 +280,34 @@
           "call": "SQL_QUERY",
           "setup_sql": "CREATE TABLE ledger_tx (account_id TEXT, status TEXT, amount INT); INSERT INTO ledger_tx VALUES ('acc_1', 'COMMITTED', 150), ('acc_1', 'COMMITTED', -80), ('acc_2', 'COMMITTED', 120);",
           "expected": [
-            ["acc_2", 120]
+            [
+              "acc_2",
+              120
+            ]
           ],
+          "is_hidden": true
+        },
+        {
+          "name": "Multiple committed accounts filtered and sorted",
+          "call": "SQL_QUERY",
+          "setup_sql": "CREATE TABLE ledger_tx (account_id TEXT, status TEXT, amount INT); INSERT INTO ledger_tx VALUES ('z', 'COMMITTED', 120), ('a', 'COMMITTED', 100), ('m', 'PENDING', 500);",
+          "expected": [
+            [
+              "a",
+              100
+            ],
+            [
+              "z",
+              120
+            ]
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden all accounts under threshold returns empty",
+          "call": "SQL_QUERY",
+          "setup_sql": "CREATE TABLE ledger_tx (account_id TEXT, status TEXT, amount INT); INSERT INTO ledger_tx VALUES ('u1', 'COMMITTED', 99), ('u2', 'ROLLED_BACK', 1000);",
+          "expected": [],
           "is_hidden": true
         }
       ],
@@ -205,8 +327,13 @@
           "name": "Group keys by byte sum modulo num_shards",
           "call": "route_partition(['a', 'd', 'b'], 3)",
           "expected": {
-            "shard-1": ["a", "d"],
-            "shard-2": ["b"]
+            "shard-1": [
+              "a",
+              "d"
+            ],
+            "shard-2": [
+              "b"
+            ]
           },
           "is_hidden": false
         },
@@ -214,7 +341,11 @@
           "name": "Single shard collects and sorts all keys",
           "call": "route_partition(['u3', 'u1', 'u2'], 1)",
           "expected": {
-            "shard-0": ["u1", "u2", "u3"]
+            "shard-0": [
+              "u1",
+              "u2",
+              "u3"
+            ]
           },
           "is_hidden": false
         },
@@ -222,8 +353,31 @@
           "name": "Hidden multi-char keys partition cleanly",
           "call": "route_partition(['ab', 'ba', 'ac'], 2)",
           "expected": {
-            "shard-1": ["ab", "ba"],
-            "shard-0": ["ac"]
+            "shard-1": [
+              "ab",
+              "ba"
+            ],
+            "shard-0": [
+              "ac"
+            ]
+          },
+          "is_hidden": true
+        },
+        {
+          "name": "Empty keys returns empty shard map",
+          "call": "route_partition([], 4)",
+          "expected": {},
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden deterministic key sorting per shard",
+          "call": "route_partition(['z', 'b', 'd'], 2)",
+          "expected": {
+            "shard-0": [
+              "b",
+              "d",
+              "z"
+            ]
           },
           "is_hidden": true
         }
@@ -236,7 +390,7 @@
       "concept_slug": "api-rest",
       "title": "Tính Backoff An toàn cho Retry Lũy đẳng",
       "language": "python",
-      "prompt": "Hoàn thiện hàm `compute_backoff_ms(attempt: int, base_ms: int = 100, max_ms: int = 2000) -> int` theo cấp số nhân có chặn trần `max_ms`.",
+      "prompt": "Hoàn thiện hàm `compute_backoff_ms(attempt: int, base_ms: int = 100, max_ms: int = 2000) -> int` theo cấp số nhân: nếu `attempt <= 0` trả về `base_ms`, ngược lại trả về `min(max_ms, base_ms * (2 ** attempt))`.",
       "buggy_starter_code": "def compute_backoff_ms(attempt: int, base_ms: int = 100, max_ms: int = 2000) -> int:\n    return base_ms * attempt\n",
       "solution_code": "def compute_backoff_ms(attempt: int, base_ms: int = 100, max_ms: int = 2000) -> int:\n    if attempt <= 0:\n        return base_ms\n    return min(max_ms, base_ms * (2 ** attempt))\n",
       "test_cases": [
@@ -256,6 +410,18 @@
           "name": "Capped at max_ms",
           "call": "compute_backoff_ms(10, 100, 2000)",
           "expected": 2000,
+          "is_hidden": true
+        },
+        {
+          "name": "Attempt zero or negative returns base_ms",
+          "call": "compute_backoff_ms(0, 150, 2000)",
+          "expected": 150,
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden negative attempt guarded to base_ms",
+          "call": "compute_backoff_ms(-2, 200, 1000)",
+          "expected": 200,
           "is_hidden": true
         }
       ],
@@ -294,6 +460,22 @@
             "age": 21
           },
           "is_hidden": true
+        },
+        {
+          "name": "Drop whitespace-only strings and unknown keys",
+          "call": "sanitize_profile_update({'bio': '   ', 'is_admin': True, 'goal': '  Backend  '}, ['bio', 'goal'])",
+          "expected": {
+            "goal": "Backend"
+          },
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden preserve integer or boolean allowed field",
+          "call": "sanitize_profile_update({'daily_minutes': 45, 'role': 'admin'}, ['daily_minutes'])",
+          "expected": {
+            "daily_minutes": 45
+          },
+          "is_hidden": true
         }
       ],
       "timeout_ms": 3000,
@@ -312,8 +494,14 @@
           "name": "Keep highest score across multiple attempts",
           "call": "attach_scores_batch(['net-internet', 'web-http'], [('net-internet', 0.75), ('net-internet', 0.25)])",
           "expected": [
-            {"slug": "net-internet", "best_score": 0.75},
-            {"slug": "web-http", "best_score": 0.0}
+            {
+              "slug": "net-internet",
+              "best_score": 0.75
+            },
+            {
+              "slug": "web-http",
+              "best_score": 0.0
+            }
           ],
           "is_hidden": false
         },
@@ -321,8 +509,14 @@
           "name": "Preserve concept order with missing scores",
           "call": "attach_scores_batch(['api-rest', 'os-basics'], [('os-basics', 1.0)])",
           "expected": [
-            {"slug": "api-rest", "best_score": 0.0},
-            {"slug": "os-basics", "best_score": 1.0}
+            {
+              "slug": "api-rest",
+              "best_score": 0.0
+            },
+            {
+              "slug": "os-basics",
+              "best_score": 1.0
+            }
           ],
           "is_hidden": false
         },
@@ -330,7 +524,40 @@
           "name": "Hidden ignore rows not in concept list",
           "call": "attach_scores_batch(['db-relational'], [('db-relational', 0.5), ('db-relational', 1.0), ('other', 0.9)])",
           "expected": [
-            {"slug": "db-relational", "best_score": 1.0}
+            {
+              "slug": "db-relational",
+              "best_score": 1.0
+            }
+          ],
+          "is_hidden": true
+        },
+        {
+          "name": "Preserve exact concept input order",
+          "call": "attach_scores_batch(['b', 'a', 'c'], [('c', 1.0), ('b', 0.5)])",
+          "expected": [
+            {
+              "slug": "b",
+              "best_score": 0.5
+            },
+            {
+              "slug": "a",
+              "best_score": 0.0
+            },
+            {
+              "slug": "c",
+              "best_score": 1.0
+            }
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden higher first score is not overwritten by later lower attempt",
+          "call": "attach_scores_batch(['api-data'], [('api-data', 0.9), ('api-data', 0.4), ('api-data', 0.6)])",
+          "expected": [
+            {
+              "slug": "api-data",
+              "best_score": 0.9
+            }
           ],
           "is_hidden": true
         }
@@ -350,19 +577,46 @@
         {
           "name": "Fresh matching version hits redis_cache",
           "call": "resolve_state_cache({'version': 3, 'expires_at': 1000, 'value': 'v3'}, 3, 900, 'db_v3')",
-          "expected": ["v3", "redis_cache"],
+          "expected": [
+            "v3",
+            "redis_cache"
+          ],
           "is_hidden": false
         },
         {
           "name": "Stale version triggers postgres_cache_warm",
           "call": "resolve_state_cache({'version': 2, 'expires_at': 1000, 'value': 'v2'}, 3, 900, 'db_v3')",
-          "expected": ["db_v3", "postgres_cache_warm"],
+          "expected": [
+            "db_v3",
+            "postgres_cache_warm"
+          ],
           "is_hidden": false
         },
         {
           "name": "Hidden expired TTL at exact boundary triggers fallback",
           "call": "resolve_state_cache({'version': 3, 'expires_at': 900, 'value': 'v3'}, 3, 900, 'db_v3')",
-          "expected": ["db_v3", "postgres_cache_warm"],
+          "expected": [
+            "db_v3",
+            "postgres_cache_warm"
+          ],
+          "is_hidden": true
+        },
+        {
+          "name": "Expired entry falls back to postgres_cache_warm",
+          "call": "resolve_state_cache({'version': 3, 'expires_at': 800, 'value': 'old'}, 3, 900, 'db_fresh')",
+          "expected": [
+            "db_fresh",
+            "postgres_cache_warm"
+          ],
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden None cache_entry triggers fallback cleanly",
+          "call": "resolve_state_cache(None, 3, 900, 'db_cold')",
+          "expected": [
+            "db_cold",
+            "postgres_cache_warm"
+          ],
           "is_hidden": true
         }
       ],
@@ -412,19 +666,36 @@
         {
           "name": "Block burst exceeding limit within window",
           "call": "evaluate_rate_limit([1, 2, 3, 4], 10, 2)",
-          "expected": [true, true, false, false],
+          "expected": [
+            true,
+            true,
+            false,
+            false
+          ],
           "is_hidden": false
         },
         {
           "name": "Allow new request after window expires",
           "call": "evaluate_rate_limit([1, 2, 5, 11, 12], 10, 2)",
-          "expected": [true, true, false, true, true],
+          "expected": [
+            true,
+            true,
+            false,
+            true,
+            true
+          ],
           "is_hidden": false
         },
         {
           "name": "Hidden rejected requests do not consume quota",
           "call": "evaluate_rate_limit([0, 1, 2, 3, 10], 10, 2)",
-          "expected": [true, true, false, false, true],
+          "expected": [
+            true,
+            true,
+            false,
+            false,
+            true
+          ],
           "is_hidden": true
         }
       ],
@@ -457,6 +728,18 @@
           "call": "resolveDelegatedAction([{ tag: 'button', action: 'delete', disabled: true }, { tag: 'div', action: 'open-card', disabled: false }])",
           "expected": "open-card",
           "is_hidden": true
+        },
+        {
+          "name": "Empty path returns null cleanly",
+          "call": "resolveDelegatedAction([])",
+          "expected": null,
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden stopPropagation on matching actionable node returns its action",
+          "call": "resolveDelegatedAction([{ tag: 'button', action: 'edit', disabled: false, stopPropagation: true }, { tag: 'div', action: 'outer', disabled: false }])",
+          "expected": "edit",
+          "is_hidden": true
         }
       ],
       "timeout_ms": 3000,
@@ -474,19 +757,52 @@
         {
           "name": "Microtasks run before setTimeout macrotasks",
           "call": "scheduleEventLoop([{ id: 't1', queue: 'macrotask' }, { id: 'p1', queue: 'microtask' }, { id: 's1', queue: 'sync' }])",
-          "expected": ["s1", "p1", "t1"],
+          "expected": [
+            "s1",
+            "p1",
+            "t1"
+          ],
           "is_hidden": false
         },
         {
           "name": "Preserve FIFO order inside each queue",
           "call": "scheduleEventLoop([{ id: 'm1', queue: 'microtask' }, { id: 's1', queue: 'sync' }, { id: 'm2', queue: 'microtask' }, { id: 's2', queue: 'sync' }])",
-          "expected": ["s1", "s2", "m1", "m2"],
+          "expected": [
+            "s1",
+            "s2",
+            "m1",
+            "m2"
+          ],
           "is_hidden": false
         },
         {
           "name": "Hidden mixed three queues",
           "call": "scheduleEventLoop([{ id: 'a', queue: 'macrotask' }, { id: 'b', queue: 'macrotask' }, { id: 'c', queue: 'microtask' }, { id: 'd', queue: 'sync' }])",
-          "expected": ["d", "c", "a", "b"],
+          "expected": [
+            "d",
+            "c",
+            "a",
+            "b"
+          ],
+          "is_hidden": true
+        },
+        {
+          "name": "Empty task list returns empty queue",
+          "call": "scheduleEventLoop([])",
+          "expected": [],
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden preserves FIFO among multiple items of same queues",
+          "call": "scheduleEventLoop([{ id: 'mac1', queue: 'macrotask' }, { id: 'mic1', queue: 'microtask' }, { id: 'syn1', queue: 'sync' }, { id: 'mic2', queue: 'microtask' }, { id: 'mac2', queue: 'macrotask' }, { id: 'syn2', queue: 'sync' }])",
+          "expected": [
+            "syn1",
+            "syn2",
+            "mic1",
+            "mic2",
+            "mac1",
+            "mac2"
+          ],
           "is_hidden": true
         }
       ],
@@ -505,19 +821,43 @@
         {
           "name": "Preserve high-water mark without downgrading score",
           "call": "applyScoreReducer([{ slug: 'web-http', score: 0.75 }], { slug: 'web-http', score: 0.25 })",
-          "expected": [{"slug": "web-http", "score": 0.75}],
+          "expected": [
+            {
+              "slug": "web-http",
+              "score": 0.75
+            }
+          ],
           "is_hidden": false
         },
         {
           "name": "Upgrade score and keep input array immutable",
           "call": "(() => { const orig = [{ slug: 'web-http', score: 0.5 }]; const res = applyScoreReducer(orig, { slug: 'web-http', score: 1.0 }); return [orig[0].score, res[0].score]; })()",
-          "expected": [0.5, 1.0],
+          "expected": [
+            0.5,
+            1.0
+          ],
           "is_hidden": false
         },
         {
           "name": "Hidden append new slug immutably",
           "call": "(() => { const orig = [{ slug: 'a', score: 0.5 }]; const res = applyScoreReducer(orig, { slug: 'b', score: 0.75 }); return [orig.length, res.length, res[1].score]; })()",
-          "expected": [1, 2, 0.75],
+          "expected": [
+            1,
+            2,
+            0.75
+          ],
+          "is_hidden": true
+        },
+        {
+          "name": "Existing items remain untouched references when another slug changes",
+          "call": "(() => { const a = { slug: 'a', score: 0.4 }; const b = { slug: 'b', score: 0.5 }; const next = applyScoreReducer([a, b], { slug: 'a', score: 0.8 }); return next[1] === b && next[0] !== a && next[0].score === 0.8; })()",
+          "expected": true,
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden equal score keeps max cleanly without mutation",
+          "call": "(() => { const s = [{ slug: 'x', score: 0.75 }]; const r = applyScoreReducer(s, { slug: 'x', score: 0.75 }); return r !== s && r[0].score === 0.75; })()",
+          "expected": true,
           "is_hidden": true
         }
       ],
@@ -550,6 +890,18 @@
           "call": "decideSwrAction({ data: [1], updatedAt: 2000 }, 5000, 3000)",
           "expected": "serve_stale_and_revalidate",
           "is_hidden": true
+        },
+        {
+          "name": "Exact elapsed equal to staleTimeMs triggers revalidate",
+          "call": "decideSwrAction({ data: [], updatedAt: 2000 }, 5000, 3000)",
+          "expected": "serve_stale_and_revalidate",
+          "is_hidden": false
+        },
+        {
+          "name": "Hidden strictly newer than staleTime uses fresh cache",
+          "call": "decideSwrAction({ data: [1], updatedAt: 2001 }, 5000, 3000)",
+          "expected": "use_fresh",
+          "is_hidden": true
         }
       ],
       "timeout_ms": 3000,
@@ -579,7 +931,10 @@
         {
           "name": "Hidden block protocol-relative //evil.com and allow /roadmap",
           "call": "[sanitizeHref('//evil.com/phish'), sanitizeHref('/domains/frontend')]",
-          "expected": ["#", "/domains/frontend"],
+          "expected": [
+            "#",
+            "/domains/frontend"
+          ],
           "is_hidden": true
         }
       ],
@@ -598,19 +953,28 @@
         {
           "name": "Top of list clamps start to 0",
           "call": "computeVirtualRange(0, 400, 40, 1000, 2)",
-          "expected": [0, 12],
+          "expected": [
+            0,
+            12
+          ],
           "is_hidden": false
         },
         {
           "name": "Middle scroll applies overscan on both sides",
           "call": "computeVirtualRange(400, 200, 40, 1000, 2)",
-          "expected": [8, 17],
+          "expected": [
+            8,
+            17
+          ],
           "is_hidden": false
         },
         {
           "name": "Hidden bottom scroll clamps end to totalItems",
           "call": "computeVirtualRange(3800, 400, 40, 100, 3)",
-          "expected": [92, 100],
+          "expected": [
+            92,
+            100
+          ],
           "is_hidden": true
         }
       ],
@@ -629,7 +993,11 @@
         {
           "name": "Detect latest tag, root user, and hardcoded secret",
           "call": "audit_dockerfile(['FROM python:latest', 'ENV JWT_SECRET=abc123', 'CMD [\"python\", \"app.py\"]'])",
-          "expected": ["HARDCODED_SECRET", "LATEST_TAG", "ROOT_USER"],
+          "expected": [
+            "HARDCODED_SECRET",
+            "LATEST_TAG",
+            "ROOT_USER"
+          ],
           "is_hidden": false
         },
         {
@@ -641,7 +1009,9 @@
         {
           "name": "Hidden explicit USER root still flagged as ROOT_USER",
           "call": "audit_dockerfile(['FROM node:20-alpine', 'USER root'])",
-          "expected": ["ROOT_USER"],
+          "expected": [
+            "ROOT_USER"
+          ],
           "is_hidden": true
         }
       ],

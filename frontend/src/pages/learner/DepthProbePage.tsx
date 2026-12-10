@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen } from 'lucide-react'
+import { BookOpen, LogOut } from 'lucide-react'
 import {
   apiAbandonAssessmentV2,
   apiGetConceptPlaybook,
@@ -321,6 +321,32 @@ export function DepthProbePage({
   const canSubmit = isMcq ? Boolean(selectedOption) : writtenExplanation.trim().length >= 25
   const isSpacedReview = sessionMode === 'spaced_review'
 
+  const questionCard = stepItem ? (
+    <div key={stepItem.question_id} className="pl-step-enter">
+      <DepthProbeQuestionCard
+        stepItem={stepItem}
+        isSpacedReview={isSpacedReview}
+        isMcq={isMcq}
+        selectedOption={selectedOption}
+        onSelectOption={setSelectedOption}
+        writtenExplanation={writtenExplanation}
+        onWrittenExplanationChange={setWrittenExplanation}
+        mcqFeedback={mcqFeedback}
+        canSubmit={canSubmit}
+        submitting={submitting}
+        attemptsUsed={attemptsUsed}
+        maxAttempts={maxAttempts}
+        retryBannerText={retryBannerText}
+        priorCriteriaStatus={priorCriteriaStatus}
+        showInlineRubric={false}
+        showAbandonButton={false}
+        onContinueAfterMcq={handleContinueAfterMcq}
+        onRequestAbandon={() => setShowAbandonModal(true)}
+        onSubmit={() => void handleSubmit()}
+      />
+    </div>
+  ) : null
+
   return (
     <section
       className="w-full pb-8 space-y-6 text-on-surface"
@@ -344,6 +370,18 @@ export function DepthProbePage({
         }}
         rightSlot={
           <div className="flex flex-wrap items-center gap-2">
+            {!loading && stepItem && !isSpacedReview && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setShowAbandonModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-medium transition-colors cursor-pointer disabled:opacity-45"
+                data-testid="abandon-assessment-btn"
+              >
+                <LogOut className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
+                <span>Kết thúc &amp; Chốt kết quả sớm?</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -369,52 +407,36 @@ export function DepthProbePage({
         updatedComp={updatedComp}
       />
 
-      {/* 3. MAIN ASSESSMENT WORKSPACE */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8">
-          <div className="bg-surface-bright rounded-xl p-6 border border-outline-variant space-y-5">
-            {loading && (
-              <div className="space-y-4">
-                <div className="h-6 w-1/3 rounded-lg bg-surface-container animate-pulse" />
-                <div className="h-24 rounded-xl bg-surface-container animate-pulse" />
-                <div className="h-36 rounded-xl bg-surface-container animate-pulse" />
-              </div>
-            )}
+      {/* 3. MAIN ASSESSMENT WORKSPACE: 5/7 Split-Pane for Essay, Centered Focus Studio for MCQ & Outcome */}
+      {!loading && stepItem && !isMcq ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <DepthProbeSidebar
+            stepItem={stepItem}
+            isMcq={false}
+            completedTiers={completedTiers}
+            priorCriteriaStatus={priorCriteriaStatus}
+            tutorFeedback={tutorFeedback}
+            onOpenTutorDrawer={() => setIsDrawerOpen(true)}
+          />
 
-            {error && (
-              <StatusAlertBanner
-                variant="error"
-                message={error}
-                onRetry={!stepItem && !updatedComp ? () => void initSession() : undefined}
-              />
-            )}
-
-            {!loading && stepItem && (
-              <div key={stepItem.question_id} className="pl-step-enter">
-                <DepthProbeQuestionCard
-                  stepItem={stepItem}
-                  isSpacedReview={isSpacedReview}
-                  isMcq={isMcq}
-                  selectedOption={selectedOption}
-                  onSelectOption={setSelectedOption}
-                  writtenExplanation={writtenExplanation}
-                  onWrittenExplanationChange={setWrittenExplanation}
-                  mcqFeedback={mcqFeedback}
-                  canSubmit={canSubmit}
-                  submitting={submitting}
-                  attemptsUsed={attemptsUsed}
-                  maxAttempts={maxAttempts}
-                  retryBannerText={retryBannerText}
-                  priorCriteriaStatus={priorCriteriaStatus}
-                  onContinueAfterMcq={handleContinueAfterMcq}
-                  onRequestAbandon={() => setShowAbandonModal(true)}
-                  onSubmit={() => void handleSubmit()}
+          <div className="lg:col-span-7">
+            <div className="bg-surface-bright rounded-xl p-6 border border-outline-variant space-y-5">
+              {error && (
+                <StatusAlertBanner
+                  variant="error"
+                  message={error}
+                  onRetry={!stepItem && !updatedComp ? () => void initSession() : undefined}
                 />
-              </div>
-            )}
-
-            {/* Session Finished / Already Completed / Ceiling / Insufficient Evidence Summary */}
-            {!loading && !stepItem && updatedComp && (
+              )}
+              {questionCard}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="max-w-3xl mx-auto w-full">
+          {!loading && !stepItem && updatedComp ? (
+            <div className="space-y-4">
+              {error && <StatusAlertBanner variant="error" message={error} />}
               <DepthProbeSummaryCard
                 domainSlug={domainSlug}
                 conceptSlug={conceptSlug}
@@ -440,19 +462,30 @@ export function DepthProbePage({
                 onBackToRoadmap={onBackToRoadmap}
                 onOpenHub={onOpenHub}
               />
-            )}
-          </div>
-        </div>
+            </div>
+          ) : (
+            <div className="bg-surface-bright rounded-xl p-6 border border-outline-variant space-y-5">
+              {loading && (
+                <div className="space-y-4">
+                  <div className="h-6 w-1/3 rounded-lg bg-surface-container animate-pulse" />
+                  <div className="h-24 rounded-xl bg-surface-container animate-pulse" />
+                  <div className="h-36 rounded-xl bg-surface-container animate-pulse" />
+                </div>
+              )}
 
-        {/* RIGHT COLUMN: Rubric Criteria & Step History */}
-        <DepthProbeSidebar
-          stepItem={stepItem}
-          isMcq={isMcq}
-          completedTiers={completedTiers}
-          tutorFeedback={tutorFeedback}
-          onOpenTutorDrawer={() => setIsDrawerOpen(true)}
-        />
-      </div>
+              {error && (
+                <StatusAlertBanner
+                  variant="error"
+                  message={error}
+                  onRetry={!stepItem && !updatedComp ? () => void initSession() : undefined}
+                />
+              )}
+
+              {!loading && questionCard}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Drawers & Modals */}
       <PlaybookQuickDrawer

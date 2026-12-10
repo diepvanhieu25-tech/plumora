@@ -12,6 +12,7 @@ import {
 import { ApiDomainError, apiCompletePlaybook, apiGetConceptPlaybook } from '../../api'
 import { ArchitectureMotionPlayer } from '../../components/learner/ArchitectureMotionPlayer'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
+import { ConceptModeBanner } from '../../components/learner/ConceptModeBanner'
 import {
   PlaybookQuickCheckPanel,
   type QuickCheckErrorFeedback,
@@ -151,16 +152,20 @@ export function LessonPlaybookPage({
       return { id: `playbook-sec-${m?.[1] ?? '1'}`, num: m?.[1] ?? '1', title: m?.[2] ?? l.slice(3) }
     })
 
+  const reflectionIdx = markdown.indexOf('## 5.')
   const reflectionQuestions = (() => {
-    const idx = markdown.indexOf('## 5.')
-    if (idx < 0) return []
+    if (reflectionIdx < 0) return []
     return markdown
-      .slice(idx)
+      .slice(reflectionIdx)
       .split('\n')
       .map((l) => l.trim())
       .filter((l) => /^\d+\.\s+/.test(l))
       .map((l) => l.replace(/^\d+\.\s+/, ''))
   })()
+  const bodyMarkdown =
+    reflectionIdx >= 0 && reflectionQuestions.length > 0
+      ? markdown.slice(0, reflectionIdx).trimEnd()
+      : markdown
 
   const estReadMinutes = Math.max(3, Math.round(markdown.split(/\s+/).length / 180))
 
@@ -254,29 +259,26 @@ export function LessonPlaybookPage({
             </header>
 
             {node.depth_level_norm >= 0.75 && (
-              <div
-                data-testid="playbook-reread-banner"
-                className="rounded-lg border border-outline-variant border-l-[3px] border-l-primary bg-surface-container-low px-4 py-3 text-xs leading-relaxed text-on-surface-variant"
-              >
-                <strong className="text-on-surface">
-                  Chế độ Xem lại Playbook (Mastery {Math.round(node.depth_level_norm * 100)}%):
-                </strong>{' '}
-                Đọc lại lý thuyết không làm thay đổi hay trừ điểm Mastery đã đạt. Khi muốn làm mới
-                chu kỳ ghi nhớ Ebbinghaus, hãy chọn Kiểm tra Đào sâu / Ôn tập.
-              </div>
+              <ConceptModeBanner
+                bannerTestId="playbook-reread-banner"
+                detail={`Mastery ${Math.round(node.depth_level_norm * 100)}% · Xem lại không trừ điểm`}
+              />
             )}
 
             {node.diagram_dsl_json && node.diagram_dsl_json.nodes?.length > 0 && (
               <ArchitectureMotionPlayer dsl={node.diagram_dsl_json} />
             )}
 
-            <MarkdownRenderer markdown={markdown} />
+            <MarkdownRenderer markdown={bodyMarkdown} />
 
             {/* Interactive Section 5 Reflection Cards (D-38) */}
             {reflectionQuestions.length > 0 && (
-              <div className="mt-6 pt-5 border-t border-outline-variant space-y-3">
+              <div
+                id="playbook-sec-5"
+                className="mt-6 pt-5 border-t border-outline-variant space-y-3 scroll-mt-24"
+              >
                 <h2 className="text-sm font-headline font-semibold text-on-surface">
-                  Tự kiểm chứng nhanh trước khi sang bước luyện tập
+                  5. Tự kiểm chứng nhanh trước khi sang bước luyện tập
                 </h2>
                 <div className="divide-y divide-outline-variant border-t border-b border-outline-variant">
                   {reflectionQuestions.map((q, idx) => {

@@ -83,7 +83,7 @@ def _compute_training_data_quality_gate(
     """Evaluate Training Data Quality Gate for Safe Micro-batch Online RL (D-46, D-47)."""
     rows = db.scalars(
         select(RlExperienceBufferModel)
-        .where(RlExperienceBufferModel.cohort_type != "demo")
+        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
         .order_by(desc(RlExperienceBufferModel.created_at))
         .limit(500)
     ).all()
@@ -91,7 +91,7 @@ def _compute_training_data_quality_gate(
         db.scalar(
             select(func.count())
             .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type == "demo")
+            .where(RlExperienceBufferModel.cohort_type.in_(["demo", "legacy_archive"]))
         )
         or 0
     )
@@ -114,7 +114,7 @@ def _compute_training_data_quality_gate(
         db.scalar(
             select(func.count())
             .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type != "demo")
+            .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
         )
         or 0
     )
