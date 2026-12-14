@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUp, Menu, Shield, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PublicPageKind } from '../core/router'
@@ -39,6 +39,9 @@ const NAV_ITEMS: Array<{
   },
 ]
 
+const RING_RADIUS = 20
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
+
 const FOOTER_TRACKS = [
   'Fresher SE Core',
   'Backend & Hệ thống',
@@ -56,16 +59,23 @@ export function PublicShowcaseShell({
 }: PublicShowcaseShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const [isScrolled, setIsScrolled] = useState(false)
+  const [scrollProgress, setScrollProgress] = useState(0)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onScroll = () => {
-      setShowBackToTop(window.scrollY > 420)
+      const y = window.scrollY
+      setShowBackToTop(y > 420)
+      setIsScrolled(y > 18)
+      const doc = document.documentElement
+      const scrollable = Math.max(0, doc.scrollHeight - window.innerHeight)
+      setScrollProgress(scrollable > 0 ? Math.min(100, (y / scrollable) * 100) : 0)
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+  }, [activePage])
 
   function handleBackToTop() {
     if (typeof window === 'undefined' || typeof window.scrollTo !== 'function') return
@@ -83,7 +93,7 @@ export function PublicShowcaseShell({
       typeof window.scrollTo === 'function' &&
       !navigator.userAgent.includes('jsdom')
     ) {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      window.scrollTo({ top: 0, behavior: 'instant' })
     }
   }
 
@@ -96,30 +106,37 @@ export function PublicShowcaseShell({
   return (
     <div
       data-portal="public"
-      className="min-h-screen bg-pub-paper text-pub-woods font-sans antialiased flex flex-col overflow-x-hidden w-full"
+      className="min-h-screen bg-pub-paper text-pub-woods font-sans antialiased flex flex-col overflow-x-clip w-full"
     >
-      {/* Quiet Editorial Navigation Header */}
-      <header className="sticky top-0 z-40 w-full bg-pub-paper/95 backdrop-blur-md border-b border-pub-cricket/65">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+      {/* Modern Elevated Editorial Navigation Header */}
+      <header
+        className={`sticky top-0 z-40 w-full transition-[background-color,box-shadow,border-color] duration-200 ${
+          isScrolled
+            ? 'bg-pub-paper/88 backdrop-blur-xl border-b border-pub-cricket/80 shadow-xs'
+            : 'bg-pub-paper/95 backdrop-blur-md border-b border-pub-cricket/50'
+        }`}
+      >
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-6">
           <button
             type="button"
             onClick={() => handleNavClick('/')}
-            className="flex items-center gap-2.5 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-zucchini focus-visible:ring-offset-2 cursor-pointer py-1"
+            aria-label="Plumora — Trang chủ"
+            className="flex items-center gap-2.5 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-zucchini focus-visible:ring-offset-2 cursor-pointer py-1 shrink-0"
             data-testid="pub-brand-btn"
           >
             <img
-              src="/Logo_Secondary.webp"
+              src="/logo_main.webp"
               alt="Logo Plumora"
-              className="w-7 h-7 object-contain shrink-0"
+              className="w-9 h-9 object-contain shrink-0"
             />
-            <span className="text-[17px] font-semibold tracking-tight text-pub-woods">
+            <span className="text-[19px] font-bold tracking-[-0.02em] leading-none text-pub-woods">
               Plumora
             </span>
           </button>
 
           <nav
             aria-label="Điều hướng chính"
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex items-center gap-1"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = activePage === item.id
@@ -130,10 +147,10 @@ export function PublicShowcaseShell({
                   data-testid={item.testId}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleNavClick(item.path)}
-                  className={`py-2 text-sm transition-colors duration-150 cursor-pointer border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-zucchini ${
+                  className={`px-4 py-1.5 rounded-full text-sm transition-[background-color,color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-zucchini ${
                     isActive
-                      ? 'border-pub-zucchini text-pub-woods font-semibold'
-                      : 'border-transparent text-pub-ink-muted font-medium hover:text-pub-woods'
+                      ? 'bg-pub-eggs/85 text-pub-woods font-semibold'
+                      : 'text-pub-ink-muted font-medium hover:text-pub-woods hover:bg-pub-stone/70'
                   }`}
                 >
                   {item.label}
@@ -142,16 +159,21 @@ export function PublicShowcaseShell({
             })}
           </nav>
 
-          <div className="hidden md:flex items-center gap-5">
+          <div className="hidden md:flex items-center gap-2.5 shrink-0">
             {user ? (
               <button
                 type="button"
                 data-testid="pub-nav-workspace-btn"
+                aria-label={workspaceLabel}
                 onClick={() => handleNavClick(workspacePath)}
-                className="inline-flex items-center gap-2 px-4 py-2 min-h-[38px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors duration-150 cursor-pointer"
+                className="pl-btn-slide inline-flex items-center justify-center px-5 py-2 min-h-[38px] rounded-full bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-semibold transition-colors duration-200 cursor-pointer"
               >
-                <span>{workspaceLabel}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <span className="pl-btn-slide-slot">
+                  <span className="pl-btn-slide-primary">{workspaceLabel}</span>
+                  <span className="pl-btn-slide-alt" aria-hidden="true">
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </span>
               </button>
             ) : (
               <>
@@ -159,17 +181,23 @@ export function PublicShowcaseShell({
                   type="button"
                   data-testid="pub-nav-login-btn"
                   onClick={() => handleNavClick('/login')}
-                  className="text-sm font-medium text-pub-ink-muted hover:text-pub-woods transition-colors duration-150 cursor-pointer"
+                  className="px-4 py-2 rounded-full text-sm font-medium text-pub-woods hover:bg-pub-stone/90 transition-colors duration-150 cursor-pointer"
                 >
                   Đăng nhập
                 </button>
                 <button
                   type="button"
                   data-testid="pub-nav-register-btn"
+                  aria-label="Bắt đầu học"
                   onClick={() => handleNavClick('/register')}
-                  className="inline-flex items-center gap-2 px-4 py-2 min-h-[38px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors duration-150 cursor-pointer"
+                  className="pl-btn-slide inline-flex items-center justify-center px-5 py-2 min-h-[38px] rounded-full bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-semibold shadow-xs transition-colors duration-200 cursor-pointer"
                 >
-                  <span>Bắt đầu học</span>
+                  <span className="pl-btn-slide-slot">
+                    <span className="pl-btn-slide-primary">Bắt đầu học</span>
+                    <span className="pl-btn-slide-alt" aria-hidden="true">
+                      <ArrowRight className="w-4 h-4" />
+                    </span>
+                  </span>
                 </button>
               </>
             )}
@@ -181,7 +209,7 @@ export function PublicShowcaseShell({
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-pub-cricket bg-surface-bright text-pub-woods hover:bg-pub-stone transition-colors cursor-pointer"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-pub-cricket bg-surface-bright text-pub-woods hover:bg-pub-stone transition-colors cursor-pointer"
           >
             {mobileMenuOpen ? (
               <X className="w-4 h-4" aria-hidden="true" />
@@ -205,9 +233,9 @@ export function PublicShowcaseShell({
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleNavClick(item.path)}
-                    className={`w-full text-left px-2 py-3 min-h-[44px] text-sm transition-colors ${
+                    className={`w-full text-left px-3 py-3 min-h-[44px] rounded-lg text-sm transition-colors ${
                       isActive
-                        ? 'text-pub-woods font-semibold'
+                        ? 'text-pub-woods font-semibold bg-pub-eggs/55'
                         : 'text-pub-ink-muted font-medium'
                     }`}
                   >
@@ -222,7 +250,7 @@ export function PublicShowcaseShell({
                 <button
                   type="button"
                   onClick={() => handleNavClick(workspacePath)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-pub-zucchini text-pub-paper text-sm font-medium"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full bg-pub-zucchini text-pub-paper text-sm font-semibold"
                 >
                   <span>{workspaceLabel}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -232,14 +260,14 @@ export function PublicShowcaseShell({
                   <button
                     type="button"
                     onClick={() => handleNavClick('/login')}
-                    className="w-full px-4 py-2.5 min-h-[44px] rounded-lg border border-pub-cricket bg-surface-bright text-pub-woods text-sm font-medium"
+                    className="w-full px-4 py-2.5 min-h-[44px] rounded-full border border-pub-cricket bg-surface-bright text-pub-woods text-sm font-medium"
                   >
                     Đăng nhập
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavClick('/register')}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-pub-zucchini text-pub-paper text-sm font-medium"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-full bg-pub-zucchini text-pub-paper text-sm font-semibold"
                   >
                     <span>Bắt đầu học miễn phí</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -251,28 +279,30 @@ export function PublicShowcaseShell({
         )}
       </header>
 
-      <main className="flex-1 w-full">{children}</main>
+      <main key={activePage} className="flex-1 w-full pl-page-enter">
+        {children}
+      </main>
 
-      {/* Architectural Nightly Woods Footer */}
+      {/* Architectural Nightly Woods Footer (High Contrast, Learner-Only) */}
       <footer className="w-full bg-pub-woods text-pub-paper border-t border-pub-genever/50">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-12 gap-10">
           <div className="md:col-span-5 space-y-3">
             <div className="flex items-center gap-2.5">
               <img
-                src="/Logo_Secondary.webp"
+                src="/logo_light.webp"
                 alt="Logo Plumora"
-                className="w-7 h-7 object-contain brightness-125"
+                className="w-9 h-9 object-contain shrink-0"
               />
-              <span className="text-base font-semibold text-pub-paper">Plumora</span>
+              <span className="text-lg font-bold tracking-tight text-pub-paper">Plumora</span>
             </div>
-            <p className="text-sm text-pub-watercolour leading-relaxed max-w-sm">
+            <p className="text-sm text-pub-eggs leading-relaxed max-w-sm">
               Nền tảng rèn luyện tư duy Kỹ sư Phần mềm từ gốc rễ — dẫn dắt thích ứng qua đồ thị kiến thức, sơ đồ chuyển động, đối thoại 5 tầng và phòng Lab thực chiến.
             </p>
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold text-pub-cricket">Khám phá</h3>
-            <ul className="space-y-2.5 text-sm text-pub-eggs/85">
+            <h3 className="text-xs font-semibold tracking-wide text-pub-paper">Khám phá</h3>
+            <ul className="space-y-2.5 text-sm text-pub-paper/90">
               {NAV_ITEMS.map((item) => (
                 <li key={item.id}>
                   <button
@@ -288,8 +318,10 @@ export function PublicShowcaseShell({
           </div>
 
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold text-pub-cricket">Chuyên ngành đào tạo</h3>
-            <ul className="space-y-2 text-sm text-pub-eggs/85">
+            <h3 className="text-xs font-semibold tracking-wide text-pub-paper">
+              Chuyên ngành đào tạo
+            </h3>
+            <ul className="space-y-2 text-sm text-pub-paper/90">
               {FOOTER_TRACKS.map((label) => (
                 <li key={label}>
                   <button
@@ -305,8 +337,8 @@ export function PublicShowcaseShell({
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold text-pub-cricket">Hệ thống</h3>
-            <ul className="space-y-2.5 text-sm text-pub-eggs/85">
+            <h3 className="text-xs font-semibold tracking-wide text-pub-paper">Bắt đầu</h3>
+            <ul className="space-y-2.5 text-sm text-pub-paper/90">
               <li>
                 <button
                   type="button"
@@ -325,43 +357,59 @@ export function PublicShowcaseShell({
                   Tạo tài khoản mới
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  data-testid="pub-footer-backoffice-btn"
-                  onClick={() => handleNavClick('/backoffice/login')}
-                  className="inline-flex items-center gap-1.5 text-pub-watercolour hover:text-pub-cricket transition-colors text-left cursor-pointer"
-                >
-                  <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Cổng Chuyên gia &amp; Quản trị</span>
-                </button>
-              </li>
             </ul>
           </div>
         </div>
 
-        <div className="border-t border-pub-genever/40 py-5 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-pub-watercolour">
+        <div className="border-t border-pub-genever/50 py-5 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-pub-eggs/90">
             <span>Plumora — Học Kỹ sư Phần mềm từ gốc rễ</span>
             <span>Đồ án Tốt nghiệp ngành Kỹ thuật Phần mềm</span>
           </div>
         </div>
       </footer>
 
-      {/* Brand-Aligned Botanical Back to Top Button */}
+      {/* Brand-Aligned Botanical Back to Top Button with Circular Scroll Progress Ring */}
       <button
         type="button"
         data-testid="pub-back-to-top-btn"
         aria-label="Cuộn lên đầu trang"
         title="Lên đầu trang"
         onClick={handleBackToTop}
-        className={`fixed bottom-6 right-6 z-40 w-10 h-10 rounded-lg bg-pub-woods hover:bg-pub-zucchini text-pub-cricket border border-pub-genever/80 shadow-md inline-flex items-center justify-center transition-[opacity,transform,background-color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-cricket ${
+        className={`fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full bg-pub-woods hover:bg-pub-zucchini text-pub-cricket shadow-md inline-flex items-center justify-center transition-[opacity,transform,background-color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-cricket ${
           showBackToTop
             ? 'opacity-100 translate-y-0'
             : 'opacity-0 translate-y-2 pointer-events-none'
         }`}
       >
-        <ArrowUp className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+        <svg
+          viewBox="0 0 44 44"
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+        >
+          <circle
+            cx="22"
+            cy="22"
+            r={RING_RADIUS}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            opacity="0.22"
+          />
+          <circle
+            cx="22"
+            cy="22"
+            r={RING_RADIUS}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray={RING_CIRCUMFERENCE}
+            strokeDashoffset={RING_CIRCUMFERENCE * (1 - scrollProgress / 100)}
+            className="transition-[stroke-dashoffset] duration-100"
+          />
+        </svg>
+        <ArrowUp className="relative z-10 w-4 h-4" strokeWidth={2.2} aria-hidden="true" />
       </button>
     </div>
   )

@@ -130,17 +130,19 @@ export function LearnerAppShell({
               type="button"
               onClick={() => onNavigate('domains')}
               data-testid="header-home-logo-btn"
-              className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
+              className="flex items-center text-left cursor-pointer group shrink-0"
               title="Về Trung tâm Học tập Plumora"
             >
               <img
-                src="/Logo_Secondary.webp"
-                alt="Logo Plumora"
-                className="w-8 h-8 object-contain shrink-0"
+                src="/logo_text.webp"
+                alt="Plumora"
+                className="hidden sm:block h-9 w-auto object-contain shrink-0"
               />
-              <span className="hidden sm:inline font-semibold text-base sm:text-[17px] text-on-surface tracking-tight">
-                Plumora
-              </span>
+              <img
+                src="/logo_main.webp"
+                alt="Plumora"
+                className="sm:hidden w-9 h-9 object-contain shrink-0"
+              />
             </button>
 
             {!discoveryStatus?.completed && (

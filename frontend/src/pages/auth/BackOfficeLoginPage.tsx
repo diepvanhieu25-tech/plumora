@@ -62,11 +62,11 @@ export function BackOfficeLoginPage({
         <div className="relative z-10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <img
-              src="/Logo_Secondary.webp"
+              src="/logo_light.webp"
               alt="Logo Plumora"
-              className="w-7 h-7 object-contain brightness-125"
+              className="w-9 h-9 object-contain shrink-0"
             />
-            <span className="text-sm font-semibold tracking-tight text-pub-paper">
+            <span className="text-base font-semibold tracking-tight text-pub-paper">
               Plumora Back-Office
             </span>
           </div>
@@ -98,9 +98,9 @@ export function BackOfficeLoginPage({
           <div className="flex items-center justify-between gap-3 mb-6 lg:mb-8">
             <div className="flex items-center gap-2 lg:hidden shrink-0">
               <img
-                src="/Logo_Secondary.webp"
+                src="/logo_main.webp"
                 alt="Logo Plumora"
-                className="w-6 h-6 object-contain"
+                className="w-8 h-8 object-contain shrink-0"
               />
               <span className="text-sm font-semibold text-pub-woods whitespace-nowrap">
                 Plumora Back-Office

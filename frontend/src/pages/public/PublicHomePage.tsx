@@ -142,21 +142,29 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
               <button
                 type="button"
                 data-testid="pub-hero-cta-register"
+                aria-label="Bắt đầu miễn phí"
                 onClick={() => onNavigatePath('/register')}
-                className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-lg bg-pub-cricket hover:bg-pub-eggs text-pub-woods text-sm sm:text-base font-semibold transition-colors duration-150 cursor-pointer"
+                className="pl-btn-slide inline-flex items-center justify-center px-6 py-3 min-h-[46px] rounded-full bg-pub-cricket hover:bg-pub-eggs text-pub-woods text-sm sm:text-base font-semibold transition-colors duration-200 cursor-pointer shadow-sm"
               >
-                <span>Bắt đầu học miễn phí</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <span className="pl-btn-slide-slot">
+                  <span className="pl-btn-slide-primary">
+                    <span>Bắt đầu miễn phí</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="pl-btn-slide-alt" aria-hidden="true">
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </span>
               </button>
 
               <button
                 type="button"
                 data-testid="pub-hero-cta-how-it-works"
                 onClick={() => onNavigatePath('/how-it-works')}
-                className="inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-pub-paper hover:text-pub-cricket underline underline-offset-4 decoration-pub-watercolour/60 transition-colors cursor-pointer"
+                className="group inline-flex items-center gap-1.5 text-sm sm:text-base font-medium text-pub-paper hover:text-pub-cricket underline underline-offset-4 decoration-pub-watercolour/60 transition-colors cursor-pointer"
               >
                 <span>Xem phương pháp học</span>
-                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
               </button>
             </div>
 
@@ -166,10 +174,13 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
             >
               {PUBLIC_METRICS.map((m) => (
                 <div key={m.label} className="space-y-0.5">
-                  <div className="text-lg sm:text-xl font-semibold font-mono text-pub-paper tabular-nums">
+                  <div
+                    data-count-to={/^\d+$/.test(m.value) ? m.value : undefined}
+                    className="text-lg sm:text-xl font-semibold font-mono text-pub-paper tabular-nums"
+                  >
                     {m.value}
                   </div>
-                  <div className="text-xs text-pub-watercolour leading-snug">{m.label}</div>
+                  <div className="text-xs text-pub-eggs/85 leading-snug">{m.label}</div>
                 </div>
               ))}
             </div>
@@ -239,52 +250,62 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
             {/* Right Expanded Editorial Spotlight Panel */}
             <div
               key={activeTrack.id}
-              className="lg:col-span-7 pl-step-enter rounded-2xl bg-pub-eggs/55 border border-pub-cricket/80 p-6 sm:p-9 space-y-6"
+              className="lg:col-span-7 lg:min-h-[544px] flex flex-col justify-between pl-step-enter rounded-2xl bg-pub-eggs/55 border border-pub-cricket/80 p-6 sm:p-9 gap-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-pub-genever">
-                <span>{activeTrack.index} · {activeTrack.conceptCount}</span>
-                <span>{activeTrack.labSummary}</span>
-              </div>
-
-              <div className="space-y-2.5">
-                <h3 className="text-2xl sm:text-3xl font-semibold text-pub-woods leading-snug">
-                  {activeTrack.title}
-                </h3>
-                <p className="text-sm sm:text-base text-pub-ink-muted leading-relaxed">
-                  {activeTrack.tagline}
-                </p>
-              </div>
-
-              <div className="border-t border-pub-watercolour/45 pt-5 space-y-3">
-                <div className="text-xs font-semibold text-pub-zucchini">
-                  Trọng tâm làm chủ trong lộ trình
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-pub-genever">
+                  <span>{activeTrack.index} · {activeTrack.conceptCount}</span>
+                  <span>{activeTrack.labSummary}</span>
                 </div>
-                <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {activeTrack.highlights.map((skill) => (
-                    <li
-                      key={skill}
-                      className="rounded-lg bg-surface-bright border border-pub-cricket/70 px-3.5 py-2.5 text-xs font-medium text-pub-woods flex items-start gap-2"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-pub-genever shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{skill}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
 
-              <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 text-xs sm:text-sm text-pub-ink-muted">
-                <strong className="text-pub-woods font-semibold">Đầu ra: </strong>
-                {activeTrack.outcome}
+                <div className="space-y-2.5">
+                  <h3 className="text-2xl sm:text-3xl font-semibold text-pub-woods leading-snug">
+                    {activeTrack.title}
+                  </h3>
+                  <p className="text-sm sm:text-base text-pub-ink-muted leading-relaxed">
+                    {activeTrack.tagline}
+                  </p>
+                </div>
+
+                <div className="border-t border-pub-watercolour/45 pt-5 space-y-3">
+                  <div className="text-xs font-semibold text-pub-zucchini">
+                    Trọng tâm làm chủ trong lộ trình
+                  </div>
+                  <ul data-anim="reveal-stagger" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {activeTrack.highlights.map((skill) => (
+                      <li
+                        key={skill}
+                        className="pl-card-hover min-h-[64px] rounded-lg bg-surface-bright border border-pub-cricket/70 px-3.5 py-2.5 text-xs font-medium text-pub-woods flex items-start gap-2"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-pub-genever shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{skill}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 text-xs sm:text-sm text-pub-ink-muted">
+                  <strong className="text-pub-woods font-semibold">Đầu ra: </strong>
+                  {activeTrack.outcome}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-5 pt-1">
                 <button
                   type="button"
+                  aria-label="Xem lộ trình"
                   onClick={() => onNavigatePath(activeTrack.ctaPath)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors cursor-pointer"
+                  className="pl-btn-slide inline-flex items-center justify-center px-5 py-2.5 min-h-[42px] rounded-full bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-semibold transition-colors cursor-pointer"
                 >
-                  <span>Khám phá chi tiết lộ trình</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <span className="pl-btn-slide-slot">
+                    <span className="pl-btn-slide-primary">
+                      <span>Xem lộ trình</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <span className="pl-btn-slide-alt" aria-hidden="true">
+                      <ArrowRight className="w-4 h-4" />
+                    </span>
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -357,19 +378,24 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
           </div>
 
           <div data-anim="reveal" className="lg:col-span-7">
-            <div className="pl-step-enter rounded-2xl bg-pub-woods text-pub-paper border border-pub-genever/70 p-6 sm:p-8 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-mono text-pub-cricket font-semibold">
-                  {activeMilestone.step}
-                </span>
-                <span className="text-xs font-mono text-pub-watercolour">
-                  {activeMilestone.badge}
-                </span>
-              </div>
+            <div
+              key={activeMilestone.id}
+              className="pl-step-enter min-h-[340px] flex flex-col justify-between rounded-2xl bg-pub-woods text-pub-paper border border-pub-genever/70 p-6 sm:p-8 gap-6"
+            >
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-mono text-pub-cricket font-semibold">
+                    {activeMilestone.step}
+                  </span>
+                  <span className="text-xs font-mono text-pub-eggs/85">
+                    {activeMilestone.badge}
+                  </span>
+                </div>
 
-              <p className="text-sm sm:text-base text-pub-eggs/90 leading-relaxed">
-                {activeMilestone.summary}
-              </p>
+                <p className="text-sm sm:text-base text-pub-eggs leading-relaxed">
+                  {activeMilestone.summary}
+                </p>
+              </div>
 
               <div className="space-y-4 pt-1">
                 {activeMilestone.bars.map((bar) => (
@@ -382,7 +408,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                     </div>
                     <div className="h-2 w-full rounded-full bg-pub-zucchini overflow-hidden border border-pub-genever/50">
                       <div
-                        className="h-full rounded-full bg-pub-cricket transition-[width] duration-300"
+                        className="h-full rounded-full bg-pub-cricket transition-[width] duration-500 ease-out"
                         style={{ width: `${bar.pct}%` }}
                       />
                     </div>
@@ -423,11 +449,19 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
             <div className="flex flex-wrap items-center gap-5 pt-1">
               <button
                 type="button"
+                aria-label="Tạo tài khoản"
                 onClick={() => onNavigatePath('/register')}
-                className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm sm:text-base font-medium transition-colors cursor-pointer"
+                className="pl-btn-slide inline-flex items-center justify-center px-6 py-3 min-h-[46px] rounded-full bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm sm:text-base font-semibold transition-colors cursor-pointer"
               >
-                <span>Tạo tài khoản miễn phí</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <span className="pl-btn-slide-slot">
+                  <span className="pl-btn-slide-primary">
+                    <span>Tạo tài khoản</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="pl-btn-slide-alt" aria-hidden="true">
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </span>
               </button>
               <button
                 type="button"

@@ -114,7 +114,7 @@ export function StoryJourneyShowcase() {
                 {showFaultTip ? 'Khôi phục' : 'Bật sự cố'}
               </button>
             </div>
-            <p className="text-xs leading-relaxed text-pub-ink-muted bg-pub-paper border border-pub-cricket/60 rounded-lg p-2.5">
+            <p className="min-h-[72px] text-xs leading-relaxed text-pub-ink-muted bg-pub-paper border border-pub-cricket/60 rounded-lg p-2.5">
               {showFaultTip
                 ? 'Khi truy vấn thiếu chỉ mục, bảng bị khóa ghi làm hàng chờ tăng vọt theo cấp số nhân.'
                 : 'Client gửi yêu cầu -> Máy chủ xác thực -> Giao dịch CSDL ghi an toàn kèm kiểm tra nhanh >= 80%.'}
@@ -192,7 +192,7 @@ export function StoryJourneyShowcase() {
             </div>
           </div>
 
-          <pre className="rounded-xl bg-pub-woods border border-pub-genever/65 p-4 leading-relaxed text-pub-eggs overflow-x-auto text-xs font-mono">
+          <pre className="min-h-[128px] rounded-xl bg-pub-woods border border-pub-genever/65 p-4 leading-relaxed text-pub-eggs overflow-x-auto text-xs font-mono flex items-center">
             {activeLab.snippet}
           </pre>
 

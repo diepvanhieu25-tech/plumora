@@ -261,11 +261,11 @@ function BackOfficeShellInner({
       >
         <div className="flex flex-row lg:flex-col items-center gap-3 lg:gap-4">
           <div className="relative group flex items-center justify-center lg:pb-3 lg:border-b lg:border-white/10 lg:w-10">
-            <span className="w-9 h-9 rounded-xl bg-white flex items-center justify-center shadow-xs">
+            <span className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-xs">
               <img
-                src="/Logo_Secondary.webp"
+                src="/logo_main.webp"
                 alt="Logo Plumora Back-Office"
-                className="w-6 h-6 object-contain shrink-0"
+                className="w-7 h-7 object-contain shrink-0"
               />
             </span>
             <span

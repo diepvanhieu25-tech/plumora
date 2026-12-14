@@ -123,7 +123,26 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(about.textContent).not.toContain('API Gateway')
     expect(about.textContent).not.toContain('Microservices')
     expect(about.textContent).not.toContain('PostgreSQL')
-    expect(screen.getByTestId('pub-about-backoffice-link')).toBeInTheDocument()
+    expect(screen.queryByTestId('pub-about-backoffice-link')).toBeNull()
+    expect(screen.queryByTestId('pub-footer-backoffice-btn')).toBeNull()
+  })
+
+  it('places Google and GitHub OAuth full-width stacked buttons above Email/Password form on /login', () => {
+    window.history.pushState({}, '', '/login')
+    render(<App />)
+
+    const googleBtn = screen.getByTestId('oauth-google-btn')
+    const githubBtn = screen.getByTestId('oauth-github-btn')
+    const usernameInput = screen.getByTestId('input-username')
+
+    expect(googleBtn.className).toContain('w-full')
+    expect(githubBtn.className).toContain('w-full')
+    expect(
+      Boolean(googleBtn.compareDocumentPosition(usernameInput) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
+    expect(
+      Boolean(githubBtn.compareDocumentPosition(usernameInput) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
   })
 
   it('toggles mobile navigation menu cleanly', () => {
