@@ -71,8 +71,8 @@ export function VerifyEmailPage({ token, onVerified, onBackToLogin }: VerifyEmai
       <div className="max-w-md w-full rounded-2xl bg-surface-bright border border-pub-cricket shadow-sm overflow-hidden">
         <div className="bg-pub-woods px-6 py-4 flex items-center justify-between text-pub-paper">
           <div className="flex items-center gap-2.5">
-            <img src="/Logo_Secondary.webp" alt="Logo Plumora" className="w-6 h-6 object-contain brightness-125" />
-            <span className="text-sm font-semibold tracking-tight">Plumora Learning</span>
+            <img src="/logo_light.webp" alt="Logo Plumora" className="w-8 h-8 object-contain shrink-0" />
+            <span className="text-base font-semibold tracking-tight">Plumora Learning</span>
           </div>
           <span className="text-xs font-mono text-pub-cricket">
             Xác thực Email

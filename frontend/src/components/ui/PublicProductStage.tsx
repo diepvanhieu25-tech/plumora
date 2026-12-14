@@ -185,7 +185,7 @@ export function PublicProductStage() {
 
       {/* Stage 1: Animated Botanical SVG Architecture Theatre */}
       {activeTab === 'diagram' && (
-        <div className="p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="min-h-[380px] lg:min-h-[396px] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -353,15 +353,20 @@ export function PublicProductStage() {
           </div>
 
           {/* Right Live Inspector Panel */}
-          <div className="lg:col-span-4 pl-step-enter rounded-xl border border-pub-cricket/70 bg-pub-paper p-5 space-y-4">
-            <div className="flex items-center justify-between text-xs font-mono">
-              <span className="font-semibold text-pub-zucchini">{currentStep.step}</span>
-              <span className="text-pub-genever tabular-nums">{currentStep.metric}</span>
+          <div
+            key={`${stepIdx}-${faultMode}`}
+            className="lg:col-span-4 min-h-[252px] flex flex-col justify-between pl-step-enter rounded-xl border border-pub-cricket/70 bg-pub-paper p-5 gap-4"
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="font-semibold text-pub-zucchini">{currentStep.step}</span>
+                <span className="text-pub-genever tabular-nums">{currentStep.metric}</span>
+              </div>
+              <h3 className="text-base font-semibold text-pub-woods">{currentStep.title}</h3>
+              <p className="text-sm text-pub-ink-muted leading-relaxed">
+                {faultMode ? currentStep.faultNote : currentStep.normalNote}
+              </p>
             </div>
-            <h3 className="text-base font-semibold text-pub-woods">{currentStep.title}</h3>
-            <p className="text-sm text-pub-ink-muted leading-relaxed">
-              {faultMode ? currentStep.faultNote : currentStep.normalNote}
-            </p>
             <div
               className={`rounded-lg border px-3 py-2.5 text-xs font-medium ${
                 faultMode
@@ -379,7 +384,7 @@ export function PublicProductStage() {
 
       {/* Stage 2: Interactive 5-Depth Probing & Socratic Tutor */}
       {activeTab === 'depth' && (
-        <div className="p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="min-h-[380px] lg:min-h-[396px] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-5 divide-y divide-pub-cricket/65 border border-pub-cricket/70 rounded-xl overflow-hidden bg-pub-paper">
             {DEPTH_LEVELS.map((lvl, idx) => (
               <button
@@ -401,7 +406,10 @@ export function PublicProductStage() {
             ))}
           </div>
 
-          <div className="lg:col-span-7 pl-step-enter rounded-xl border border-pub-cricket/70 bg-pub-paper p-5 sm:p-6 space-y-4">
+          <div
+            key={currentDepth.tier}
+            className="lg:col-span-7 min-h-[276px] flex flex-col justify-between pl-step-enter rounded-xl border border-pub-cricket/70 bg-pub-paper p-5 sm:p-6 gap-4"
+          >
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="font-semibold text-pub-zucchini">
                 {currentDepth.tier} · {currentDepth.name}
@@ -426,9 +434,9 @@ export function PublicProductStage() {
 
       {/* Stage 3: Nightly Woods Engineering Lab IDE */}
       {activeTab === 'lab' && (
-        <div className="bg-pub-woods text-pub-paper p-5 sm:p-8 space-y-5">
+        <div className="min-h-[380px] lg:min-h-[396px] flex flex-col justify-between bg-pub-woods text-pub-paper p-5 sm:p-8 gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="min-h-[42px]">
               <div className="text-sm font-semibold font-mono text-pub-cricket">{activeLab.file}</div>
               <div className="text-xs text-pub-watercolour">{activeLab.summary}</div>
             </div>
@@ -451,7 +459,10 @@ export function PublicProductStage() {
             </div>
           </div>
 
-          <pre className="rounded-xl bg-pub-zucchini/55 border border-pub-genever/65 p-4 sm:p-5 text-xs sm:text-[13px] font-mono leading-relaxed text-pub-eggs overflow-x-auto">
+          <pre
+            key={labMode}
+            className="min-h-[156px] rounded-xl bg-pub-zucchini/55 border border-pub-genever/65 p-4 sm:p-5 text-xs sm:text-[13px] font-mono leading-relaxed text-pub-eggs overflow-x-auto flex items-center"
+          >
             {activeLab.code}
           </pre>
 

@@ -116,8 +116,8 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
             })}
           </div>
 
-          <div className="rounded-2xl border border-pub-cricket/75 bg-surface-bright p-5 sm:p-8 space-y-8">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-pub-cricket/60">
+          <div className="lg:min-h-[820px] rounded-2xl border border-pub-cricket/75 bg-surface-bright p-5 sm:p-8 space-y-8">
+            <div className="lg:min-h-[118px] flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-pub-cricket/60">
               <div className="space-y-1.5 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-semibold text-pub-genever">
                   <span>{activeTrack.shortLabel} · {activeConceptCount} chủ đề</span>
@@ -211,7 +211,7 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
 
           <div
             data-anim="reveal"
-            className="lg:col-span-7 rounded-2xl bg-pub-zucchini/55 border border-pub-genever/70 p-6 space-y-5"
+            className="lg:col-span-7 min-h-[300px] rounded-2xl bg-pub-zucchini/55 border border-pub-genever/70 p-6 space-y-5"
           >
             <div className="flex flex-wrap gap-2">
               {SHARED_BRIDGE_TOPICS.map((topic) => {
@@ -224,7 +224,7 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       selected
                         ? 'bg-pub-cricket border-pub-cricket text-pub-woods font-semibold'
-                        : 'bg-pub-woods/70 border-pub-genever/70 text-pub-eggs/80 hover:text-pub-paper'
+                        : 'bg-pub-woods/70 border-pub-genever/70 text-pub-eggs/85 hover:text-pub-paper'
                     }`}
                   >
                     {topic.label}
@@ -233,32 +233,34 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
               })}
             </div>
 
-            <p className="text-sm text-pub-eggs/90 leading-relaxed">
-              {activeBridge.note}
-            </p>
+            <div key={activeBridge.id} className="pl-step-enter space-y-4">
+              <p className="min-h-[48px] text-sm text-pub-eggs leading-relaxed">
+                {activeBridge.note}
+              </p>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {CAREER_TRACKS.map((t) => {
-                const connected = (activeBridge.tracks as readonly string[]).includes(t.shortLabel)
-                return (
-                  <div
-                    key={t.slug}
-                    className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center gap-2 transition-colors ${
-                      connected
-                        ? 'bg-pub-woods border-pub-cricket text-pub-paper font-semibold'
-                        : 'bg-pub-woods/35 border-pub-genever/45 text-pub-watercolour opacity-60'
-                    }`}
-                  >
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        connected ? 'text-pub-cricket' : 'text-pub-watercolour'
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {CAREER_TRACKS.map((t) => {
+                  const connected = (activeBridge.tracks as readonly string[]).includes(t.shortLabel)
+                  return (
+                    <div
+                      key={t.slug}
+                      className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center gap-2 transition-colors ${
+                        connected
+                          ? 'bg-pub-woods border-pub-cricket text-pub-paper font-semibold'
+                          : 'bg-pub-woods/35 border-pub-genever/45 text-pub-watercolour opacity-65'
                       }`}
-                      aria-hidden="true"
-                    />
-                    <span>{t.shortLabel}</span>
-                  </div>
-                )
-              })}
+                    >
+                      <CheckCircle2
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          connected ? 'text-pub-cricket' : 'text-pub-watercolour'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{t.shortLabel}</span>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -277,11 +279,19 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
           </div>
           <button
             type="button"
+            aria-label="Khám phá ngay"
             onClick={() => onNavigatePath('/register')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors cursor-pointer shrink-0"
+            className="pl-btn-slide inline-flex items-center justify-center px-6 py-2.5 min-h-[44px] rounded-full bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-semibold transition-colors cursor-pointer shrink-0"
           >
-            <span>Làm bài khám phá đầu vào</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <span className="pl-btn-slide-slot">
+              <span className="pl-btn-slide-primary">
+                <span>Khám phá ngay</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <span className="pl-btn-slide-alt" aria-hidden="true">
+                <ArrowRight className="w-4 h-4" />
+              </span>
+            </span>
           </button>
         </div>
       </section>

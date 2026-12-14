@@ -101,7 +101,7 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
 
               <div
                 key={activeGate.gate}
-                className="pl-step-enter rounded-xl bg-pub-woods border border-pub-genever/60 p-4 space-y-1"
+                className="pl-step-enter min-h-[112px] rounded-xl bg-pub-woods border border-pub-genever/60 p-4 space-y-1"
               >
                 <div className="text-xs font-mono text-pub-cricket font-semibold">
                   {activeGate.gate} — {activeGate.rule}
@@ -165,7 +165,10 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
               })}
             </div>
 
-            <div className="lg:col-span-7 rounded-2xl bg-pub-zucchini/55 border border-pub-genever/65 p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div
+              key={activeSituation.id}
+              className="lg:col-span-7 lg:min-h-[360px] pl-step-enter rounded-2xl bg-pub-zucchini/55 border border-pub-genever/65 p-6 sm:p-8 flex flex-col justify-between gap-6"
+            >
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-pub-cricket">
                   <MessageCircle className="w-4 h-4" aria-hidden="true" />
@@ -228,17 +231,25 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
             <button
               type="button"
               onClick={() => onNavigatePath('/curriculum')}
-              className="px-4 py-2.5 min-h-[44px] rounded-lg bg-surface-bright hover:bg-pub-paper text-pub-woods border border-pub-cricket transition-colors text-sm font-medium cursor-pointer"
+              className="px-5 py-2.5 min-h-[44px] rounded-full bg-surface-bright hover:bg-pub-paper text-pub-woods border border-pub-cricket transition-colors text-sm font-medium cursor-pointer"
             >
               Xem lộ trình học
             </button>
             <button
               type="button"
+              aria-label="Bắt đầu ngay"
               onClick={() => onNavigatePath('/register')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors cursor-pointer"
+              className="pl-btn-slide inline-flex items-center justify-center px-6 py-2.5 min-h-[44px] rounded-full bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-semibold transition-colors cursor-pointer"
             >
-              <span>Bắt đầu ngay</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <span className="pl-btn-slide-slot">
+                <span className="pl-btn-slide-primary">
+                  <span>Bắt đầu ngay</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <span className="pl-btn-slide-alt" aria-hidden="true">
+                  <ArrowRight className="w-4 h-4" />
+                </span>
+              </span>
             </button>
           </div>
         </div>

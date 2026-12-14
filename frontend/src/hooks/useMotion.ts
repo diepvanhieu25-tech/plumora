@@ -1,6 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import type { DependencyList, RefObject } from 'react'
-import { runGsapContext } from '../utils/motion'
+import { ScrollTrigger, runGsapContext } from '../utils/motion'
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 /**
  * Staggers grid/list items cleanly on mount or filter/data changes.
@@ -11,7 +13,7 @@ export function useStaggerGrid(
   itemSelector: string,
   deps: DependencyList,
 ) {
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     return runGsapContext(containerRef.current, (g) => {
       const container = containerRef.current
       if (!container) return
@@ -19,42 +21,71 @@ export function useStaggerGrid(
       if (!items || items.length === 0) return
 
       const step = Math.min(0.04, 0.28 / Math.max(1, items.length))
-      g.from(items, {
-        opacity: 0,
-        y: 10,
-        duration: 0.26,
-        stagger: step,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-      })
+      g.fromTo(
+        items,
+        { opacity: 0, y: 12 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.28,
+          stagger: step,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        },
+      )
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 }
 
 /**
  * Landing storytelling choreography:
+ * - Pre-paint setup via useLayoutEffect eliminates 1-frame route-switch flicker
  * - Hero stagger entrance once on mount (`[data-anim="hero-stagger"]`)
+ * - Numeric count-up (`[data-count-to]`)
  * - Smooth SVG path drawing (`[data-anim="draw-path"]`) on scroll
- * - ScrollTrigger section reveals (`[data-anim="reveal"]`), no text parallax
+ * - ScrollTrigger section reveals (`[data-anim="reveal"]` and `[data-anim="reveal-stagger"]`)
  */
 export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    return runGsapContext(rootRef.current, (g) => {
+  useIsoLayoutEffect(() => {
+    let rafId = 0
+    const revert = runGsapContext(rootRef.current, (g) => {
       const root = rootRef.current
       if (!root) return
 
       const heroItems = root.querySelectorAll<HTMLElement>('[data-anim="hero-stagger"]')
       if (heroItems.length > 0) {
-        g.from(heroItems, {
-          opacity: 0,
-          y: 14,
-          duration: 0.5,
-          stagger: 0.07,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        })
+        g.fromTo(
+          heroItems,
+          { opacity: 0, y: 14 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.48,
+            stagger: 0.065,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          },
+        )
       }
+
+      const countEls = root.querySelectorAll<HTMLElement>('[data-count-to]')
+      countEls.forEach((el) => {
+        const target = Number(el.dataset.countTo)
+        if (!Number.isFinite(target)) return
+        const proxy = { val: 0 }
+        g.to(proxy, {
+          val: target,
+          duration: 0.75,
+          delay: 0.12,
+          ease: 'power2.out',
+          onUpdate: () => {
+            el.textContent = String(Math.round(proxy.val))
+          },
+          onComplete: () => {
+            el.textContent = String(target)
+          },
+        })
+      })
 
       const drawPaths = root.querySelectorAll<SVGGeometryElement>('[data-anim="draw-path"]')
       drawPaths.forEach((pathEl) => {
@@ -67,27 +98,63 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
           ease: 'power2.out',
           scrollTrigger: {
             trigger: pathEl,
-            start: 'top 86%',
-            toggleActions: 'play none none none',
+            start: 'top 88%',
+            once: true,
           },
         })
       })
 
       const revealEls = root.querySelectorAll<HTMLElement>('[data-anim="reveal"]')
       revealEls.forEach((el) => {
-        g.from(el, {
-          y: 12,
-          duration: 0.45,
-          ease: 'power2.out',
-          immediateRender: false,
-          clearProps: 'transform',
-          scrollTrigger: {
-            trigger: el,
-            start: 'top 90%',
-            toggleActions: 'play none none none',
+        g.fromTo(
+          el,
+          { opacity: 0, y: 20 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.5,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 90%',
+              once: true,
+            },
           },
-        })
+        )
+      })
+
+      const staggerGroups = root.querySelectorAll<HTMLElement>('[data-anim="reveal-stagger"]')
+      staggerGroups.forEach((group) => {
+        const children = Array.from(group.children) as HTMLElement[]
+        if (children.length === 0) return
+        g.fromTo(
+          children,
+          { opacity: 0, y: 18 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.45,
+            stagger: 0.08,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: group,
+              start: 'top 88%',
+              once: true,
+            },
+          },
+        )
+      })
+
+      rafId = window.requestAnimationFrame(() => {
+        ScrollTrigger.refresh()
       })
     })
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      revert()
+    }
   }, [rootRef])
 }

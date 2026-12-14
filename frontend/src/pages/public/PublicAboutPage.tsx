@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Shield } from 'lucide-react'
+import { ArrowRight, BookOpen } from 'lucide-react'
 import { useRef } from 'react'
 import { ABOUT_MANIFESTO } from '../../data/publicStoryData'
 import { useLandingChoreography } from '../../hooks/useMotion'
@@ -83,7 +83,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
             </h2>
           </div>
 
-          <div data-anim="reveal" className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div data-anim="reveal-stagger" className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {ABOUT_MANIFESTO.map((item) => (
               <div
                 key={item.number}
@@ -104,7 +104,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
         </div>
       </section>
 
-      {/* Focused Learner CTA + Subtle Back-Office Link */}
+      {/* Focused Learner CTA */}
       <section className="bg-pub-eggs/65 py-16">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div
@@ -117,40 +117,34 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
                 Khám phá lộ trình kỹ thuật phù hợp với nền tảng hiện tại của bạn
               </h2>
               <p className="text-sm text-pub-ink-muted leading-relaxed">
-                Đăng ký tài khoản học viên để mở bản đồ 33 khái niệm, hoặc chuyển sang cổng nội bộ nếu bạn là thành viên biên soạn và vận hành hệ thống.
+                Đăng ký tài khoản học viên miễn phí để mở bản đồ 33 khái niệm liên thông, sơ đồ kiến trúc động và 33 phòng Lab thực chiến.
               </p>
             </div>
 
-            <div className="space-y-3 shrink-0">
-              <div className="flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => onNavigatePath('/register')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-medium transition-colors cursor-pointer"
-                >
-                  <span>Tạo tài khoản miễn phí</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigatePath('/login')}
-                  className="text-sm font-medium text-pub-woods hover:text-pub-genever underline underline-offset-4 decoration-pub-irish cursor-pointer"
-                >
-                  Đăng nhập Học viên
-                </button>
-              </div>
-
-              <div className="flex justify-start lg:justify-end">
-                <button
-                  type="button"
-                  data-testid="pub-about-backoffice-link"
-                  onClick={() => onNavigatePath('/backoffice/login')}
-                  className="inline-flex items-center gap-1.5 text-xs text-pub-genever hover:text-pub-woods transition-colors cursor-pointer"
-                >
-                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Dành cho Chuyên gia &amp; Quản trị: Đăng nhập Back-Office</span>
-                </button>
-              </div>
+            <div className="flex flex-wrap items-center gap-4 shrink-0">
+              <button
+                type="button"
+                aria-label="Tạo tài khoản"
+                onClick={() => onNavigatePath('/register')}
+                className="pl-btn-slide inline-flex items-center justify-center px-6 py-2.5 min-h-[44px] rounded-full bg-pub-zucchini hover:bg-pub-woods text-pub-paper text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <span className="pl-btn-slide-slot">
+                  <span className="pl-btn-slide-primary">
+                    <span>Tạo tài khoản</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="pl-btn-slide-alt" aria-hidden="true">
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigatePath('/login')}
+                className="text-sm font-medium text-pub-woods hover:text-pub-genever underline underline-offset-4 decoration-pub-irish cursor-pointer"
+              >
+                Đăng nhập Học viên
+              </button>
             </div>
           </div>
         </div>
