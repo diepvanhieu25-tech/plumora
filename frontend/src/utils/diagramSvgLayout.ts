@@ -1,16 +1,25 @@
 import type { DiagramEdgeSpec, DiagramNodeSpec } from '../types'
+import {
+  type BoxRect,
+  computeTopologicalLayers,
+  formatEdgeLabel,
+  isSimpleCycleOf4,
+  measureLabelWidth,
+  resolveFreeLabelPosition,
+  wrapNodeLabel,
+} from './diagramGeometryHelpers'
 
 export interface SvgLayoutNode {
   spec: DiagramNodeSpec
   index: number
-  layer: number
+  lines: string[]
   x: number
   y: number
   w: number
   h: number
   cx: number
   cy: number
-  lines: string[]
+  layer: number
 }
 
 export interface SvgLayoutEdge {
@@ -19,6 +28,9 @@ export interface SvgLayoutEdge {
   pathD: string
   labelX: number
   labelY: number
+  labelText: string
+  labelW: number
+  labelH: number
 }
 
 export interface DiagramSvgLayout {
@@ -26,165 +38,336 @@ export interface DiagramSvgLayout {
   height: number
   nodes: SvgLayoutNode[]
   edges: SvgLayoutEdge[]
+  nodeById: Record<string, SvgLayoutNode>
 }
 
-const SVG_WIDTH = 880
 const NODE_W = 168
 const NODE_H = 74
-const PAD_X = 34
-const PAD_Y = 34
+const PAD_X = 64
+const PAD_Y = 64
+const LABEL_H = 18
 
-function wrapNodeLabel(label: string, maxChars = 20): string[] {
-  const words = label.trim().split(/\s+/)
-  const lines: string[] = []
-  let current = ''
-  for (const w of words) {
-    const next = current ? `${current} ${w}` : w
-    if (next.length > maxChars && current) {
-      lines.push(current)
-      current = w
-    } else {
-      current = next
+function buildPerimeterAnchor(
+  from: SvgLayoutNode,
+  to: SvgLayoutNode,
+  offsetPx = 0,
+): { sx: number; sy: number; ex: number; ey: number; side: 'h' | 'v' } {
+  const dx = to.cx - from.cx
+  const dy = to.cy - from.cy
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const sign = dx >= 0 ? 1 : -1
+    return {
+      sx: from.cx + sign * (from.w / 2),
+      sy: from.cy + offsetPx,
+      ex: to.cx - sign * (to.w / 2),
+      ey: to.cy + offsetPx,
+      side: 'h',
     }
   }
-  if (current) lines.push(current)
-  if (lines.length <= 2) return lines
-  const head = lines[0]
-  const rest = lines.slice(1).join(' ')
-  return [head, rest.length > maxChars ? `${rest.slice(0, maxChars - 1)}…` : rest]
+  const sign = dy >= 0 ? 1 : -1
+  return {
+    sx: from.cx + offsetPx,
+    sy: from.cy + sign * (from.h / 2),
+    ex: to.cx + offsetPx,
+    ey: to.cy - sign * (to.h / 2),
+    side: 'v',
+  }
 }
 
-function assignTopologicalLayers(
-  nodes: DiagramNodeSpec[],
-  edges: DiagramEdgeSpec[],
-): Map<string, number> {
-  const ids = nodes.map((n) => n.id)
-  const idSet = new Set(ids)
-  const inDegree = new Map<string, number>(ids.map((id) => [id, 0]))
-  const adj = new Map<string, string[]>(ids.map((id) => [id, []]))
-  const layerById = new Map<string, number>(ids.map((id) => [id, 0]))
+function buildCurveAndCandidates(
+  from: SvgLayoutNode,
+  to: SvgLayoutNode,
+  allNodes: SvgLayoutNode[],
+  parallelIndex: number,
+  parallelCount: number,
+  isSnakeOrCycle: boolean,
+): { pathD: string; candidates: Array<{ x: number; y: number }> } {
+  const spread = parallelCount > 1 ? (parallelIndex - (parallelCount - 1) / 2) * 18 : 0
+  const sameRow = Math.abs(from.cy - to.cy) < 10
+  const layerSpan = Math.abs(to.layer - from.layer)
 
-  for (const edge of edges) {
-    if (!idSet.has(edge.from) || !idSet.has(edge.to) || edge.from === edge.to) continue
-    adj.get(edge.from)?.push(edge.to)
-    inDegree.set(edge.to, (inDegree.get(edge.to) ?? 0) + 1)
-  }
-
-  const queue: string[] = ids.filter((id) => (inDegree.get(id) ?? 0) === 0)
-  const visited = new Set<string>()
-  while (queue.length > 0) {
-    const cur = queue.shift()
-    if (!cur) break
-    visited.add(cur)
-    const curLayer = layerById.get(cur) ?? 0
-    for (const nxt of adj.get(cur) ?? []) {
-      layerById.set(nxt, Math.max(layerById.get(nxt) ?? 0, curLayer + 1))
-      const rem = (inDegree.get(nxt) ?? 1) - 1
-      inDegree.set(nxt, rem)
-      if (rem === 0) queue.push(nxt)
+  if (!isSnakeOrCycle && sameRow && layerSpan > 1) {
+    const startX = from.cx + (to.cx > from.cx ? from.w / 2 : -from.w / 2)
+    const endX = to.cx - (to.cx > from.cx ? to.w / 2 : -to.w / 2)
+    const minX = Math.min(startX, endX)
+    const maxX = Math.max(startX, endX)
+    const blockers = allNodes.filter(
+      (n) => n.spec.id !== from.spec.id && n.spec.id !== to.spec.id && n.cx > minX && n.cx < maxX,
+    )
+    const topY = blockers.reduce((acc, n) => Math.min(acc, n.y), from.y)
+    const goAbove = parallelIndex % 2 === 0
+    const arcOffset = 74 + Math.abs(spread)
+    const sy = goAbove ? from.y : from.y + from.h
+    const ey = goAbove ? to.y : to.y + to.h
+    const cx = (from.cx + to.cx) / 2
+    const cy = goAbove
+      ? topY - arcOffset
+      : blockers.reduce((acc, n) => Math.max(acc, n.y + n.h), from.y + from.h) + arcOffset
+    const pathD = `M ${from.cx} ${sy} Q ${cx} ${cy} ${to.cx} ${ey}`
+    const midY = 0.25 * sy + 0.5 * cy + 0.25 * ey
+    return {
+      pathD,
+      candidates: [
+        { x: cx, y: midY + (goAbove ? -10 : 12) },
+        { x: cx, y: midY + (goAbove ? -26 : 28) },
+        { x: cx - 50, y: midY },
+        { x: cx + 50, y: midY },
+      ],
     }
   }
 
-  // Fallback for cyclic graphs or disconnected islands: spread sequentially
-  let fallbackLayer = visited.size > 0 ? Math.max(0, ...layerById.values()) : 0
-  for (const id of ids) {
-    if (!visited.has(id)) {
-      layerById.set(id, fallbackLayer)
-      fallbackLayer += 1
+  const anchor = buildPerimeterAnchor(from, to, spread)
+  const midX = (anchor.sx + anchor.ex) / 2
+  const midY = (anchor.sy + anchor.ey) / 2
+
+  if (anchor.side === 'h') {
+    const ctrlOffset = spread !== 0 ? spread * 1.35 : 0
+    const pathD =
+      ctrlOffset !== 0
+        ? `M ${anchor.sx} ${anchor.sy} Q ${midX} ${midY + ctrlOffset} ${anchor.ex} ${anchor.ey}`
+        : Math.abs(anchor.sy - anchor.ey) < 4
+          ? `M ${anchor.sx} ${anchor.sy} L ${anchor.ex} ${anchor.ey}`
+          : `M ${anchor.sx} ${anchor.sy} C ${midX} ${anchor.sy}, ${midX} ${anchor.ey}, ${anchor.ex} ${anchor.ey}`
+    const cYBase = midY + ctrlOffset * 0.5
+    return {
+      pathD,
+      candidates: [
+        { x: midX, y: cYBase },
+        { x: midX, y: cYBase - 22 },
+        { x: midX, y: cYBase + 22 },
+        { x: midX - 42, y: cYBase },
+        { x: midX + 42, y: cYBase },
+        { x: midX, y: cYBase - 42 },
+        { x: midX, y: cYBase + 42 },
+      ],
     }
   }
-  return layerById
+
+  const ctrlXOffset = spread !== 0 ? spread * 1.4 : 0
+  const pathD =
+    ctrlXOffset !== 0
+      ? `M ${anchor.sx} ${anchor.sy} Q ${midX + ctrlXOffset} ${midY} ${anchor.ex} ${anchor.ey}`
+      : Math.abs(anchor.sx - anchor.ex) < 4
+        ? `M ${anchor.sx} ${anchor.sy} L ${anchor.ex} ${anchor.ey}`
+        : `M ${anchor.sx} ${anchor.sy} C ${anchor.sx} ${midY}, ${anchor.ex} ${midY}, ${anchor.ex} ${anchor.ey}`
+  const cXBase = midX + ctrlXOffset * 0.5
+  return {
+    pathD,
+    candidates: [
+      { x: cXBase, y: midY },
+      { x: cXBase - 36, y: midY },
+      { x: cXBase + 36, y: midY },
+      { x: cXBase, y: midY - 22 },
+      { x: cXBase, y: midY + 22 },
+      { x: cXBase, y: midY - 40 },
+      { x: cXBase, y: midY + 40 },
+    ],
+  }
 }
 
-/**
- * Computes deterministic non-overlapping SVG coordinates and curved Bézier paths
- * for architecture DSL nodes and directed edges.
- */
 export function computeDiagramSvgLayout(
   nodes: DiagramNodeSpec[],
   edges: DiagramEdgeSpec[],
 ): DiagramSvgLayout {
   if (nodes.length === 0) {
-    return { width: SVG_WIDTH, height: 220, nodes: [], edges: [] }
+    return { width: 880, height: 320, nodes: [], edges: [], nodeById: {} }
   }
 
-  const layerById = assignTopologicalLayers(nodes, edges)
-  const maxLayer = Math.max(0, ...layerById.values())
-  const cols: DiagramNodeSpec[][] = Array.from({ length: maxLayer + 1 }, () => [])
-  for (const n of nodes) {
-    cols[layerById.get(n.id) ?? 0].push(n)
-  }
+  const nodeIndexById = new Map<string, number>()
+  nodes.forEach((n, idx) => nodeIndexById.set(n.id, idx))
 
-  const maxRows = Math.max(1, ...cols.map((c) => c.length))
-  const rowGap = 28
-  const height = Math.max(250, PAD_Y * 2 + maxRows * NODE_H + Math.max(0, maxRows - 1) * rowGap)
-
-  const usableW = SVG_WIDTH - PAD_X * 2 - NODE_W
-  const colStep = maxLayer > 0 ? usableW / maxLayer : 0
+  const maxLabelW = edges.reduce(
+    (acc, e) => Math.max(acc, measureLabelWidth(formatEdgeLabel(e.label))),
+    140,
+  )
 
   const layoutNodes: SvgLayoutNode[] = []
-  const nodeMap = new Map<string, SvgLayoutNode>()
+  const nodeById: Record<string, SvgLayoutNode> = {}
+  let width = 880
+  let height = 340
+  let isSnakeOrCycle = false
 
-  nodes.forEach((spec, index) => {
-    const layer = layerById.get(spec.id) ?? 0
-    const colItems = cols[layer]
-    const rowIdx = colItems.indexOf(spec)
-    const colBlockH = colItems.length * NODE_H + Math.max(0, colItems.length - 1) * rowGap
-    const startY = (height - colBlockH) / 2
-    const x = maxLayer === 0 ? (SVG_WIDTH - NODE_W) / 2 : PAD_X + layer * colStep
-    const y = startY + rowIdx * (NODE_H + rowGap)
-    const item: SvgLayoutNode = {
-      spec,
-      index,
-      layer,
-      x,
-      y,
-      w: NODE_W,
-      h: NODE_H,
-      cx: x + NODE_W / 2,
-      cy: y + NODE_H / 2,
-      lines: wrapNodeLabel(spec.label),
-    }
-    layoutNodes.push(item)
-    nodeMap.set(spec.id, item)
-  })
-
-  const pairCounts = new Map<string, number>()
-  const layoutEdges: SvgLayoutEdge[] = []
-
-  edges.forEach((spec, index) => {
-    const src = nodeMap.get(spec.from)
-    const dst = nodeMap.get(spec.to)
-    if (!src || !dst) return
-
-    const key = `${src.spec.id}->${dst.spec.id}`
-    const dupIdx = pairCounts.get(key) ?? 0
-    pairCounts.set(key, dupIdx + 1)
-
-    const forward = dst.x > src.x + 12
-    const backward = dst.x < src.x - 12
-    const x1 = forward ? src.x + src.w : backward ? src.x : src.cx
-    const y1 = forward || backward ? src.cy : dst.cy >= src.cy ? src.y + src.h : src.y
-    const x2 = forward ? dst.x - 6 : backward ? dst.x + dst.w + 6 : dst.cx
-    const y2 = forward || backward ? dst.cy : dst.cy >= src.cy ? dst.y - 6 : dst.y + dst.h + 6
-
-    const arcDir = backward ? -42 : dupIdx % 2 === 0 ? -18 : 18
-    const midX = (x1 + x2) / 2
-    const midY = (y1 + y2) / 2
-    const cx = forward || backward ? midX : midX + (src.cx > SVG_WIDTH / 2 ? -34 : 34)
-    const cy = forward || backward ? midY + arcDir : midY
-
-    const labelX = 0.25 * x1 + 0.5 * cx + 0.25 * x2
-    const labelY = 0.25 * y1 + 0.5 * cy + 0.25 * y2 - 6
-
-    layoutEdges.push({
-      spec,
-      index,
-      pathD: `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
-      labelX,
-      labelY,
+  if (isSimpleCycleOf4(nodes, edges)) {
+    isSnakeOrCycle = true
+    width = 900
+    height = 380
+    const coords = [
+      { x: 96, y: 64, layer: 0 },
+      { x: width - 96 - NODE_W, y: 64, layer: 1 },
+      { x: width - 96 - NODE_W, y: height - 64 - NODE_H, layer: 2 },
+      { x: 96, y: height - 64 - NODE_H, layer: 3 },
+    ]
+    nodes.forEach((spec, idx) => {
+      const pos = coords[idx]
+      const item: SvgLayoutNode = {
+        spec,
+        index: idx,
+        lines: wrapNodeLabel(spec.label),
+        x: pos.x,
+        y: pos.y,
+        w: NODE_W,
+        h: NODE_H,
+        cx: pos.x + NODE_W / 2,
+        cy: pos.y + NODE_H / 2,
+        layer: pos.layer,
+      }
+      layoutNodes.push(item)
+      nodeById[spec.id] = item
     })
+  } else {
+    const layerMap = computeTopologicalLayers(nodes, edges)
+    const layers: DiagramNodeSpec[][] = []
+    for (const n of nodes) {
+      const l = layerMap.get(n.id) ?? 0
+      if (!layers[l]) layers[l] = []
+      layers[l].push(n)
+    }
+    const cleanLayers = layers.filter((arr) => arr && arr.length > 0)
+    const maxNodesInLayer = cleanLayers.reduce((m, arr) => Math.max(m, arr.length), 1)
+
+    if (cleanLayers.length === 4 && nodes.length === 4 && maxNodesInLayer === 1) {
+      isSnakeOrCycle = true
+      width = 900
+      height = 380
+      const snakeCoords = [
+        { x: 96, y: 64 },
+        { x: width - 96 - NODE_W, y: 64 },
+        { x: width - 96 - NODE_W, y: height - 64 - NODE_H },
+        { x: 96, y: height - 64 - NODE_H },
+      ]
+      cleanLayers.forEach((arr, layerIdx) => {
+        const spec = arr[0]
+        const pos = snakeCoords[layerIdx]
+        const item: SvgLayoutNode = {
+          spec,
+          index: nodeIndexById.get(spec.id) ?? layerIdx,
+          lines: wrapNodeLabel(spec.label),
+          x: pos.x,
+          y: pos.y,
+          w: NODE_W,
+          h: NODE_H,
+          cx: pos.x + NODE_W / 2,
+          cy: pos.y + NODE_H / 2,
+          layer: layerIdx,
+        }
+        layoutNodes.push(item)
+        nodeById[spec.id] = item
+      })
+    } else {
+      const colGap = Math.max(220, maxLabelW + 52)
+      const rowGap = 96
+      const hasSkipEdge = edges.some((e) => {
+        const l1 = layerMap.get(e.from) ?? 0
+        const l2 = layerMap.get(e.to) ?? 0
+        return Math.abs(l2 - l1) > 1
+      })
+      const topExtra = hasSkipEdge ? 58 : 0
+      width = Math.max(
+        880,
+        PAD_X * 2 + cleanLayers.length * NODE_W + Math.max(0, cleanLayers.length - 1) * colGap,
+      )
+      height = Math.max(
+        330,
+        PAD_Y * 2 + topExtra + maxNodesInLayer * NODE_H + Math.max(0, maxNodesInLayer - 1) * rowGap,
+      )
+      const usableW = width - PAD_X * 2 - NODE_W
+      const colStep = cleanLayers.length > 1 ? usableW / (cleanLayers.length - 1) : 0
+      const usableH = height - PAD_Y * 2 - topExtra
+
+      cleanLayers.forEach((arr, layerIdx) => {
+        const x = cleanLayers.length > 1 ? PAD_X + layerIdx * colStep : (width - NODE_W) / 2
+        const totalBandH = arr.length * NODE_H + Math.max(0, arr.length - 1) * rowGap
+        const startY = PAD_Y + topExtra + Math.max(0, (usableH - totalBandH) / 2)
+        arr.forEach((spec, rowIdx) => {
+          const y = startY + rowIdx * (NODE_H + rowGap)
+          const item: SvgLayoutNode = {
+            spec,
+            index: nodeIndexById.get(spec.id) ?? layoutNodes.length,
+            lines: wrapNodeLabel(spec.label),
+            x,
+            y,
+            w: NODE_W,
+            h: NODE_H,
+            cx: x + NODE_W / 2,
+            cy: y + NODE_H / 2,
+            layer: layerIdx,
+          }
+          layoutNodes.push(item)
+          nodeById[spec.id] = item
+        })
+      })
+    }
+  }
+
+  const pairGroups = new Map<string, number[]>()
+  edges.forEach((e, idx) => {
+    const key = [e.from, e.to].sort().join('::')
+    pairGroups.set(key, [...(pairGroups.get(key) ?? []), idx])
   })
 
-  return { width: SVG_WIDTH, height, nodes: layoutNodes, edges: layoutEdges }
+  const nodeRects: BoxRect[] = layoutNodes.map((n) => ({
+    x1: n.x,
+    y1: n.y,
+    x2: n.x + n.w,
+    y2: n.y + n.h,
+  }))
+  const placedLabels: BoxRect[] = []
+
+  const layoutEdges: SvgLayoutEdge[] = edges.map((spec, index) => {
+    const from = nodeById[spec.from] ?? layoutNodes[0]
+    const to = nodeById[spec.to] ?? layoutNodes[Math.min(1, layoutNodes.length - 1)]
+    const key = [spec.from, spec.to].sort().join('::')
+    const group = pairGroups.get(key) ?? [index]
+    const parallelIndex = group.indexOf(index)
+
+    const { pathD, candidates } = buildCurveAndCandidates(
+      from,
+      to,
+      layoutNodes,
+      parallelIndex,
+      group.length,
+      isSnakeOrCycle,
+    )
+
+    const labelText = formatEdgeLabel(spec.label)
+    const labelW = measureLabelWidth(labelText)
+
+    if (!labelText) {
+      const mid = candidates[0] ?? { x: (from.cx + to.cx) / 2, y: (from.cy + to.cy) / 2 }
+      return {
+        spec,
+        index,
+        pathD,
+        labelX: mid.x,
+        labelY: mid.y,
+        labelText: '',
+        labelW: 0,
+        labelH: 0,
+      }
+    }
+
+    const placed = resolveFreeLabelPosition(
+      candidates,
+      labelW,
+      LABEL_H,
+      width,
+      height,
+      nodeRects,
+      placedLabels,
+    )
+    placedLabels.push(placed.rect)
+
+    return {
+      spec,
+      index,
+      pathD,
+      labelX: placed.x,
+      labelY: placed.y,
+      labelText,
+      labelW,
+      labelH: LABEL_H,
+    }
+  })
+
+  return { width, height, nodes: layoutNodes, edges: layoutEdges, nodeById }
 }

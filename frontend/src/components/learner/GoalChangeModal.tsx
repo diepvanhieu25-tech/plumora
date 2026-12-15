@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, Compass, X } from 'lucide-react'
-import { apiPutLearningPath } from '../../api'
-import type { SeGoalBlueprint, UserLearningPathResponse } from '../../types'
+import { apiGetFitAdvisor, apiPutLearningPath } from '../../api'
+import type { FitAdvisorResponse, SeGoalBlueprint, UserLearningPathResponse } from '../../types'
 
 interface GoalChangeModalProps {
   open: boolean
@@ -33,6 +33,16 @@ export function GoalChangeModal({
   const [confirmed, setConfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fitAdvisor, setFitAdvisor] = useState<FitAdvisorResponse | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    void apiGetFitAdvisor(controller.signal)
+      .then((res) => setFitAdvisor(res))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -125,6 +135,7 @@ export function GoalChangeModal({
           {blueprints.map((bp) => {
             const active = activeBlueprint?.slug === bp.slug
             const isCurrent = bp.slug === currentBlueprintSlug
+            const fit = fitAdvisor?.blueprints?.find((f) => f.blueprint_slug === bp.slug)
             return (
               <button
                 key={bp.slug}
@@ -143,11 +154,18 @@ export function GoalChangeModal({
                       ? 'SE Toàn diện · 5 cụm (Adaptive)'
                       : bp.primary_domain_slug}
                   </span>
-                  {isCurrent && (
-                    <span className="rounded bg-surface-container-low px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant">
-                      Đang chọn
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {fit?.is_recommended_next && (
+                      <span className="rounded bg-primary-container px-2 py-0.5 text-[10px] font-semibold text-on-primary-container">
+                        Phù hợp {fit.fit_score_pct}%
+                      </span>
+                    )}
+                    {isCurrent && (
+                      <span className="rounded bg-surface-container-low px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant">
+                        Đang chọn
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p className="mt-1 text-sm font-semibold text-on-surface">{bp.title}</p>
                 <p className="mt-1 line-clamp-2 text-xs text-on-surface-variant">{bp.description}</p>

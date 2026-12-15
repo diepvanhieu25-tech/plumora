@@ -398,14 +398,14 @@ export function OnboardingDiscoveryPage({
                   key={k}
                   type="button"
                   onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.question_id]: k }))}
-                  className={`w-full text-left p-3.5 rounded-xl border text-xs transition-colors duration-150 cursor-pointer flex items-start gap-2.5 ${
+                  className={`w-full text-left p-3.5 rounded-xl border text-xs min-w-0 transition-colors duration-150 cursor-pointer flex items-start gap-2.5 ${
                     chosen
                       ? 'bg-primary-container/30 border-2 border-primary font-semibold'
-                      : 'bg-white border-outline-variant/60 hover:border-primary/40'
+                      : 'bg-surface-bright border-outline-variant/60 hover:border-primary/40'
                   }`}
                 >
                   <span className="font-mono font-bold text-primary shrink-0">{k === 'UNSURE' ? '?' : k}.</span>
-                  <span className="text-on-surface leading-relaxed">{v}</span>
+                  <span className="text-on-surface leading-relaxed min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{v}</span>
                 </button>
               )
             })}

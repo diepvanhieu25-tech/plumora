@@ -17,13 +17,14 @@ import {
   PlaybookQuickCheckPanel,
   type QuickCheckErrorFeedback,
 } from '../../components/learner/PlaybookQuickCheckPanel'
+import { PlaybookReflectionCard } from '../../components/learner/PlaybookReflectionCard'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { RetentionMeter } from '../../components/ui/RetentionMeter'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import type { DomainRoadmapNode } from '../../types'
-import { cleanMathText } from '../../utils/learningUiFormatters'
+import { extractReflectionHints, getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { generateSubmissionId } from '../../utils/submission'
 
 interface LessonPlaybookPageProps {
@@ -52,7 +53,6 @@ export function LessonPlaybookPage({
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const [completedOverride, setCompletedOverride] = useState(false)
   const [selfCheckConfirmed, setSelfCheckConfirmed] = useState(false)
-  const [checkedReflections, setCheckedReflections] = useState<Record<string, boolean>>({})
   const [microCheckAnswers, setMicroCheckAnswers] = useState<Record<string, string>>({})
   const [readProgress, setReadProgress] = useState(0.08)
 
@@ -87,10 +87,16 @@ export function LessonPlaybookPage({
   )
 
   const node = data?.node ?? (initialNode && initialNode.slug === conceptSlug ? initialNode : null)
-  const domainTitle = data?.domain_title ?? domainSlug
-  const isPlaybookCompleted = Boolean(completedOverride || node?.playbook_completed)
+  const domainTitle = data?.domain_title ?? getDomainDisplayName(domainSlug)
+  const isPlaybookCompleted = Boolean(
+    completedOverride || node?.playbook_completed || node?.placement_cleared,
+  )
+  const isQuickCheckCompleted = Boolean(completedOverride || node?.playbook_explicitly_completed)
   const microChecks = node?.diagram_dsl_json?.micro_checks ?? []
   const hasMicroChecks = microChecks.length > 0
+  const showBottomCompletedBanner = Boolean(
+    isPlaybookCompleted && !(node?.placement_cleared && !isQuickCheckCompleted && hasMicroChecks),
+  )
 
   async function handleCompletePlaybook() {
     if (!node || completing || cooldownSeconds > 0) return
@@ -166,6 +172,7 @@ export function LessonPlaybookPage({
     reflectionIdx >= 0 && reflectionQuestions.length > 0
       ? markdown.slice(0, reflectionIdx).trimEnd()
       : markdown
+  const reflectionHints = extractReflectionHints(bodyMarkdown, node?.diagram_dsl_json)
 
   const estReadMinutes = Math.max(3, Math.round(markdown.split(/\s+/).length / 180))
 
@@ -271,57 +278,12 @@ export function LessonPlaybookPage({
 
             <MarkdownRenderer markdown={bodyMarkdown} />
 
-            {/* Interactive Section 5 Reflection Cards (D-38) */}
-            {reflectionQuestions.length > 0 && (
-              <div
-                id="playbook-sec-5"
-                className="mt-6 pt-5 border-t border-outline-variant space-y-3 scroll-mt-24"
-              >
-                <h2 className="text-sm font-headline font-semibold text-on-surface">
-                  5. Tự kiểm chứng nhanh trước khi sang bước luyện tập
-                </h2>
-                <div className="divide-y divide-outline-variant border-t border-b border-outline-variant">
-                  {reflectionQuestions.map((q, idx) => {
-                    const reflectionKey = `${conceptSlug}:${idx}`
-                    const checked = Boolean(checkedReflections[reflectionKey])
-                    return (
-                      <div
-                        key={reflectionKey}
-                        data-testid="playbook-reflection-card"
-                        className={`py-3 px-2 transition-colors ${
-                          checked ? 'bg-primary-container/25' : ''
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="text-xs sm:text-sm text-on-surface font-medium leading-relaxed">
-                            <span className="font-mono font-semibold text-outline mr-1.5 tabular-nums">
-                              Q{idx + 1}.
-                            </span>
-                            {cleanMathText(q)}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCheckedReflections((prev) => ({
-                                ...prev,
-                                [reflectionKey]: !prev[reflectionKey],
-                              }))
-                            }
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
-                              checked
-                                ? 'bg-brand text-on-brand'
-                                : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:border-brand'
-                            }`}
-                          >
-                            {checked ? 'Đã suy ngẫm' : 'Đánh dấu'}
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
+            {/* Interactive Section 5 Reflection & Comparison Card (#7) */}
+            <PlaybookReflectionCard
+              conceptSlug={conceptSlug}
+              questions={reflectionQuestions}
+              hints={reflectionHints}
+            />
 
             {/* End-of-Lesson Quick Self-Check & Playbook Completion Gate (INV-SEQ-01) */}
             <div className="mt-8 pt-6 border-t border-surface-container space-y-4">
@@ -337,7 +299,11 @@ export function LessonPlaybookPage({
                     setMicroCheckAnswers((prev) => ({ ...prev, [qid]: opt }))
                     setQuickCheckError(null)
                   }}
-                  isPlaybookCompleted={isPlaybookCompleted}
+                  isPlaybookCompleted={isQuickCheckCompleted}
+                  placementCleared={Boolean(node.placement_cleared)}
+                  onProceedToDepthProbe={
+                    node.is_eligible ? () => onStartDepthProbe(node.slug) : undefined
+                  }
                   explanations={quickCheckExplanations}
                   submitting={completing}
                   cooldownSeconds={cooldownSeconds}
@@ -346,7 +312,7 @@ export function LessonPlaybookPage({
                 />
               )}
 
-              {isPlaybookCompleted ? (
+              {showBottomCompletedBanner ? (
                 <div
                   role="status"
                   aria-live="polite"

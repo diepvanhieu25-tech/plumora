@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import {
   ArrowRight,
-  Bot,
   Brain,
   CheckCircle2,
   History,
@@ -89,9 +88,12 @@ export function AiTutorRubricDrawer({
         {/* Top Drawer Context Bar */}
         <div className="px-6 py-4 border-b border-outline-variant/30 flex items-center justify-between bg-white">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <Bot className="w-5 h-5" aria-hidden="true" />
-            </div>
+            <span
+              className="w-9 h-9 rounded-xl bg-primary-container border border-primary/25 text-primary flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Brain className="w-5 h-5" />
+            </span>
             <div className="min-w-0">
               <h2 className="text-base font-headline font-semibold text-on-surface">
                 Nhận xét Gia sư AI &amp; Bóc tách Tiêu chí
@@ -120,7 +122,7 @@ export function AiTutorRubricDrawer({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-primary-container text-on-primary-container">
-                  <Bot className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Brain className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{isLlm ? 'Phân tích ngữ nghĩa bởi Gia sư AI' : 'Đánh giá theo Rubric chuẩn'}</span>
                 </span>
                 <p className="text-xs text-on-surface-variant">

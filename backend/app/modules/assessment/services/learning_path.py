@@ -234,6 +234,8 @@ def upsert_user_learning_path(
             elif p.status == "active":
                 p.status = "paused"
                 p.updated_at = now
+        # Flush paused rows before activating row to satisfy uq_user_learning_paths_single_active
+        db.flush()
 
         if row is None:
             row = UserLearningPathModel(

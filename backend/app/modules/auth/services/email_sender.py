@@ -104,9 +104,38 @@ def mask_email(email: str) -> str:
     return f"{masked_local}@{domain}"
 
 
-def get_email_sender(app_settings: Settings | None = None) -> EmailSenderPort:
-    """Resolve active email adapter from environment configuration."""
+_RESERVED_TEST_EXACT_DOMAINS = frozenset({"example.com", "example.org", "example.net", "localhost"})
+_RESERVED_TEST_SUFFIXES = (
+    ".example.com",
+    ".example.org",
+    ".example.net",
+    ".test",
+    ".invalid",
+    ".example",
+    ".localhost",
+)
+
+
+def is_reserved_test_email(email: str) -> bool:
+    """Return True for RFC 2606 / RFC 6761 reserved domains that must never hit real SMTP."""
+    if "@" not in email:
+        return False
+    domain = email.rsplit("@", 1)[1].strip().lower()
+    return domain in _RESERVED_TEST_EXACT_DOMAINS or domain.endswith(_RESERVED_TEST_SUFFIXES)
+
+
+def get_email_sender(
+    app_settings: Settings | None = None,
+    *,
+    to_email: str | None = None,
+) -> EmailSenderPort:
+    """Resolve active email adapter while blocking real SMTP in tests or reserved domains."""
     cfg = app_settings if app_settings is not None else settings
+    if cfg.app_env.strip().lower() == "test":
+        return ConsoleDevEmailAdapter()
+    if to_email and is_reserved_test_email(to_email):
+        logger.info("Skipping live SMTP for RFC 2606 reserved email domain (%s).", mask_email(to_email))
+        return ConsoleDevEmailAdapter()
     if cfg.smtp_host.strip() and cfg.smtp_user.strip() and cfg.smtp_password.strip():
         return SmtpEmailAdapter(cfg)
     return ConsoleDevEmailAdapter()
@@ -152,7 +181,7 @@ def send_verification_email(
     </p>
   </div>
 </body></html>"""
-    return get_email_sender(app_settings).send_email(
+    return get_email_sender(app_settings, to_email=to_email).send_email(
         to_email=to_email,
         subject=subject,
         text_body=text_body,

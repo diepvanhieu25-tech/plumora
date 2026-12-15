@@ -166,7 +166,7 @@ def test_v10_live_14dim_serving_and_recommendation_log_telemetry(monkeypatch: py
             )
         db.commit()
 
-        rates, fatigue = compute_live_cluster_and_fatigue_signals(db, user_id, topo)
+        rates, _attempt_counts, fatigue = compute_live_cluster_and_fatigue_signals(db, user_id, topo)
         assert fatigue == 1.0
         # db-transactions had 4 fails -> Laplace (0+1)/(4+2) = 1/6
         assert abs(rates["db-transactions"] - (1.0 / 6.0)) < 1e-4

@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
@@ -17,7 +16,6 @@ export interface BackOfficeLoginPageProps {
   passwordInput: string
   setPasswordInput: (val: string) => void
   authError: string | null
-  logoutNotice?: string | null
   isLoading: boolean
   onSubmit: (e: React.FormEvent) => Promise<void>
   portalHint?: 'admin' | 'expert'
@@ -30,7 +28,6 @@ export function BackOfficeLoginPage({
   passwordInput,
   setPasswordInput,
   authError,
-  logoutNotice = null,
   isLoading,
   onSubmit,
   onBackHome,
@@ -138,17 +135,6 @@ export function BackOfficeLoginPage({
               Sử dụng tài khoản Chuyên gia Nội dung hoặc Quản trị viên đã được cấp quyền để truy cập bảng điều khiển.
             </p>
           </div>
-
-          {logoutNotice && (
-            <div
-              role="status"
-              data-testid="logout-notice-banner"
-              className="mt-5 rounded-lg border border-pub-watercolour/80 bg-pub-eggs/75 px-3.5 py-2.5 text-xs font-medium text-pub-woods flex items-center gap-2"
-            >
-              <CheckCircle2 className="w-4 h-4 text-pub-zucchini shrink-0" aria-hidden="true" />
-              <span>{logoutNotice}</span>
-            </div>
-          )}
 
           {authError && (
             <div

@@ -484,6 +484,33 @@ pre,
   transform: translateY(-2px);
 }
 
+@keyframes plMascotFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes plMascotOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pl-mascot-float {
+  animation: plMascotFloat 3.2s ease-in-out infinite;
+}
+
+.pl-mascot-orbit {
+  transform-origin: 32px 38px;
+  animation: plMascotOrbit 5.5s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bo-panel-enter,
   .pl-page-enter,
@@ -491,7 +518,9 @@ pre,
   .pl-step-enter,
   .pl-runner-bar::after,
   .pl-flash-pass,
-  .pl-flash-fail {
+  .pl-flash-fail,
+  .pl-mascot-float,
+  .pl-mascot-orbit {
     animation: none !important;
   }
   .pl-card-lift,

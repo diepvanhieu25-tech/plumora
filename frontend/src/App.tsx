@@ -50,7 +50,6 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const [displayNameInput, setDisplayNameInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
   const [authError, setAuthError] = useState<string | null>(route.oauthError ?? null)
-  const [logoutNotice, setLogoutNotice] = useState<string | null>(null)
   const [verificationPending, setVerificationPending] =
     useState<VerificationPendingInfo | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -120,7 +119,6 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   function handleChangeAuthMode(mode: 'login' | 'register'): void {
     setAuthMode(mode)
     setAuthError(null)
-    setLogoutNotice(null)
     setVerificationPending(null)
     pushPath(mode === 'register' ? '/register' : '/login')
   }
@@ -131,16 +129,13 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     if (path === '/register') {
       setAuthMode('register')
       setAuthError(null)
-      setLogoutNotice(null)
       setVerificationPending(null)
     } else if (path === '/login') {
       setAuthMode('login')
       setAuthError(null)
-      setLogoutNotice(null)
       setVerificationPending(null)
     } else if (path === '/backoffice/login') {
       setAuthError(null)
-      setLogoutNotice(null)
     }
     pushPath(path)
   }
@@ -175,7 +170,6 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   async function handleAuthSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault()
     setAuthError(null)
-    setLogoutNotice(null)
     setIsLoading(true)
     try {
       if (authMode === 'login' || isBackOfficeRoute) {
@@ -230,7 +224,6 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     setAuthError(null)
     setVerificationPending(null)
     setAuthMode('login')
-    setLogoutNotice('Bạn đã đăng xuất an toàn khỏi phiên làm việc.')
     pushPath(wasBackOffice ? loginPathForPortal('admin') : loginPathForPortal('learner'))
     showToast('Đã đăng xuất an toàn.', 'info')
   }
@@ -286,14 +279,10 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           <Toast toasts={toasts} onClose={dismissToast} />
           <BackOfficeLoginPage
             usernameInput={usernameInput}
-            setUsernameInput={(val) => {
-              setUsernameInput(val)
-              if (logoutNotice) setLogoutNotice(null)
-            }}
+            setUsernameInput={setUsernameInput}
             passwordInput={passwordInput}
             setPasswordInput={setPasswordInput}
             authError={authError}
-            logoutNotice={logoutNotice}
             isLoading={isLoading}
             onSubmit={handleAuthSubmit}
             portalHint={route.portal === 'expert' ? 'expert' : 'admin'}
@@ -310,16 +299,12 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           authMode={authMode}
           setAuthMode={handleChangeAuthMode}
           usernameInput={usernameInput}
-          setUsernameInput={(val) => {
-            setUsernameInput(val)
-            if (logoutNotice) setLogoutNotice(null)
-          }}
+          setUsernameInput={setUsernameInput}
           displayNameInput={displayNameInput}
           setDisplayNameInput={setDisplayNameInput}
           passwordInput={passwordInput}
           setPasswordInput={setPasswordInput}
           authError={authError}
-          logoutNotice={logoutNotice}
           isLoading={isLoading}
           verificationPending={verificationPending}
           onClearVerificationPending={() => setVerificationPending(null)}

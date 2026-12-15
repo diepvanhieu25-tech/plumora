@@ -6,10 +6,13 @@ export interface ExplanationValidationResult {
 
 export function validateExplanation(rawText: string): ExplanationValidationResult {
   const cleaned = rawText.trim()
+  const preWordCount = cleaned
+    ? cleaned.split(/\s+/).filter((token) => /\p{L}/u.test(token)).length
+    : 0
   if (cleaned.length < 25) {
     return {
       valid: false,
-      alphaWordCount: 0,
+      alphaWordCount: preWordCount,
       reason: 'Cần ít nhất 25 ký tự để trình bày lập luận kỹ thuật đầy đủ.',
     }
   }

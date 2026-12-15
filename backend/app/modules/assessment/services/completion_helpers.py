@@ -22,7 +22,11 @@ from app.modules.assessment.depth_state_machine import (
     map_depth_to_competency,
 )
 from app.modules.assessment.graders_registry import StepGradeOutput
-from app.modules.assessment.schemas_v2 import DepthStepItem
+from app.modules.assessment.schemas_v2 import (
+    DepthStepItem,
+    LastPassedReviewOut,
+    TutorFeedbackOut,
+)
 from app.modules.assessment.services.competency_helpers import (
     _build_domain_obs_snapshot,
     _build_step_item,
@@ -232,8 +236,8 @@ def get_last_passed_code_attempt(
     db: Session,
     user_id: uuid.UUID,
     concept_slug: str,
-) -> tuple[bool, str | None, str | None]:
-    """Return (already_passed, submitted_code, created_at_iso) for the latest passing Engineering Lab attempt."""
+) -> tuple[bool, str | None, str | None, LastPassedReviewOut | None]:
+    """Return (already_passed, submitted_code, created_at_iso, last_passed_review) for latest passing Lab."""
     row = db.scalars(
         select(AttemptRecordModel)
         .where(
@@ -246,11 +250,31 @@ def get_last_passed_code_attempt(
         .limit(1)
     ).first()
     if row is None:
-        return False, None, None
+        return False, None, None, None
     payload = row.response_json if isinstance(row.response_json, dict) else {}
     submitted_code = payload.get("submitted_code")
     code_str = str(submitted_code) if isinstance(submitted_code, str) and submitted_code.strip() else None
-    return True, code_str, row.created_at.isoformat() if row.created_at else None
+    last_review: LastPassedReviewOut | None = None
+    if row.attempt_type == "engineering_lab_review" and (
+        "submitted_lines" in payload
+        or "submitted_causes" in payload
+        or "submitted_explanation" in payload
+    ):
+        tf_raw = payload.get("tutor_feedback")
+        tf_obj = TutorFeedbackOut(**tf_raw) if isinstance(tf_raw, dict) else None
+        last_review = LastPassedReviewOut(
+            selected_lines=[int(x) for x in payload.get("submitted_lines", [])],
+            selected_causes=[str(x) for x in payload.get("submitted_causes", [])],
+            review_explanation=str(payload.get("submitted_explanation", "")),
+            overall_score=float(payload.get("total_score", row.step_score)),
+            line_score=float(payload.get("line_score", 0.0)),
+            cause_score=float(payload.get("cause_score", 0.0)),
+            rubric_score=float(payload.get("rubric_score", 0.0)),
+            tutor_feedback=tf_obj,
+            line_feedback=dict(payload.get("line_feedback") or {}),
+            cause_feedback=dict(payload.get("cause_feedback") or {}),
+        )
+    return True, code_str, row.created_at.isoformat() if row.created_at else None, last_review
 
 
 _SECRET_LAB_CONFIG_KEYS = frozenset(
@@ -477,6 +501,17 @@ def resolve_step_transition(
         "current_question_id": str(next_step_item.question_id) if next_step_item else None,
         "seen_question_ids": sorted(seen_ids),
     }
+
+    if bool(sess_state.get("is_practice_retake")):
+        if session.status == "ceiling_reached":
+            session.status = "practice_ended"
+            session.state_json = {**session.state_json, "current_question_id": None}
+            next_tier_val = None
+            next_step_item = None
+        if grade_out.step_passed:
+            comp.last_practiced_at = now
+        comp.updated_at = now
+        return next_tier_val, next_step_item
 
     mapped = map_depth_to_competency(
         highest_passed_tier=session.highest_passed_tier,

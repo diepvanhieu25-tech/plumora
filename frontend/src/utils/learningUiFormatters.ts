@@ -1,4 +1,48 @@
 import { Award, Layers, Lock, ShieldCheck, Wrench } from 'lucide-react'
+import type { DiagramDsl } from '../types'
+
+const DOMAIN_DISPLAY_NAMES: Record<string, string> = {
+  backend: 'Backend Engineering',
+  frontend: 'Frontend Engineering',
+  devops: 'DevOps & Cloud',
+  data_engineering: 'Data Engineering',
+  testing_qa: 'Testing & QA',
+  se_adaptive: 'SE Toàn diện (Adaptive)',
+  core: 'Nền tảng SE Cốt lõi',
+}
+
+export function getDomainDisplayName(slug?: string | null): string {
+  if (!slug) return 'Lộ trình SE'
+  return DOMAIN_DISPLAY_NAMES[slug] ?? slug
+}
+
+export function extractReflectionHints(
+  bodyMarkdown: string,
+  diagramDsl?: DiagramDsl | null,
+): string[] {
+  const hints: string[] = []
+  const cleanedLines = bodyMarkdown
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^[-*]\s+/.test(line))
+    .map((line) => line.replace(/^[-*]\s+/, '').replace(/\*\*/g, '').trim())
+    .filter((line) => line.length >= 24)
+
+  if (cleanedLines.length > 0) {
+    hints.push(`Trọng tâm cơ chế: ${cleanedLines.slice(0, 2).join(' · ')}`)
+  }
+  const mitigation = diagramDsl?.failure_scenario?.mitigation?.trim()
+  if (mitigation) {
+    hints.push(`Hướng xử lý thực tế: ${mitigation}`)
+  }
+  const stepCaptions = (diagramDsl?.steps ?? [])
+    .map((s) => (s.title || s.caption || s.description || '').trim())
+    .filter(Boolean)
+  if (stepCaptions.length > 0) {
+    hints.push(`Chuỗi vận hành cốt lõi: ${stepCaptions.slice(0, 3).join(' → ')}`)
+  }
+  return hints
+}
 
 export interface DepthMeta {
   label: string

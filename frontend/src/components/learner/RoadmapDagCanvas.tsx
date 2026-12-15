@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
   BookOpen,
@@ -17,7 +17,10 @@ import { RetentionMeter } from '../ui/RetentionMeter'
 interface RoadmapDagCanvasProps {
   nodes: DomainRoadmapNode[]
   recommendedSlug?: string
+  focusNodeSlug?: string | null
+  plannedOrderMap?: Record<string, number>
   goalSubgraphSlugs?: string[]
+  isGoalLocked?: boolean
   onOpenPlaybook: (node: DomainRoadmapNode) => void
   onStartDepthProbe: (slug: string) => void
   onStartCodeSandbox: (slug: string) => void
@@ -34,7 +37,10 @@ const PAD_Y = 26
 export function RoadmapDagCanvas({
   nodes,
   recommendedSlug,
+  focusNodeSlug,
+  plannedOrderMap,
   goalSubgraphSlugs,
+  isGoalLocked = false,
   onOpenPlaybook,
   onStartDepthProbe,
   onStartCodeSandbox,
@@ -43,6 +49,12 @@ export function RoadmapDagCanvas({
   const [selectedSlug, setSelectedSlug] = useState<string | null>(
     recommendedSlug ?? nodes[0]?.slug ?? null,
   )
+
+  useEffect(() => {
+    if (focusNodeSlug && nodes.some((n) => n.slug === focusNodeSlug)) {
+      setSelectedSlug(focusNodeSlug)
+    }
+  }, [focusNodeSlug, nodes])
 
   const goalSet = useMemo(
     () => (goalSubgraphSlugs && goalSubgraphSlugs.length > 0 ? new Set(goalSubgraphSlugs) : null),
@@ -96,6 +108,14 @@ export function RoadmapDagCanvas({
   const selectedNode = nodes.find((n) => n.slug === selectedSlug) ?? null
 
   function renderPrimaryCta(node: DomainRoadmapNode) {
+    if (isGoalLocked) {
+      return (
+        <div className="p-3 rounded-xl bg-surface-container-low text-xs text-on-surface-variant flex items-center gap-2">
+          <Lock className="w-4 h-4 text-outline shrink-0" aria-hidden="true" />
+          <span>Chuyên ngành này hiện ở chế độ Xem trước. Chuyển mục tiêu chính để học chính thức.</span>
+        </div>
+      )
+    }
     if (!node.is_eligible) {
       return (
         <div className="p-3 rounded-xl bg-surface-container-low text-xs text-on-surface-variant flex items-center gap-2">
@@ -129,7 +149,7 @@ export function RoadmapDagCanvas({
         </button>
       )
     }
-    if (node.depth_level_norm < 0.75) {
+    if (node.depth_level_norm < 0.75 || (node.has_code_challenge && node.depth_level_norm < 1.0 && (node.highest_verified_tier ?? 0) < 5)) {
       return (
         <button
           type="button"
@@ -217,6 +237,7 @@ export function RoadmapDagCanvas({
           {Array.from(layout.pos.values()).map(({ x, y, node }) => {
             const isSelected = node.slug === selectedSlug
             const isRec = node.slug === recommendedSlug
+            const planOrder = plannedOrderMap?.[node.slug]
             const inGoal = !goalSet || goalSet.has(node.slug)
             const pct = Math.round(node.depth_level_norm * 100)
             return (
@@ -245,7 +266,12 @@ export function RoadmapDagCanvas({
                       isRec ? 'text-accent' : 'text-outline'
                     }`}
                   >
-                    T{node.tier} {isRec ? '· AI Đề xuất' : ''}
+                    T{node.tier}{' '}
+                    {isRec
+                      ? '· Plumi đề xuất'
+                      : !isGoalLocked && planOrder && planOrder > 1
+                        ? `· Kế hoạch #${planOrder}`
+                        : ''}
                   </span>
                   {node.depth_level_norm >= 0.75 ? (
                     <CheckCircle2
@@ -280,7 +306,7 @@ export function RoadmapDagCanvas({
                   {selectedNode.slug === recommendedSlug && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand text-accent text-[10px] font-semibold">
                       <Compass className="w-3 h-3" aria-hidden="true" />
-                      AI Đề xuất
+                      Plumi đề xuất
                     </span>
                   )}
                 </div>

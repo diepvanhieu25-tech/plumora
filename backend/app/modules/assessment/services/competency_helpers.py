@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any
 
@@ -450,12 +449,10 @@ def resume_active_or_resolve_start_tier(
     ).all()
 
     if session_mode == "depth_probe":
+        from app.modules.assessment.services.remediation_helpers import close_active_depth_sessions
+
         if force_restart:
-            if active_sessions:
-                for s in active_sessions:
-                    s.status = "abandoned" if s.steps_completed == 0 else "ceiling_reached"
-                    s.updated_at = datetime.now(UTC)
-                db.commit()
+            close_active_depth_sessions(db, list(active_sessions))
             return None, 1
 
         completed_tier5 = db.scalars(
@@ -471,19 +468,15 @@ def resume_active_or_resolve_start_tier(
             .limit(1)
         ).first()
         active_sess = active_sessions[0] if active_sessions else None
-        if completed_tier5 is not None and (
-            active_sess is None
-            or active_sess.steps_completed == 0
-            or completed_tier5.updated_at >= active_sess.updated_at
+        if completed_tier5 is not None or (
+            comp is not None
+            and float(comp.depth_level_norm) >= 0.75
+            and int(getattr(comp, "highest_verified_tier", 0) or 0) >= 5
         ):
-            if active_sessions:
-                for s in active_sessions:
-                    s.status = "abandoned" if s.steps_completed == 0 else "ceiling_reached"
-                    s.updated_at = datetime.now(UTC)
-                db.commit()
+            has_paused_practice = close_active_depth_sessions(db, list(active_sessions))
             return (
                 AssessmentStartResponse(
-                    session_id=completed_tier5.id,
+                    session_id=completed_tier5.id if completed_tier5 is not None else uuid.uuid4(),
                     concept_slug=concept_slug,
                     session_mode=session_mode,
                     current_depth_tier=5,
@@ -493,6 +486,7 @@ def resume_active_or_resolve_start_tier(
                     attempts_used_at_tier=0,
                     max_attempts_at_tier=3,
                     updated_competency=_build_competency_out(comp) if comp is not None else None,
+                    has_paused_practice_session=has_paused_practice,
                 ),
                 5,
             )

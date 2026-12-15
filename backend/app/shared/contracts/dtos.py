@@ -136,6 +136,7 @@ class UserNodeCompetencyDTO(BaseModel):
     code_practice_score: float = 0.0
     placement_cleared: bool = False
     highest_verified_tier: int = 0
+    review_snoozed_until: datetime | None = None
 
 
 class UserCompetencySnapshotDTO(BaseModel):
@@ -150,6 +151,9 @@ class UserCompetencySnapshotDTO(BaseModel):
     active_goal_domain_slug: str | None = None
     active_goal_path_mode: str = "focused_domain"
     goal_targets_by_domain: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    cluster_pass_rates: dict[str, float] = Field(default_factory=dict)
+    cluster_attempt_counts: dict[str, tuple[int, int]] = Field(default_factory=dict)
+    session_fatigue_signal: float = 0.0
 
     def by_slug(self) -> dict[str, UserNodeCompetencyDTO]:
         return {c.concept_slug: c for c in self.competencies}

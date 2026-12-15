@@ -32,11 +32,19 @@ from app.modules.recommendation.services.feature_store import (
     _get_active_model_meta,
     _raw_comp_redis_key,
     _read_through_raw_competencies,
-    _read_through_state_and_goals,
+    _read_through_state_and_goals_v2,
     _record_recommendation_log_safe,
     compute_live_cluster_and_fatigue_signals,
     invalidate_active_model_cache,
     publish_active_model_pointer,
+)
+from app.modules.recommendation.services.se_adaptive_helper import (
+    build_alternative_recommended_action,
+    build_cluster_attempt_stats,
+    build_fallback_recommendation,
+    build_snooze_masked_observation,
+    map_node_cluster_rates_for_topology,
+    resolve_se_adaptive_goals_and_phase,
 )
 from app.shared.contracts.adapters import (
     get_competency_reader_port,
@@ -138,118 +146,6 @@ def build_domain_graph_observation(
     )
 
 
-def _fallback_recommendation(
-    domain_slug: str,
-    ordered_nodes: list[ConceptNodeDTO],
-    obs: GraphObservation,
-    comp_map: dict[str, UserNodeCompetencyDTO],
-    state_source: str,
-    snapshot: list[list[float]],
-) -> V2RecommendationResponse:
-    """Deterministic pedagogical fallback when checkpoint is missing/corrupt (never labeled gnn_ppo)."""
-    feats = obs.node_features
-    needs_review_mask = feats[:, NodeFeatureIdx.NEEDS_REVIEW] > 0.5
-    retention_vec = feats[:, NodeFeatureIdx.RETENTION]
-
-    if bool(np.any(needs_review_mask)):
-        masked_ret = np.where(needs_review_mask, retention_vec, np.inf)
-        idx = int(np.argmin(masked_ret))
-        target = ordered_nodes[idx]
-        reason = PedagogicalRationaleBuilder.build_reason(
-            target_node=target,
-            mode=LearningMode.SPACED_REVIEW,
-            all_nodes=ordered_nodes,
-            comp_map=comp_map,
-            retention=float(retention_vec[idx]),
-        )
-        return V2RecommendationResponse(
-            domain_slug=domain_slug,
-            status="active",
-            recommended_action=V2RecommendedAction(
-                concept_slug=target.concept_slug,
-                title=target.title,
-                tier=target.tier,
-                learning_mode=MODE_NAMES[LearningMode.SPACED_REVIEW],
-                reason_vi=reason,
-            ),
-            policy_source="fallback_rule",
-            state_source=state_source,
-            guardrail_applied=True,
-            retention_alert=True,
-            checkpoint_sha256="",
-            node_features_snapshot=snapshot,
-        )
-
-    eligible_incomplete = [
-        (i, n)
-        for i, n in enumerate(ordered_nodes)
-        if feats[i, NodeFeatureIdx.IS_ELIGIBLE] > 0.5 and feats[i, NodeFeatureIdx.DEPTH_NORM] < 1.0
-    ]
-    if not eligible_incomplete:
-        return V2RecommendationResponse(
-            domain_slug=domain_slug,
-            status="completed",
-            recommended_action=None,
-            policy_source="fallback_rule",
-            state_source=state_source,
-            guardrail_applied=True,
-            retention_alert=False,
-            checkpoint_sha256="",
-            node_features_snapshot=snapshot,
-        )
-
-    idx, target = min(
-        eligible_incomplete,
-        key=lambda pair: (
-            pair[1].tier,
-            float(feats[pair[0], NodeFeatureIdx.DEPTH_NORM]),
-            pair[1].node_idx,
-        ),
-    )
-    depth = float(feats[idx, NodeFeatureIdx.DEPTH_NORM])
-    code_sc = float(feats[idx, NodeFeatureIdx.CODE_SCORE])
-    if depth >= 0.75 and target.has_code_challenge and code_sc < 1.0:
-        mode = LearningMode.CODE_PRACTICE
-    elif depth >= 0.25:
-        mode = LearningMode.DEEP_PROBE
-    else:
-        mode = LearningMode.LEARN_NEW
-
-    reason = PedagogicalRationaleBuilder.build_reason(
-        target_node=target,
-        mode=mode,
-        all_nodes=ordered_nodes,
-        comp_map=comp_map,
-        retention=float(retention_vec[idx]),
-    )
-    factors = PedagogicalRationaleBuilder.build_decision_factors(
-        target_node=target,
-        mode=mode,
-        all_nodes=ordered_nodes,
-        comp_map=comp_map,
-        retention=float(retention_vec[idx]),
-    )
-    return V2RecommendationResponse(
-        domain_slug=domain_slug,
-        status="active",
-        recommended_action=V2RecommendedAction(
-            concept_slug=target.concept_slug,
-            title=target.title,
-            tier=target.tier,
-            learning_mode=MODE_NAMES[mode],
-            reason_vi=reason,
-        ),
-        policy_source="fallback_rule",
-        state_source=state_source,
-        guardrail_applied=True,
-        retention_alert=False,
-        checkpoint_sha256="",
-        node_features_snapshot=snapshot,
-        decision_factors=factors,
-    )
-
-
-
 def _project_planned_steps(
     *,
     ordered_nodes: list[ConceptNodeDTO],
@@ -276,12 +172,14 @@ def _project_planned_steps(
                 learning_mode=MODE_NAMES[cur_mode],
                 estimated_minutes=est_min,
                 goal_summary=goal_summary,
+                target_domain_slug=node.domain_slug,
             )
         )
         if step_idx >= max_steps:
             break
 
-        # Advance simulated state cleanly for next step projection
+        # Advance simulated state cleanly for next step projection, preserving Playbook -> Deep_Probe -> Lab flow
+        stay_on_concept = False
         if cur_mode == LearningMode.SPACED_REVIEW:
             sim_feats[cur_v, NodeFeatureIdx.RETENTION] = 1.0
             sim_feats[cur_v, NodeFeatureIdx.NEEDS_REVIEW] = 0.0
@@ -289,10 +187,16 @@ def _project_planned_steps(
             sim_feats[cur_v, NodeFeatureIdx.DEPTH_NORM] = max(
                 float(sim_feats[cur_v, NodeFeatureIdx.DEPTH_NORM]), 0.50
             )
+            if float(sim_feats[cur_v, NodeFeatureIdx.DEPTH_NORM]) < 0.75:
+                cur_mode = LearningMode.DEEP_PROBE
+                stay_on_concept = True
         elif cur_mode == LearningMode.DEEP_PROBE:
             sim_feats[cur_v, NodeFeatureIdx.DEPTH_NORM] = max(
                 float(sim_feats[cur_v, NodeFeatureIdx.DEPTH_NORM]), 0.75
             )
+            if bool(obs.has_code_challenge[cur_v]) and float(sim_feats[cur_v, NodeFeatureIdx.CODE_SCORE]) < 1.0:
+                cur_mode = LearningMode.CODE_PRACTICE
+                stay_on_concept = True
         else:
             sim_feats[cur_v, NodeFeatureIdx.CODE_SCORE] = 1.0
             if float(sim_feats[cur_v, NodeFeatureIdx.DEPTH_NORM]) >= 0.75:
@@ -302,19 +206,24 @@ def _project_planned_steps(
                     float(sim_feats[cur_v, NodeFeatureIdx.DEPTH_NORM]), 0.50
                 )
 
-        # Recompute eligibility based on simulated depths
+        # Recompute eligibility based on simulated depths while preserving initial placement_cleared unlocks
         slug_to_idx = {n.concept_slug: i for i, n in enumerate(ordered_nodes)}
         for idx, n in enumerate(ordered_nodes):
+            already_elig = float(obs.node_features[idx, NodeFeatureIdx.IS_ELIGIBLE]) > 0.5
             prereqs_ok = all(
                 float(sim_feats[slug_to_idx[p], NodeFeatureIdx.DEPTH_NORM]) >= 0.75
                 for p in n.prerequisites
                 if p in slug_to_idx
             )
-            sim_feats[idx, NodeFeatureIdx.IS_ELIGIBLE] = 1.0 if prereqs_ok else 0.0
+            sim_feats[idx, NodeFeatureIdx.IS_ELIGIBLE] = 1.0 if (already_elig or prereqs_ok) else 0.0
+
+        if stay_on_concept:
+            continue
 
         depths = sim_feats[:, NodeFeatureIdx.DEPTH_NORM]
+        node_complete = np.where(obs.has_code_challenge, depths >= 1.0, depths >= 0.75)
         needs_rev = sim_feats[:, NodeFeatureIdx.NEEDS_REVIEW] > 0.5
-        if bool(np.all(depths >= 0.75)) and not bool(np.any(needs_rev)):
+        if bool(np.all(node_complete)) and not bool(np.any(needs_rev)):
             break
 
         sim_obs = GraphObservation(
@@ -368,11 +277,30 @@ def recommend_gnn_ppo_v2(
         )
 
     ordered_nodes = sorted(topology.nodes, key=lambda n: n.node_idx)
-    comp_map, port_goal_targets, state_source = _read_through_state_and_goals(
-        user_id, domain_slug, topology, u_port
+    comp_map, port_goal_targets, state_source, snap_rates, snap_counts, snap_fatigue = (
+        _read_through_state_and_goals_v2(user_id, domain_slug, topology, u_port)
     )
-    goal_targets = port_goal_targets or _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
-    cluster_rates, fatigue_sig = compute_live_cluster_and_fatigue_signals(db, user_id, topology)
+    se_phase: str | None = None
+    recommended_cluster: str | None = None
+    goal_targets: list[str] | None = None
+    if domain_slug == "se_adaptive":
+        goal_targets, se_phase, recommended_cluster = resolve_se_adaptive_goals_and_phase(
+            ordered_nodes, comp_map, snap_rates
+        )
+    else:
+        goal_targets = port_goal_targets or _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
+
+    if snap_rates:
+        cluster_rates = map_node_cluster_rates_for_topology(
+            ordered_nodes, snap_rates, "backend" if domain_slug == "se_adaptive" else domain_slug
+        )
+        attempt_stats = build_cluster_attempt_stats(snap_counts)
+        fatigue_sig = float(snap_fatigue)
+    else:
+        cluster_rates, live_counts, fatigue_sig = compute_live_cluster_and_fatigue_signals(
+            db, user_id, topology
+        )
+        attempt_stats = build_cluster_attempt_stats(live_counts)
 
     obs = build_domain_graph_observation(
         topology,
@@ -381,13 +309,17 @@ def recommend_gnn_ppo_v2(
         cluster_pass_rates=cluster_rates,
         session_fatigue_signal=fatigue_sig,
     )
+    guard_obs, snoozed_slugs = build_snooze_masked_observation(obs, ordered_nodes, comp_map)
     snapshot = [[round(float(val), 4) for val in row] for row in obs.node_features.tolist()]
 
-    # Completed check: all nodes reached 1.00 Mastery (or >=0.75 if no Engineering Lab) and no node needs_review
+    # Completed check: all nodes reached 1.00 Mastery (or >=0.75 if no Lab) & retention >= 0.65 (non-snoozed)
     depths = obs.node_features[:, NodeFeatureIdx.DEPTH_NORM]
-    needs_rev = obs.node_features[:, NodeFeatureIdx.NEEDS_REVIEW] > 0.5
+    rets = obs.node_features[:, NodeFeatureIdx.RETENTION]
+    non_snoozed = np.array([n.concept_slug not in snoozed_slugs for n in ordered_nodes], dtype=bool)
+    needs_rev = (obs.node_features[:, NodeFeatureIdx.NEEDS_REVIEW] > 0.5) & non_snoozed
+    low_seal_ret = (rets < 0.65) & non_snoozed
     node_complete = np.where(obs.has_code_challenge, depths >= 1.0, depths >= 0.75)
-    if bool(np.all(node_complete)) and not bool(np.any(needs_rev)):
+    if bool(np.all(node_complete)) and not bool(np.any(needs_rev)) and not bool(np.any(low_seal_ret)):
         done_resp = V2RecommendationResponse(
             domain_slug=domain_slug,
             status="completed",
@@ -398,6 +330,11 @@ def recommend_gnn_ppo_v2(
             retention_alert=False,
             checkpoint_sha256="",
             node_features_snapshot=snapshot,
+            se_phase=se_phase,
+            recommended_cluster=recommended_cluster,
+            cluster_pass_rates=snap_rates,
+            cluster_attempt_stats=attempt_stats,
+            session_fatigue_signal=fatigue_sig,
         )
         _record_recommendation_log_safe(
             db, user_id, done_resp, graph_version=topology.graph_version
@@ -421,22 +358,23 @@ def recommend_gnn_ppo_v2(
             ckpt = load_verified_gnn_checkpoint()
 
     if ckpt is None:
-        fb_resp = _fallback_recommendation(
+        fb_resp = build_fallback_recommendation(
             domain_slug=domain_slug,
             ordered_nodes=ordered_nodes,
-            obs=obs,
+            obs=guard_obs,
             comp_map=comp_map,
             state_source=state_source,
             snapshot=snapshot,
+            attempt_stats=attempt_stats,
         )
-        _record_recommendation_log_safe(db, user_id, fb_resp)
+        _record_recommendation_log_safe(db, user_id, fb_resp, graph_version=topology.graph_version)
         return fb_resp
 
-    logits = ckpt.predict_logits(obs.node_features, obs.adj_in, obs.adj_out)
-    predicted_value_v = float(ckpt.predict_value(obs.node_features, obs.adj_in, obs.adj_out))
-    sel_v, sel_m_int, policy_source, guardrail_applied = select_guarded_action_from_obs(logits, obs)
+    logits = ckpt.predict_logits(guard_obs.node_features, guard_obs.adj_in, guard_obs.adj_out)
+    predicted_value_v = float(ckpt.predict_value(guard_obs.node_features, guard_obs.adj_in, guard_obs.adj_out))
+    sel_v, sel_m_int, policy_source, guardrail_applied = select_guarded_action_from_obs(logits, guard_obs)
     sel_mode = LearningMode(sel_m_int)
-    valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(obs)
+    valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(guard_obs)
     masked_flat = np.where(valid_mask, logits, -1e9).reshape(-1).astype(np.float64)
     exp_m = np.exp(masked_flat - float(np.max(masked_flat)))
     sum_m = float(np.sum(exp_m))
@@ -449,6 +387,8 @@ def recommend_gnn_ppo_v2(
         behavior_prob = 1.0
         policy_entropy = 0.0
     selected_node = ordered_nodes[sel_v]
+    if domain_slug == "se_adaptive" and recommended_cluster is None:
+        recommended_cluster = selected_node.sdlc_cluster
     retention_alert = bool(np.any(needs_rev))
 
     reason_vi = PedagogicalRationaleBuilder.build_reason(
@@ -469,10 +409,13 @@ def recommend_gnn_ppo_v2(
     )
     planned_steps = _project_planned_steps(
         ordered_nodes=ordered_nodes,
-        obs=obs,
+        obs=guard_obs,
         ckpt=ckpt,
         first_v=sel_v,
         first_mode=sel_mode,
+    )
+    alt_action = build_alternative_recommended_action(
+        logits, guard_obs, sel_mode, ordered_nodes, comp_map
     )
 
     resp = V2RecommendationResponse(
@@ -484,7 +427,9 @@ def recommend_gnn_ppo_v2(
             tier=selected_node.tier,
             learning_mode=MODE_NAMES[sel_mode],
             reason_vi=reason_vi,
+            target_domain_slug=selected_node.domain_slug,
         ),
+        alternative_action=alt_action,
         planned_next_steps=planned_steps,
         decision_factors=factors,
         policy_source=policy_source,
@@ -496,6 +441,11 @@ def recommend_gnn_ppo_v2(
         behavior_prob=round(behavior_prob, 6),
         predicted_value_v=round(predicted_value_v, 4),
         policy_entropy=round(policy_entropy, 4),
+        se_phase=se_phase,
+        recommended_cluster=recommended_cluster,
+        cluster_pass_rates=snap_rates,
+        cluster_attempt_stats=attempt_stats,
+        session_fatigue_signal=fatigue_sig,
     )
     _record_recommendation_log_safe(
         db,

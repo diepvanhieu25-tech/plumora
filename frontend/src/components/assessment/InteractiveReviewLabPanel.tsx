@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   Code2,
   FileCode2,
   Loader2,
+  RotateCcw,
   Send,
   ShieldAlert,
   XCircle,
@@ -18,28 +19,25 @@ import type {
   ToastType,
 } from '../../types'
 import { validateExplanation } from '../../utils/explanationValidation'
+import {
+  buildRestoredReviewResult,
+  getReviewLabCopy,
+  REVIEW_TOKEN_COLOR_CLASS,
+} from '../../utils/reviewLabCopy'
 import { generateSubmissionId } from '../../utils/submission'
-import { tokenizeCodeLine, type SyntaxTokenType } from '../../utils/syntaxTokenizer'
+import { tokenizeCodeLine } from '../../utils/syntaxTokenizer'
 import { InlineMarkdownText } from '../ui/MarkdownRenderer'
-
-const TOKEN_COLOR_CLASS: Record<SyntaxTokenType, string> = {
-  keyword: 'text-syntax-keyword font-semibold',
-  string: 'text-syntax-string',
-  number: 'text-syntax-number',
-  comment: 'text-syntax-comment italic',
-  function: 'text-syntax-function',
-  operator: 'text-syntax-operator',
-  plain: 'text-obsidian-ink',
-}
 
 interface InteractiveReviewLabPanelProps {
   domainSlug: string
   conceptSlug: string
   challenge: CodeChallengeOut
   isLocked: boolean
+  isPracticeMode?: boolean
   openedAtMs: number
   hasCompletionState?: boolean
   onOpenOutcomeView?: () => void
+  onBackToRoadmap?: () => void
   onSubmitted: (res: EngineeringLabReviewSubmitResponse) => void
   onNotify?: (message: string, type?: ToastType) => void
   onSwitchToCodeMode?: () => void
@@ -50,13 +48,16 @@ export function InteractiveReviewLabPanel({
   conceptSlug,
   challenge,
   isLocked,
+  isPracticeMode = false,
   openedAtMs,
-  hasCompletionState = false,
+  hasCompletionState,
   onOpenOutcomeView,
+  onBackToRoadmap,
   onSubmitted,
   onNotify,
   onSwitchToCodeMode,
 }: InteractiveReviewLabPanelProps) {
+  const copy = getReviewLabCopy(challenge.lab_type)
   const cfg = challenge.lab_config ?? {}
   const artifactFilename =
     typeof cfg.artifact_filename === 'string'
@@ -80,31 +81,85 @@ export function InteractiveReviewLabPanel({
     [cfg.root_cause_options],
   )
 
-  const [selectedLines, setSelectedLines] = useState<number[]>([])
-  const [selectedCauses, setSelectedCauses] = useState<string[]>([])
-  const [explanation, setExplanation] = useState('')
+  const restoredReview = useMemo(
+    () => (isPracticeMode ? null : buildRestoredReviewResult(challenge)),
+    [challenge, isPracticeMode],
+  )
+
+  const [selectedLines, setSelectedLines] = useState<number[]>(() =>
+    !isPracticeMode && challenge.already_passed && challenge.last_passed_review
+      ? [...(challenge.last_passed_review.selected_lines ?? [])]
+      : [],
+  )
+  const [selectedCauses, setSelectedCauses] = useState<string[]>(() =>
+    !isPracticeMode && challenge.already_passed && challenge.last_passed_review
+      ? [...(challenge.last_passed_review.selected_causes ?? [])]
+      : [],
+  )
+  const [explanation, setExplanation] = useState<string>(() =>
+    !isPracticeMode && challenge.already_passed && challenge.last_passed_review
+      ? challenge.last_passed_review.review_explanation ?? ''
+      : '',
+  )
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [reviewResult, setReviewResult] = useState<EngineeringLabReviewSubmitResponse | null>(null)
+  const [reviewResult, setReviewResult] = useState<EngineeringLabReviewSubmitResponse | null>(
+    restoredReview,
+  )
+  const feedbackRef = useRef<HTMLDivElement | null>(null)
+  const shouldScrollFeedbackRef = useRef(false)
+
+  useEffect(() => {
+    if (reviewResult && shouldScrollFeedbackRef.current) {
+      shouldScrollFeedbackRef.current = false
+      feedbackRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [reviewResult])
+
+  useEffect(() => {
+    if (!isPracticeMode && challenge.already_passed && challenge.last_passed_review) {
+      setSelectedLines([...(challenge.last_passed_review.selected_lines ?? [])])
+      setSelectedCauses([...(challenge.last_passed_review.selected_causes ?? [])])
+      setExplanation(challenge.last_passed_review.review_explanation ?? '')
+      setReviewResult(buildRestoredReviewResult(challenge))
+    } else if (isPracticeMode) {
+      setSelectedLines([])
+      setSelectedCauses([])
+      setExplanation('')
+      setReviewResult(null)
+    }
+    setSubmitError(null)
+  }, [challenge, isPracticeMode])
 
   const expCheck = useMemo(() => validateExplanation(explanation), [explanation])
+  const isReviewLocked = isLocked || submitting || Boolean(reviewResult?.passed)
+  const isRestoredReadOnly = Boolean(restoredReview) && reviewResult === restoredReview
+  const canOpenOutcome = hasCompletionState ?? !isRestoredReadOnly
 
   const canSubmit =
-    !isLocked &&
-    !submitting &&
+    !isReviewLocked &&
     selectedLines.length > 0 &&
     selectedCauses.length > 0 &&
     expCheck.valid
 
+  function handleReset() {
+    if (isReviewLocked) return
+    setSelectedLines([])
+    setSelectedCauses([])
+    setExplanation('')
+    setSubmitError(null)
+    setReviewResult(null)
+  }
+
   function toggleLine(lineNo: number) {
-    if (isLocked || submitting) return
+    if (isReviewLocked) return
     setSelectedLines((prev) =>
       prev.includes(lineNo) ? prev.filter((n) => n !== lineNo) : [...prev, lineNo].sort((a, b) => a - b),
     )
   }
 
   function toggleCause(causeId: string) {
-    if (isLocked || submitting) return
+    if (isReviewLocked) return
     setSelectedCauses((prev) =>
       prev.includes(causeId) ? prev.filter((id) => id !== causeId) : [...prev, causeId],
     )
@@ -127,21 +182,11 @@ export function InteractiveReviewLabPanel({
         },
         domainSlug,
       )
+      shouldScrollFeedbackRef.current = true
       setReviewResult(res)
       onSubmitted(res)
-      if (res.passed) {
-        onNotify?.(
-          `Đạt ${Math.round(res.total_score * 100)}% bài Review kỹ thuật! Đã mở khóa kết quả hoàn thành.`,
-          'success',
-        )
-      } else {
-        onNotify?.(
-          `Review đạt ${Math.round(res.total_score * 100)}% (cần >= 75%). Xem lại dòng lỗi và nhận xét gia sư.`,
-          'warning',
-        )
-      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Lỗi khi chấm bài Engineering Review'
+      const msg = err instanceof Error ? err.message : 'Lỗi khi chấm bài thực hành kỹ thuật'
       setSubmitError(msg)
       onNotify?.(msg, 'error')
     } finally {
@@ -162,6 +207,9 @@ export function InteractiveReviewLabPanel({
           <span className="px-2 py-0.5 rounded bg-surface-bright border border-outline-variant text-on-surface-variant text-[11px] font-mono font-medium">
             {challenge.lab_type === 'incident_triage' ? 'Incident Triage' : 'PR Review'}
           </span>
+          <span className="text-[11px] text-on-surface-variant hidden sm:inline">
+            · {copy.artifactLabel}
+          </span>
         </div>
         {onSwitchToCodeMode && (
           <button
@@ -174,6 +222,13 @@ export function InteractiveReviewLabPanel({
             <span>Mở Code Sandbox nâng cao</span>
           </button>
         )}
+      </div>
+
+      {/* Step Guide Banner */}
+      <div className="px-4 py-2.5 bg-surface-container-low/40 text-[11px] text-on-surface-variant flex flex-wrap gap-x-4 gap-y-1">
+        {copy.guideSteps.map((stepText) => (
+          <span key={stepText}>{stepText}</span>
+        ))}
       </div>
 
       {/* Step 1: Clickable numbered code lines (Graphite IDE) */}
@@ -217,7 +272,7 @@ export function InteractiveReviewLabPanel({
               <button
                 key={lineNo}
                 type="button"
-                disabled={isLocked || submitting}
+                disabled={isReviewLocked}
                 onClick={() => toggleLine(lineNo)}
                 aria-pressed={isSelected}
                 data-testid={`review-line-${lineNo}`}
@@ -229,7 +284,7 @@ export function InteractiveReviewLabPanel({
                 <span className="whitespace-pre-wrap break-words flex-1">
                   {lineText ? (
                     tokenizeCodeLine(lineText, challenge.language).map((tok, tIdx) => (
-                      <span key={tIdx} className={TOKEN_COLOR_CLASS[tok.type]}>
+                      <span key={tIdx} className={REVIEW_TOKEN_COLOR_CLASS[tok.type]}>
                         {tok.value}
                       </span>
                     ))
@@ -251,7 +306,7 @@ export function InteractiveReviewLabPanel({
       {/* Step 2: Root cause checkboxes */}
       <div className="p-4 space-y-2.5">
         <h3 className="text-xs font-semibold text-on-surface">
-          Bước 2: Chọn các nguyên nhân gốc (Root Cause Analysis)
+          {copy.causeSectionTitle}
         </h3>
         <div className="grid grid-cols-1 gap-2">
           {rootCauseOptions.map((opt) => {
@@ -269,7 +324,7 @@ export function InteractiveReviewLabPanel({
                 <input
                   type="checkbox"
                   checked={checked}
-                  disabled={isLocked || submitting}
+                  disabled={isReviewLocked}
                   onChange={() => toggleCause(opt.id)}
                   className="mt-0.5 accent-brand shrink-0"
                 />
@@ -286,7 +341,7 @@ export function InteractiveReviewLabPanel({
       <div className="p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="review-explanation-input" className="text-xs font-semibold text-on-surface">
-            Bước 3: Đề xuất hướng khắc phục và lý do kỹ thuật
+            {copy.explanationTitle}
           </label>
           <span className="text-[11px] font-mono text-outline tabular-nums">
             {expCheck.alphaWordCount} từ hợp lệ
@@ -296,10 +351,10 @@ export function InteractiveReviewLabPanel({
           id="review-explanation-input"
           data-testid="review-explanation-input"
           rows={4}
-          disabled={isLocked || submitting}
+          disabled={isReviewLocked}
           value={explanation}
           onChange={(e) => setExplanation(e.target.value)}
-          placeholder="Giải thích nguyên nhân sự cố / lỗ hổng ở các dòng đã chọn và cách vá an toàn (tối thiểu 25 ký tự, 5 từ kỹ thuật)..."
+          placeholder={copy.explanationPlaceholder}
           className="w-full rounded-lg border border-outline-variant bg-surface-bright px-3.5 py-2.5 text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 disabled:opacity-60"
         />
         {explanation.trim().length > 0 && !expCheck.valid && expCheck.reason && (
@@ -307,6 +362,22 @@ export function InteractiveReviewLabPanel({
             {expCheck.reason}
           </p>
         )}
+
+        {/* Live 3-step readiness checklist */}
+        <div
+          data-testid="review-step-checklist"
+          className="flex flex-wrap items-center gap-3 text-[11px] pt-1"
+        >
+          <span className={selectedLines.length > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant'}>
+            {selectedLines.length > 0 ? '✓' : '○'} Bước 1: Dòng ({selectedLines.length})
+          </span>
+          <span className={selectedCauses.length > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant'}>
+            {selectedCauses.length > 0 ? '✓' : '○'} Bước 2: Nguyên nhân ({selectedCauses.length})
+          </span>
+          <span className={expCheck.valid ? 'text-primary font-semibold' : 'text-on-surface-variant'}>
+            {expCheck.valid ? '✓' : '○'} Bước 3: Giải pháp (&ge; 25 ký tự)
+          </span>
+        </div>
 
         {submitError && (
           <div className="p-3 rounded-lg bg-error-container text-on-error-container text-xs flex items-center gap-2">
@@ -317,33 +388,49 @@ export function InteractiveReviewLabPanel({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <p className="text-[11px] text-on-surface-variant">
-            Trọng số: 35% khoanh vùng dòng lỗi · 25% nguyên nhân gốc · 40% giải pháp kỹ thuật (đạt từ 75%).
+            Trọng số: 35% khoanh vùng · 25% nguyên nhân · 40% giải pháp (đạt từ 75%).
           </p>
-          <button
-            type="button"
-            data-testid="run-code-sandbox-btn"
-            disabled={!canSubmit}
-            onClick={() => void handleSubmit()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dim disabled:opacity-50 disabled:cursor-not-allowed text-on-primary text-xs font-semibold cursor-pointer transition-colors"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                <span>Đang chấm bài Review...</span>
-              </>
-            ) : (
-              <>
-                <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Nộp kết quả Review</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="review-reset-btn"
+              disabled={isReviewLocked || (selectedLines.length === 0 && selectedCauses.length === 0 && !explanation.trim())}
+              onClick={handleReset}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand disabled:opacity-45 disabled:cursor-not-allowed text-xs font-medium text-on-surface cursor-pointer transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Khôi phục</span>
+            </button>
+            <button
+              type="button"
+              data-testid="run-code-sandbox-btn"
+              disabled={!canSubmit}
+              onClick={() => void handleSubmit()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dim disabled:opacity-50 disabled:cursor-not-allowed text-on-primary text-xs font-semibold cursor-pointer transition-colors"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <span>{copy.submittingLabel}</span>
+                </>
+              ) : (
+                <>
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{reviewResult?.passed ? copy.passedSubmitLabel : copy.submitLabel}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Grading Feedback */}
       {reviewResult && (
-        <div data-testid="review-lab-feedback" className="p-4 space-y-3 bg-surface-container-low/40">
+        <div
+          ref={feedbackRef}
+          data-testid="review-lab-feedback"
+          className="p-4 space-y-3 bg-surface-container-low/40"
+        >
           <div
             className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
               reviewResult.passed
@@ -359,7 +446,7 @@ export function InteractiveReviewLabPanel({
               )}
               <div>
                 <p className="text-xs font-bold text-on-surface">
-                  Tổng điểm Review: {Math.round(reviewResult.total_score * 100)}%{' '}
+                  {copy.feedbackHeading}: {Math.round(reviewResult.total_score * 100)}%{' '}
                   {reviewResult.passed ? '(ĐẠT)' : '(CHƯA ĐẠT — cần >= 75%)'}
                 </p>
                 <p className="text-[11px] text-on-surface-variant font-mono">
@@ -369,7 +456,7 @@ export function InteractiveReviewLabPanel({
                 </p>
               </div>
             </div>
-            {reviewResult.passed && (hasCompletionState || onOpenOutcomeView) && onOpenOutcomeView && (
+            {reviewResult.passed && canOpenOutcome && onOpenOutcomeView && (
               <button
                 type="button"
                 data-testid="open-lab-outcome-btn"
@@ -377,6 +464,17 @@ export function InteractiveReviewLabPanel({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary text-xs font-semibold cursor-pointer transition-colors"
               >
                 <span>Hoàn tất &amp; Xem bước tiếp theo</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+            {reviewResult.passed && !canOpenOutcome && onBackToRoadmap && (
+              <button
+                type="button"
+                data-testid="review-passed-back-roadmap-btn"
+                onClick={onBackToRoadmap}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand text-on-surface text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <span>Quay lại lộ trình</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}

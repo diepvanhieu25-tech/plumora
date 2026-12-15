@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import type { DepthStepItem, PriorCriterionStatus } from '../../types'
 import { validateExplanation } from '../../utils/explanationValidation'
-import { MarkdownRenderer } from '../ui/MarkdownRenderer'
+import { InlineMarkdownText, MarkdownRenderer } from '../ui/MarkdownRenderer'
 
 const TIER_LABELS: Record<number, string> = {
   1: 'Tầng 1: Khái niệm Cốt lõi',
@@ -136,7 +136,11 @@ export function DepthProbeQuestionCard({
             </span>
           </div>
           <div
-            className="grid grid-cols-1 md:grid-cols-2 gap-3"
+            className={`grid gap-3 ${
+              Object.values(stepItem.options).every((opt) => opt.length <= 45 && !/\S{21,}/.test(opt))
+                ? 'grid-cols-1 md:grid-cols-2'
+                : 'grid-cols-1'
+            }`}
             role="radiogroup"
             aria-label="Phương án trả lời"
           >
@@ -145,7 +149,7 @@ export function DepthProbeQuestionCard({
               return (
                 <label
                   key={k}
-                  className={`flex items-start gap-3 p-3.5 rounded-lg border transition-colors duration-150 ${
+                  className={`flex items-start gap-3 p-3.5 rounded-lg border min-w-0 transition-colors duration-150 ${
                     mcqFeedback || submitting ? 'cursor-default opacity-90' : 'cursor-pointer'
                   } ${
                     isSelected
@@ -171,7 +175,9 @@ export function DepthProbeQuestionCard({
                   >
                     {k}
                   </span>
-                  <p className="text-xs sm:text-[13px] text-on-surface leading-relaxed">{v}</p>
+                  <div className="text-xs sm:text-[13px] text-on-surface leading-relaxed min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+                    <InlineMarkdownText text={v} />
+                  </div>
                 </label>
               )
             })}
@@ -340,7 +346,9 @@ export function DepthProbeQuestionCard({
               )}
               <span>
                 {submitting
-                  ? 'Gia sư AI đang chấm bài...'
+                  ? isMcq
+                    ? 'Đang kiểm tra đáp án...'
+                    : 'Đang chấm tiêu chí Rubric...'
                   : isSpacedReview
                     ? 'Nộp bài Ôn tập'
                     : 'Nộp câu trả lời'}
@@ -355,11 +363,10 @@ export function DepthProbeQuestionCard({
               data-testid="grading-in-progress-banner"
               className="flex items-center justify-end gap-1.5 text-xs font-medium text-on-surface-variant"
             >
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" aria-hidden="true" />
               <span>
                 {isMcq
-                  ? 'Đang kiểm tra đáp án và cập nhật tiến độ...'
-                  : 'Đang đối chiếu lập luận theo từng tiêu chí Rubric (2–6 giây)...'}
+                  ? 'Đang cập nhật tiến độ và đồng bộ lộ trình...'
+                  : 'Hệ thống đang đối chiếu lập luận theo từng tiêu chí Rubric (2–6 giây)...'}
               </span>
             </p>
           )}

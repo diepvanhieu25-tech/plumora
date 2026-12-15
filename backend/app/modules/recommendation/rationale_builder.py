@@ -108,6 +108,14 @@ class PedagogicalRationaleBuilder:
         comp = comp_map.get(target_node.concept_slug)
         depth_pct = round((comp.depth_level_norm if comp else 0.0) * 100)
         downstream = [n.title for n in all_nodes if target_node.concept_slug in n.prerequisites]
+        total_nodes = len(all_nodes)
+        mastered_count = sum(
+            1
+            for n in all_nodes
+            if (nc := comp_map.get(n.concept_slug)) is not None
+            and float(nc.depth_level_norm) >= (1.0 if n.has_code_challenge else 0.75)
+        )
+        remaining_unmastered = max(0, total_nodes - mastered_count)
 
         if has_custom_goal and is_goal_node:
             factors.append("Nằm trên nhánh mục tiêu ưu tiên bạn đã cam kết")
@@ -116,7 +124,12 @@ class PedagogicalRationaleBuilder:
             factors.append(f"Độ bền trí nhớ đang giảm còn {round(retention * 100)}% (ngưỡng nhắc ôn 60%)")
             factors.append("Ôn tập chuyển giao 3 phút giúp củng cố trí nhớ dài hạn")
         elif mode == LearningMode.LEARN_NEW:
-            factors.append(f"Phù hợp mức năng lực hiện tại ({depth_pct}%) và đã đủ điều kiện tiên quyết")
+            if remaining_unmastered == 1:
+                factors.append("Chủ đề cuối cùng để hoàn tất toàn bộ lộ trình — bạn đã đủ mọi điều kiện tiên quyết")
+            else:
+                factors.append(
+                    f"Đã đủ điều kiện tiên quyết (tiến độ lộ trình: {mastered_count}/{total_nodes} chủ đề)"
+                )
             if downstream:
                 factors.append(f"Mở khóa trực tiếp {len(downstream)} chủ đề chuyên sâu tiếp theo")
         elif mode == LearningMode.DEEP_PROBE:

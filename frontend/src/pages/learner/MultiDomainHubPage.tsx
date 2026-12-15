@@ -7,10 +7,20 @@ import { GoalChangeModal } from '../../components/learner/GoalChangeModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useStaggerGrid } from '../../hooks/useMotion'
-import type { DomainListItem } from '../../types'
+import type {
+  ActiveLearningPathResponse,
+  DomainListItem,
+  DomainsListResponse,
+  SeGoalBlueprint,
+  V2RecommendationResponse,
+} from '../../types'
 
 interface MultiDomainHubPageProps {
   discoveryCompleted?: boolean
+  initialDomainsData?: DomainsListResponse | null
+  initialBlueprints?: SeGoalBlueprint[] | null
+  initialActivePathRes?: ActiveLearningPathResponse | null
+  initialRec?: V2RecommendationResponse | null
   onSelectDomainRoadmap: (domainSlug: string) => void
   onStartPlacement: (domainSlug: string) => void
   onStartDiscovery?: () => void
@@ -23,6 +33,10 @@ type DomainFilter = 'all' | 'active_goal' | 'other'
 
 export function MultiDomainHubPage({
   discoveryCompleted = false,
+  initialDomainsData = null,
+  initialBlueprints = null,
+  initialActivePathRes = null,
+  initialRec = null,
   onSelectDomainRoadmap,
   onStartPlacement,
   onStartDiscovery,
@@ -34,18 +48,34 @@ export function MultiDomainHubPage({
   const [wizardOpen, setWizardOpen] = useState(false)
   const [goalModalOpen, setGoalModalOpen] = useState(false)
   const [switchTargetDomain, setSwitchTargetDomain] = useState<string | null>(null)
+  const [manualRefreshTick, setManualRefreshTick] = useState(0)
   const cardsGridRef = useRef<HTMLDivElement | null>(null)
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     async (signal) => {
+      const useInitial = manualRefreshTick === 0
       const [domainsRes, bpRes, activePathRes] = await Promise.all([
-        apiGetDomains(signal),
-        apiGetGoalBlueprints(signal).catch(() => ({ blueprints: [] })),
-        apiGetActiveLearningPath(signal).catch(() => ({ has_active_goal: false, active_path: null })),
+        useInitial && initialDomainsData ? Promise.resolve(initialDomainsData) : apiGetDomains(signal),
+        useInitial && initialBlueprints
+          ? Promise.resolve({ blueprints: initialBlueprints })
+          : apiGetGoalBlueprints(signal).catch(() => ({ blueprints: [] })),
+        useInitial && initialActivePathRes
+          ? Promise.resolve(initialActivePathRes)
+          : apiGetActiveLearningPath(signal).catch(() => ({ has_active_goal: false, active_path: null })),
       ])
       return { domainsRes, blueprints: bpRes.blueprints, activePathRes }
     },
-    [],
+    [initialDomainsData, initialBlueprints, initialActivePathRes, manualRefreshTick],
+    {
+      initialData:
+        initialDomainsData && initialBlueprints && initialActivePathRes
+          ? {
+              domainsRes: initialDomainsData,
+              blueprints: initialBlueprints,
+              activePathRes: initialActivePathRes,
+            }
+          : null,
+    },
   )
   const domainsData = data?.domainsRes ?? null
   const domains: DomainListItem[] = useMemo(() => domainsData?.domains ?? [], [domainsData])
@@ -166,6 +196,7 @@ export function MultiDomainHubPage({
             dueReviewItems={stats.dueReviewItems}
             activePath={activePath}
             activeBlueprint={activeBlueprint}
+            initialRec={initialRec}
             discoveryCompleted={discoveryCompleted}
             onSelectDomainRoadmap={onSelectDomainRoadmap}
             onStartPlacement={onStartPlacement}
@@ -173,9 +204,13 @@ export function MultiDomainHubPage({
             onStartReview={onStartReview}
             onNavigateNextStep={onNavigateNextStep}
             onToggleGoals={() => setWizardOpen((v) => !v)}
-            onOpenGoalChange={() => {
-              setSwitchTargetDomain(null)
+            onOpenGoalChange={(preferredDomainSlug) => {
+              setSwitchTargetDomain(preferredDomainSlug ?? null)
               setGoalModalOpen(true)
+            }}
+            onProgressMutated={() => {
+              setManualRefreshTick((t) => t + 1)
+              onProgressMutated?.()
             }}
             goalsOpen={wizardOpen}
             goalCount={blueprints.length}
@@ -202,7 +237,7 @@ export function MultiDomainHubPage({
                 setSwitchTargetDomain(null)
               }}
               onSaved={(savedPath) => {
-                void refetch()
+                setManualRefreshTick((t) => t + 1)
                 onProgressMutated?.()
                 if (switchTargetDomain && savedPath.domain_slug) {
                   onSelectDomainRoadmap(savedPath.domain_slug)

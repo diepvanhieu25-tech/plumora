@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogOut } from 'lucide-react'
-import { apiGetDiscoveryStatus, apiGetDomains, type DiscoveryStatusResponse } from '../api'
+import {
+  apiGetActiveLearningPath,
+  apiGetDiscoveryStatus,
+  apiGetDomains,
+  apiGetGoalBlueprints,
+  apiGetV2Recommendation,
+  type DiscoveryStatusResponse,
+} from '../api'
+import { GoalChangeModal } from '../components/learner/GoalChangeModal'
+import { LearnerHeaderAccountMenu } from '../components/learner/LearnerHeaderAccountMenu'
 import { NotificationPopover } from '../components/learner/NotificationPopover'
+import { PlumiCompanionDock } from '../components/learner/PlumiCompanionDock'
+import { PortalTransitionLoader } from '../components/learner/PortalTransitionLoader'
+import { parseRoute, type AssessmentSessionMode } from '../core/router'
 import { useAsyncQuery } from '../hooks/useAsyncQuery'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
 import { CodeSandboxPage } from '../pages/learner/CodeSandboxPage'
@@ -10,8 +21,16 @@ import { LessonPlaybookPage } from '../pages/learner/LessonPlaybookPage'
 import { MultiDomainHubPage } from '../pages/learner/MultiDomainHubPage'
 import { MultiDomainRoadmapPage } from '../pages/learner/MultiDomainRoadmapPage'
 import { OnboardingDiscoveryPage } from '../pages/learner/OnboardingDiscoveryPage'
-import { parseRoute, type AssessmentSessionMode } from '../core/router'
-import type { ActiveView, DomainRoadmapNode, LearnerUser, ToastType } from '../types'
+import type {
+  ActiveLearningPathResponse,
+  ActiveView,
+  DomainRoadmapNode,
+  DomainsListResponse,
+  LearnerUser,
+  SeGoalBlueprint,
+  ToastType,
+  V2RecommendationResponse,
+} from '../types'
 
 interface LearnerAppShellProps {
   user: LearnerUser
@@ -33,6 +52,13 @@ interface LearnerAppShellProps {
   onNotify?: (message: string, type?: ToastType) => void
 }
 
+interface PortalBootstrapBundle {
+  domainsData: DomainsListResponse
+  blueprints: SeGoalBlueprint[]
+  activePathRes: ActiveLearningPathResponse
+  initialRec: V2RecommendationResponse | null
+}
+
 export function LearnerAppShell({
   user,
   activeView,
@@ -45,21 +71,25 @@ export function LearnerAppShell({
 }: LearnerAppShellProps) {
   const [playbookNode, setPlaybookNode] = useState<DomainRoadmapNode | null>(null)
   const [discoveryStatus, setDiscoveryStatus] = useState<DiscoveryStatusResponse | null>(null)
+  const [bootstrapBundle, setBootstrapBundle] = useState<PortalBootstrapBundle | null>(null)
+  const [portalReady, setPortalReady] = useState<boolean>(activeView !== 'domains')
   const [progressVersion, setProgressVersion] = useState(0)
-  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
+  const [goalSwitchOpen, setGoalSwitchOpen] = useState(false)
+  const [goalSwitchTarget, setGoalSwitchTarget] = useState<string | null>(null)
   const discoveryCheckedRef = useRef<string | null>(null)
 
   const handleProgressMutated = () => setProgressVersion((v) => v + 1)
 
-  const handleNavigateNextStep = (slug: string, mode: string) => {
+  const handleNavigateNextStep = (slug: string, mode: string, targetDomainSlug?: string) => {
+    const destDomain = targetDomainSlug || domainSlug
     if (mode === 'Learn_New') {
-      onNavigate('playbook', { domainSlug, conceptSlug: slug })
+      onNavigate('playbook', { domainSlug: destDomain, conceptSlug: slug })
     } else if (mode === 'Code_Practice') {
-      onNavigate('code_sandbox', { domainSlug, conceptSlug: slug })
+      onNavigate('code_sandbox', { domainSlug: destDomain, conceptSlug: slug })
     } else if (mode === 'Spaced_Review') {
-      onNavigate('depth_probe', { domainSlug, conceptSlug: slug, sessionMode: 'spaced_review' })
+      onNavigate('depth_probe', { domainSlug: destDomain, conceptSlug: slug, sessionMode: 'spaced_review' })
     } else {
-      onNavigate('depth_probe', { domainSlug, conceptSlug: slug, sessionMode: 'depth_probe' })
+      onNavigate('depth_probe', { domainSlug: destDomain, conceptSlug: slug, sessionMode: 'depth_probe' })
     }
   }
 
@@ -70,32 +100,99 @@ export function LearnerAppShell({
 
   useEffect(() => {
     let active = true
-    void apiGetDiscoveryStatus()
-      .then((st) => {
+    const startedAt = Date.now()
+    const isInitialEnter = discoveryCheckedRef.current !== user.id
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    const isTestEnv = import.meta.env?.MODE === 'test'
+    const minTransitionMs = isInitialEnter && activeViewRef.current === 'domains' && !isTestEnv && !prefersReducedMotion ? 320 : 0
+
+    Promise.all([
+      apiGetDiscoveryStatus().catch(
+        (): DiscoveryStatusResponse => ({
+          completed: true,
+          skipped: false,
+          should_prompt_discovery: false,
+          profile: null,
+        }),
+      ),
+      apiGetDomains(),
+      apiGetActiveLearningPath().catch((): ActiveLearningPathResponse => ({ has_active_goal: false, active_path: null })),
+      apiGetGoalBlueprints().catch(() => ({ blueprints: [] as SeGoalBlueprint[] })),
+    ])
+      .then(async ([st, domainsRes, activePathRes, bpRes]) => {
         if (!active) return
         setDiscoveryStatus(st)
-        if (
+        const shouldRedirectDiscovery =
           activeViewRef.current === 'domains' &&
           discoveryCheckedRef.current !== user.id &&
           st.should_prompt_discovery
-        ) {
-          discoveryCheckedRef.current = user.id
+
+        discoveryCheckedRef.current = user.id
+
+        if (shouldRedirectDiscovery) {
+          setBootstrapBundle({
+            domainsData: domainsRes,
+            blueprints: bpRes.blueprints,
+            activePathRes,
+            initialRec: null,
+          })
           onNavigateRef.current('onboarding_discover')
-        } else {
-          discoveryCheckedRef.current = user.id
+          return
         }
+
+        const activePath = activePathRes.active_path
+        const isSeGoal =
+          activePath?.path_mode === 'se_adaptive' ||
+          activePath?.goal_blueprint_slug === 'fresher-se-core'
+        const targetRecSlug = isSeGoal
+          ? 'se_adaptive'
+          : activePath?.domain_slug || domainsRes.domains[0]?.slug || 'backend'
+        const initialRec = await apiGetV2Recommendation(targetRecSlug).catch(() => null)
+        if (!active) return
+        setBootstrapBundle({
+          domainsData: domainsRes,
+          blueprints: bpRes.blueprints,
+          activePathRes,
+          initialRec,
+        })
       })
       .catch(() => {})
+      .finally(() => {
+        if (!active) return
+        const remaining = minTransitionMs - (Date.now() - startedAt)
+        if (remaining > 0) {
+          window.setTimeout(() => {
+            if (active) setPortalReady(true)
+          }, remaining)
+        } else {
+          setPortalReady(true)
+        }
+      })
+
     return () => {
       active = false
     }
   }, [user.id, progressVersion])
 
-  const { data: domainsData } = useAsyncQuery(
-    (signal) => apiGetDomains(signal),
+  const { data: activePathFallback } = useAsyncQuery(
+    (signal) => apiGetActiveLearningPath(signal).catch(() => ({ has_active_goal: false, active_path: null })),
     [user.id, progressVersion],
   )
+  const resolvedActivePath =
+    activePathFallback?.active_path ?? bootstrapBundle?.activePathRes?.active_path ?? null
+  const domainsData = bootstrapBundle?.domainsData ?? null
   const domains = domainsData?.domains ?? []
+  const isSeAdaptiveGoal =
+    resolvedActivePath?.path_mode === 'se_adaptive' ||
+    resolvedActivePath?.goal_blueprint_slug === 'fresher-se-core'
+  const effectiveDomainSlug =
+    activeView === 'domains' || activeView === 'onboarding_discover'
+      ? resolvedActivePath?.domain_slug || domains[0]?.slug || domainSlug
+      : domainSlug
+  const recDomainSlug = isSeAdaptiveGoal ? 'se_adaptive' : effectiveDomainSlug
+
   const totalLearned =
     domainsData?.unique_learned_total ??
     domains.reduce(
@@ -107,16 +204,46 @@ export function LearnerAppShell({
         d.user_summary.surface_count,
       0,
     )
+  const needsReviewTotal =
+    domainsData?.unique_needs_review_total !== undefined
+      ? domainsData.unique_needs_review_total
+      : domains.reduce(
+          (acc, d) =>
+            isSeAdaptiveGoal || !resolvedActivePath?.domain_slug || d.slug === resolvedActivePath.domain_slug
+              ? acc + (d.user_summary.needs_review_count ?? 0)
+              : acc,
+          0,
+        )
   const isFocusView =
     activeView === 'playbook' ||
     activeView === 'depth_probe' ||
     activeView === 'code_sandbox' ||
     activeView === 'placement'
+  const activeDomainObj = domains.find((d) => d.slug === effectiveDomainSlug)
+  const domainSummary = activeDomainObj?.user_summary
+  const domainLearnedCount = domainSummary
+    ? domainSummary.surface_count +
+      domainSummary.applied_count +
+      domainSummary.deep_count +
+      domainSummary.mastery_count
+    : totalLearned
+  const placementCompleted = Boolean(domainSummary?.placement_completed)
+  const isLockedByOtherGoal = Boolean(
+    activeView === 'domain_roadmap' &&
+      !isSeAdaptiveGoal &&
+      resolvedActivePath &&
+      resolvedActivePath.domain_slug !== domainSlug,
+  )
+  const blueprints = bootstrapBundle?.blueprints ?? []
+
+  if (!portalReady && activeView === 'domains') {
+    return <PortalTransitionLoader />
+  }
 
   return (
     <div
       data-portal="learner"
-      className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-hidden w-full"
+      className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-clip w-full"
     >
       {/* Calm Technical Navigation Header */}
       <header className="w-full bg-white/95 backdrop-blur-md border-b border-outline-variant sticky top-0 z-30">
@@ -130,19 +257,20 @@ export function LearnerAppShell({
               type="button"
               onClick={() => onNavigate('domains')}
               data-testid="header-home-logo-btn"
-              className="flex items-center text-left cursor-pointer group shrink-0"
+              className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
               title="Về Trung tâm Học tập Plumora"
             >
               <img
-                src="/logo_text.webp"
-                alt="Plumora"
-                className="hidden sm:block h-9 w-auto object-contain shrink-0"
-              />
-              <img
                 src="/logo_main.webp"
                 alt="Plumora"
-                className="sm:hidden w-9 h-9 object-contain shrink-0"
+                className="w-8 h-8 rounded-lg object-contain shrink-0"
               />
+              <span className="font-headline font-bold text-lg tracking-tight text-on-surface group-hover:text-primary transition-colors">
+                Plumora
+              </span>
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold">
+                Learn
+              </span>
             </button>
 
             {!discoveryStatus?.completed && (
@@ -183,236 +311,223 @@ export function LearnerAppShell({
               }}
             />
 
-            <div className="relative flex items-center gap-1.5 pl-1.5 sm:pl-2 border-l border-outline-variant">
-              <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-1.5 rounded-full max-w-[96px] sm:max-w-[165px]">
-                <span className="w-2 h-2 rounded-full bg-primary-fixed-dim shrink-0" />
-                <span
-                  className="text-xs font-medium text-on-surface truncate"
-                  data-testid="active-username"
-                >
-                  {user.display_name || user.username}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (isFocusView) {
-                    setConfirmLogoutOpen((prev) => !prev)
-                  } else {
-                    void onLogout()
-                  }
-                }}
-                className="inline-flex items-center justify-center gap-1.5 h-8 px-2 md:px-2.5 text-outline hover:text-error rounded-lg hover:bg-error-container/40 transition-colors cursor-pointer text-xs font-medium"
-                title="Đăng xuất"
-                data-testid="logout-btn"
-                aria-label="Đăng xuất khỏi tài khoản"
-                aria-expanded={isFocusView ? confirmLogoutOpen : undefined}
-              >
-                <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="hidden md:inline">Thoát</span>
-              </button>
-
-              {confirmLogoutOpen && isFocusView && (
-                <div
-                  role="dialog"
-                  aria-label="Xác nhận đăng xuất"
-                  data-testid="logout-confirm-popover"
-                  className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-outline-variant bg-surface-bright shadow-lg p-3.5 space-y-2.5 z-50"
-                >
-                  <p className="text-xs font-semibold text-on-surface">
-                    Bạn đang trong phiên học tập trung
-                  </p>
-                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    Xác nhận đăng xuất ngay? Các nội dung chưa bấm nộp sẽ không được lưu.
-                  </p>
-                  <div className="flex items-center justify-end gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmLogoutOpen(false)}
-                      className="px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-xs font-medium text-on-surface hover:bg-surface-container-low cursor-pointer"
-                    >
-                      Ở lại
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="confirm-logout-btn"
-                      onClick={() => {
-                        setConfirmLogoutOpen(false)
-                        void onLogout()
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-error text-on-error text-xs font-semibold hover:opacity-90 cursor-pointer"
-                    >
-                      Đăng xuất ngay
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <LearnerHeaderAccountMenu
+              user={user}
+              isFocusView={isFocusView}
+              onNavigate={(view) => onNavigate(view)}
+              onLogout={onLogout}
+            />
           </div>
         </div>
       </header>
 
       <main
-        className={`flex-1 w-full mx-auto ${
-          isFocusView ? 'max-w-[1640px] px-4 sm:px-6 lg:px-8 py-5' : 'max-w-[1520px] px-4 sm:px-6 lg:px-8 py-6'
+        className={`flex-1 w-full mx-auto pb-24 ${
+          isFocusView ? 'max-w-[1640px] px-4 sm:px-6 lg:px-8 pt-5' : 'max-w-[1520px] px-4 sm:px-6 lg:px-8 pt-6'
         }`}
       >
-          {activeView === 'onboarding_discover' && (
-            <OnboardingDiscoveryPage
-              onSkipToHub={() => onNavigate('domains')}
-              onSelectBlueprintForPlacement={(dSlug, bpSlug) =>
-                onNavigate('placement', { domainSlug: dSlug, blueprintSlug: bpSlug })
-              }
-              onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
-              onDiscoveryCompleted={() => {
-                setDiscoveryStatus((prev) =>
-                  prev
-                    ? { ...prev, completed: true, should_prompt_discovery: false }
-                    : { completed: true, skipped: false, should_prompt_discovery: false, profile: null },
-                )
-                handleProgressMutated()
-              }}
-            />
-          )}
+        {activeView === 'onboarding_discover' && (
+          <OnboardingDiscoveryPage
+            onSkipToHub={() => onNavigate('domains')}
+            onSelectBlueprintForPlacement={(dSlug, bpSlug) =>
+              onNavigate('placement', { domainSlug: dSlug, blueprintSlug: bpSlug })
+            }
+            onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+            onDiscoveryCompleted={() => {
+              setDiscoveryStatus((prev) =>
+                prev
+                  ? { ...prev, completed: true, should_prompt_discovery: false }
+                  : { completed: true, skipped: false, should_prompt_discovery: false, profile: null },
+              )
+              handleProgressMutated()
+            }}
+          />
+        )}
 
-          {activeView === 'domains' && (
-            <MultiDomainHubPage
-              discoveryCompleted={Boolean(discoveryStatus?.completed)}
-              onSelectDomainRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
-              onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
-              onStartDiscovery={() => onNavigate('onboarding_discover')}
-              onNavigateNextStep={(dSlug, cSlug, mode) => {
-                if (mode === 'Learn_New') {
-                  onNavigate('playbook', { domainSlug: dSlug, conceptSlug: cSlug })
-                } else if (mode === 'Code_Practice') {
-                  onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug })
-                } else if (mode === 'Spaced_Review') {
-                  onNavigate('depth_probe', {
-                    domainSlug: dSlug,
-                    conceptSlug: cSlug,
-                    sessionMode: 'spaced_review',
-                  })
-                } else {
-                  onNavigate('depth_probe', {
-                    domainSlug: dSlug,
-                    conceptSlug: cSlug,
-                    sessionMode: 'depth_probe',
-                  })
-                }
-              }}
-              onStartReview={(dSlug, cSlug) =>
-                onNavigate('depth_probe', {
-                  domainSlug: dSlug,
-                  conceptSlug: cSlug,
-                  sessionMode: 'spaced_review',
-                })
-              }
-              onProgressMutated={handleProgressMutated}
-            />
-          )}
+        {activeView === 'domains' && (
+          <MultiDomainHubPage
+            discoveryCompleted={Boolean(discoveryStatus?.completed)}
+            initialDomainsData={bootstrapBundle?.domainsData ?? null}
+            initialBlueprints={bootstrapBundle?.blueprints ?? null}
+            initialActivePathRes={bootstrapBundle?.activePathRes ?? null}
+            initialRec={bootstrapBundle?.initialRec ?? null}
+            onSelectDomainRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+            onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
+            onStartDiscovery={() => onNavigate('onboarding_discover')}
+            onNavigateNextStep={(dSlug, cSlug, mode) => handleNavigateNextStep(cSlug, mode, dSlug)}
+            onStartReview={(dSlug, cSlug) =>
+              onNavigate('depth_probe', {
+                domainSlug: dSlug,
+                conceptSlug: cSlug,
+                sessionMode: 'spaced_review',
+              })
+            }
+            onProgressMutated={handleProgressMutated}
+          />
+        )}
 
-          {activeView === 'placement' && (
-            <AdaptivePlacementPage
-              domainSlug={domainSlug}
-              onFinished={(slug) => {
-                handleProgressMutated()
-                onNavigate('domain_roadmap', { domainSlug: slug })
-              }}
-              onBack={() => onNavigate('domains')}
-            />
-          )}
+        {activeView === 'placement' && (
+          <AdaptivePlacementPage
+            domainSlug={domainSlug}
+            onFinished={(slug) => {
+              handleProgressMutated()
+              onNavigate('domain_roadmap', { domainSlug: slug })
+            }}
+            onBack={() => onNavigate('domains')}
+          />
+        )}
 
-          {activeView === 'domain_roadmap' && (
-            <MultiDomainRoadmapPage
-              domainSlug={domainSlug}
-              onBackToHub={() => onNavigate('domains')}
-              onNotify={onNotify}
-              onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
-              onOpenPlaybook={(dSlug, node) => {
-                setPlaybookNode(node)
-                onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug })
-              }}
-              onStartDepthProbe={(dSlug, cSlug) =>
-                onNavigate('depth_probe', {
-                  domainSlug: dSlug,
-                  conceptSlug: cSlug,
-                  sessionMode: 'depth_probe',
-                })
-              }
-              onStartCodeSandbox={(dSlug, cSlug) =>
-                onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug })
-              }
-              onStartReview={(dSlug, cSlug) =>
-                onNavigate('depth_probe', {
-                  domainSlug: dSlug,
-                  conceptSlug: cSlug,
-                  sessionMode: 'spaced_review',
-                })
-              }
-            />
-          )}
+        {activeView === 'domain_roadmap' && (
+          <MultiDomainRoadmapPage
+            domainSlug={domainSlug}
+            progressVersion={progressVersion}
+            onBackToHub={() => onNavigate('domains')}
+            onSwitchDomain={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+            onProgressMutated={handleProgressMutated}
+            onNotify={onNotify}
+            onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
+            onOpenPlaybook={(dSlug, node) => {
+              setPlaybookNode(node)
+              onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug })
+            }}
+            onStartDepthProbe={(dSlug, cSlug) =>
+              onNavigate('depth_probe', {
+                domainSlug: dSlug,
+                conceptSlug: cSlug,
+                sessionMode: 'depth_probe',
+              })
+            }
+            onStartCodeSandbox={(dSlug, cSlug) =>
+              onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug })
+            }
+            onStartReview={(dSlug, cSlug) =>
+              onNavigate('depth_probe', {
+                domainSlug: dSlug,
+                conceptSlug: cSlug,
+                sessionMode: 'spaced_review',
+              })
+            }
+          />
+        )}
 
-          {activeView === 'playbook' && (
-            <LessonPlaybookPage
-              domainSlug={domainSlug}
-              conceptSlug={conceptSlug}
-              initialNode={playbookNode?.slug === conceptSlug ? playbookNode : null}
-              onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
-              onStartDepthProbe={(cSlug) =>
-                onNavigate('depth_probe', {
-                  domainSlug,
-                  conceptSlug: cSlug,
-                  sessionMode: 'depth_probe',
-                })
-              }
-              onStartCodeSandbox={(cSlug) =>
-                onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
-              }
-              onProgressMutated={handleProgressMutated}
-            />
-          )}
+        {activeView === 'playbook' && (
+          <LessonPlaybookPage
+            domainSlug={domainSlug}
+            conceptSlug={conceptSlug}
+            initialNode={playbookNode?.slug === conceptSlug ? playbookNode : null}
+            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+            onStartDepthProbe={(cSlug) =>
+              onNavigate('depth_probe', {
+                domainSlug,
+                conceptSlug: cSlug,
+                sessionMode: 'depth_probe',
+              })
+            }
+            onStartCodeSandbox={(cSlug) =>
+              onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
+            }
+            onProgressMutated={handleProgressMutated}
+          />
+        )}
 
-          {activeView === 'depth_probe' && (
-            <DepthProbePage
-              domainSlug={domainSlug}
-              conceptSlug={conceptSlug}
-              sessionMode={sessionMode}
-              onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
-              onOpenHub={() => onNavigate('domains')}
-              onOpenConceptPlaybook={(cSlug) =>
-                onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
-              }
-              onStartCodeSandbox={(cSlug) =>
-                onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
-              }
-              onNavigateNextStep={handleNavigateNextStep}
-              onProgressMutated={handleProgressMutated}
-              onNotify={onNotify}
-            />
-          )}
+        {activeView === 'depth_probe' && (
+          <DepthProbePage
+            domainSlug={domainSlug}
+            recDomainSlug={recDomainSlug}
+            conceptSlug={conceptSlug}
+            sessionMode={sessionMode}
+            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+            onOpenHub={() => onNavigate('domains')}
+            onOpenConceptPlaybook={(cSlug) =>
+              onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
+            }
+            onStartCodeSandbox={(cSlug) =>
+              onNavigate('code_sandbox', { domainSlug, conceptSlug: cSlug })
+            }
+            onNavigateNextStep={(cSlug, mode, targetDom) =>
+              handleNavigateNextStep(cSlug, mode, targetDom)
+            }
+            onProgressMutated={handleProgressMutated}
+            onNotify={onNotify}
+          />
+        )}
 
-          {activeView === 'code_sandbox' && (
-            <CodeSandboxPage
-              domainSlug={domainSlug}
-              conceptSlug={conceptSlug}
-              onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
-              onOpenHub={() => onNavigate('domains')}
-              onOpenConceptPlaybook={(cSlug) =>
-                onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
-              }
-              onStartDepthProbe={(cSlug) =>
-                onNavigate('depth_probe', {
-                  domainSlug,
-                  conceptSlug: cSlug,
-                  sessionMode: 'depth_probe',
-                })
-              }
-              onNavigateNextStep={handleNavigateNextStep}
-              onProgressMutated={handleProgressMutated}
-              onNotify={onNotify}
-            />
-          )}
-        </main>
+        {activeView === 'code_sandbox' && (
+          <CodeSandboxPage
+            domainSlug={domainSlug}
+            recDomainSlug={recDomainSlug}
+            conceptSlug={conceptSlug}
+            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+            onOpenHub={() => onNavigate('domains')}
+            onOpenConceptPlaybook={(cSlug) =>
+              onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
+            }
+            onStartDepthProbe={(cSlug) =>
+              onNavigate('depth_probe', {
+                domainSlug,
+                conceptSlug: cSlug,
+                sessionMode: 'depth_probe',
+              })
+            }
+            onNavigateNextStep={(cSlug, mode, targetDom) =>
+              handleNavigateNextStep(cSlug, mode, targetDom)
+            }
+            onProgressMutated={handleProgressMutated}
+            onNotify={onNotify}
+          />
+        )}
+      </main>
+
+      <PlumiCompanionDock
+        activeView={activeView}
+        domainSlug={effectiveDomainSlug}
+        conceptSlug={conceptSlug}
+        recDomainSlug={recDomainSlug}
+        activePath={resolvedActivePath}
+        discoveryCompleted={Boolean(discoveryStatus?.completed)}
+        bootstrapSettled={discoveryStatus !== null}
+        placementCompleted={placementCompleted}
+        learnedCount={domainLearnedCount}
+        needsReviewCount={needsReviewTotal}
+        isLockedByOtherGoal={isLockedByOtherGoal}
+        initialRec={bootstrapBundle?.initialRec ?? null}
+        progressVersion={progressVersion}
+        onNavigateNextStep={(cSlug, mode, targetDom) => handleNavigateNextStep(cSlug, mode, targetDom)}
+        onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+        onOpenHub={() => onNavigate('domains')}
+        onStartDiscovery={() => onNavigate('onboarding_discover')}
+        onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
+        onRequestSwitchGoal={(preferred) => {
+          setGoalSwitchTarget(preferred ?? null)
+          setGoalSwitchOpen(true)
+        }}
+        onProgressMutated={handleProgressMutated}
+        onNotify={onNotify}
+      />
+
+      {blueprints.length > 0 && (
+        <GoalChangeModal
+          open={goalSwitchOpen}
+          blueprints={blueprints}
+          currentDomainSlug={resolvedActivePath?.domain_slug}
+          currentBlueprintSlug={resolvedActivePath?.goal_blueprint_slug}
+          initialDomainSlug={goalSwitchTarget}
+          currentWeeklyMinutes={resolvedActivePath?.weekly_minutes}
+          onClose={() => {
+            setGoalSwitchOpen(false)
+            setGoalSwitchTarget(null)
+          }}
+          onSaved={(saved) => {
+            setGoalSwitchOpen(false)
+            setGoalSwitchTarget(null)
+            handleProgressMutated()
+            onNotify?.('Đã cập nhật mục tiêu chính thành công.', 'success')
+            if (saved.domain_slug) {
+              onNavigate('domain_roadmap', { domainSlug: saved.domain_slug })
+            }
+          }}
+        />
+      )}
     </div>
   )
 }

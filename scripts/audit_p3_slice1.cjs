@@ -162,11 +162,15 @@ async function main() {
     await page.getByTestId('header-home-logo-btn').click();
     await page.getByTestId('scr09-multi-domain-hub').waitFor({ state: 'visible', timeout: 10000 });
 
-    // 4. Open Frontend Roadmap -> verify clean de-demoed UI, live AI banner & 390px mobile 0px overflow
+    // 4. Open Frontend Roadmap -> verify clean de-demoed UI, single Plumi orchestrator & 390px mobile 0px overflow
     await page.getByTestId('domain-card-frontend').locator('button').first().click();
     await page.getByTestId('scr11-multi-domain-roadmap').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('kg-node-fe-dom-events').waitFor({ state: 'visible' });
-    await page.getByTestId('gnn-ppo-banner').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('plumi-dock-toggle-btn').waitFor({ state: 'visible', timeout: 10000 });
+    if ((await page.getByTestId('gnn-ppo-banner').count()) > 0 || (await page.getByTestId('se-adaptive-companion-panel').count()) > 0) {
+      throw new Error('Redundant RL banner / companion panel still rendered on Roadmap');
+    }
+    await page.getByText('Plumi đề xuất').first().waitFor({ state: 'visible', timeout: 5000 });
 
     const roadmapText = await page.getByTestId('scr11-multi-domain-roadmap').innerText();
     for (const forbidden of ['Mô phỏng +5 ngày', 'SCR-11', 'SCR-09', 'node_features_snapshot']) {
@@ -258,7 +262,9 @@ async function main() {
 
     // Return to learner portal from 403 page and logout learner
     await page.getByTestId('return-to-own-portal-btn').click();
-    await page.getByTestId('logout-btn').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('learner-account-menu-btn').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('learner-account-menu-btn').click();
+    await page.getByTestId('logout-btn').waitFor({ state: 'visible', timeout: 5000 });
     await page.getByTestId('logout-btn').click();
     await page.getByTestId('input-username').waitFor({ state: 'visible', timeout: 10000 });
 

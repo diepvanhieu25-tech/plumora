@@ -10,6 +10,7 @@ import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import type { PlacementInitializedNode, PlacementQuestionItem } from '../../types'
+import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { generateSubmissionId } from '../../utils/submission'
 
 interface AdaptivePlacementPageProps {
@@ -189,7 +190,7 @@ export function AdaptivePlacementPage({
         onBack={handleBackRequest}
         breadcrumbs={[
           { label: 'Chuyên ngành', onClick: handleBackRequest },
-          { label: domainSlug },
+          { label: getDomainDisplayName(domainSlug) },
           { label: 'Định vị Năng lực Đầu vào', isCurrent: true },
         ]}
         rightSlot={
@@ -302,7 +303,7 @@ export function AdaptivePlacementPage({
                   </span>
                 </div>
 
-                <h1 className="text-lg sm:text-xl font-headline font-bold text-on-surface leading-snug">
+                <h1 className="text-lg sm:text-xl font-headline font-bold text-on-surface leading-snug break-words [overflow-wrap:anywhere]">
                   {question.prompt}
                 </h1>
 
@@ -312,7 +313,7 @@ export function AdaptivePlacementPage({
                     return (
                       <label
                         key={key}
-                        className={`relative flex items-start gap-3.5 p-4 rounded-xl border transition-colors duration-150 ${
+                        className={`relative flex items-start gap-3.5 p-4 rounded-xl border min-w-0 transition-colors duration-150 ${
                           lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                         } ${
                           isSelected
@@ -329,17 +330,17 @@ export function AdaptivePlacementPage({
                           onChange={() => setSelectedOpt(key)}
                           className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
                         />
-                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white border border-outline-variant/50 text-on-surface shrink-0">
+                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-surface-bright border border-outline-variant/50 text-on-surface shrink-0">
                           {key}
                         </span>
-                        <span className="text-sm text-on-surface leading-relaxed flex-1 font-medium">
+                        <span className="text-sm text-on-surface leading-relaxed min-w-0 flex-1 font-medium break-words [overflow-wrap:anywhere]">
                           {text}
                         </span>
                       </label>
                     )
                   })}
                   <label
-                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl border transition-colors duration-150 ${
+                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl border min-w-0 transition-colors duration-150 ${
                       lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                     } ${
                       selectedOpt === 'UNSURE'
@@ -356,7 +357,7 @@ export function AdaptivePlacementPage({
                       onChange={() => setSelectedOpt('UNSURE')}
                       className="mt-0.5 h-4 w-4 accent-tertiary cursor-pointer shrink-0"
                     />
-                    <span className="text-xs font-semibold text-on-surface-variant">
+                    <span className="text-xs font-semibold text-on-surface-variant min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                       Tôi chưa chắc chắn / Chưa học phần này (Tránh đoán mò để AI định vị chuẩn xác)
                     </span>
                   </label>

@@ -22,17 +22,19 @@ import type {
   UnlockedConceptRef,
   UpdatedCompetencyOut,
 } from '../../types'
+import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { generateSubmissionId } from '../../utils/submission'
 import { extractErrorLineNumber } from '../../utils/syntaxTokenizer'
 
 interface CodeSandboxPageProps {
   domainSlug: string
+  recDomainSlug?: string
   conceptSlug: string
   onBackToRoadmap: () => void
   onOpenHub?: () => void
   onOpenConceptPlaybook?: (conceptSlug: string) => void
   onStartDepthProbe?: (conceptSlug: string) => void
-  onNavigateNextStep?: (slug: string, mode: string) => void
+  onNavigateNextStep?: (slug: string, mode: string, targetDomainSlug?: string) => void
   onProgressMutated?: () => void
   onNotify?: (message: string, type?: ToastType) => void
 }
@@ -45,6 +47,7 @@ interface LabCompletionState {
 
 export function CodeSandboxPage({
   domainSlug,
+  recDomainSlug,
   conceptSlug,
   onBackToRoadmap,
   onOpenHub,
@@ -75,6 +78,7 @@ export function CodeSandboxPage({
   const [leftTab, setLeftTab] = useState<'spec' | 'tests'>('spec')
   const [preferCodeMode, setPreferCodeMode] = useState(false)
   const [reviewResetKey, setReviewResetKey] = useState(0)
+  const [isLabPracticeMode, setIsLabPracticeMode] = useState(false)
   const [completionState, setCompletionState] = useState<LabCompletionState | null>(null)
   const [showOutcomeView, setShowOutcomeView] = useState(false)
   const { stagePhase, revealedCount, runStagedReveal, resetStaged } = useStagedTestRunner()
@@ -86,6 +90,7 @@ export function CodeSandboxPage({
 
   useEffect(() => {
     setPreferCodeMode(false)
+    setIsLabPracticeMode(false)
     setReviewResetKey(0)
     setResult(null)
     setRunMode('submit')
@@ -103,6 +108,7 @@ export function CodeSandboxPage({
     if (
       challenge.already_passed &&
       challenge.last_passed_code &&
+      !isLabPracticeMode &&
       preloadedPassedRef.current !== challenge.challenge_id
     ) {
       preloadedPassedRef.current = challenge.challenge_id
@@ -112,7 +118,7 @@ export function CodeSandboxPage({
     if (!code) {
       setCode(challenge.buggy_starter_code)
     }
-  }, [challenge, code, setCode])
+  }, [challenge, code, isLabPracticeMode, setCode])
 
   useStaggerGrid(
     testRowsRef,
@@ -154,17 +160,6 @@ export function CodeSandboxPage({
       setRunMode('try')
       setRunCount((c) => c + 1)
       await runStagedReveal(res.test_results.length)
-      if (res.all_public_passed) {
-        onNotify?.(
-          `Chạy thử đạt ${res.passed_tests}/${res.total_tests} test công khai. Nhấn Nộp bài để lưu điểm.`,
-          'success',
-        )
-      } else {
-        onNotify?.(
-          `Chạy thử: ${res.passed_tests}/${res.total_tests} test công khai đạt.`,
-          'warning',
-        )
-      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Lỗi chạy thử mã nguồn'
       setRunError(msg)
@@ -203,16 +198,7 @@ export function CodeSandboxPage({
           competency: res.updated_competency,
           unlockedConcepts: res.unlocked_concepts ?? [],
         })
-        onNotify?.(
-          `Vượt qua ${res.passed_tests}/${res.total_tests} bài kiểm thử! Đã hoàn thành Thực hành Lab.`,
-          'success',
-        )
       } else {
-        const failedCount = Math.max(0, res.total_tests - res.passed_tests)
-        onNotify?.(
-          `Đạt ${res.passed_tests}/${res.total_tests} kiểm thử (${failedCount} test chưa đạt). Kiểm tra chi tiết Thực tế vs Kỳ vọng bên dưới.`,
-          'warning',
-        )
         window.setTimeout(() => {
           consoleRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
         }, 60)
@@ -241,9 +227,9 @@ export function CodeSandboxPage({
       data-testid="scr13-code-sandbox"
     >
       <ConceptWorkspaceBar
-        backLabel={`Lộ trình (${domainSlug})`}
+        backLabel={`Lộ trình (${getDomainDisplayName(domainSlug)})`}
         onBack={onBackToRoadmap}
-        domainTitle={domainSlug}
+        domainTitle={getDomainDisplayName(domainSlug)}
         conceptLabel={challenge?.title ?? conceptSlug}
         currentStep="engineering_lab"
         playbookCompleted
@@ -324,8 +310,12 @@ export function CodeSandboxPage({
               retryLabel="Tự luyện lại"
               retryTestId="sandbox-retry-from-scratch-btn"
               onRetry={() => {
+                setIsLabPracticeMode(true)
                 clearCodeDraft()
                 setResult(null)
+                setRunError(null)
+                setCompletionState(null)
+                setShowOutcomeView(false)
                 setCode(challenge.buggy_starter_code)
                 setReviewResetKey((k) => k + 1)
               }}
@@ -359,6 +349,7 @@ export function CodeSandboxPage({
           {showOutcomeView && completionState ? (
             <LabOutcomeView
               domainSlug={domainSlug}
+              recDomainSlug={recDomainSlug}
               conceptTitle={challenge.title}
               attemptId={completionState.attemptId}
               competency={completionState.competency}
@@ -368,12 +359,13 @@ export function CodeSandboxPage({
               onBackToRoadmap={onBackToRoadmap}
               onOpenHub={onOpenHub}
               onNavigateNextStep={onNavigateNextStep}
+              onProgressMutated={onProgressMutated}
             />
           ) : (
-            <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100vh-160px)]">
+            <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100dvh-204px)] lg:min-h-[540px] lg:grid-rows-[minmax(0,1fr)]">
               {/* LEFT PANE (5 cols): Tabbed Lab Spec & Public Test Cases */}
-              <aside className="lg:col-span-5 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
-                <div className="flex border-b border-outline-variant bg-surface-container-low/70 px-3 pt-2 gap-1 sticky top-0 z-10">
+              <aside className="min-h-0 min-w-0 lg:col-span-5 lg:h-full lg:overflow-y-auto overflow-x-clip border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
+                <div className="flex border-b border-outline-variant bg-surface-bright px-3 pt-2 gap-1 shrink-0 lg:sticky lg:top-0 z-20">
                   <button
                     type="button"
                     onClick={() => setLeftTab('spec')}
@@ -444,7 +436,7 @@ export function CodeSandboxPage({
               </aside>
 
               {/* RIGHT PANE (7 cols): Interactive Review Lab OR Dark Slate IDE + Execution Console */}
-              <div className="lg:col-span-7 lg:h-full lg:overflow-y-auto flex flex-col bg-surface-bright">
+              <div className="min-h-0 min-w-0 lg:col-span-7 lg:h-full lg:overflow-y-auto flex flex-col bg-surface-bright">
                 {useInteractiveReview ? (
                   <InteractiveReviewLabPanel
                     key={`${challenge.challenge_id}-${reviewResetKey}`}
@@ -452,9 +444,11 @@ export function CodeSandboxPage({
                     conceptSlug={conceptSlug}
                     challenge={challenge}
                     isLocked={Boolean(challenge.is_locked)}
+                    isPracticeMode={isLabPracticeMode}
                     openedAtMs={openedAtRef.current}
                     hasCompletionState={Boolean(completionState)}
                     onOpenOutcomeView={() => setShowOutcomeView(true)}
+                    onBackToRoadmap={onBackToRoadmap}
                     onNotify={onNotify}
                     onSwitchToCodeMode={allowCodeFallback ? () => setPreferCodeMode(true) : undefined}
                     onSubmitted={(res) => {

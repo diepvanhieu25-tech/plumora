@@ -1,7 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
-  CheckCircle2,
   Compass,
   GitBranch,
   GitMerge,
@@ -9,101 +8,79 @@ import {
   List,
   Target,
 } from 'lucide-react'
-import {
-  apiGetActiveLearningPath,
-  apiGetDomainRoadmap,
-  apiGetDomains,
-  apiGetGoalBlueprints,
-  apiGetLearningPath,
-  apiGetV2Recommendation,
-} from '../../api'
 import { AdaptivePlacementCtaBanner } from '../../components/learner/AdaptivePlacementCtaBanner'
+import { DomainMasteryCelebrationCard } from '../../components/learner/DomainMasteryCelebrationCard'
 import { GoalChangeModal } from '../../components/learner/GoalChangeModal'
 import { MultiDomainKgNodeCard } from '../../components/learner/MultiDomainKgNodeCard'
 import { PathReplanDiffCard } from '../../components/learner/PathReplanDiffCard'
 import { RoadmapDagCanvas } from '../../components/learner/RoadmapDagCanvas'
 import { RoadmapGoalLockBanner } from '../../components/learner/RoadmapGoalLockBanner'
-import { RoadmapRecommendationBanner } from '../../components/learner/RoadmapRecommendationBanner'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useStaggerGrid } from '../../hooks/useMotion'
 import type {
-  ActiveLearningPathResponse,
   DomainRoadmapNode,
-  DomainRoadmapResponse,
-  SeGoalBlueprint,
   ToastType,
   UserLearningPathResponse,
-  V2RecommendationResponse,
+  V2RecommendedAction,
 } from '../../types'
+import {
+  computeRoadmapSummaryCounts,
+  groupRoadmapNodesByTier,
+  loadRoadmapBundle,
+  resolveRoadmapRecommendationContext,
+  TIER_TITLES,
+  type RoadmapBundleData,
+} from '../../utils/roadmapHelpers'
 
 interface MultiDomainRoadmapPageProps {
   domainSlug: string
+  progressVersion?: number
   onBackToHub: () => void
   onOpenPlaybook: (domainSlug: string, node: DomainRoadmapNode) => void
   onStartDepthProbe: (domainSlug: string, conceptSlug: string) => void
   onStartCodeSandbox: (domainSlug: string, conceptSlug: string) => void
   onStartReview: (domainSlug: string, conceptSlug: string) => void
   onStartPlacement?: (domainSlug: string) => void
+  onSwitchDomain?: (domainSlug: string) => void
+  onProgressMutated?: () => void
   onNotify?: (message: string, type?: ToastType) => void
-}
-
-const TIER_TITLES: Record<number, { title: string; subtitle: string }> = {
-  1: { title: 'Tầng 1: Nền tảng Cốt lõi', subtitle: 'Kiến thức nền để bắt đầu' },
-  2: { title: 'Tầng 2: Giao thức & Dữ liệu', subtitle: 'Cơ chế vận hành & lưu trữ' },
-  3: { title: 'Tầng 3: Kiến trúc & Tích hợp', subtitle: 'Thiết kế hệ thống & tối ưu' },
-  4: { title: 'Tầng 4: Bảo mật & Vận hành', subtitle: 'An toàn & độ tin cậy thực tế' },
 }
 
 export function MultiDomainRoadmapPage({
   domainSlug,
+  progressVersion = 0,
   onBackToHub,
   onOpenPlaybook,
   onStartDepthProbe,
   onStartCodeSandbox,
   onStartReview,
   onStartPlacement,
+  onSwitchDomain,
+  onProgressMutated,
   onNotify,
 }: MultiDomainRoadmapPageProps) {
   const [filterMode, setFilterMode] = useState<'all' | 'recommended' | 'review' | 'shared'>('all')
   const [viewMode, setViewMode] = useState<'cards' | 'dag'>('cards')
   const [goalPanelOpen, setGoalPanelOpen] = useState(false)
   const [switchModalOpen, setSwitchModalOpen] = useState(false)
+  const [switchTargetDomain, setSwitchTargetDomain] = useState<string | null>(null)
+  const [focusNodeSlug, setFocusNodeSlug] = useState<string | null>(null)
   const [pathOverride, setPathOverride] = useState<UserLearningPathResponse | null>(null)
   const nodesGridRef = useRef<HTMLDivElement | null>(null)
 
-  const { data, loading, errorMessage, refetch } = useAsyncQuery<{
-    roadmap: DomainRoadmapResponse
-    rec: V2RecommendationResponse
-    learningPath: UserLearningPathResponse | null
-    activeGoalRes: ActiveLearningPathResponse
-    blueprints: SeGoalBlueprint[]
-    placementCompleted: boolean
-  }>(
-    async (signal) => {
-      const [roadmap, rec, learningPath, activeGoalRes, bpRes, domRes] = await Promise.all([
-        apiGetDomainRoadmap(domainSlug, signal),
-        apiGetV2Recommendation(domainSlug, signal),
-        apiGetLearningPath(domainSlug, signal).catch(() => null),
-        apiGetActiveLearningPath(signal).catch(() => ({ has_active_goal: false, active_path: null })),
-        apiGetGoalBlueprints(signal).catch(() => ({ blueprints: [] })),
-        apiGetDomains(signal).catch(() => ({ domains: [] })),
-      ])
-      const thisDom = domRes.domains.find((d) => d.slug === domainSlug)
-      return {
-        roadmap,
-        rec,
-        learningPath,
-        activeGoalRes,
-        blueprints: bpRes.blueprints,
-        placementCompleted: Boolean(thisDom?.user_summary.placement_completed),
-      }
-    },
-    [domainSlug],
+  const { data, loading, errorMessage, refetch } = useAsyncQuery<RoadmapBundleData>(
+    (signal) => loadRoadmapBundle(domainSlug, signal),
+    [domainSlug, progressVersion],
   )
+
+  useEffect(() => {
+    setPathOverride(null)
+  }, [domainSlug, data?.learningPath])
 
   const roadmap = data?.roadmap ?? null
   const rec = data?.rec ?? null
+  const seRec = data?.seRec ?? null
   const learningPath = pathOverride ?? data?.learningPath ?? null
   const activeGoalPath = data?.activeGoalRes?.active_path ?? null
   const blueprints = data?.blueprints ?? []
@@ -117,23 +94,30 @@ export function MultiDomainRoadmapPage({
       activeGoalPath.domain_slug !== domainSlug,
   )
 
-  const recommendedSlug = rec?.recommended_action?.concept_slug
-  const recommendedNode = useMemo(
-    () => roadmap?.nodes.find((n) => n.slug === recommendedSlug) ?? null,
-    [roadmap, recommendedSlug],
+  const summaryCounts = useMemo(
+    () => computeRoadmapSummaryCounts(roadmap?.nodes ?? []),
+    [roadmap],
   )
-
-  const summaryCounts = useMemo(() => {
-    const nodes = roadmap?.nodes ?? []
-    return {
-      mastery: nodes.filter((n) => n.depth_level_norm >= 1.0).length,
-      deep: nodes.filter((n) => n.depth_level_norm >= 0.75 && n.depth_level_norm < 1.0).length,
-      applied: nodes.filter((n) => n.depth_level_norm >= 0.5 && n.depth_level_norm < 0.75).length,
-      locked: nodes.filter((n) => !n.is_eligible).length,
-      shared: nodes.filter((n) => n.is_shared).length,
-      reviewNodes: nodes.filter((n) => n.needs_review),
+  const rlCtx = useMemo(
+    () => resolveRoadmapRecommendationContext(isSeAdaptive, roadmap?.nodes ?? [], rec, seRec),
+    [isSeAdaptive, roadmap?.nodes, rec, seRec],
+  )
+  const activeBannerRec = rlCtx.bannerRec
+  const showCelebration = Boolean(
+    !isLockedByOtherGoal &&
+      (activeBannerRec?.status === 'completed' ||
+        (learningPath &&
+          learningPath.progress_pct >= 100 &&
+          (learningPath.goal_type === 'target_concept' || activeBannerRec?.status !== 'active'))),
+  )
+  const recommendedSlug = activeBannerRec?.recommended_action?.concept_slug
+  const plannedOrderMap = useMemo(() => {
+    const map: Record<string, number> = {}
+    for (const s of activeBannerRec?.planned_next_steps ?? []) {
+      map[s.concept_slug] = s.step_order
     }
-  }, [roadmap])
+    return map
+  }, [activeBannerRec?.planned_next_steps])
 
   const filteredNodes = useMemo(() => {
     if (!roadmap) return []
@@ -145,15 +129,7 @@ export function MultiDomainRoadmapPage({
     return roadmap.nodes
   }, [roadmap, filterMode, recommendedSlug])
 
-  const groupedByTier = useMemo(() => {
-    const map = new Map<number, DomainRoadmapNode[]>()
-    for (const node of filteredNodes) {
-      const list = map.get(node.tier) ?? []
-      list.push(node)
-      map.set(node.tier, list)
-    }
-    return Array.from(map.entries()).sort((a, b) => a[0] - b[0])
-  }, [filteredNodes])
+  const groupedByTier = useMemo(() => groupRoadmapNodesByTier(filteredNodes), [filteredNodes])
 
   useStaggerGrid(nodesGridRef, '[data-stagger-card]', [
     domainSlug,
@@ -163,41 +139,54 @@ export function MultiDomainRoadmapPage({
     filteredNodes.length,
   ])
 
-  function handleCtaRecommended() {
+  function navigateAction(action: V2RecommendedAction | null | undefined, explicitDomain?: string) {
     if (isLockedByOtherGoal) {
+      setSwitchTargetDomain(domainSlug)
       setSwitchModalOpen(true)
       return
     }
-    if (!rec?.recommended_action) return
-    const { concept_slug, learning_mode } = rec.recommended_action
-    if (learning_mode === 'Learn_New') {
-      if (recommendedNode) {
-        onOpenPlaybook(domainSlug, recommendedNode)
+    if (!action) return
+    const { concept_slug, learning_mode } = action
+    const targetNode = roadmap?.nodes.find((n) => n.slug === concept_slug) ?? null
+    const targetDom =
+      explicitDomain || (targetNode ? domainSlug : action.target_domain_slug || domainSlug)
+    if (targetDom !== domainSlug) {
+      if (learning_mode === 'Code_Practice') {
+        onStartCodeSandbox(targetDom, concept_slug)
+      } else if (learning_mode === 'Spaced_Review') {
+        onStartReview(targetDom, concept_slug)
+      } else if (learning_mode === 'Deep_Probe') {
+        onStartDepthProbe(targetDom, concept_slug)
       } else {
-        onStartDepthProbe(domainSlug, concept_slug)
+        onSwitchDomain?.(targetDom)
       }
+      return
+    }
+    if (learning_mode === 'Learn_New') {
+      if (targetNode) onOpenPlaybook(targetDom, targetNode)
+      else onStartDepthProbe(targetDom, concept_slug)
       return
     }
     if (learning_mode === 'Code_Practice') {
-      if (recommendedNode && !recommendedNode.has_code_challenge) {
-        onStartDepthProbe(domainSlug, concept_slug)
-      } else {
-        onStartCodeSandbox(domainSlug, concept_slug)
-      }
+      if (targetNode && !targetNode.has_code_challenge) onStartDepthProbe(targetDom, concept_slug)
+      else onStartCodeSandbox(targetDom, concept_slug)
       return
     }
     if (learning_mode === 'Spaced_Review') {
-      onStartReview(domainSlug, concept_slug)
+      onStartReview(targetDom, concept_slug)
       return
     }
-    onStartDepthProbe(domainSlug, concept_slug)
+    onStartDepthProbe(targetDom, concept_slug)
   }
 
-  function handleFocusPrerequisite(prereqSlug: string) {
+  function handleFocusNode(conceptSlug: string) {
     setFilterMode('all')
+    setFocusNodeSlug(conceptSlug)
     setTimeout(() => {
-      const el = document.getElementById(`concept-card-${prereqSlug}`)
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      document.getElementById(`concept-card-${conceptSlug}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      })
     }, 50)
   }
 
@@ -221,7 +210,8 @@ export function MultiDomainRoadmapPage({
             </h1>
             {roadmap && (
               <span className="text-xs font-mono text-on-surface-variant tabular-nums">
-                {summaryCounts.mastery + summaryCounts.deep}/{roadmap.nodes.length} vững
+                {summaryCounts.completed}/{roadmap.nodes.length} hoàn thành
+                {summaryCounts.pendingLab > 0 ? ` · ${summaryCounts.pendingLab} chờ Lab` : ''}
                 {summaryCounts.reviewNodes.length > 0
                   ? ` · ${summaryCounts.reviewNodes.length} đến hạn ôn`
                   : ''}
@@ -306,6 +296,7 @@ export function MultiDomainRoadmapPage({
               onPathUpdated={(next) => {
                 setPathOverride(next)
                 onNotify?.('Đã cập nhật mục tiêu lộ trình cá nhân.', 'success')
+                onProgressMutated?.()
                 void refetch()
               }}
             />
@@ -317,13 +308,21 @@ export function MultiDomainRoadmapPage({
               blueprints={blueprints}
               currentDomainSlug={activeGoalPath?.domain_slug}
               currentBlueprintSlug={activeGoalPath?.goal_blueprint_slug}
-              initialDomainSlug={domainSlug}
+              initialDomainSlug={switchTargetDomain ?? domainSlug}
               currentWeeklyMinutes={activeGoalPath?.weekly_minutes}
-              onClose={() => setSwitchModalOpen(false)}
+              onClose={() => {
+                setSwitchModalOpen(false)
+                setSwitchTargetDomain(null)
+              }}
               onSaved={(next) => {
                 setPathOverride(next)
                 onNotify?.('Đã chuyển mục tiêu chính thành công.', 'success')
-                void refetch()
+                onProgressMutated?.()
+                if (next.domain_slug && next.domain_slug !== domainSlug && onSwitchDomain) {
+                  onSwitchDomain(next.domain_slug)
+                } else {
+                  void refetch()
+                }
               }}
             />
           )}
@@ -338,43 +337,23 @@ export function MultiDomainRoadmapPage({
               />
             )}
 
-          {rec && !isLockedByOtherGoal && (
-            <RoadmapRecommendationBanner
-              domainSlug={domainSlug}
-              rec={rec}
-              recommendedNode={recommendedNode}
-              onCtaRecommended={handleCtaRecommended}
-              onOpenPlaybook={onOpenPlaybook}
+          {showCelebration && (
+            <DomainMasteryCelebrationCard
+              domainTitle={roadmap.domain_title}
+              totalNodes={roadmap.nodes.length}
+              masteredCount={summaryCounts.completed}
+              seNextAction={isSeAdaptive && seRec?.status === 'active' ? seRec.recommended_action : null}
+              onNavigateSeNext={(act) => navigateAction(act, act.target_domain_slug ?? undefined)}
+              onSelectNextGoalDomain={(slug) => {
+                setSwitchTargetDomain(slug)
+                setSwitchModalOpen(true)
+              }}
+              onChooseNextGoal={() => {
+                setSwitchTargetDomain(null)
+                setSwitchModalOpen(true)
+              }}
+              onFreePractice={() => setFilterMode('all')}
             />
-          )}
-
-          {(rec?.status === 'completed' || (learningPath && learningPath.progress_pct >= 100)) && (
-            <div
-              data-testid="roadmap-path-completed-banner"
-              className="rounded-xl border border-primary-fixed bg-primary-container/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="text-xs sm:text-sm space-y-1">
-                  <strong className="text-on-primary-container block">
-                    Chúc mừng! Bạn đã hoàn thành 100% Lộ trình {roadmap.domain_title}
-                  </strong>
-                  <p className="text-xs text-on-primary-container/90 leading-relaxed">
-                    Mục tiêu hiện tại chuyển sang giai đoạn <strong>Duy trì trí nhớ Ebbinghaus</strong>{' '}
-                    (hệ thống tự nhắc khi có khái niệm giảm độ lưu giữ). Bạn có thể ôn nhanh bất kỳ
-                    chủ đề nào bên dưới hoặc chọn một mục tiêu mới tại Trung tâm Học tập.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onBackToHub}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-4 py-2 text-xs font-semibold shrink-0 cursor-pointer"
-              >
-                <Compass className="w-4 h-4" aria-hidden="true" />
-                <span>Chọn mục tiêu tiếp theo</span>
-              </button>
-            </div>
           )}
 
           {/* Compact Neutral Segmented Filter Strip */}
@@ -406,7 +385,7 @@ export function MultiDomainRoadmapPage({
                   }`}
                 >
                   <Compass className={`w-3.5 h-3.5 ${filterMode === 'recommended' ? 'text-accent' : 'text-primary'}`} aria-hidden="true" />
-                  <span>AI Đề xuất (1)</span>
+                  <span>Plumi đề xuất (1)</span>
                 </button>
               )}
               <button
@@ -455,29 +434,24 @@ export function MultiDomainRoadmapPage({
             <RoadmapDagCanvas
               nodes={filteredNodes}
               recommendedSlug={recommendedSlug}
+              focusNodeSlug={focusNodeSlug}
+              plannedOrderMap={plannedOrderMap}
               goalSubgraphSlugs={learningPath?.goal_subgraph_slugs}
-              onOpenPlaybook={(n) =>
-                isLockedByOtherGoal ? setSwitchModalOpen(true) : onOpenPlaybook(domainSlug, n)
-              }
-              onStartDepthProbe={(slug) =>
-                isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartDepthProbe(domainSlug, slug)
-              }
-              onStartCodeSandbox={(slug) =>
-                isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartCodeSandbox(domainSlug, slug)
-              }
-              onStartReview={(slug) =>
-                isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartReview(domainSlug, slug)
-              }
+              isGoalLocked={isLockedByOtherGoal}
+              onOpenPlaybook={(n) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onOpenPlaybook(domainSlug, n))}
+              onStartDepthProbe={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartDepthProbe(domainSlug, slug))}
+              onStartCodeSandbox={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartCodeSandbox(domainSlug, slug))}
+              onStartReview={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartReview(domainSlug, slug))}
             />
           )}
 
           {viewMode === 'cards' && (
             <div ref={nodesGridRef} className="space-y-4">
               {groupedByTier.map(([tier, tierNodes]) => {
-                const tierInfo = TIER_TITLES[tier] ?? {
-                  title: `Tầng ${tier}`,
-                  subtitle: 'Chuyên sâu',
-                }
+                const tierInfo = TIER_TITLES[tier] ?? { title: `Tầng ${tier}`, subtitle: 'Chuyên sâu' }
+                const goalSlugs = learningPath?.goal_subgraph_slugs ?? []
+                const showGoalBadge =
+                  !isLockedByOtherGoal && goalSlugs.length > 0 && goalSlugs.length < roadmap.nodes.length
                 return (
                   <div
                     key={tier}
@@ -488,12 +462,8 @@ export function MultiDomainRoadmapPage({
                         <span className="px-2 py-0.5 rounded bg-surface-bright border border-outline-variant text-on-surface-variant font-mono font-semibold text-xs">
                           T{tier}
                         </span>
-                        <h2 className="font-headline font-semibold text-sm text-on-surface">
-                          {tierInfo.title}
-                        </h2>
-                        <span className="text-xs text-outline">
-                          · {tierNodes.length} chủ đề
-                        </span>
+                        <h2 className="font-headline font-semibold text-sm text-on-surface">{tierInfo.title}</h2>
+                        <span className="text-xs text-outline">· {tierNodes.length} chủ đề</span>
                       </div>
                     </div>
 
@@ -503,21 +473,15 @@ export function MultiDomainRoadmapPage({
                           key={node.slug}
                           node={node}
                           isRecommended={!isLockedByOtherGoal && node.slug === recommendedSlug}
-                          isInGoal={Boolean(learningPath?.goal_subgraph_slugs.includes(node.slug))}
+                          plannedOrder={!isLockedByOtherGoal ? plannedOrderMap[node.slug] : undefined}
+                          isInGoal={Boolean(goalSlugs.includes(node.slug))}
+                          showGoalBadge={showGoalBadge}
                           isGoalLocked={isLockedByOtherGoal}
-                          onOpenPlaybook={(n) =>
-                            isLockedByOtherGoal ? setSwitchModalOpen(true) : onOpenPlaybook(domainSlug, n)
-                          }
-                          onStartDepthProbe={(slug) =>
-                            isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartDepthProbe(domainSlug, slug)
-                          }
-                          onStartCodeSandbox={(slug) =>
-                            isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartCodeSandbox(domainSlug, slug)
-                          }
-                          onStartReview={(slug) =>
-                isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartReview(domainSlug, slug)
-              }
-                          onFocusPrerequisite={handleFocusPrerequisite}
+                          onOpenPlaybook={(n) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onOpenPlaybook(domainSlug, n))}
+                          onStartDepthProbe={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartDepthProbe(domainSlug, slug))}
+                          onStartCodeSandbox={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartCodeSandbox(domainSlug, slug))}
+                          onStartReview={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartReview(domainSlug, slug))}
+                          onFocusPrerequisite={handleFocusNode}
                           onRequestSwitchGoal={() => setSwitchModalOpen(true)}
                         />
                       ))}
