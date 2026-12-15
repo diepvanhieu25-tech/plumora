@@ -10,6 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import UserNodeCompetencyModel
 from app.shared.contracts.dtos import ConceptNodeDTO, DomainTopologyDTO, UserNodeCompetencyDTO
+from app.shared.contracts.se_adaptive_catalog import (
+    compute_user_cluster_and_fatigue as compute_user_cluster_and_fatigue,
+)
 
 
 def apply_zpd_feedback_telemetry(

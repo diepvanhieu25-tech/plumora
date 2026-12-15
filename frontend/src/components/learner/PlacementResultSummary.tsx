@@ -1,6 +1,5 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Compass, ShieldCheck } from 'lucide-react'
 import type { PlacementInitializedNode } from '../../types'
-import { AdaptiveNextStepCard } from './AdaptiveNextStepCard'
 import { SeCompetencyRadarChart } from './SeCompetencyRadarChart'
 
 interface PlacementLockedCardProps {
@@ -128,11 +127,6 @@ export function PlacementResultSummary({
       )}
 
       {Object.keys(seRadar).length > 0 && <SeCompetencyRadarChart radar={seRadar} />}
-
-      <AdaptiveNextStepCard
-        domainSlug={domainSlug}
-        onAction={() => onFinished(domainSlug)}
-      />
 
       <button
         type="button"

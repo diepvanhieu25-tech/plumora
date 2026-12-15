@@ -298,7 +298,6 @@ def submit_placement_answer(
                     comp.confidence = max(comp.confidence, node_init.confidence)
                     comp.stability_s = node_init.stability_s
                     comp.last_practiced_at = now
-                    comp.playbook_completed_at = comp.playbook_completed_at or now
                 elif not passed and comp.confidence == 0.0:
                     comp.confidence = node_init.confidence
                     comp.uncertainty = 1.0 if is_unsure else 0.85

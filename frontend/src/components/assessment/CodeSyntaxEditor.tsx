@@ -115,12 +115,12 @@ export function CodeSyntaxEditor({
     <div
       className={
         embedded
-          ? 'bg-obsidian overflow-hidden'
-          : 'bg-obsidian rounded-xl overflow-hidden border border-obsidian-border'
+          ? 'bg-obsidian overflow-hidden shrink-0'
+          : 'bg-obsidian rounded-xl overflow-hidden border border-obsidian-border shrink-0'
       }
     >
       {/* IDE Header Bar */}
-      <div className="bg-obsidian-surface px-4 py-2.5 border-b border-obsidian-border flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-obsidian-surface px-4 py-2.5 border-b border-obsidian-border flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-obsidian border border-obsidian-border text-obsidian-ink text-xs font-mono">
             <FileCode2 className="w-3.5 h-3.5 text-obsidian-accent" aria-hidden="true" />

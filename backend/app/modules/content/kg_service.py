@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -69,6 +70,19 @@ def _sanitize_diagram_dsl_for_learner(
     return {**dsl, "micro_checks": sanitized_checks}
 
 
+def _is_competency_snoozed(
+    comp: UserNodeCompetencyDTO | None,
+    eval_now: datetime,
+) -> bool:
+    """Return True when learner temporarily snoozed Ebbinghaus review past eval_now."""
+    if comp is None or comp.review_snoozed_until is None:
+        return False
+    snooze_ts = comp.review_snoozed_until
+    if snooze_ts.tzinfo is None:
+        snooze_ts = snooze_ts.replace(tzinfo=UTC)
+    return snooze_ts > eval_now
+
+
 def _build_roadmap_node(
     n: DomainConceptMapModel,
     comp_map: dict[str, UserNodeCompetencyDTO],
@@ -104,7 +118,10 @@ def _build_roadmap_node(
         )
         for p in prereqs
     )
-    review_flag = EbbinghausMemoryModel.is_review_needed(depth_norm, ret)
+    eval_now = datetime.now(UTC) + timedelta(days=effective_offset)
+    review_flag = EbbinghausMemoryModel.is_review_needed(
+        depth_norm, ret
+    ) and not _is_competency_snoozed(c, eval_now)
     next_due = EbbinghausMemoryModel.compute_next_review_due_at(
         last_practiced, stability_s, depth_norm
     )
@@ -135,6 +152,7 @@ def _build_roadmap_node(
         code_practice_score=round(code_score, 4),
         has_code_challenge=n.concept_slug in challenge_slugs,
         playbook_completed=playbook_done,
+        playbook_explicitly_completed=playbook_explicitly_completed,
         last_practiced_at=last_practiced,
         next_review_due_at=next_due,
         highest_verified_tier=int(getattr(c, "highest_verified_tier", 0) or 0) if c is not None else 0,
@@ -187,6 +205,7 @@ def list_domains_for_user(
     due_candidates: dict[str, DueReviewItemOut] = {}
     active_goal_domain = snapshot.active_goal_domain_slug
     active_goal_path_mode = snapshot.active_goal_path_mode
+    eval_now = datetime.now(UTC)
 
     for d in sorted_domains:
         nodes = nodes_by_domain.get(d.slug, [])
@@ -225,7 +244,9 @@ def list_domains_for_user(
                 )
                 if is_in_hub_scope:
                     retention_by_slug[n.concept_slug] = round(ret, 4)
-                if EbbinghausMemoryModel.is_review_needed(c.depth_level_norm, ret):
+                if EbbinghausMemoryModel.is_review_needed(
+                    c.depth_level_norm, ret
+                ) and not _is_competency_snoozed(c, eval_now):
                     needs_rev += 1
                     if is_in_hub_scope:
                         unique_needs_rev.add(n.concept_slug)

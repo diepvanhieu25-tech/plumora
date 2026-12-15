@@ -49,8 +49,12 @@ def _ensure_isolated_test_database() -> None:
 
 
 _ensure_isolated_test_database()
+os.environ["APP_ENV"] = "test"
 os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
 os.environ["REDIS_URL"] = _TEST_REDIS_URL
+os.environ["SMTP_HOST"] = ""
+os.environ["SMTP_USER"] = ""
+os.environ["SMTP_PASSWORD"] = ""
 os.environ["PLUMORA_CANDIDATES_DIR"] = str(_TEST_ARTIFACTS_DIR)
 _TEST_ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 

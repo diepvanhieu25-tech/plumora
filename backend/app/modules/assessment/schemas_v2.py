@@ -132,6 +132,8 @@ class AssessmentStartResponse(BaseModel):
     steps_completed_in_session: int = 0
     prior_criteria_status: dict[str, dict[str, Any]] | None = None
     updated_competency: UpdatedCompetencyOut | None = None
+    is_practice_retake: bool = False
+    has_paused_practice_session: bool = False
 
 
 class AssessmentSubmitRequest(BaseModel):
@@ -196,6 +198,21 @@ class AssessmentAbandonResponse(BaseModel):
     updated_competency: UpdatedCompetencyOut
 
 
+class LastPassedReviewOut(BaseModel):
+    """Persisted learner selections & grading details from the latest passing PR Review / Incident Triage."""
+
+    selected_lines: list[int] = Field(default_factory=list)
+    selected_causes: list[str] = Field(default_factory=list)
+    review_explanation: str = ""
+    overall_score: float = 0.0
+    line_score: float = 0.0
+    cause_score: float = 0.0
+    rubric_score: float = 0.0
+    tutor_feedback: TutorFeedbackOut | None = None
+    line_feedback: dict[str, list[int]] = Field(default_factory=dict)
+    cause_feedback: dict[str, list[str]] = Field(default_factory=dict)
+
+
 class CodeChallengeOut(BaseModel):
     """Public Code Challenge / Engineering Lab payload."""
 
@@ -218,6 +235,7 @@ class CodeChallengeOut(BaseModel):
     lock_reason: str | None = None
     already_passed: bool = False
     last_passed_code: str | None = None
+    last_passed_review: LastPassedReviewOut | None = None
     passed_at: str | None = None
 
 
@@ -313,6 +331,7 @@ class V2RecommendedAction(BaseModel):
     tier: int
     learning_mode: str
     reason_vi: str
+    target_domain_slug: str | None = None
 
 
 class V2PlannedStep(BaseModel):
@@ -325,6 +344,15 @@ class V2PlannedStep(BaseModel):
     learning_mode: str
     estimated_minutes: int
     goal_summary: str
+    target_domain_slug: str | None = None
+
+
+class ClusterAccuracyStatOut(BaseModel):
+    """Real observed attempt pass/total statistics for one SDLC cluster (distinct from mastery progress)."""
+
+    passed: int = 0
+    total: int = 0
+    raw_accuracy_pct: int | None = None
 
 
 class V2RecommendationResponse(BaseModel):
@@ -333,6 +361,7 @@ class V2RecommendationResponse(BaseModel):
     domain_slug: str
     status: str  # "active" | "completed"
     recommended_action: V2RecommendedAction | None
+    alternative_action: V2RecommendedAction | None = None
     planned_next_steps: list[V2PlannedStep] = Field(default_factory=list)
     decision_factors: list[str] = Field(default_factory=list)
     policy_source: str
@@ -344,3 +373,51 @@ class V2RecommendationResponse(BaseModel):
     behavior_prob: float = 1.0
     predicted_value_v: float = 0.0
     policy_entropy: float = 0.0
+    se_phase: str | None = None
+    recommended_cluster: str | None = None
+    cluster_pass_rates: dict[str, float] = Field(default_factory=dict)
+    cluster_attempt_stats: dict[str, ClusterAccuracyStatOut] = Field(default_factory=dict)
+    session_fatigue_signal: float = 0.0
+
+
+class SnoozeReviewRequest(BaseModel):
+    """Request for POST /api/v2/concepts/{slug}/snooze-review."""
+
+    hours: int = Field(default=24, ge=1, le=72)
+
+
+class SnoozeReviewResponse(BaseModel):
+    """Response for POST /api/v2/concepts/{slug}/snooze-review."""
+
+    concept_slug: str
+    snoozed_until: str
+    hours: int
+
+
+class FitAdvisorBlueprintOut(BaseModel):
+    """Live cross-domain fit score for one Goal Blueprint."""
+
+    blueprint_slug: str
+    domain_slug: str
+    title: str
+    target_role: str
+    path_mode: str
+    fit_score_pct: int
+    shared_mastered_count: int
+    reason_vi: str
+    is_active: bool = False
+    is_recommended_next: bool = False
+    is_completed: bool = False
+    mastered_nodes_count: int = 0
+    total_nodes_count: int = 0
+    inherited_nodes_count: int = 0
+
+
+class FitAdvisorResponse(BaseModel):
+    """Response for GET /api/v2/learning-paths/fit-advisor."""
+
+    active_domain_slug: str | None = None
+    active_blueprint_slug: str | None = None
+    should_suggest_pivot: bool = False
+    pivot_reason_vi: str | None = None
+    blueprints: list[FitAdvisorBlueprintOut] = Field(default_factory=list)

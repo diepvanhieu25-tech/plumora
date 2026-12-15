@@ -25,23 +25,26 @@ import type {
   UnlockedConceptRef,
   UpdatedCompetencyOut,
 } from '../../types'
+import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { generateSubmissionId } from '../../utils/submission'
 
 interface DepthProbePageProps {
   domainSlug: string
+  recDomainSlug?: string
   conceptSlug: string
   sessionMode: 'depth_probe' | 'spaced_review'
   onBackToRoadmap: () => void
   onOpenHub?: () => void
   onOpenConceptPlaybook?: (conceptSlug: string) => void
   onStartCodeSandbox?: (conceptSlug: string) => void
-  onNavigateNextStep?: (slug: string, mode: string) => void
+  onNavigateNextStep?: (slug: string, mode: string, targetDomainSlug?: string) => void
   onProgressMutated?: () => void
   onNotify?: (message: string, type?: ToastType) => void
 }
 
 export function DepthProbePage({
   domainSlug,
+  recDomainSlug,
   conceptSlug,
   sessionMode,
   onBackToRoadmap,
@@ -50,7 +53,6 @@ export function DepthProbePage({
   onStartCodeSandbox,
   onNavigateNextStep,
   onProgressMutated,
-  onNotify,
 }: DepthProbePageProps) {
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [conceptTitle, setConceptTitle] = useState<string>(conceptSlug)
@@ -58,7 +60,7 @@ export function DepthProbePage({
   const [stepItem, setStepItem] = useState<DepthStepItem | null>(null)
   const [selectedOption, setSelectedOption] = useState<string>('')
   const draftKey = stepItem
-    ? `plumora_draft_essay_${conceptSlug}_${stepItem.question_id}`
+    ? `plumora_draft_essay_${conceptSlug}_${sessionId ?? 'active'}_${stepItem.question_id}`
     : ''
   const [writtenExplanation, setWrittenExplanation, clearEssayDraft] = useDraftStorage(draftKey, '')
 
@@ -67,6 +69,8 @@ export function DepthProbePage({
   )
   const [sessionStatus, setSessionStatus] = useState<string>('active')
   const [updatedComp, setUpdatedComp] = useState<UpdatedCompetencyOut | null>(null)
+  const [isPracticeRetake, setIsPracticeRetake] = useState<boolean>(false)
+  const [hasPausedPracticeSession, setHasPausedPracticeSession] = useState<boolean>(false)
   const [unlockedConcepts, setUnlockedConcepts] = useState<UnlockedConceptRef[]>([])
   const [conceptCompletedNow, setConceptCompletedNow] = useState(false)
   const [tutorFeedback, setTutorFeedback] = useState<TutorFeedbackOut | null>(null)
@@ -101,23 +105,10 @@ export function DepthProbePage({
   const mountedRef = useRef(true)
 
   const initSession = useCallback(async (forceRestart = false) => {
-    setLoading(true)
-    setError(null)
-    setMcqFeedback(null)
-    setCompletedTiers([])
-    setSessionStatus('active')
-    setTutorFeedback(null)
-    setIsDrawerOpen(false)
-    setUpdatedComp(null)
-    setLastAttemptId(null)
-    setLastSubmittedTier(1)
-    setAlreadyCompletedMode(false)
-    setAttemptsUsed(0)
-    setMaxAttempts(3)
-    setStepsCompletedInSession(0)
-    setPriorCriteriaStatus(null)
-    setRemediationPlan(null)
-    setRetryBannerText(null)
+    setLoading(true); setError(null); setMcqFeedback(null); setCompletedTiers([]); setSessionStatus('active')
+    setTutorFeedback(null); setIsDrawerOpen(false); if (!forceRestart) setUpdatedComp(null); setIsPracticeRetake(false)
+    setLastAttemptId(null); setLastSubmittedTier(1); setAlreadyCompletedMode(false); setAttemptsUsed(0)
+    setMaxAttempts(3); setStepsCompletedInSession(0); setPriorCriteriaStatus(null); setRemediationPlan(null); setRetryBannerText(null)
     try {
       const [res, pbRes] = await Promise.all([
         apiStartAssessmentV2(domainSlug, conceptSlug, sessionMode, forceRestart),
@@ -134,6 +125,11 @@ export function DepthProbePage({
       setMaxAttempts(res.max_attempts_at_tier ?? 3)
       setStepsCompletedInSession(res.steps_completed_in_session ?? 0)
       setPriorCriteriaStatus(res.prior_criteria_status ?? null)
+      setIsPracticeRetake(Boolean(res.is_practice_retake))
+      setHasPausedPracticeSession(Boolean(res.has_paused_practice_session))
+      if (res.updated_competency) {
+        setUpdatedComp(res.updated_competency)
+      }
       if (res.already_completed && !res.step_item) {
         setAlreadyCompletedMode(true)
         setSessionStatus(res.session_status ?? 'completed')
@@ -259,13 +255,6 @@ export function DepthProbePage({
         setSelectedOption('')
         if (!isTerminalStep) {
           setIsDrawerOpen(true)
-        } else {
-          onNotify?.(
-            res.session_status === 'completed'
-              ? 'Đã hoàn tất phiên đánh giá Đào sâu 5 tầng!'
-              : 'Đã xác lập mốc năng lực phiên đánh giá.',
-            res.step_passed ? 'success' : 'info',
-          )
         }
       } else if (wasMcq) {
         setMcqFeedback({
@@ -300,6 +289,9 @@ export function DepthProbePage({
     }
     setAbandoning(true)
     setError(null)
+    if (stepItem) {
+      setLastSubmittedTier(stepItem.depth_tier)
+    }
     try {
       const res = await apiAbandonAssessmentV2(sessionId)
       if (!mountedRef.current) return
@@ -354,9 +346,9 @@ export function DepthProbePage({
     >
       {/* 1. UNIFIED WORKSPACE BAR */}
       <ConceptWorkspaceBar
-        backLabel={`Lộ trình (${domainSlug})`}
+        backLabel={`Lộ trình (${getDomainDisplayName(domainSlug)})`}
         onBack={onBackToRoadmap}
-        domainTitle={domainSlug}
+        domainTitle={getDomainDisplayName(domainSlug)}
         conceptLabel={conceptTitle}
         currentStep="depth_probe"
         playbookCompleted
@@ -379,7 +371,7 @@ export function DepthProbePage({
                 data-testid="abandon-assessment-btn"
               >
                 <LogOut className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
-                <span>Kết thúc &amp; Chốt kết quả sớm?</span>
+                <span>{isPracticeRetake ? 'Dừng tự luyện' : 'Kết thúc & Chốt kết quả sớm?'}</span>
               </button>
             )}
             <button
@@ -397,6 +389,24 @@ export function DepthProbePage({
           </div>
         }
       />
+
+      {isPracticeRetake && stepItem && (
+        <div
+          data-testid="practice-retake-banner"
+          className="rounded-xl border border-primary/35 bg-primary-container/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span className="font-semibold text-on-primary-container">
+            Chế độ Tự luyện lại · Kết quả 5/5 tầng đã đạt được bảo lưu nguyên vẹn
+          </span>
+          <button
+            type="button"
+            onClick={() => void initSession(false)}
+            className="px-3 py-1 rounded-lg bg-surface-bright border border-outline-variant text-on-surface hover:border-brand font-semibold cursor-pointer transition-colors"
+          >
+            Về kết quả đã đạt
+          </button>
+        </div>
+      )}
 
       {/* 2. 5-DEPTH STEPPER BAR */}
       <DepthProbeStepperBar
@@ -439,11 +449,13 @@ export function DepthProbePage({
               {error && <StatusAlertBanner variant="error" message={error} />}
               <DepthProbeSummaryCard
                 domainSlug={domainSlug}
+                recDomainSlug={recDomainSlug}
                 conceptSlug={conceptSlug}
                 conceptTitle={conceptTitle}
                 sessionStatus={sessionStatus}
                 isSpacedReview={isSpacedReview}
                 alreadyCompletedMode={alreadyCompletedMode}
+                hasPausedPracticeSession={hasPausedPracticeSession}
                 hasCodeChallenge={hasCodeChallenge}
                 lastScore={lastScore}
                 lastAttemptId={lastAttemptId}
@@ -461,6 +473,7 @@ export function DepthProbePage({
                 onNavigateNextStep={onNavigateNextStep}
                 onBackToRoadmap={onBackToRoadmap}
                 onOpenHub={onOpenHub}
+                onProgressMutated={onProgressMutated}
               />
             </div>
           ) : (
@@ -510,13 +523,15 @@ export function DepthProbePage({
 
       <SafetyConfirmModal
         isOpen={showAbandonModal}
-        title="Kết thúc & Chốt kết quả sớm?"
+        title={isPracticeRetake ? 'Dừng phiên Tự luyện lại?' : 'Kết thúc & Chốt kết quả sớm?'}
         description={
-          stepsCompletedInSession < 2
-            ? `Bạn mới hoàn thành ${stepsCompletedInSession}/2 bước tối thiểu nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó (không trừ hay cộng điểm).`
-            : `Bạn đã hoàn thành ${stepsCompletedInSession} bước. Nếu kết thúc ngay, hệ thống sẽ chốt mốc năng lực ở Tầng đã vượt qua cao nhất và đóng phiên hiện tại.`
+          isPracticeRetake
+            ? 'Điểm Đào sâu 5/5 tầng và quyền mở Thực hành Lab bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn.'
+            : stepsCompletedInSession < 2
+              ? `Bạn mới hoàn thành ${stepsCompletedInSession}/2 bước tối thiểu nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó (không trừ hay cộng điểm).`
+              : `Bạn đã hoàn thành ${stepsCompletedInSession} bước. Nếu kết thúc ngay, hệ thống sẽ chốt mốc năng lực ở Tầng đã vượt qua cao nhất và đóng phiên hiện tại.`
         }
-        confirmLabel="Xác nhận kết thúc sớm"
+        confirmLabel={isPracticeRetake ? 'Xác nhận dừng tự luyện' : 'Xác nhận kết thúc sớm'}
         cancelLabel="Tiếp tục làm bài"
         variant="warning"
         isSubmitting={abandoning}

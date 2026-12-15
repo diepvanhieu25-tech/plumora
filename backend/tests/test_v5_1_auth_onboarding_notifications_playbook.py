@@ -67,6 +67,7 @@ def test_email_registration_verification_and_oauth_staff_protection() -> None:
     body = r_reg.json()
     assert body["verification_required"] is True
     assert "@" in body["email_masked"]
+    assert body["delivery_provider"] == "console_fallback"
 
     # 2. Unverified login blocked with 403 EMAIL_NOT_VERIFIED
     r_login_blocked = client.post(
@@ -284,3 +285,31 @@ def test_onboarding_discovery_notifications_and_playbook_anti_skip() -> None:
     assert r_read_all.status_code == 200
     r_notifs_after = client.get("/api/v2/notifications", headers=headers)
     assert r_notifs_after.json()["unread_count"] == 0
+
+
+def test_email_sender_blocks_real_smtp_for_test_env_and_rfc2606_domains() -> None:
+    """Prevent pytest runs or RFC 2606 test addresses from ever hitting real Gmail SMTP."""
+    from app.core.config import Settings
+    from app.modules.auth.services.email_sender import (
+        ConsoleDevEmailAdapter,
+        SmtpEmailAdapter,
+        get_email_sender,
+    )
+
+    prod_cfg = Settings(
+        app_env="production",
+        smtp_host="smtp.gmail.com",
+        smtp_user="real@gmail.com",
+        smtp_password="app-password-only-for-unit-test",
+    )
+    assert isinstance(get_email_sender(prod_cfg, to_email="user@example.com"), ConsoleDevEmailAdapter)
+    assert isinstance(get_email_sender(prod_cfg, to_email="qa@plumora.test"), ConsoleDevEmailAdapter)
+    assert isinstance(get_email_sender(prod_cfg, to_email="real.person@gmail.com"), SmtpEmailAdapter)
+
+    test_cfg = Settings(
+        app_env="test",
+        smtp_host="smtp.gmail.com",
+        smtp_user="real@gmail.com",
+        smtp_password="app-password-only-for-unit-test",
+    )
+    assert isinstance(get_email_sender(test_cfg, to_email="real.person@gmail.com"), ConsoleDevEmailAdapter)

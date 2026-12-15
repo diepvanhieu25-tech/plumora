@@ -225,7 +225,7 @@ def get_code_challenge_for_concept(
         sanitize_lab_config_for_learner,
     )
 
-    already_passed_db, last_code, passed_at = get_last_passed_code_attempt(
+    already_passed_db, last_code, passed_at, last_review = get_last_passed_code_attempt(
         db, user.id, concept_slug
     )
     comp = db.get(UserNodeCompetencyModel, (user.id, concept_slug))
@@ -265,6 +265,7 @@ def get_code_challenge_for_concept(
         lock_reason=lock_reason,
         already_passed=already_passed_db or (comp is not None and comp.code_practice_score >= 1.0),
         last_passed_code=last_code,
+        last_passed_review=last_review,
         passed_at=passed_at,
     )
 

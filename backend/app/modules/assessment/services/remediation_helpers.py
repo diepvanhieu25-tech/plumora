@@ -11,7 +11,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import AssessmentSessionModel, UserNodeCompetencyModel
-from app.modules.assessment.depth_state_machine import PASS_THRESHOLD
+from app.modules.assessment.depth_state_machine import (
+    PASS_THRESHOLD,
+    depth_label_for_norm,
+    map_depth_to_competency,
+)
 from app.modules.assessment.graders_registry import StepGradeOutput
 from app.shared.contracts.dtos import ConceptBundleDTO, DepthQuestionDTO
 from app.shared.contracts.ports import ContentCatalogPort
@@ -238,3 +242,65 @@ def build_remediation_plan(
             "next_tier": resume_tier,
         },
     }
+
+
+def close_active_depth_sessions(
+    db: Session,
+    active_sessions: list[AssessmentSessionModel],
+) -> bool:
+    """Close active depth sessions cleanly (marking practice retakes as practice_ended); return paused practice flag."""
+    has_paused_practice = any(
+        int(s.steps_completed) > 0 and bool((s.state_json or {}).get("is_practice_retake"))
+        for s in active_sessions
+    )
+    if active_sessions:
+        now = datetime.now(UTC)
+        for s in active_sessions:
+            s_state = dict(s.state_json or {})
+            if s_state.get("is_practice_retake"):
+                s.status = "practice_ended"
+            else:
+                s.status = "abandoned" if s.steps_completed == 0 else "ceiling_reached"
+            s.updated_at = now
+        db.commit()
+    return has_paused_practice
+
+
+def apply_abandon_session_transition(
+    db: Session,
+    *,
+    session: AssessmentSessionModel,
+    comp: UserNodeCompetencyModel,
+    concept_slug: str,
+    catalog: ContentCatalogPort,
+) -> None:
+    """Transition an abandoned depth/review session (never marking practice retakes as ceiling_reached)."""
+    is_retake = bool((session.state_json or {}).get("is_practice_retake")) or (
+        session.session_mode == "depth_probe"
+        and float(comp.depth_level_norm) >= 0.75
+        and int(getattr(comp, "highest_verified_tier", 0) or 0) >= 5
+    )
+    if is_retake:
+        session.status = "practice_ended"
+        return
+    bundle = catalog.get_concept_bundle(concept_slug)
+    has_code = bundle is not None and bundle.code_challenge is not None
+    mapped = map_depth_to_competency(
+        highest_passed_tier=session.highest_passed_tier,
+        passed_code_sandbox=comp.code_practice_score >= 1.0,
+        rubric_score=None,
+        abandoned=True,
+        steps_completed=session.steps_completed,
+        existing_depth=comp.depth_level_norm,
+        has_code_challenge=has_code,
+    )
+    if mapped.depth_label == "insufficient_evidence":
+        session.status = "insufficient_evidence"
+        return
+    session.status = "ceiling_reached"
+    new_depth = max(comp.peak_depth_level_norm, mapped.depth_level_norm)
+    comp.depth_level_norm = new_depth
+    comp.peak_depth_level_norm = new_depth
+    comp.depth_label = depth_label_for_norm(new_depth)
+    comp.confidence = max(comp.confidence, mapped.confidence)
+    comp.updated_at = datetime.now(UTC)

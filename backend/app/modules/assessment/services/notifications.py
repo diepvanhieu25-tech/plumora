@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -34,6 +36,7 @@ def emit_user_notification(
     action_url: str | None = None,
     dedupe_key: str | None = None,
     cooldown_hours: int = 24,
+    is_read: bool = False,
 ) -> UserNotificationModel | None:
     """Create a persistent notification unless an identical dedupe_key was emitted within cooldown."""
     now = datetime.now(UTC)
@@ -65,12 +68,79 @@ def emit_user_notification(
         body=body[:1024],
         action_url=safe_action_url,
         dedupe_key=dedupe_key[:128] if dedupe_key else None,
-        is_read=False,
+        is_read=is_read,
         created_at=now,
     )
     db.add(item)
     db.flush()
     return item
+
+
+def resolve_user_notifications_by_dedupe(
+    db: Session,
+    user_id: uuid.UUID,
+    dedupe_keys: Sequence[str],
+) -> int:
+    """Mark unread notifications matching any dedupe_key as read when their target action is done."""
+    clean_keys = [k[:128] for k in dedupe_keys if k]
+    if not clean_keys:
+        return 0
+    res = db.execute(
+        update(UserNotificationModel)
+        .where(
+            UserNotificationModel.user_id == user_id,
+            UserNotificationModel.dedupe_key.in_(clean_keys),
+            UserNotificationModel.is_read.is_(False),
+        )
+        .values(is_read=True)
+    )
+    return int(getattr(res, "rowcount", 0) or 0)
+
+
+def _is_review_snoozed(comp: UserNodeCompetencyModel, now: datetime) -> bool:
+    snoozed_until = getattr(comp, "review_snoozed_until", None)
+    if not isinstance(snoozed_until, datetime):
+        return False
+    if snoozed_until.tzinfo is None:
+        snoozed_until = snoozed_until.replace(tzinfo=UTC)
+    return snoozed_until > now
+
+
+def _parse_leading_count(title: str) -> int | None:
+    match = re.match(r"^\s*(\d+)", title)
+    return int(match.group(1)) if match else None
+
+
+def _auto_resolve_completed_action_notifications(db: Session, user_id: uuid.UUID) -> None:
+    """Auto-resolve stale unread lab_unlock/remediation alerts if competency already passed them."""
+    unread_rows = db.scalars(
+        select(UserNotificationModel).where(
+            UserNotificationModel.user_id == user_id,
+            UserNotificationModel.is_read.is_(False),
+            UserNotificationModel.dedupe_key.is_not(None),
+        )
+    ).all()
+    if not unread_rows:
+        return
+    comps = db.scalars(
+        select(UserNodeCompetencyModel).where(UserNodeCompetencyModel.user_id == user_id)
+    ).all()
+    depth_by_slug = {c.concept_slug: float(c.depth_level_norm) for c in comps}
+    to_resolve: list[str] = []
+    for row in unread_rows:
+        dkey = row.dedupe_key or ""
+        if dkey.startswith("lab_unlock:"):
+            slug = dkey.split(":", 1)[1]
+            if depth_by_slug.get(slug, 0.0) >= 1.0:
+                to_resolve.append(dkey)
+        elif dkey.startswith("remediation:"):
+            slug = dkey.split(":", 1)[1]
+            if depth_by_slug.get(slug, 0.0) >= 0.75:
+                to_resolve.append(dkey)
+        elif row.category == "mastery_milestone" or dkey.startswith(("mastery_100:", "domain_complete:")):
+            to_resolve.append(dkey)
+    if to_resolve:
+        resolve_user_notifications_by_dedupe(db, user_id, to_resolve)
 
 
 def _resolve_concept_meta(
@@ -123,13 +193,14 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> str 
     )
     pref_domain = None if (active_lp is None or is_se_adaptive) else active_lp.domain_slug
 
+    now = datetime.now(UTC)
     rows = db.scalars(
         select(UserNodeCompetencyModel).where(
             UserNodeCompetencyModel.user_id == user_id,
             UserNodeCompetencyModel.depth_level_norm >= 0.5,
         )
     ).all()
-    due_rows = [(r, _compute_real_retention(r)) for r in rows]
+    due_rows = [(r, _compute_real_retention(r)) for r in rows if not _is_review_snoozed(r, now)]
     due_rows = [(r, ret) for r, ret in due_rows if ret < 0.60]
 
     # Cache single domain topology lookup for both active-domain filtering & Vietnamese titles
@@ -197,11 +268,18 @@ def _sync_ebbinghaus_coalesced_reminder(db: Session, user_id: uuid.UUID) -> str 
     if existing is not None:
         changed = existing.title != title or existing.action_url != action_url or existing.body != body
         if changed:
+            prev_count = _parse_leading_count(existing.title or "")
+            should_stay_read = (
+                bool(existing.is_read)
+                and prev_count is not None
+                and len(due_rows) <= prev_count
+            )
             existing.title = title[:160]
             existing.body = body[:1024]
             existing.action_url = action_url[:256]
-            existing.is_read = False
-            existing.created_at = datetime.now(UTC)
+            if not should_stay_read:
+                existing.is_read = False
+                existing.created_at = datetime.now(UTC)
         return pref_domain
 
     _ = first_title
@@ -227,6 +305,7 @@ def list_user_notifications(
 ) -> dict[str, Any]:
     """Return latest persistent notifications + unread count for the authenticated learner."""
     with SqlAlchemyUnitOfWork(db).atomic_user_mutation(user.id):
+        _auto_resolve_completed_action_notifications(db, user.id)
         pref_domain = _sync_ebbinghaus_coalesced_reminder(db, user.id)
 
     active_prefix = f"/domains/{pref_domain}/" if pref_domain is not None else None
@@ -242,12 +321,15 @@ def list_user_notifications(
         for it in raw_items
         if not (
             active_prefix is not None
-            and it.category == "spaced_review"
+            and it.category in ("spaced_review", "lab_unlocked", "remediation")
             and it.action_url
             and it.action_url.startswith("/domains/")
             and not it.action_url.startswith(active_prefix)
         )
     ]
+    filtered_items.sort(
+        key=lambda it: (bool(it.is_read), -(it.created_at.timestamp() if it.created_at else 0.0))
+    )
     items = filtered_items[: max(1, min(limit, 50))]
     unread_count = sum(1 for it in items if not it.is_read)
     return {
@@ -315,6 +397,15 @@ def emit_milestone_notification_if_needed(
 ) -> None:
     """Emit deduplicated Vietnamese milestone notifications (Lab unlock, 100% Mastery, 100% Path)."""
     display_name = concept_title or concept_slug
+    if depth_after >= 1.0:
+        resolve_user_notifications_by_dedupe(
+            db,
+            user_id,
+            [f"lab_unlock:{concept_slug}", f"remediation:{concept_slug}"],
+        )
+    elif depth_after >= 0.75:
+        resolve_user_notifications_by_dedupe(db, user_id, [f"remediation:{concept_slug}"])
+
     if depth_before < 1.0 and depth_after >= 1.0:
         emit_user_notification(
             db,
@@ -326,6 +417,7 @@ def emit_milestone_notification_if_needed(
             action_url=f"/domains/{domain_slug}/roadmap",
             dedupe_key=f"mastery_100:{concept_slug}",
             cooldown_hours=720,
+            is_read=True,
         )
     elif depth_before < 0.75 and depth_after >= 0.75 and has_lab:
         emit_user_notification(
@@ -352,4 +444,5 @@ def emit_milestone_notification_if_needed(
             action_url=f"/domains/{domain_slug}/roadmap",
             dedupe_key=f"domain_complete:{domain_slug}",
             cooldown_hours=720,
+            is_read=True,
         )

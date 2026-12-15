@@ -53,6 +53,11 @@ class UserNodeCompetencyModel(Base):
     avg_latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     placement_cleared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     highest_verified_tier: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    review_snoozed_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -10,12 +10,12 @@ from functools import lru_cache
 from typing import Any
 
 import redis
-from sqlalchemy import desc, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import REPO_ROOT, settings
-from app.db.models import AttemptRecordModel, RecommendationLogModel
+from app.db.models import RecommendationLogModel
 from app.db.redis_pool import get_redis_client
 from app.modules.assessment.schemas_v2 import (
     V2RecommendationResponse,
@@ -27,6 +27,7 @@ from app.shared.contracts.dtos import (
     UserNodeCompetencyDTO,
 )
 from app.shared.contracts.ports import CompetencyReaderPort
+from app.shared.contracts.se_adaptive_catalog import compute_user_cluster_telemetry
 
 logger = logging.getLogger(__name__)
 ACTIVE_MODEL_REDIS_KEY = "plumora:model_registry:active"
@@ -54,11 +55,14 @@ def compute_live_cluster_and_fatigue_signals(
     db: Session,
     user_id: uuid.UUID,
     topology: DomainTopologyDTO,
-) -> tuple[dict[str, float], float]:
-    """Compute zero-leakage observed cluster_pass_rate map & last-4-attempts session_fatigue_signal."""
+) -> tuple[dict[str, float], dict[str, tuple[int, int]], float]:
+    """Compute zero-leakage observed cluster_pass_rate map, attempt counts & fatigue signal."""
     default_rates = {n.concept_slug: 0.5 for n in topology.nodes}
+    default_counts: dict[str, tuple[int, int]] = {
+        k: (0, 0) for k in ("core", "backend", "frontend", "devops", "data_engineering", "testing_qa")
+    }
     if not hasattr(db, "scalars"):
-        return default_rates, 0.0
+        return default_rates, default_counts, 0.0
     cluster_map = _load_concept_cluster_map()
     try:
         bind = db.get_bind() if hasattr(db, "get_bind") else None
@@ -67,53 +71,26 @@ def compute_live_cluster_and_fatigue_signals(
                 db.execute(text("SELECT to_regclass('attempt_records') IS NOT NULL")).scalar()
             )
             if not has_tbl:
-                return default_rates, 0.0
+                return default_rates, default_counts, 0.0
         ctx = db.begin_nested() if hasattr(db, "begin_nested") else None
         if ctx is not None:
             with ctx:
-                rows = db.scalars(
-                    select(AttemptRecordModel)
-                    .where(AttemptRecordModel.user_id == user_id)
-                    .order_by(desc(AttemptRecordModel.created_at))
-                    .limit(120)
-                ).all()
+                cluster_rates_map, attempt_counts, fatigue = compute_user_cluster_telemetry(db, user_id)
         else:
-            rows = db.scalars(
-                select(AttemptRecordModel)
-                .where(AttemptRecordModel.user_id == user_id)
-                .order_by(desc(AttemptRecordModel.created_at))
-                .limit(120)
-            ).all()
+            cluster_rates_map, attempt_counts, fatigue = compute_user_cluster_telemetry(db, user_id)
     except Exception:  # noqa: BLE001
-        return default_rates, 0.0
+        return default_rates, default_counts, 0.0
 
-    if not rows:
-        return default_rates, 0.0
-
-    last4 = rows[:4]
-    fails_last4 = sum(1 for r in last4 if not bool(r.passed))
-    fatigue = min(1.0, max(0.0, float(fails_last4) / 4.0))
-
-    cluster_counts: dict[str, tuple[int, int]] = {}
-    all_pass = 0
-    all_total = 0
-    for r in rows:
-        all_total += 1
-        p_inc = 1 if bool(r.passed) else 0
-        all_pass += p_inc
-        c_key = cluster_map.get(str(r.concept_slug), topology.domain_slug)
-        prev_p, prev_t = cluster_counts.get(c_key, (0, 0))
-        cluster_counts[c_key] = (prev_p + p_inc, prev_t + 1)
-
-    rates: dict[str, float] = {}
-    for n in topology.nodes:
-        c_key = cluster_map.get(n.concept_slug, topology.domain_slug)
-        if c_key == "core":
-            p_cnt, t_cnt = all_pass, all_total
-        else:
-            p_cnt, t_cnt = cluster_counts.get(c_key, (0, 0))
-        rates[n.concept_slug] = round(float((p_cnt + 1.0) / (t_cnt + 2.0)), 6)
-    return rates, round(fatigue, 6)
+    rates = {
+        n.concept_slug: float(
+            cluster_rates_map.get(
+                cluster_map.get(n.concept_slug, topology.domain_slug),
+                cluster_rates_map.get(topology.domain_slug, 0.5),
+            )
+        )
+        for n in topology.nodes
+    }
+    return rates, attempt_counts, round(fatigue, 6)
 
 
 def _raw_comp_redis_key(user_id: uuid.UUID, domain_slug: str) -> str:
@@ -196,6 +173,13 @@ def _serialize_comp_map_for_cache(
                 c.playbook_completed_at.isoformat() if c.playbook_completed_at else None
             ),
             "code_practice_score": c.code_practice_score,
+            "placement_cleared": bool(getattr(c, "placement_cleared", False)),
+            "highest_verified_tier": int(getattr(c, "highest_verified_tier", 0) or 0),
+            "review_snoozed_until": (
+                c.review_snoozed_until.isoformat()
+                if c.review_snoozed_until is not None
+                else None
+            ),
         }
     return payload
 
@@ -207,6 +191,7 @@ def _deserialize_comp_map_from_cache(
     for slug, it in raw_map.items():
         lp_raw = it.get("last_practiced_at")
         pb_raw = it.get("playbook_completed_at")
+        sn_raw = it.get("review_snoozed_until")
         out[str(slug)] = UserNodeCompetencyDTO(
             concept_slug=str(it["concept_slug"]),
             depth_level_norm=float(it["depth_level_norm"]),
@@ -222,17 +207,27 @@ def _deserialize_comp_map_from_cache(
             last_practiced_at=datetime.fromisoformat(str(lp_raw)) if lp_raw else None,
             playbook_completed_at=datetime.fromisoformat(str(pb_raw)) if pb_raw else None,
             code_practice_score=float(it.get("code_practice_score", 0.0)),
+            placement_cleared=bool(it.get("placement_cleared", False)),
+            highest_verified_tier=int(it.get("highest_verified_tier", 0) or 0),
+            review_snoozed_until=datetime.fromisoformat(str(sn_raw)) if sn_raw else None,
         )
     return out
 
 
-def _read_through_state_and_goals(
+def _read_through_state_and_goals_v2(
     user_id: uuid.UUID,
     domain_slug: str,
     topology: DomainTopologyDTO,
     competency_port: CompetencyReaderPort,
-) -> tuple[dict[str, UserNodeCompetencyDTO], list[str] | None, str]:
-    """Time-Aware Read-Through Feature Store preserving all 12-dim telemetry & goal_targets."""
+) -> tuple[
+    dict[str, UserNodeCompetencyDTO],
+    list[str] | None,
+    str,
+    dict[str, float],
+    dict[str, tuple[int, int]],
+    float,
+]:
+    """Time-Aware Read-Through Feature Store preserving 14-dim telemetry, attempt counts & goal_targets."""
     node_slugs = [n.concept_slug for n in topology.nodes]
     key = _raw_comp_redis_key(user_id, domain_slug)
     redis_client: redis.Redis | None = None
@@ -242,14 +237,40 @@ def _read_through_state_and_goals(
         raw = redis_client.get(key)
         if isinstance(raw, str):
             data = json.loads(raw)
+            comps_dict = data.get("competencies")
             if (
                 int(data.get("graph_version", -1)) == topology.graph_version
-                and isinstance(data.get("competencies"), dict)
+                and "cluster_attempt_counts" in data
+                and isinstance(comps_dict, dict)
+                and all(
+                    isinstance(v, dict) and "highest_verified_tier" in v
+                    for v in comps_dict.values()
+                )
             ):
                 redis_client.incr("plumora:metrics:kg_cache_hits")
                 raw_goals = data.get("goal_targets")
                 goal_list = [str(s) for s in raw_goals] if isinstance(raw_goals, list) and raw_goals else None
-                return _deserialize_comp_map_from_cache(data["competencies"]), goal_list, "redis_cache"
+                raw_rates = data.get("cluster_pass_rates") or {}
+                c_rates = {str(k): float(v) for k, v in raw_rates.items()} if isinstance(raw_rates, dict) else {}
+                raw_counts = data.get("cluster_attempt_counts") or {}
+                c_counts: dict[str, tuple[int, int]] = (
+                    {
+                        str(k): (int(v[0]), int(v[1]))
+                        for k, v in raw_counts.items()
+                        if isinstance(v, list) and len(v) >= 2
+                    }
+                    if isinstance(raw_counts, dict)
+                    else {}
+                )
+                fatigue = float(data.get("session_fatigue_signal", 0.0))
+                return (
+                    _deserialize_comp_map_from_cache(data["competencies"]),
+                    goal_list,
+                    "redis_cache",
+                    c_rates,
+                    c_counts,
+                    fatigue,
+                )
     except (redis.RedisError, OSError, ValueError, KeyError) as exc:
         redis_client = None
         logger.warning(
@@ -263,8 +284,11 @@ def _read_through_state_and_goals(
     comp_map = snapshot.by_slug()
     raw_goal_tuple = snapshot.goal_targets_by_domain.get(domain_slug)
     goal_list = [str(s) for s in raw_goal_tuple] if raw_goal_tuple else None
+    c_rates = dict(getattr(snapshot, "cluster_pass_rates", {}) or {})
+    c_counts = dict(getattr(snapshot, "cluster_attempt_counts", {}) or {})
+    fatigue = float(getattr(snapshot, "session_fatigue_signal", 0.0) or 0.0)
     if redis_client is None:
-        return comp_map, goal_list, "postgres_fallback"
+        return comp_map, goal_list, "postgres_fallback", c_rates, c_counts, fatigue
 
     try:
         redis_client.incr("plumora:metrics:kg_cache_misses")
@@ -272,15 +296,19 @@ def _read_through_state_and_goals(
             key,
             json.dumps(
                 {
+                    "schema_version": 3,
                     "state_version": snapshot.state_version,
                     "graph_version": topology.graph_version,
                     "goal_targets": goal_list or [],
+                    "cluster_pass_rates": c_rates,
+                    "cluster_attempt_counts": {k: [p, t] for k, (p, t) in c_counts.items()},
+                    "session_fatigue_signal": fatigue,
                     "competencies": _serialize_comp_map_for_cache(comp_map, node_slugs),
                 }
             ),
             ex=settings.redis_state_ttl_seconds,
         )
-        return comp_map, goal_list, "postgres_cache_warm"
+        return comp_map, goal_list, "postgres_cache_warm", c_rates, c_counts, fatigue
     except (redis.RedisError, OSError) as exc:
         logger.warning(
             "Redis raw competency cache warm failed for user %s/%s: %s",
@@ -288,7 +316,20 @@ def _read_through_state_and_goals(
             domain_slug,
             exc,
         )
-        return comp_map, goal_list, "postgres_fallback"
+        return comp_map, goal_list, "postgres_fallback", c_rates, c_counts, fatigue
+
+
+def _read_through_state_and_goals(
+    user_id: uuid.UUID,
+    domain_slug: str,
+    topology: DomainTopologyDTO,
+    competency_port: CompetencyReaderPort,
+) -> tuple[dict[str, UserNodeCompetencyDTO], list[str] | None, str]:
+    """Backward-compatible 3-tuple wrapper."""
+    comp_map, goal_list, state_source, _, _, _ = _read_through_state_and_goals_v2(
+        user_id, domain_slug, topology, competency_port
+    )
+    return comp_map, goal_list, state_source
 
 
 def _read_through_raw_competencies(

@@ -20,10 +20,6 @@ from app.db.models import (
     UserNodeCompetencyModel,
 )
 from app.db.uow import SqlAlchemyUnitOfWork
-from app.modules.assessment.depth_state_machine import (
-    depth_label_for_norm,
-    map_depth_to_competency,
-)
 from app.modules.assessment.schemas_v2 import (
     AssessmentAbandonResponse,
     AssessmentStartRequest,
@@ -118,6 +114,13 @@ def start_depth_or_review_session(
         )
 
     initial_highest = max(0, q.depth_tier - 1) if q.depth_tier > 1 else 0
+    is_practice_retake = (
+        payload.session_mode == "depth_probe"
+        and bool(payload.force_restart)
+        and comp is not None
+        and float(comp.depth_level_norm) >= 0.75
+        and int(getattr(comp, "highest_verified_tier", 0) or 0) >= 5
+    )
     # Snapshot session-start observation & metrics so completion computes true session delta (not 0.0!)
     start_obs = _build_domain_obs_snapshot(
         db, user.id, payload.domain_slug, catalog, target_concept_slug=payload.concept_slug
@@ -142,6 +145,7 @@ def start_depth_or_review_session(
             "session_depth_before": start_depth,
             "session_ret_before": start_ret,
             "session_code_before": start_code,
+            "is_practice_retake": is_practice_retake,
         },
     )
     db.add(session)
@@ -159,6 +163,8 @@ def start_depth_or_review_session(
         attempts_used_at_tier=0,
         max_attempts_at_tier=3,
         steps_completed_in_session=0,
+        is_practice_retake=is_practice_retake,
+        updated_competency=_build_competency_out(comp) if (is_practice_retake and comp is not None) else None,
     )
 
 
@@ -187,28 +193,17 @@ def abandon_assessment_session(
         concept_slug = session.concept_slug or ""
         comp = _get_or_create_competency(db, user.id, concept_slug)
         stab_before = float(comp.stability_s)
-
-        bundle = get_content_catalog_port(db).get_concept_bundle(concept_slug)
-        has_code = bundle is not None and bundle.code_challenge is not None
-        mapped = map_depth_to_competency(
-            highest_passed_tier=session.highest_passed_tier,
-            passed_code_sandbox=comp.code_practice_score >= 1.0,
-            rubric_score=None,
-            abandoned=True,
-            steps_completed=session.steps_completed,
-            existing_depth=comp.depth_level_norm,
-            has_code_challenge=has_code,
+        from app.modules.assessment.services.remediation_helpers import (
+            apply_abandon_session_transition,
         )
-        if mapped.depth_label == "insufficient_evidence":
-            session.status = "insufficient_evidence"
-        else:
-            session.status = "ceiling_reached"
-            new_depth = max(comp.peak_depth_level_norm, mapped.depth_level_norm)
-            comp.depth_level_norm = new_depth
-            comp.peak_depth_level_norm = new_depth
-            comp.depth_label = depth_label_for_norm(new_depth)
-            comp.confidence = max(comp.confidence, mapped.confidence)
-            comp.updated_at = datetime.now(UTC)
+
+        apply_abandon_session_transition(
+            db,
+            session=session,
+            comp=comp,
+            concept_slug=concept_slug,
+            catalog=get_content_catalog_port(db),
+        )
 
         session.updated_at = datetime.now(UTC)
         db.flush()
@@ -415,10 +410,9 @@ def submit_depth_or_review_step(
 
             unlocked: list[dict[str, str]] = []
             concept_completed_now = False
-            is_mastered_practice = (
-                session.session_mode == "depth_probe"
-                and depth_before >= 1.0
-                and verified_before >= 5
+            is_mastered_practice = session.session_mode == "depth_probe" and (
+                bool(sess_state.get("is_practice_retake"))
+                or (depth_before >= 0.75 and verified_before >= 5)
             )
 
             from app.modules.assessment.services.completion_helpers import (
@@ -452,7 +446,7 @@ def submit_depth_or_review_step(
             db.flush()
 
             remediation_plan: dict[str, Any] | None = None
-            if session.status == "ceiling_reached" and session.session_mode == "depth_probe":
+            if session.status == "ceiling_reached" and session.session_mode == "depth_probe" and not is_mastered_practice:
                 remediation_plan = build_remediation_plan(
                     db,
                     user_id=user.id,

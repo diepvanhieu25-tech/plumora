@@ -14,6 +14,8 @@ interface PlaybookQuickCheckPanelProps {
   selectedAnswers: Record<string, string>
   onSelectAnswer: (questionId: string, optionKey: string) => void
   isPlaybookCompleted: boolean
+  placementCleared?: boolean
+  onProceedToDepthProbe?: () => void
   explanations?: Record<string, string>
   submitting: boolean
   cooldownSeconds: number
@@ -26,6 +28,8 @@ export function PlaybookQuickCheckPanel({
   selectedAnswers,
   onSelectAnswer,
   isPlaybookCompleted,
+  placementCleared = false,
+  onProceedToDepthProbe,
   explanations = {},
   submitting,
   cooldownSeconds,
@@ -57,13 +61,36 @@ export function PlaybookQuickCheckPanel({
           </p>
         </div>
         <span className="rounded-md bg-surface-container-low border border-outline-variant px-3 py-1.5 text-xs font-mono font-semibold text-on-surface tabular-nums">
-          Đã chọn {answeredCount}/{microChecks.length}
+          {isPlaybookCompleted
+            ? `Đã đạt ${microChecks.length}/${microChecks.length}`
+            : `Đã chọn ${answeredCount}/${microChecks.length}`}
         </span>
       </div>
 
       <div className="mt-5 space-y-5">
+        {placementCleared && !isPlaybookCompleted && (
+          <div
+            data-testid="placement-quickcheck-notice"
+            className="rounded-xl border border-outline-variant bg-surface-container-low/75 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+          >
+            <p className="text-on-surface-variant leading-relaxed">
+              Chủ đề đã được <strong>Định vị đầu vào</strong> mở khóa sẵn. Bạn có thể tự làm Kiểm tra nhanh dưới đây để ôn lại, hoặc sang thẳng Kiểm tra Đào sâu 5 tầng.
+            </p>
+            {onProceedToDepthProbe && (
+              <button
+                type="button"
+                onClick={onProceedToDepthProbe}
+                className="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand font-semibold text-on-surface cursor-pointer shrink-0"
+              >
+                Vào Đào sâu 5 tầng
+              </button>
+            )}
+          </div>
+        )}
+
         {microChecks.map((mc, idx) => {
           const picked = selectedAnswers[mc.id] ?? ''
+          const effectivePicked = picked || (isPlaybookCompleted ? (mc.correct_key ?? '') : '')
           const promptText = mc.prompt ?? mc.question ?? 'Câu hỏi kiểm tra nhanh'
           const explanationText = explanations[mc.id] || mc.explanation
 
@@ -73,20 +100,26 @@ export function PlaybookQuickCheckPanel({
               data-testid={`micro-check-${mc.id}`}
               className="rounded-xl border border-outline-variant bg-surface-container-low/50 p-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-on-surface">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <p className="text-sm font-semibold text-on-surface min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                   Câu {idx + 1}: <InlineMarkdownText text={promptText} />
                 </p>
                 {isPlaybookCompleted && mc.review_section && (
-                  <span className="rounded bg-surface-bright px-2 py-0.5 text-[11px] font-medium text-on-surface-variant ring-1 ring-outline-variant">
+                  <span className="rounded bg-surface-bright px-2 py-0.5 text-[11px] font-medium text-on-surface-variant ring-1 ring-outline-variant shrink-0">
                     Liên quan: {mc.review_section}
                   </span>
                 )}
               </div>
 
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div
+                className={`mt-3 grid gap-2 ${
+                  Object.values(mc.options).every((opt) => opt.length <= 45 && !/\S{21,}/.test(opt))
+                    ? 'sm:grid-cols-2'
+                    : 'grid-cols-1'
+                }`}
+              >
                 {Object.entries(mc.options).map(([key, label]) => {
-                  const active = picked === key
+                  const active = effectivePicked === key
                   return (
                     <button
                       key={key}
@@ -94,7 +127,7 @@ export function PlaybookQuickCheckPanel({
                       disabled={isPlaybookCompleted}
                       onClick={() => onSelectAnswer(mc.id, key)}
                       data-testid={`micro-check-opt-${mc.id}-${key}`}
-                      className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed transition-colors ${
+                      className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed min-w-0 transition-colors ${
                         active
                           ? 'border-brand bg-primary-container/50 font-medium text-on-surface ring-1 ring-brand/15'
                           : 'border-outline-variant bg-surface-bright text-on-surface-variant hover:border-brand/45'
@@ -109,7 +142,7 @@ export function PlaybookQuickCheckPanel({
                       >
                         {key}
                       </span>
-                      <span>
+                      <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                         <InlineMarkdownText text={label} />
                       </span>
                     </button>

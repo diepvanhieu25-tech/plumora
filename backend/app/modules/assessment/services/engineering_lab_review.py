@@ -260,6 +260,10 @@ def submit_engineering_lab_review(
                     catalog=catalog,
                 )
 
+            stored_payload = resp_obj.model_dump(mode="json")
+            stored_payload["submitted_lines"] = [int(x) for x in payload.selected_lines]
+            stored_payload["submitted_causes"] = [str(x) for x in payload.selected_causes]
+            stored_payload["submitted_explanation"] = payload.review_explanation
             db.add(
                 AttemptRecordModel(
                     id=attempt_id,
@@ -274,7 +278,7 @@ def submit_engineering_lab_review(
                     grader_source=grade_res.grader_source,
                     latency_ms=payload.latency_ms,
                     runs_to_pass=1,
-                    response_json=resp_obj.model_dump(mode="json"),
+                    response_json=stored_payload,
                 )
             )
         _invalidate_user_competency_cache(user.id)

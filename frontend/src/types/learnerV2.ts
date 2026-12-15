@@ -156,6 +156,7 @@ export interface DomainRoadmapNode {
   placement_cleared?: boolean
   has_code_challenge?: boolean
   playbook_completed?: boolean
+  playbook_explicitly_completed?: boolean
   last_practiced_at?: string | null
   next_review_due_at?: string | null
 }
@@ -237,6 +238,8 @@ export interface AssessmentStartResponse {
   steps_completed_in_session?: number
   prior_criteria_status?: Record<string, PriorCriterionStatus> | null
   updated_competency?: UpdatedCompetencyOut | null
+  is_practice_retake?: boolean
+  has_paused_practice_session?: boolean
 }
 
 export interface UpdatedCompetencyOut {
@@ -345,6 +348,19 @@ export interface EngineeringLabConfig {
   [key: string]: unknown
 }
 
+export interface LastPassedReviewOut {
+  selected_lines: number[]
+  selected_causes: string[]
+  review_explanation: string
+  overall_score: number
+  line_score: number
+  cause_score: number
+  rubric_score: number
+  tutor_feedback?: TutorFeedbackOut | null
+  line_feedback?: { matched?: number[]; missed?: number[]; extra?: number[] }
+  cause_feedback?: { matched?: string[]; missed?: string[]; extra?: string[] }
+}
+
 export interface CodeChallengeOut {
   challenge_id: string
   concept_slug: string
@@ -365,6 +381,7 @@ export interface CodeChallengeOut {
   lock_reason?: string | null
   already_passed?: boolean
   last_passed_code?: string | null
+  last_passed_review?: LastPassedReviewOut | null
   passed_at?: string | null
 }
 
@@ -442,18 +459,29 @@ export interface V2PlannedStep {
   learning_mode: 'Learn_New' | 'Deep_Probe' | 'Code_Practice' | 'Spaced_Review'
   estimated_minutes: number
   goal_summary: string
+  target_domain_slug?: string | null
+}
+
+export interface ClusterAccuracyStat {
+  passed: number
+  total: number
+  raw_accuracy_pct: number | null
+}
+
+export interface V2RecommendedAction {
+  concept_slug: string
+  title: string
+  tier: number
+  learning_mode: 'Learn_New' | 'Deep_Probe' | 'Code_Practice' | 'Spaced_Review'
+  reason_vi: string
+  target_domain_slug?: string | null
 }
 
 export interface V2RecommendationResponse {
   domain_slug: string
   status: 'active' | 'completed'
-  recommended_action: {
-    concept_slug: string
-    title: string
-    tier: number
-    learning_mode: 'Learn_New' | 'Deep_Probe' | 'Code_Practice' | 'Spaced_Review'
-    reason_vi: string
-  } | null
+  recommended_action: V2RecommendedAction | null
+  alternative_action?: V2RecommendedAction | null
   planned_next_steps?: V2PlannedStep[]
   decision_factors?: string[]
   policy_source: string
@@ -462,4 +490,37 @@ export interface V2RecommendationResponse {
   retention_alert: boolean
   checkpoint_sha256: string
   node_features_snapshot?: number[][]
+  behavior_prob?: number
+  predicted_value_v?: number
+  policy_entropy?: number
+  se_phase?: 'core_spine' | 'specialization' | string | null
+  recommended_cluster?: string | null
+  cluster_pass_rates?: Record<string, number>
+  cluster_attempt_stats?: Record<string, ClusterAccuracyStat>
+  session_fatigue_signal?: number
+}
+
+export interface FitAdvisorBlueprintOut {
+  blueprint_slug: string
+  domain_slug: string
+  title: string
+  target_role: string
+  path_mode: 'se_adaptive' | 'focused_domain' | string
+  fit_score_pct: number
+  shared_mastered_count: number
+  reason_vi: string
+  is_active: boolean
+  is_recommended_next: boolean
+  is_completed?: boolean
+  mastered_nodes_count?: number
+  total_nodes_count?: number
+  inherited_nodes_count?: number
+}
+
+export interface FitAdvisorResponse {
+  active_domain_slug?: string | null
+  active_blueprint_slug?: string | null
+  should_suggest_pivot: boolean
+  pivot_reason_vi?: string | null
+  blueprints: FitAdvisorBlueprintOut[]
 }

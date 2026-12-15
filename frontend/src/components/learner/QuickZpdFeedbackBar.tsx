@@ -8,6 +8,7 @@ interface QuickZpdFeedbackBarProps {
   attemptId: string
   className?: string
   allowSkip?: boolean
+  compact?: boolean
   onResolved?: (choice: ZpdFeedbackChoice) => void
 }
 
@@ -25,6 +26,7 @@ export function QuickZpdFeedbackBar({
   attemptId,
   className = '',
   allowSkip = false,
+  compact = false,
   onResolved,
 }: QuickZpdFeedbackBarProps) {
   const [selected, setSelected] = useState<'too_easy' | 'just_right' | 'too_hard' | null>(null)
@@ -79,7 +81,11 @@ export function QuickZpdFeedbackBar({
   return (
     <div
       data-testid="quick-zpd-feedback-bar"
-      className={`rounded-xl border border-outline-variant/50 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${className}`}
+      className={`${
+        compact
+          ? 'rounded-lg border border-outline-variant/60 bg-surface-container-low/55 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5'
+          : 'rounded-xl border border-outline-variant/50 bg-surface-bright p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+      } transition-colors ${className}`}
     >
       <div className="flex items-start gap-2 text-xs text-on-surface-variant">
         <Gauge className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
@@ -87,9 +93,11 @@ export function QuickZpdFeedbackBar({
           <span className="font-semibold text-on-surface block">
             Độ khó bài vừa rồi với bạn thế nào?
           </span>
-          <span className="text-[11px] text-on-surface-variant">
-            Khảo sát tùy chọn (1 click) phục vụ thống kê nghiên cứu thử nghiệm
-          </span>
+          {!compact && (
+            <span className="text-[11px] text-on-surface-variant">
+              Khảo sát tùy chọn (1 click) phục vụ thống kê nghiên cứu thử nghiệm
+            </span>
+          )}
         </div>
       </div>
 

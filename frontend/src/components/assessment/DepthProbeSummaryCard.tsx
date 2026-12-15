@@ -1,17 +1,19 @@
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
+  Compass,
   MessageSquare,
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react'
+import { formatNextReviewCountdown, getDepthMeta } from '../../utils/learningUiFormatters'
 import type {
   RemediationPlanOut,
   TutorFeedbackOut,
   UnlockedConceptRef,
   UpdatedCompetencyOut,
 } from '../../types'
-import { AdaptiveNextStepCard } from '../learner/AdaptiveNextStepCard'
 import { ConceptModeBanner } from '../learner/ConceptModeBanner'
 import { QuickZpdFeedbackBar } from '../learner/QuickZpdFeedbackBar'
 import { TopicCompletionCard } from '../learner/TopicCompletionCard'
@@ -19,11 +21,13 @@ import { DepthProbeRemediationCard } from './DepthProbeRemediationCard'
 
 interface DepthProbeSummaryCardProps {
   domainSlug: string
+  recDomainSlug?: string
   conceptSlug: string
   conceptTitle: string
   sessionStatus: string
   isSpacedReview: boolean
   alreadyCompletedMode: boolean
+  hasPausedPracticeSession?: boolean
   hasCodeChallenge: boolean
   lastScore: number
   lastAttemptId: string | null
@@ -38,18 +42,19 @@ interface DepthProbeSummaryCardProps {
   onRetryCeiling?: () => void
   onOpenConceptPlaybook?: (slug: string) => void
   onStartCodeSandbox?: (slug: string) => void
-  onNavigateNextStep?: (slug: string, mode: string) => void
+  onNavigateNextStep?: (slug: string, mode: string, targetDomainSlug?: string) => void
   onBackToRoadmap: () => void
   onOpenHub?: () => void
+  onProgressMutated?: () => void
 }
 
 export function DepthProbeSummaryCard({
-  domainSlug,
   conceptSlug,
   conceptTitle,
   sessionStatus,
   isSpacedReview,
   alreadyCompletedMode,
+  hasPausedPracticeSession = false,
   hasCodeChallenge,
   lastScore,
   lastAttemptId,
@@ -64,16 +69,25 @@ export function DepthProbeSummaryCard({
   onRetryCeiling,
   onOpenConceptPlaybook,
   onStartCodeSandbox,
-  onNavigateNextStep,
   onBackToRoadmap,
   onOpenHub,
+  onProgressMutated,
 }: DepthProbeSummaryCardProps) {
-  const isCeilingNotPassed =
-    sessionStatus === 'ceiling_reached' ||
-    (sessionStatus !== 'completed' && !isSpacedReview && updatedComp.depth_level_norm < 0.75)
-  const isWarningCard = sessionStatus === 'insufficient_evidence' || isCeilingNotPassed
-  const labUnlocked =
+  const alreadyVerified =
     updatedComp.depth_level_norm >= 0.75 && (updatedComp.highest_verified_tier ?? 0) >= 5
+  const isPracticeEnded = sessionStatus === 'practice_ended'
+  const isCeilingNotPassed =
+    !alreadyVerified &&
+    !isPracticeEnded &&
+    (sessionStatus === 'ceiling_reached' ||
+      (sessionStatus !== 'completed' && !isSpacedReview && updatedComp.depth_level_norm < 0.75))
+  const isWarningCard = sessionStatus === 'insufficient_evidence' || isCeilingNotPassed
+  const labUnlocked = alreadyVerified
+  const showPendingLabPrimary = Boolean(
+    labUnlocked && updatedComp.depth_level_norm < 1.0 && hasCodeChallenge && onStartCodeSandbox,
+  )
+  const depthMeta = getDepthMeta(updatedComp.depth_level_norm)
+  const nextReviewHint = formatNextReviewCountdown(updatedComp.next_review_due_at)
 
   return (
     <div
@@ -85,7 +99,7 @@ export function DepthProbeSummaryCard({
       }`}
       data-testid="assessment-session-summary"
     >
-      {alreadyCompletedMode && (
+      {(alreadyCompletedMode || isPracticeEnded) && (
         <ConceptModeBanner
           bannerTestId="probe-completed-banner"
           detail="Đào sâu 5 tầng (5/5) · Mở khóa Thực hành Lab"
@@ -93,6 +107,15 @@ export function DepthProbeSummaryCard({
           retryTestId="depth-probe-restart-practice-btn"
           onRetry={onRestartPractice}
         />
+      )}
+
+      {hasPausedPracticeSession && alreadyCompletedMode && (
+        <p
+          data-testid="paused-practice-closed-note"
+          className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2 text-xs text-on-surface-variant"
+        >
+          Phiên tự luyện bỏ dở trước đó đã được đóng tự động; kết quả 5/5 tầng của bạn không bị ảnh hưởng.
+        </p>
       )}
 
       <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -120,6 +143,16 @@ export function DepthProbeSummaryCard({
                 </p>
               </div>
             </>
+          ) : isPracticeEnded ? (
+            <>
+              <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <span>Đã kết thúc phiên Tự luyện lại</span>
+                <p className="text-xs font-normal text-on-surface-variant mt-1">
+                  Kết quả Đào sâu 5/5 tầng ({Math.round(updatedComp.depth_level_norm * 100)}%) và quyền mở Thực hành Lab vẫn được bảo lưu nguyên vẹn.
+                </p>
+              </div>
+            </>
           ) : alreadyCompletedMode ? (
             <>
               <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
@@ -135,11 +168,9 @@ export function DepthProbeSummaryCard({
               <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <span>
-                  {sessionStatus === 'ceiling_reached'
-                    ? 'Đã xác lập Mốc Năng lực Hiện tại — Điểm xuất phát tối ưu tiếp theo'
-                    : isSpacedReview
-                      ? 'Đã hoàn tất ôn tập củng cố trí nhớ!'
-                      : `Chúc mừng! Bạn đã hoàn tất Kiểm tra Đào sâu 5 tầng (${Math.round(lastScore * 100)} điểm ở bước cuối)`}
+                  {isSpacedReview
+                    ? 'Đã hoàn tất ôn tập củng cố trí nhớ!'
+                    : `Chúc mừng! Bạn đã hoàn tất Kiểm tra Đào sâu 5 tầng (${Math.round(lastScore * 100)} điểm ở bước cuối)`}
                 </span>
               </div>
             </>
@@ -159,45 +190,21 @@ export function DepthProbeSummaryCard({
         )}
       </div>
 
-      {tutorFeedback && !alreadyCompletedMode && (
-        <div
-          data-testid="summary-inline-tutor-preview"
-          className="rounded-lg border border-outline-variant bg-surface-container-low/75 px-4 py-3 text-xs text-on-surface-variant leading-relaxed"
-        >
-          <span className="font-semibold text-on-surface block mb-1">
-            Tóm tắt nhận xét Gia sư AI:
-          </span>
-          <p>{tutorFeedback.summary}</p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-outline-variant rounded-lg border border-outline-variant bg-surface-container-low/45 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-outline-variant rounded-lg border border-outline-variant bg-surface-container-low/45 text-xs">
         <div className="p-3.5">
           <span className="text-outline block">Mức hiểu xác lập</span>
           <strong className="text-on-surface flex items-center gap-1.5 mt-1 font-mono tabular-nums">
             <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-            <span>
-              {updatedComp.depth_label} ({Math.round(updatedComp.depth_level_norm * 100)}%)
-            </span>
-          </strong>
-        </div>
-        <div className="p-3.5">
-          <span className="text-outline block">Độ bền ghi nhớ</span>
-          <strong className="text-on-surface block mt-1 font-mono tabular-nums">
-            {Math.round(updatedComp.retention_ebbinghaus * 100)}%
+            <span>{depthMeta.label}</span>
           </strong>
         </div>
         <div className="p-3.5">
           <span className="text-outline block">Chu kỳ nhớ bền vững</span>
           <strong className="text-on-surface block mt-1 font-mono tabular-nums">
-            {updatedComp.stability_s.toFixed(1)} ngày
+            {updatedComp.stability_s.toFixed(1)} ngày · {nextReviewHint}
           </strong>
         </div>
       </div>
-
-      {lastAttemptId && !alreadyCompletedMode && (
-        <QuickZpdFeedbackBar attemptId={lastAttemptId} allowSkip />
-      )}
 
       {isCeilingNotPassed && remediationPlan && (
         <DepthProbeRemediationCard
@@ -211,6 +218,8 @@ export function DepthProbeSummaryCard({
       {updatedComp.depth_level_norm >= 0.75 &&
         !isCeilingNotPassed &&
         !alreadyCompletedMode &&
+        !isPracticeEnded &&
+        (updatedComp.depth_level_norm >= 1.0 || !hasCodeChallenge) &&
         (conceptCompletedNow ||
           unlockedConcepts.length > 0 ||
           updatedComp.depth_level_norm >= 1.0) && (
@@ -220,26 +229,43 @@ export function DepthProbeSummaryCard({
             stabilityDays={updatedComp.stability_s}
             nextReviewDueAt={updatedComp.next_review_due_at}
             unlockedConcepts={unlockedConcepts}
+            hideBackButton
             onOpenConcept={onOpenConceptPlaybook}
             onBackToRoadmap={onBackToRoadmap}
             onOpenHub={onOpenHub}
           />
         )}
 
-      {!isCeilingNotPassed && (
-        <AdaptiveNextStepCard
-          domainSlug={domainSlug}
-          onAction={(slug, mode) => {
-            if (onNavigateNextStep) {
-              onNavigateNextStep(slug, mode)
-            } else if (mode === 'Code_Practice' && onStartCodeSandbox) {
-              onStartCodeSandbox(slug)
-            } else {
-              onBackToRoadmap()
-            }
-          }}
-        />
-      )}
+      {updatedComp.depth_level_norm >= 0.75 &&
+        updatedComp.depth_level_norm < 1.0 &&
+        hasCodeChallenge &&
+        !isCeilingNotPassed &&
+        !alreadyCompletedMode &&
+        !isPracticeEnded &&
+        unlockedConcepts.length > 0 && (
+          <div
+            data-testid="depth-probe-unlocked-strip"
+            className="rounded-xl border border-outline-variant bg-surface-container-low/60 p-4 space-y-2.5 text-xs"
+          >
+            <p className="font-semibold text-secondary flex items-center gap-1.5">
+              <Compass className="w-4 h-4" aria-hidden="true" />
+              <span>Chủ đề kế tiếp vừa được mở khóa ({unlockedConcepts.length})</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {unlockedConcepts.map((item) => (
+                <button
+                  key={item.slug}
+                  type="button"
+                  onClick={() => onOpenConceptPlaybook?.(item.slug)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand font-semibold text-on-surface cursor-pointer"
+                >
+                  <span>{item.title}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
       <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
         {isCeilingNotPassed && !remediationPlan && onRetryCeiling && (
@@ -253,27 +279,20 @@ export function DepthProbeSummaryCard({
             <span>Thử lại từ Tầng {failedTier}</span>
           </button>
         )}
-        {labUnlocked &&
-          updatedComp.depth_level_norm < 1.0 &&
-          hasCodeChallenge &&
-          onStartCodeSandbox && (
-            <button
-              type="button"
-              onClick={() => onStartCodeSandbox(conceptSlug)}
-              className="py-2.5 px-5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary font-semibold text-sm cursor-pointer transition-colors"
-            >
-              Sang Thực hành Lab để đạt Làm chủ (100%)
-            </button>
-          )}
+        {showPendingLabPrimary && onStartCodeSandbox && (
+          <button
+            type="button"
+            onClick={() => onStartCodeSandbox(conceptSlug)}
+            className="py-2.5 px-5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary font-semibold text-sm cursor-pointer transition-colors"
+          >
+            Sang Thực hành Lab để đạt Làm chủ (100%)
+          </button>
+        )}
         <button
           type="button"
           onClick={onBackToRoadmap}
           className={`py-2.5 px-5 rounded-lg font-semibold text-sm cursor-pointer transition-colors ${
-            isCeilingNotPassed ||
-            (labUnlocked &&
-              updatedComp.depth_level_norm < 1.0 &&
-              hasCodeChallenge &&
-              onStartCodeSandbox)
+            isCeilingNotPassed || showPendingLabPrimary
               ? 'bg-surface-bright border border-outline-variant text-on-surface hover:border-brand'
               : 'bg-primary text-on-primary hover:bg-primary-dim'
           }`}
@@ -281,6 +300,15 @@ export function DepthProbeSummaryCard({
           Quay về Bản đồ Lộ trình
         </button>
       </div>
+
+      {lastAttemptId && !alreadyCompletedMode && !isPracticeEnded && (
+        <QuickZpdFeedbackBar
+          attemptId={lastAttemptId}
+          allowSkip
+          compact
+          onResolved={() => onProgressMutated?.()}
+        />
+      )}
     </div>
   )
 }

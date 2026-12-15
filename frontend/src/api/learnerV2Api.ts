@@ -10,6 +10,7 @@ import type {
   DomainRoadmapResponse,
   DomainsListResponse,
   EngineeringLabReviewSubmitResponse,
+  FitAdvisorResponse,
   PlacementAnswerResponse,
   PlacementStartResponse,
   PlaybookCompleteResponse,
@@ -414,5 +415,24 @@ export async function apiMarkAllNotificationsRead(): Promise<{ marked_all_read: 
     '/api/v2/notifications/read-all',
     { method: 'POST' },
     'Không thể đánh dấu tất cả đã đọc',
+  )
+}
+
+export async function apiSnoozeConceptReview(
+  conceptSlug: string,
+  hours = 24,
+): Promise<{ concept_slug: string; snoozed_until: string; hours: number }> {
+  return requestJson(
+    `/api/v2/concepts/${encodeURIComponent(conceptSlug)}/snooze-review`,
+    { method: 'POST', body: JSON.stringify({ hours }) },
+    'Không thể tạm hoãn nhắc ôn tập',
+  )
+}
+
+export async function apiGetFitAdvisor(signal?: AbortSignal): Promise<FitAdvisorResponse> {
+  return requestJson(
+    '/api/v2/learning-paths/fit-advisor',
+    { signal },
+    'Không thể tải gợi ý độ phù hợp lộ trình',
   )
 }

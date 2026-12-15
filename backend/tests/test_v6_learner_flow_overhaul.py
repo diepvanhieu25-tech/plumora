@@ -320,6 +320,18 @@ def test_v6_quick_check_no_answer_leak_guidance_and_mastered_reentry() -> None:
                 if str((e.payload_json or {}).get("user_id")) == uid
             )
 
+        dp_guard = client.post(
+            "/api/v2/assessments/start",
+            headers=headers,
+            json={
+                "domain_slug": "backend",
+                "concept_slug": "net-internet",
+                "session_mode": "depth_probe",
+            },
+        )
+        assert dp_guard.status_code == 201
+        assert dp_guard.json()["already_completed"] is True
+
         dp_start = client.post(
             "/api/v2/assessments/start",
             headers=headers,
@@ -327,6 +339,7 @@ def test_v6_quick_check_no_answer_leak_guidance_and_mastered_reentry() -> None:
                 "domain_slug": "backend",
                 "concept_slug": "net-internet",
                 "session_mode": "depth_probe",
+                "force_restart": True,
             },
         )
         assert dp_start.status_code == 201

@@ -16,7 +16,9 @@ import { ProgressBar } from '../ui/ProgressBar'
 interface MultiDomainKgNodeCardProps {
   node: DomainRoadmapNode
   isRecommended?: boolean
+  plannedOrder?: number
   isInGoal?: boolean
+  showGoalBadge?: boolean
   isGoalLocked?: boolean
   onOpenPlaybook?: (node: DomainRoadmapNode) => void
   onStartDepthProbe: (slug: string) => void
@@ -37,8 +39,8 @@ function getPrimaryStep(node: DomainRoadmapNode): PrimaryStep {
   if (node.needs_review) return 'review'
   if (!node.playbook_completed && node.depth_level_norm < 0.25) return 'playbook'
   if (node.depth_level_norm < 0.75) return 'depth_probe'
-  if (node.has_code_challenge && node.depth_level_norm < 1.0 && hasVerifiedLabUnlock(node)) {
-    return 'engineering_lab'
+  if (node.has_code_challenge && node.depth_level_norm < 1.0) {
+    return hasVerifiedLabUnlock(node) ? 'engineering_lab' : 'depth_probe'
   }
   return 'done'
 }
@@ -46,7 +48,9 @@ function getPrimaryStep(node: DomainRoadmapNode): PrimaryStep {
 export function MultiDomainKgNodeCard({
   node,
   isRecommended = false,
+  plannedOrder,
   isInGoal = false,
+  showGoalBadge = true,
   isGoalLocked = false,
   onOpenPlaybook,
   onStartDepthProbe,
@@ -68,7 +72,7 @@ export function MultiDomainKgNodeCard({
   if (!isGoalLocked && isRecommended) {
     badges.push({
       key: 'rec',
-      label: 'AI đề xuất',
+      label: 'Plumi đề xuất',
       cls: 'bg-brand text-accent font-semibold',
     })
   } else if (!isGoalLocked && node.needs_review) {
@@ -77,8 +81,14 @@ export function MultiDomainKgNodeCard({
       label: 'Cần ôn tập',
       cls: 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40 font-semibold',
     })
+  } else if (!isGoalLocked && plannedOrder && plannedOrder > 1 && badges.length < 2) {
+    badges.push({
+      key: 'plan',
+      label: `Kế hoạch #${plannedOrder}`,
+      cls: 'bg-surface-container-low text-primary border border-primary/25 font-medium',
+    })
   }
-  if (isInGoal && badges.length < 2) {
+  if (showGoalBadge && isInGoal && !isGoalLocked && badges.length < 2) {
     badges.push({
       key: 'goal',
       label: 'Thuộc mục tiêu',
@@ -134,6 +144,7 @@ export function MultiDomainKgNodeCard({
                   {onFocusPrerequisite ? (
                     <button
                       type="button"
+                      data-testid={`jump-prereq-${p.slug}`}
                       onClick={() => onFocusPrerequisite(p.slug)}
                       className="text-primary hover:underline font-medium cursor-pointer"
                     >
@@ -196,7 +207,7 @@ export function MultiDomainKgNodeCard({
               data-testid={primaryStep === 'playbook' ? undefined : `open-playbook-${node.slug}`}
               aria-label="Bước 1: Lý thuyết"
               title={node.playbook_completed ? 'Xem lại Lý thuyết' : 'Mở Lý thuyết'}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
                 node.playbook_completed
                   ? 'bg-primary-container/80 text-on-primary-container font-semibold'
                   : 'text-on-surface-variant hover:bg-surface-bright'
@@ -215,8 +226,12 @@ export function MultiDomainKgNodeCard({
             }
             onClick={() => onStartDepthProbe(node.slug)}
             aria-label="Bước 2: Đào sâu 5 tầng"
-            title="Đào sâu 5 tầng"
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
+            title={
+              !node.is_eligible
+                ? 'Hoàn thành bài tiên quyết trước khi làm Đào sâu 5 tầng'
+                : 'Đào sâu 5 tầng'
+            }
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
               hasVerifiedLabUnlock(node)
                 ? 'bg-primary-container/80 text-on-primary-container font-semibold'
                 : 'text-on-surface-variant hover:bg-surface-bright'
@@ -236,7 +251,7 @@ export function MultiDomainKgNodeCard({
                   ? 'Hoàn thành Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) để mở khóa Thực hành Lab'
                   : 'Thực hành Lab'
               }
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
                 node.depth_level_norm >= 1.0
                   ? 'bg-primary-container/80 text-on-primary-container font-semibold'
                   : 'text-on-surface-variant hover:bg-surface-bright'
@@ -263,10 +278,25 @@ export function MultiDomainKgNodeCard({
             <span>Ngoài mục tiêu</span>
           </button>
         ) : !node.is_eligible ? (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low text-outline text-xs font-medium">
-            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Đang khóa</span>
-          </span>
+          onFocusPrerequisite && prereqItems.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onFocusPrerequisite(prereqItems[0].slug)}
+              title={`Chưa mở khóa: cần đạt >= 75% (hoặc qua Định vị) ở ${prereqItems[0].title}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:border-brand border border-outline-variant text-on-surface-variant text-xs font-medium cursor-pointer transition-colors"
+            >
+              <Lock className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
+              <span>Xem bài tiên quyết</span>
+            </button>
+          ) : (
+            <span
+              title="Cần hoàn thành bài tiên quyết trước"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low text-outline text-xs font-medium cursor-not-allowed"
+            >
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Đang khóa</span>
+            </span>
+          )
         ) : primaryStep === 'review' ? (
           <button
             type="button"
@@ -297,6 +327,7 @@ export function MultiDomainKgNodeCard({
         ) : primaryStep === 'depth_probe' ? (
           <button
             type="button"
+            data-testid={`start-probe-${node.slug}`}
             onClick={() => onStartDepthProbe(node.slug)}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               isRecommended

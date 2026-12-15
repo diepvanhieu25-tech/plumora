@@ -110,6 +110,12 @@ def get_concept_playbook(
 @router.get("/internal/domains/{slug}/bundle", dependencies=[Depends(require_internal_service)])
 def get_domain_bundle_internal(slug: str, db: DbSession) -> dict[str, Any]:
     """Internal endpoint for assessment/recommendation services under strict schema isolation."""
+    if slug == "se_adaptive":
+        from app.shared.contracts.se_adaptive_catalog import build_se_adaptive_bundle_from_sql
+
+        se_bundle = build_se_adaptive_bundle_from_sql(db)
+        if se_bundle is not None:
+            return se_bundle
     repo = ContentRepository(db)
     dom = repo.get_domain(slug)
     if dom is None:

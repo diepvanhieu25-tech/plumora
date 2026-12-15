@@ -374,14 +374,14 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
       expect(screen.getByTestId('run-code-sandbox-btn')).not.toBeDisabled()
     })
 
-    // First run -> FAIL diff shown + Toast warning fired
+    // First run -> FAIL diff shown inline without duplicate toast (Plumora v11.1 #14)
     fireEvent.click(screen.getByTestId('run-code-sandbox-btn'))
     await waitFor(() => {
       expect(screen.getByTestId('sandbox-run-count')).toHaveTextContent('Lần chạy #1')
     })
     expect(screen.getByText(/Kỳ vọng:/)).toBeInTheDocument()
     expect(screen.getByText(/Thực tế:/)).toBeInTheDocument()
-    expect(onNotify).toHaveBeenCalledWith(expect.stringContaining('0/1'), 'warning')
+    expect(onNotify).not.toHaveBeenCalled()
 
     // Second run -> 100% PASS keeps green Console open and reveals inline open-lab-outcome-btn
     fireEvent.click(screen.getByTestId('run-code-sandbox-btn'))
@@ -390,7 +390,7 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
     })
     expect(screen.queryByTestId('lab-completion-modal')).toBeNull()
     expect(screen.queryByTestId('lab-outcome-view')).toBeNull()
-    expect(onNotify).toHaveBeenCalledWith(expect.stringContaining('1/1'), 'success')
+    expect(onNotify).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByTestId('open-lab-outcome-btn'))
     expect(screen.getByTestId('lab-outcome-view')).toBeInTheDocument()

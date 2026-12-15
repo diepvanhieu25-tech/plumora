@@ -10,7 +10,7 @@ function renderInlineMarkdown(rawText: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-[12.5px] text-on-surface font-medium"
+          className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-[12.5px] text-on-surface font-medium break-words [overflow-wrap:anywhere]"
         >
           {part.slice(1, -1)}
         </code>

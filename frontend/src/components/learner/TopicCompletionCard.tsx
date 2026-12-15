@@ -8,6 +8,7 @@ interface TopicCompletionCardProps {
   nextReviewDueAt?: string | null
   unlockedConcepts?: UnlockedConceptRef[]
   pathCompleted?: boolean
+  hideBackButton?: boolean
   onOpenConcept?: (conceptSlug: string) => void
   onBackToRoadmap: () => void
   onOpenHub?: () => void
@@ -20,6 +21,7 @@ export function TopicCompletionCard({
   nextReviewDueAt,
   unlockedConcepts = [],
   pathCompleted = false,
+  hideBackButton = false,
   onOpenConcept,
   onBackToRoadmap,
   onOpenHub,
@@ -56,13 +58,15 @@ export function TopicCompletionCard({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onBackToRoadmap}
-          className="rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2 text-xs font-semibold cursor-pointer"
-        >
-          Về bản đồ lộ trình
-        </button>
+        {!hideBackButton && (
+          <button
+            type="button"
+            onClick={onBackToRoadmap}
+            className="rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2 text-xs font-semibold cursor-pointer"
+          >
+            Về bản đồ lộ trình
+          </button>
+        )}
       </div>
 
       {unlockedConcepts.length > 0 && (

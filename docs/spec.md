@@ -76,3 +76,26 @@ Phiên bản hiện hành: **`11.0.0`** — **APPROVED & VERIFIED (`D-73`)**. Th
 | `AC-V11-06`..`10` | Bảng màu Modern Calm Light + Dark Slate IDE (`0` hardcode), `ConceptModeBanner` 1 dòng, 5-Depth Focus Studio, Split-Pane Code Lab + PR syntax highlight | `frontend_architecture_guard.test.ts`, `v11_learn_modern_ux.test.tsx`, `audit_v11_live.cjs` |
 | `AC-V11-11`..`14` | `33/33` sơ đồ SVG thật, `33` Enterprise Playbooks (không lặp `## 5.`), `33` AI-Era Labs (`15/10/8`, `0` spoiler), `110` MCQ cân bằng (`<= 35%`), bảo toàn soft-delete & nâng cấp legacy | `test_arch_v11_content_quality.py`, `test_arch_seed_pedagogical_invariants.py`, `test_rem02_rem03_microservices_hardening.py` |
 | `AC-V11-15` | Simulator đồng bộ `v6.1`, ZPD Fatigue Guardrail, Sanity Check #5 (`5/5 Đạt`), train `gnn_ppo_v6_1_base.zip` (`8/8` Hard Gates), rollout giữ `v6` rollback & báo cáo khớp | `test_v6_rl_kernel_and_sim.py`, `test_v10_rl_v6_serving_contract.py`, `evaluation_v6_1_report.json` |
+
+---
+
+## 6. Tiêu chí Nghiệm thu Nâng cấp `Plumora v11.1` (`AC-V11.1-01`..`AC-V11.1-16` — `D-74`)
+
+| Mã AC | Vấn đề xử lý | Phạm vi Nghiệm thu Bắt buộc |
+| :--- | :--- | :--- |
+| `AC-V11.1-01` | `#21`, `#24` | Redis Feature Store bảo toàn `highest_verified_tier`, `placement_cleared`, `review_snoozed_until`; cache-miss và cache-hit đồng nhất `Code_Practice` ở `(depth=0.75, tier=5, code=0)`. |
+| `AC-V11.1-02` | `#4` (`se_adaptive`) | `se_adaptive` suy luận `NumpyGnnPredictor` trên đồ thị hợp nhất 33 nút, nhận `cluster_pass_rates` & `session_fatigue_signal` thật qua `UserCompetencySnapshotDTO` (khớp 4-schema). |
+| `AC-V11.1-03` | `#23` | `PedagogicalRationaleBuilder` bỏ hoàn toàn chuỗi `(0%)` cho `Learn_New`, nêu rõ tiến độ lộ trình và nhận diện chủ đề cuối cùng. |
+| `AC-V11.1-04` | `#3` | `POST /api/v2/concepts/{slug}/snooze-review` (`24h` qua Alembic `0007`), tạm bỏ hard-override `R(t)<0.45` trên node hoãn và trả `alternative_action` cạnh `Spaced_Review`. |
+| `AC-V11.1-05` | `#4` (Pivot) | `GET /api/v2/learning-paths/fit-advisor` xếp hạng 6 blueprint từ dữ liệu học thực tế, kích hoạt `should_suggest_pivot` khi chạm trần/trượt cụm liên tiếp. |
+| `AC-V11.1-06` | `#9`–`#12`, `#18` | MCQ 1 cột + `break-words` + `<InlineMarkdownText>`; chỉ 1 spinner loading; `is_practice_retake` bảo toàn Lab & trả `practice_ended` khi dừng sớm; tinh gọn Summary 5-Depth. |
+| `AC-V11.1-07` | `#15` | Lưu `submitted_lines/causes/explanation` khi pass `incident_triage`/`pr_review` và trả `last_passed_review` trong `GET /code-challenge`; hỗ trợ `"Tự luyện lại"` thật. |
+| `AC-V11.1-08` | `#8` | Layout SVG `diagramSvgLayout.ts` + Painter's Order `ArchitectureMotionPlayer` đạt `0` va chạm trên toàn bộ `33/33` sơ đồ `architecture_diagrams_dsl.json`. |
+| `AC-V11.1-09` | `#13`, `#14` | Khóa cột đề bài Lab (`overflow-x-clip`, tab đục `shrink-0`), khóa `CodeSyntaxEditor` `shrink-0` để nút `"Nộp bài"` luôn hiển thị khi `"Chạy thử"` fail, bỏ Toast lặp. |
+| `AC-V11.1-10` | `#16`, `#17`, `#22` | Checklist 3 bước + `"Khôi phục"` + `"Kiểm tra điều kiện nộp"` + nhãn `"Xử lý sự cố"` đúng loại bài, auto-scroll kết quả, khóa nộp sau pass, Footer `LabOutcomeView` có `"Quay lại lộ trình"`. |
+| `AC-V11.1-11` | `#1` | Bootstrap Portal mượt sau Login (`discoveryStatus` + `domains` tải xong mới mount trang đích), khử double-jump & nháy `"Chẩn đoán"`, skeleton cho `ActiveMissionHero`. |
+| `AC-V11.1-12` | `#2`, `#19`, `#20` | Logo icon + HTML `Be Vietnam Pro`, Account Dropdown `h-9 rounded-xl`, 1 Toast đăng xuất duy nhất, auto-resolve thông báo `lab_unlock`/`remediation`, không hồi sinh `ebbinghaus_active`. |
+| `AC-V11.1-13` | `#5`, `#6` | Ẩn `"Thuộc mục tiêu"` khi bao phủ 100% hoặc ngoài mục tiêu; nút khóa trên Roadmap giải thích rõ điều kiện + nút nhảy nhanh bài tiên quyết, `disabled:cursor-not-allowed`. |
+| `AC-V11.1-14` | `#7` | Placement không tự đóng dấu `playbook_completed_at`; Quick Check giữ tương tác không lộ đáp án trước khi chọn & lưu `last_quick_check_answers`; mục #5 thành thẻ phản tư đối chiếu. |
+| `AC-V11.1-15` | `#4` (UI Companion) | `SeAdaptiveCompanionPanel` 2 pha (Core Spine `X/6` → Cụm chuyên sâu) + hiển thị Live Fit Advisor trong `GoalChangeModal`. |
+| `AC-V11.1-16` | `#25` | `DomainMasteryCelebrationCard` 100% + gợi ý chuyên ngành kế tiếp (tận dụng Core Spine), sửa lỗi `ActiveMissionHero` rơi về câu người mới khi `status === 'completed'`. |

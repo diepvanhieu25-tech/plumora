@@ -79,8 +79,9 @@ describe('REM-04 Auth Bootstrap Anti-FOUC on F5 & Orphan Cleanup', () => {
       />,
     )
 
-    const logoutBtns = await screen.findAllByRole('button', { name: /đăng xuất/i })
-    fireEvent.click(logoutBtns[0])
+    const accountBtn = await screen.findByTestId('learner-account-menu-btn')
+    fireEvent.click(accountBtn)
+    fireEvent.click(screen.getByTestId('logout-btn'))
 
     await waitFor(() => {
       expect(screen.getByTestId('learner-auth-page')).toBeInTheDocument()

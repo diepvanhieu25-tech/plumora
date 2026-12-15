@@ -8,7 +8,6 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
-from sqlalchemy.orm import Session
 
 from app.dependencies import CurrentUser, DbSession, require_internal_service
 from app.modules.assessment.models import (
@@ -33,12 +32,15 @@ from app.modules.assessment.schemas_v2 import (
     CodeSandboxSubmitResponse,
     EngineeringLabReviewSubmitRequest,
     EngineeringLabReviewSubmitResponse,
+    FitAdvisorResponse,
     LearningPathUpsertRequest,
     PlacementAnswerRequest,
     PlacementAnswerResponse,
     PlacementStartResponse,
     PlaybookCompleteRequest,
     PlaybookCompleteResponse,
+    SnoozeReviewRequest,
+    SnoozeReviewResponse,
     ZpdFeedbackRequest,
 )
 from app.modules.assessment.services import (
@@ -53,6 +55,11 @@ from app.modules.assessment.services import (
     submit_placement_answer,
 )
 from app.modules.assessment.services.code_sandbox_run import run_code_sandbox_readonly
+from app.modules.assessment.services.fit_advisor import (
+    build_internal_competencies_payload,
+    get_live_fit_advisor,
+    snooze_concept_review,
+)
 from app.modules.assessment.services.learning_path import (
     get_active_learning_path_for_user,
     get_user_learning_path_for_domain,
@@ -77,20 +84,6 @@ router = APIRouter(prefix="/api/v2", tags=["assessment_v2"])
 
 class InternalCohortRequest(BaseModel):
     concept_slugs: list[str] = Field(default_factory=list, max_length=200)
-
-
-def compute_authoritative_state_version(
-    db: Session,
-    user_id: uuid.UUID,
-    rows: list[UserNodeCompetencyModel],
-) -> int:
-    """Compute strictly monotonic state_version from competency timestamps and attempt count."""
-    attempt_cnt = AssessmentRepository(db).count_user_attempts(user_id)
-    max_updated_us = max(
-        (int(r.updated_at.timestamp() * 1_000_000) for r in rows if r.updated_at is not None),
-        default=0,
-    )
-    return 1 + len(rows) + attempt_cnt + max_updated_us
 
 
 @router.post(
@@ -230,6 +223,23 @@ def get_active_learning_path(user: CurrentUser, db: DbSession) -> dict[str, Any]
     return get_active_learning_path_for_user(db, user.id)
 
 
+@router.get("/learning-paths/fit-advisor", response_model=FitAdvisorResponse)
+def get_learning_path_fit_advisor(user: CurrentUser, db: DbSession) -> FitAdvisorResponse:
+    """Rank all 6 Goal Blueprints using live performance, ceilings & Core Spine progress (D-74)."""
+    return get_live_fit_advisor(db, user)
+
+
+@router.post("/concepts/{slug}/snooze-review", response_model=SnoozeReviewResponse)
+def post_concept_snooze_review(
+    slug: str,
+    payload: SnoozeReviewRequest,
+    user: CurrentUser,
+    db: DbSession,
+) -> SnoozeReviewResponse:
+    """Temporarily postpone forced Ebbinghaus review override on a concept (D-74)."""
+    return snooze_concept_review(db, user, slug, hours=payload.hours)
+
+
 @router.get("/domains/{slug}/learning-path")
 def get_domain_learning_path(slug: str, user: CurrentUser, db: DbSession) -> dict[str, Any]:
     """Read personal SE learning-path goal configuration & progress for a domain (D-44)."""
@@ -287,64 +297,7 @@ def post_attempt_zpd_feedback(
 @router.get("/internal/users/{user_id}/competencies", dependencies=[Depends(require_internal_service)])
 def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[str, Any]:
     """Internal endpoint returning user competencies, monotonic state_version, placements & goal targets."""
-    from sqlalchemy import desc, select
-
-    from app.modules.assessment.models import UserLearningPathModel
-
-    repo = AssessmentRepository(db)
-    rows = repo.list_user_competencies(user_id)
-    completed_placements = repo.list_completed_placement_domains(user_id)
-    state_ver = compute_authoritative_state_version(db, user_id, rows)
-    lp_rows = db.scalars(
-        select(UserLearningPathModel)
-        .where(UserLearningPathModel.user_id == user_id)
-        .order_by(desc(UserLearningPathModel.updated_at))
-    ).all()
-    active_goal_domain: str | None = None
-    active_goal_path_mode = "focused_domain"
-    goal_targets_by_domain: dict[str, list[str]] = {}
-    for lp in lp_rows:
-        if lp.status == "active" and active_goal_domain is None:
-            active_goal_domain = lp.domain_slug
-            raw_mode = getattr(lp, "path_mode", None)
-            if raw_mode in ("se_adaptive", "focused_domain"):
-                active_goal_path_mode = raw_mode
-            elif lp.goal_blueprint_slug == "fresher-se-core":
-                active_goal_path_mode = "se_adaptive"
-        if lp.goal_type == "target_concept" and lp.target_concept_slugs_json:
-            goal_targets_by_domain[lp.domain_slug] = [str(s) for s in lp.target_concept_slugs_json]
-
-    return {
-        "user_id": str(user_id),
-        "state_version": state_ver,
-        "completed_placement_domains": completed_placements,
-        "active_goal_domain_slug": active_goal_domain,
-        "active_goal_path_mode": active_goal_path_mode,
-        "goal_targets_by_domain": goal_targets_by_domain,
-        "competencies": [
-            {
-                "concept_slug": r.concept_slug,
-                "depth_level_norm": r.depth_level_norm,
-                "peak_depth_level_norm": r.peak_depth_level_norm,
-                "effective_mastery": r.effective_mastery,
-                "uncertainty": r.uncertainty,
-                "fail_streak": r.fail_streak,
-                "hint_usage_rate": r.hint_usage_rate,
-                "avg_latency_ms": r.avg_latency_ms,
-                "depth_label": r.depth_label,
-                "confidence": r.confidence,
-                "stability_s": r.stability_s,
-                "last_practiced_at": r.last_practiced_at.isoformat() if r.last_practiced_at else None,
-                "playbook_completed_at": (
-                    r.playbook_completed_at.isoformat() if r.playbook_completed_at else None
-                ),
-                "code_practice_score": r.code_practice_score,
-                "placement_cleared": bool(getattr(r, "placement_cleared", False)),
-                "highest_verified_tier": int(getattr(r, "highest_verified_tier", 0) or 0),
-            }
-            for r in rows
-        ],
-    }
+    return build_internal_competencies_payload(db, user_id)
 
 
 @router.post("/internal/analytics/cohort", dependencies=[Depends(require_internal_service)])

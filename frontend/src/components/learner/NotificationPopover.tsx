@@ -132,7 +132,7 @@ export function NotificationPopover({
         aria-label="Thông báo học tập"
         aria-expanded={open}
         data-testid="header-notifications-btn"
-        className="relative inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl bg-surface-container-low hover:bg-primary-container/50 border border-outline-variant/60 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+        className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl bg-surface-container-low hover:bg-primary-container/50 border border-outline-variant/60 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
       >
         <Bell className="w-4 h-4" aria-hidden="true" />
         {unreadCount > 0 && (

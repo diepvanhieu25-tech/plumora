@@ -199,53 +199,17 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
                 : isEdgeActive
                   ? `url(#${markerActive})`
                   : `url(#${markerIdle})`
-              const rawEdgeLabel = edge.spec.label ?? ''
-              const edgeLabel =
-                rawEdgeLabel.length > 26 ? `${rawEdgeLabel.slice(0, 25)}…` : rawEdgeLabel
-
               return (
-                <g key={`${edge.spec.from}-${edge.spec.to}-${edge.index}`}>
-                  <path
-                    d={edge.pathD}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth={isEdgeFail || isEdgeActive ? 2.4 : 1.4}
-                    strokeOpacity={isEdgeFail || isEdgeActive ? 1 : 0.55}
-                    className={isEdgeActive && !isEdgeFail ? 'pl-water-flow' : undefined}
-                    markerEnd={markerRef}
-                  />
-                  {edgeLabel && (
-                    <g transform={`translate(${edge.labelX.toFixed(1)}, ${edge.labelY.toFixed(1)})`}>
-                      <rect
-                        x={-Math.max(36, edgeLabel.length * 3.3)}
-                        y={-10}
-                        width={Math.max(72, edgeLabel.length * 6.6)}
-                        height={16}
-                        rx={4}
-                        fill="var(--color-surface-bright)"
-                        stroke="var(--color-outline-variant)"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x="0"
-                        y="1.5"
-                        textAnchor="middle"
-                        fontSize="10"
-                        fontFamily="var(--font-mono)"
-                        fontWeight={isEdgeActive || isEdgeFail ? '600' : '500'}
-                        fill={
-                          isEdgeFail
-                            ? 'var(--color-error)'
-                            : isEdgeActive
-                              ? 'var(--color-primary)'
-                              : 'var(--color-on-surface-variant)'
-                        }
-                      >
-                        {edgeLabel}
-                      </text>
-                    </g>
-                  )}
-                </g>
+                <path
+                  key={`${edge.spec.from}-${edge.spec.to}-${edge.index}`}
+                  d={edge.pathD}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth={isEdgeFail || isEdgeActive ? 2.4 : 1.4}
+                  strokeOpacity={isEdgeFail || isEdgeActive ? 1 : 0.55}
+                  className={isEdgeActive && !isEdgeFail ? 'pl-water-flow' : undefined}
+                  markerEnd={markerRef}
+                />
               )
             })}
 
@@ -320,6 +284,58 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
                 </g>
               )
             })}
+
+            {/* Edge Label Pills on Top Layer */}
+            <g className="diagram-edge-labels-layer">
+              {layout.edges.map((edge) => {
+                if (!edge.labelText) return null
+                const isFail =
+                  failureMode && (activeNodes.has(edge.spec.from) || activeNodes.has(edge.spec.to))
+                const isActive =
+                  !failureMode &&
+                  edgeMatchesActiveStep(
+                    edge.spec.from,
+                    edge.spec.to,
+                    currentStep?.active_edges,
+                    activeNodes,
+                  )
+                const halfW = edge.labelW / 2
+                return (
+                  <g
+                    key={`label-${edge.spec.from}-${edge.spec.to}-${edge.index}`}
+                    transform={`translate(${edge.labelX.toFixed(1)}, ${edge.labelY.toFixed(1)})`}
+                  >
+                    <rect
+                      x={-halfW}
+                      y={-10}
+                      width={edge.labelW}
+                      height={edge.labelH}
+                      rx={4}
+                      fill="var(--color-surface-bright)"
+                      stroke="var(--color-outline-variant)"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="0"
+                      y="2"
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontFamily="var(--font-mono)"
+                      fontWeight={isActive || isFail ? '600' : '500'}
+                      fill={
+                        isFail
+                          ? 'var(--color-error)'
+                          : isActive
+                            ? 'var(--color-primary)'
+                            : 'var(--color-on-surface-variant)'
+                      }
+                    >
+                      {edge.labelText}
+                    </text>
+                  </g>
+                )
+              })}
+            </g>
           </svg>
         </div>
 

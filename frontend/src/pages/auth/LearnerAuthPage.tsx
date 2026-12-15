@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
@@ -32,7 +31,6 @@ interface LearnerAuthPageProps {
   passwordInput: string
   setPasswordInput: (val: string) => void
   authError: string | null
-  logoutNotice?: string | null
   isLoading: boolean
   verificationPending?: VerificationPendingInfo | null
   onClearVerificationPending?: () => void
@@ -50,7 +48,6 @@ export function LearnerAuthPage({
   passwordInput,
   setPasswordInput,
   authError,
-  logoutNotice = null,
   isLoading,
   verificationPending = null,
   onClearVerificationPending,
@@ -148,17 +145,6 @@ export function LearnerAuthPage({
               </button>
             )}
           </div>
-
-          {logoutNotice && (
-            <div
-              role="status"
-              data-testid="logout-notice-banner"
-              className="mb-5 rounded-lg border border-pub-watercolour/80 bg-pub-eggs/75 px-3.5 py-2.5 text-xs font-medium text-pub-woods flex items-center gap-2"
-            >
-              <CheckCircle2 className="w-4 h-4 text-pub-zucchini shrink-0" aria-hidden="true" />
-              <span>{logoutNotice}</span>
-            </div>
-          )}
 
           {verificationPending ? (
             <div
