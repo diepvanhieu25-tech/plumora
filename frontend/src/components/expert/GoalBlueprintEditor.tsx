@@ -304,17 +304,18 @@ export function GoalBlueprintEditor({
             </label>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-3">
             <label className="block text-xs font-medium text-on-surface-variant">
               Mô tả ngắn
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
+                placeholder="Mô tả mục tiêu năng lực và đầu ra của lộ trình..."
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface leading-relaxed focus:border-primary focus:outline-none resize-y"
               />
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
               <label className="block text-xs font-medium text-on-surface-variant">
                 Chế độ Lộ trình (path_mode)
                 <select
@@ -329,7 +330,7 @@ export function GoalBlueprintEditor({
                   <option value="se_adaptive">SE Adaptive (5 cụm)</option>
                 </select>
               </label>
-              <label className="flex items-center gap-2 pt-5 text-xs font-medium text-on-surface cursor-pointer">
+              <label className="flex items-center gap-2 py-1.5 text-xs font-medium text-on-surface cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isPublished}

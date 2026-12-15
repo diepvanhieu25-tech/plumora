@@ -6,13 +6,12 @@ import {
   CheckCircle2,
   Copy,
   Layers,
-  Loader2,
-  Play,
   Plus,
   Trash2,
 } from 'lucide-react'
 import { apiExpertRubricDryRun } from '../../api'
 import type { ExpertRubricDryRunResponse, ExpertTaskType } from '../../types/expert'
+import { RubricDryRunPanel } from './RubricDryRunPanel'
 
 export interface RubricRow {
   name: string
@@ -191,12 +190,12 @@ export function ExpertRubricEditorPanel({
               {(['A', 'B', 'C', 'D'] as const).map((k) => (
                 <div
                   key={k}
-                  className={`flex items-center gap-2 p-2.5 rounded-xl border bg-surface-bright ${
+                  className={`flex items-start gap-2 p-2.5 rounded-xl border bg-surface-bright ${
                     correctOptionKey === k ? 'border-primary' : 'border-outline-variant'
                   }`}
                 >
                   <span
-                    className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
+                    className={`w-6 h-6 mt-0.5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
                       correctOptionKey === k
                         ? 'bg-primary text-on-primary'
                         : 'bg-background text-on-surface'
@@ -204,13 +203,14 @@ export function ExpertRubricEditorPanel({
                   >
                     {k}
                   </span>
-                  <input
+                  <textarea
+                    rows={2}
                     value={mcqOptions[k]}
                     onChange={(e) =>
                       onMcqOptionsChange((prev) => ({ ...prev, [k]: e.target.value }))
                     }
                     placeholder={`Nội dung phương án ${k}`}
-                    className="flex-1 text-xs bg-transparent focus:outline-none"
+                    className="flex-1 min-w-0 text-xs bg-transparent leading-relaxed focus:outline-none resize-y"
                   />
                 </div>
               ))}
@@ -258,11 +258,11 @@ export function ExpertRubricEditorPanel({
               </p>
               <textarea
                 id="scr16-ref-exp"
-                rows={3}
+                rows={4}
                 value={refExp}
                 onChange={(e) => onRefExpChange(e.target.value)}
                 placeholder="Nhập lời giải thích kỹ thuật hoàn chỉnh dùng làm đáp án mẫu chuẩn..."
-                className="w-full rounded-xl border border-primary/35 bg-surface-bright p-2.5 text-xs focus:border-primary focus:outline-none"
+                className="w-full rounded-xl border border-primary/35 bg-surface-bright p-2.5 text-xs leading-relaxed focus:border-primary focus:outline-none resize-y"
               />
             </div>
 
@@ -309,40 +309,51 @@ export function ExpertRubricEditorPanel({
                 </div>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {criteria.map((row, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-xl bg-surface-bright border border-outline-variant space-y-2 text-xs"
+                    className="p-3.5 rounded-xl bg-surface-bright border border-outline-variant space-y-2.5 text-xs"
                   >
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                      <input
-                        value={row.name}
-                        onChange={(e) =>
-                          onCriteriaChange((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, name: e.target.value } : r)),
-                          )
-                        }
-                        placeholder="Tên tiêu chí đánh giá"
-                        className="sm:col-span-7 rounded-lg border border-outline-variant bg-background px-2.5 py-1.5"
-                      />
-                      <input
-                        type="number"
-                        step="0.05"
-                        min="0"
-                        max="1"
-                        value={row.weight}
-                        onChange={(e) =>
-                          onCriteriaChange((prev) =>
-                            prev.map((r, i) =>
-                              i === idx ? { ...r, weight: Number(e.target.value) } : r,
-                            ),
-                          )
-                        }
-                        aria-label={`Trọng số tiêu chí ${idx + 1}`}
-                        className="sm:col-span-3 rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 font-mono"
-                      />
-                      <div className="sm:col-span-2 flex justify-end">
+                    <div className="flex items-start gap-2.5">
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <span className="block text-[11px] font-semibold text-outline">
+                          Tiêu chí #{idx + 1}
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={row.name}
+                          onChange={(e) =>
+                            onCriteriaChange((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, name: e.target.value } : r)),
+                            )
+                          }
+                          placeholder="Tên tiêu chí đánh giá"
+                          className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-xs leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
+                        />
+                      </div>
+                      <div className="w-24 shrink-0 space-y-1">
+                        <span className="block text-[11px] font-semibold text-outline">
+                          Trọng số
+                        </span>
+                        <input
+                          type="number"
+                          step="0.05"
+                          min="0"
+                          max="1"
+                          value={row.weight}
+                          onChange={(e) =>
+                            onCriteriaChange((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, weight: Number(e.target.value) } : r,
+                              ),
+                            )
+                          }
+                          aria-label={`Trọng số tiêu chí ${idx + 1}`}
+                          className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="pt-5 shrink-0">
                         <button
                           type="button"
                           disabled={criteria.length <= 1}
@@ -356,111 +367,57 @@ export function ExpertRubricEditorPanel({
                         </button>
                       </div>
                     </div>
-                    <input
-                      value={row.keywords}
-                      onChange={(e) =>
-                        onCriteriaChange((prev) =>
-                          prev.map((r, i) =>
-                            i === idx ? { ...r, keywords: e.target.value } : r,
-                          ),
-                        )
-                      }
-                      placeholder="Từ khóa bắt buộc (phân tách bằng dấu phẩy, vd: index, b-tree, scan)"
-                      className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 font-mono text-[11px]"
-                    />
-                    <input
-                      value={row.socratic_hint}
-                      onChange={(e) =>
-                        onCriteriaChange((prev) =>
-                          prev.map((r, i) =>
-                            i === idx ? { ...r, socratic_hint: e.target.value } : r,
-                          ),
-                        )
-                      }
-                      placeholder="Gợi ý Socratic khi học viên thiếu tiêu chí này (tùy chọn)"
-                      className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-[11px]"
-                    />
+                    <div className="space-y-1">
+                      <span className="block text-[11px] font-semibold text-outline">
+                        Từ khóa bắt buộc
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={row.keywords}
+                        onChange={(e) =>
+                          onCriteriaChange((prev) =>
+                            prev.map((r, i) =>
+                              i === idx ? { ...r, keywords: e.target.value } : r,
+                            ),
+                          )
+                        }
+                        placeholder="Từ khóa bắt buộc (phân tách bằng dấu phẩy, vd: index, b-tree, scan)"
+                        className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 font-mono text-[11px] leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="block text-[11px] font-semibold text-outline">
+                        Gợi ý Socratic (tùy chọn)
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={row.socratic_hint}
+                        onChange={(e) =>
+                          onCriteriaChange((prev) =>
+                            prev.map((r, i) =>
+                              i === idx ? { ...r, socratic_hint: e.target.value } : r,
+                            ),
+                          )
+                        }
+                        placeholder="Gợi ý Socratic khi học viên thiếu tiêu chí này (tùy chọn)"
+                        className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-[11px] leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Live Rubric Dry-Run Tool */}
-            <div
-              className="p-4 rounded-xl bg-primary-container/40 border border-primary/30 space-y-3"
-              data-testid="live-rubric-dry-run-panel"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold text-on-primary-container">
-                  Kiểm thử Bộ chấm Rubric Trực tiếp (Live Rubric Dry-Run)
-                </h3>
-                <button
-                  type="button"
-                  disabled={dryRunning || !sampleAnswer.trim() || !isWeightValid || !hasAllKeywords}
-                  onClick={() => void handleDryRunRubric()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-dim disabled:opacity-45 text-on-primary text-xs font-bold cursor-pointer"
-                >
-                  {dryRunning ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>Chạy thử Bộ chấm</span>
-                </button>
-              </div>
-
-              <textarea
-                rows={2}
-                value={sampleAnswer}
-                onChange={(e) => setSampleAnswer(e.target.value)}
-                placeholder="Nhập thử câu trả lời mẫu của học viên để kiểm tra điểm số và từ khóa khớp..."
-                className="w-full rounded-lg border border-primary/30 bg-surface-bright p-2.5 text-xs focus:border-primary focus:outline-none"
-              />
-
-              {dryRunResult && (() => {
-                const tierThresholdPct = depthTier >= 5 ? 75 : depthTier === 4 ? 65 : 60
-                const scorePct = Math.round(dryRunResult.rubric_score * 100)
-                const passedByTier = scorePct >= tierThresholdPct
-                return (
-                  <div className="p-3 rounded-lg bg-white border border-outline-variant space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold">
-                        Điểm chấm thử:{' '}
-                        <span
-                          className={`font-mono ${
-                            passedByTier ? 'text-primary' : 'text-error'
-                          }`}
-                        >
-                          {scorePct}% (
-                          {passedByTier
-                            ? `ĐẠT >= ${tierThresholdPct}%`
-                            : `CHƯA ĐẠT (< ${tierThresholdPct}%)`})
-                        </span>
-                      </span>
-                      <span className="font-mono text-[11px] text-outline">
-                        Nguồn: {dryRunResult.grader_source} · Ngưỡng Tầng {depthTier}: {tierThresholdPct}%
-                      </span>
-                    </div>
-                  <p className="text-[11px] text-on-surface-variant">{dryRunResult.tutor_summary}</p>
-                  <div className="space-y-1">
-                    {dryRunResult.criteria_results.map((cr, idx) => (
-                      <div
-                        key={idx}
-                        className="p-2 rounded bg-surface-container-low flex flex-wrap items-center justify-between gap-2 text-[11px]"
-                      >
-                        <span className="font-semibold text-on-surface">{cr.name}</span>
-                        <span className="font-mono">
-                          Điểm: {Math.round((cr.score ?? 0) * 100)}% | Khớp:{' '}
-                          {(cr.matched_keywords ?? []).join(', ') || 'Không'} | Thiếu:{' '}
-                          {(cr.missing_keywords ?? []).join(', ') || 'Không'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                )
-              })()}
-            </div>
+            <RubricDryRunPanel
+              depthTier={depthTier}
+              sampleAnswer={sampleAnswer}
+              onSampleAnswerChange={setSampleAnswer}
+              dryRunning={dryRunning}
+              canRun={Boolean(sampleAnswer.trim() && isWeightValid && hasAllKeywords)}
+              dryRunResult={dryRunResult}
+              onRun={() => void handleDryRunRubric()}
+              onClearResult={() => setDryRunResult(null)}
+            />
           </div>
         )}
 

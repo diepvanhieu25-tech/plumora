@@ -400,6 +400,12 @@ async function main() {
     }
     await page.getByTestId('review-passed-back-roadmap-btn').waitFor({ state: 'visible', timeout: 5000 });
 
+    // Mobile 390x844 overflow check on os-basics code-sandbox while backend goal is active (AC-V11.2-07)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    await assertNoHorizontalOverflow(page, `${base}/domains/backend/concepts/os-basics/code-sandbox`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
     // 6.5 Re-check Clean Roadmap & Open Floating Plumi Popover with expanded rationale
     await page.goto(`${base}/domains/backend/roadmap`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('scr11-multi-domain-roadmap').waitFor({ state: 'visible', timeout: 10000 });
@@ -501,7 +507,6 @@ async function main() {
     for (const url of [
       `${base}/domains`,
       `${base}/domains/backend/roadmap`,
-      `${base}/domains/backend/concepts/os-basics/code-sandbox`,
     ]) {
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(450);

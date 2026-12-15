@@ -11,7 +11,13 @@ import {
   YAxis,
 } from 'recharts'
 import type { ModelRegistryItem } from '../../types/admin'
-import { CHART_AXIS_TICK, CHART_COLORS, CHART_GRID_PROPS } from '../ui/chartTheme'
+import {
+  CHART_ANIMATION,
+  CHART_AXIS_TICK,
+  CHART_COLORS,
+  CHART_GRID_PROPS,
+  shouldAnimateChart,
+} from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 import { SemiGaugeChart } from './RlModeDonutChart'
 
@@ -325,7 +331,9 @@ export function SafetyAnalyticsCharts({
                   dataKey={metric === 'kl' ? 'kl' : 'rewardRatio'}
                   name={metric === 'kl' ? 'Độ lệch KL' : 'Hiệu quả vs Prod'}
                   shape={renderLollipopShape}
-                  isAnimationActive={false}
+                  isAnimationActive={shouldAnimateChart()}
+                  animationDuration={CHART_ANIMATION.duration}
+                  animationEasing={CHART_ANIMATION.easing}
                 />
               </BarChart>
             </ResponsiveContainer>

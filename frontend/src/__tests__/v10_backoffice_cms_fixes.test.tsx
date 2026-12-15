@@ -165,7 +165,9 @@ describe('Plumora v10.0 SLICE-2A Back-Office CMS Fixes', () => {
     fireEvent.change(kwInputs[1], { target: { value: 'tradeoff' } })
     fireEvent.click(screen.getByText('Chạy thử Bộ chấm'))
     await waitFor(() => {
-      expect(screen.getByText(/65% \(ĐẠT >= 65%\)/)).toBeTruthy()
+      const resultBox = screen.getByTestId('live-rubric-dry-run-result')
+      expect(resultBox.textContent).toContain('65%')
+      expect(resultBox.textContent).toContain('ĐẠT NGƯỠNG (>= 65%)')
     })
   })
 

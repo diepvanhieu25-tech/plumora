@@ -94,7 +94,7 @@ export function AiAuthoringCopilotDrawer({
       data-testid="expert-copilot-drawer"
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col bg-surface-bright shadow-2xl border-l border-outline-variant"
+        className="flex h-full w-full max-w-xl flex-col bg-surface-bright shadow-2xl border-l border-outline-variant bo-drawer-enter"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-outline-variant px-5 py-4">

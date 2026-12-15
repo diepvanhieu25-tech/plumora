@@ -51,7 +51,7 @@ export function rectsOverlap(a: BoxRect, b: BoxRect, pad = 4): boolean {
   )
 }
 
-export function labelRectAt(cx: number, cy: number, w: number, h: number): BoxRect {
+function labelRectAt(cx: number, cy: number, w: number, h: number): BoxRect {
   return {
     x1: cx - w / 2,
     y1: cy - 10,

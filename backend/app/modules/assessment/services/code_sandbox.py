@@ -202,9 +202,12 @@ def get_code_challenge_for_concept(
     domain_slug: str | None = None,
     catalog_port: ContentCatalogPort | None = None,
 ) -> CodeChallengeOut:
-    """Fetch active public Code Sandbox challenge for a concept after verifying DAG eligibility."""
+    """Fetch active public Code Sandbox challenge for a concept after verifying DAG & active goal eligibility."""
+    from app.modules.assessment.services.learning_path import enforce_active_goal_domain
+
     catalog = catalog_port or get_content_catalog_port(db)
-    _check_concept_eligible(db, user.id, domain_slug, concept_slug, catalog)
+    node = _check_concept_eligible(db, user.id, domain_slug, concept_slug, catalog)
+    enforce_active_goal_domain(db, user.id, domain_slug or node.domain_slug)
     bundle = catalog.get_concept_bundle(concept_slug)
     ch = bundle.code_challenge if bundle is not None else None
     if ch is None:

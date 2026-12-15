@@ -259,6 +259,9 @@ export interface AdminRlAnalyticsResponse {
   zpd_distribution?: {
     from_outcomes: { just_right: number; too_hard: number; too_easy: number; total: number; zpd_hit_rate: number }
     from_pilot_feedback: { just_right: number; too_hard: number; too_easy: number; total: number; just_right_rate: number }
+    effective_zpd_rate?: number | null
+    effective_source?: 'pilot_feedback' | 'outcomes' | 'none'
+    effective_sample_count?: number
   }
   training_data_quality_gate_status?: {
     total_buffer_samples: number

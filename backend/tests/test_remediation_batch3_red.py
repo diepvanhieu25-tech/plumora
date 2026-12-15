@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 
 def test_f12_admin_model_registry_page_does_not_hardcode_benchmark_numbers() -> None:
@@ -38,36 +37,35 @@ def test_f12_online_rl_status_exposes_benchmark_report_from_artifact() -> None:
         assert "scenario_a_known_domains" in status.benchmark_report
 
 
-def test_f07_system_health_detects_dead_vs_alive_consumer_and_real_db_privileges(
-    monkeypatch: Any,
-) -> None:
-    """F07: get_system_health_status reports consumer_group_active=False when worker heartbeat is absent, True when alive."""
+def test_f07_worker_heartbeat_and_4_schema_isolation_in_postgres() -> None:
+    """F07: Outbox stream consumer sets worker heartbeat in Redis and PostgreSQL enforces 4 isolated schemas."""
     import uuid
 
     import redis
+    from sqlalchemy import text
 
     from app.core.config import settings
     from app.db.models import SessionLocal
-    from app.modules.recommendation import admin_service
-    from app.modules.recommendation.services import system_health as system_health_service
+    from app.shared.events.outbox import consume_competency_stream_once
 
-    isolated_hb_key = f"plumora:worker:test_{uuid.uuid4().hex[:8]}"
-    monkeypatch.setattr(system_health_service, "WORKER_HEARTBEAT_KEY", isolated_hb_key)
+    stream_name = f"plumora:test_stream_{uuid.uuid4().hex[:8]}"
+    cg_name = f"cg_{uuid.uuid4().hex[:6]}"
+    hb_key = f"plumora:worker:{cg_name}"
 
     r_client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
     try:
-        r_client.delete(isolated_hb_key)
         with SessionLocal() as db:
-            health_dead = admin_service.get_system_health_status(db)
-            assert health_dead["consumer_group_active"] is False
-            assert health_dead["schemas_isolated"] is True
-
-        r_client.set(isolated_hb_key, "alive", ex=15)
-        with SessionLocal() as db:
-            health_alive = admin_service.get_system_health_status(db)
-            assert "redis_stream_pending" in health_alive
+            rows = db.execute(
+                text(
+                    "SELECT nspname FROM pg_catalog.pg_namespace "
+                    "WHERE nspname IN ('auth_svc', 'content_svc', 'assess_svc', 'rec_ai_svc')"
+                )
+            ).scalars().all()
+            assert len(set(rows)) == 4
+            consume_competency_stream_once(db, consumer_group=cg_name, stream_name=stream_name)
+        assert r_client.get(hb_key) is not None
     finally:
-        r_client.delete(isolated_hb_key)
+        r_client.delete(hb_key, stream_name)
         r_client.close()
 
 

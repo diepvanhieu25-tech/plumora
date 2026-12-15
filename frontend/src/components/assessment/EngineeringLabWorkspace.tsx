@@ -5,6 +5,7 @@ import { InlineMarkdownText, MarkdownRenderer } from '../ui/MarkdownRenderer'
 interface EngineeringLabWorkspaceProps {
   challenge: CodeChallengeOut
   embedded?: boolean
+  hideModeContext?: boolean
 }
 
 const LAB_TYPE_META: Record<string, { label: string; desc: string }> = {
@@ -34,7 +35,11 @@ function readStringArray(raw: unknown): string[] {
   return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []
 }
 
-export function EngineeringLabWorkspace({ challenge, embedded = false }: EngineeringLabWorkspaceProps) {
+export function EngineeringLabWorkspace({
+  challenge,
+  embedded = false,
+  hideModeContext = false,
+}: EngineeringLabWorkspaceProps) {
   const labType = challenge.lab_type ?? 'pr_audit'
   const meta = LAB_TYPE_META[labType] ?? LAB_TYPE_META.pr_audit
   const cfg = challenge.lab_config ?? {}
@@ -83,7 +88,7 @@ export function EngineeringLabWorkspace({ challenge, embedded = false }: Enginee
         </div>
       </div>
 
-      {prSummary && (
+      {!hideModeContext && prSummary && (
         <div className="pt-4 border-t border-outline-variant space-y-1.5">
           <p className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
             <FileDiff className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
@@ -95,7 +100,7 @@ export function EngineeringLabWorkspace({ challenge, embedded = false }: Enginee
         </div>
       )}
 
-      {incidentLog && (
+      {!hideModeContext && incidentLog && (
         <div className="p-3.5 rounded-lg bg-obsidian border border-obsidian-border text-obsidian-ink font-mono text-xs leading-relaxed overflow-x-auto whitespace-pre-wrap">
           {incidentLog}
         </div>

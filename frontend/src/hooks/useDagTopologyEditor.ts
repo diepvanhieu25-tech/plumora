@@ -32,7 +32,7 @@ export interface DagCycleAnalysis {
  * Client-side Kahn's topological sort + DFS cycle path extraction.
  * Runs in <1ms on every graph edit so educators see invalid cycles immediately.
  */
-export function analyzeDagTopology(nodes: EditableGraphNode[]): DagCycleAnalysis {
+function analyzeDagTopology(nodes: EditableGraphNode[]): DagCycleAnalysis {
   const nodeSet = new Set(nodes.map((n) => n.slug))
   const adj = new Map<string, string[]>()
   const inDegree = new Map<string, number>()

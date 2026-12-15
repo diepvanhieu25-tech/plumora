@@ -106,7 +106,7 @@ function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView 
   ) {
     return rawView
   }
-  if (rawView === 'cohort' || rawView === 'cohort_analytics' || rawView === 'backoffice_cohort') {
+  if (rawView === 'cohort' || rawView === 'backoffice_cohort') {
     return 'expert_cohort'
   }
   return role === 'admin' ? 'admin_online_rl' : 'expert_domains'
@@ -219,7 +219,7 @@ function BackOfficeShellInner({
         aria-current={active ? 'page' : undefined}
         title={item.label}
         onClick={() => handleGuardedNavigate(item.view)}
-        className={`relative group w-10 h-10 rounded-xl flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+        className={`relative group w-10 h-10 rounded-xl flex items-center justify-center bo-btn-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           active
             ? 'bg-accent text-on-accent'
             : 'text-on-brand-muted hover:bg-brand-soft hover:text-on-brand'
@@ -236,7 +236,7 @@ function BackOfficeShellInner({
         )}
         <span
           role="tooltip"
-          className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 z-50"
+          className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 translate-x-1 group-hover:translate-x-0 group-focus-visible:translate-x-0 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform] duration-150 z-50"
         >
           {item.label}
         </span>
@@ -296,12 +296,12 @@ function BackOfficeShellInner({
             data-testid="logout-btn"
             aria-label="Đăng xuất khỏi Back-Office"
             title={`Đăng xuất (${user.username})`}
-            className="relative group w-10 h-10 rounded-xl hover:bg-error/90 text-on-brand-muted hover:text-on-brand flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="relative group w-10 h-10 rounded-xl hover:bg-error/90 text-on-brand-muted hover:text-on-brand flex items-center justify-center bo-btn-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <LogOut className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span
               role="tooltip"
-              className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 z-50"
+              className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 translate-x-1 group-hover:translate-x-0 group-focus-visible:translate-x-0 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform] duration-150 z-50"
             >
               Đăng xuất ({user.username})
             </span>

@@ -393,7 +393,11 @@ export function CodeSandboxPage({
                 </div>
 
                 {leftTab === 'spec' || useInteractiveReview ? (
-                  <EngineeringLabWorkspace challenge={challenge} embedded />
+                  <EngineeringLabWorkspace
+                    challenge={challenge}
+                    embedded
+                    hideModeContext={useInteractiveReview}
+                  />
                 ) : (
                   <div className="p-5 space-y-3 flex-1 bg-surface-bright">
                     <div className="flex items-center justify-between">

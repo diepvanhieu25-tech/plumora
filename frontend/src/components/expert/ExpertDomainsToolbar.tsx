@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bot,
@@ -51,6 +52,35 @@ export function ExpertDomainsToolbar({
   onSaveGraph,
   onOpenCreateDomain,
 }: ExpertDomainsToolbarProps) {
+  const tabListRef = useRef<HTMLDivElement | null>(null)
+  const [pillRect, setPillRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const container = tabListRef.current
+    if (!container) return
+    const measure = () => {
+      const activeBtn = container.querySelector<HTMLButtonElement>('[aria-selected="true"]')
+      if (!activeBtn || activeBtn.offsetWidth === 0) {
+        setPillRect(null)
+        return
+      }
+      setPillRect({
+        x: activeBtn.offsetLeft,
+        y: activeBtn.offsetTop,
+        w: activeBtn.offsetWidth,
+        h: activeBtn.offsetHeight,
+      })
+    }
+    measure()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    observer?.observe(container)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [activeSubTab, nodesCount, readinessSummary])
+
   const domainTabs: ReadonlyArray<{
     id: 'graph' | 'governance' | 'blueprints'
     label: string
@@ -65,7 +95,7 @@ export function ExpertDomainsToolbar({
 
   return (
     <div className="pl-surface-card px-4 py-2.5 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Left: Compact Domain Switcher + Create Domain + Graph Meta */}
         <div className="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
           <select
@@ -73,7 +103,7 @@ export function ExpertDomainsToolbar({
             data-testid="expert-domain-switcher"
             value={selectedDomain}
             onChange={(e) => onSelectDomain(e.target.value)}
-            className="w-full sm:w-auto max-w-full sm:max-w-[210px] min-w-0 truncate rounded-lg border border-outline-variant bg-surface-container-low px-2.5 py-1.5 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto max-w-full sm:max-w-[185px] min-w-0 truncate rounded-lg border border-outline-variant bg-surface-container-low px-2.5 py-1.5 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
           >
             {domains.map((d) => (
               <option key={d.slug} value={d.slug}>
@@ -95,7 +125,7 @@ export function ExpertDomainsToolbar({
 
           <span
             title={`${sharedNodesCount} chủ đề Core / Shared đa lĩnh vực`}
-            className="hidden xl:inline-flex items-center px-1.5 py-1 rounded-md font-mono text-[11px] text-outline tabular-nums whitespace-nowrap shrink-0"
+            className="hidden 2xl:inline-flex items-center px-1.5 py-1 rounded-md font-mono text-[11px] text-outline tabular-nums whitespace-nowrap shrink-0"
           >
             v{graphVersion} · {nodesCount} nút · {edgesCount} cạnh
           </span>
@@ -103,10 +133,22 @@ export function ExpertDomainsToolbar({
 
         {/* Center: 3 Domain-Level Tabs */}
         <div
+          ref={tabListRef}
           role="tablist"
           aria-label="Phân khu Cấp Lĩnh vực"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-surface-container-low p-1 border border-outline-variant"
+          className="relative inline-flex flex-wrap items-center gap-1 rounded-xl bg-surface-container-low p-1 border border-outline-variant"
         >
+          {pillRect && (
+            <span
+              aria-hidden="true"
+              className="bo-sliding-pill pointer-events-none absolute top-0 left-0 rounded-lg bg-brand shadow-xs"
+              style={{
+                width: `${pillRect.w}px`,
+                height: `${pillRect.h}px`,
+                transform: `translate3d(${pillRect.x}px, ${pillRect.y}px, 0)`,
+              }}
+            />
+          )}
           {domainTabs.map((tab) => {
             const Icon = tab.icon
             const active = activeSubTab === tab.id
@@ -118,9 +160,9 @@ export function ExpertDomainsToolbar({
                 aria-selected={active}
                 data-testid={tab.testId}
                 onClick={() => onSelectSubTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-brand text-on-brand shadow-xs font-semibold'
+                    ? `${pillRect ? 'bg-transparent' : 'bg-brand shadow-xs'} text-on-brand font-semibold`
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >

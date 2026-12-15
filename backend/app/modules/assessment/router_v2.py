@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete
+from sqlalchemy import delete, desc, select
 
 from app.dependencies import CurrentUser, DbSession, require_internal_service
 from app.modules.assessment.models import (
@@ -77,13 +77,18 @@ from app.modules.assessment.services.onboarding_discovery import (
     start_discovery_diagnostic,
     submit_discovery_diagnostic,
 )
-from app.shared.events.outbox import relay_pending_outbox_events
 
 router = APIRouter(prefix="/api/v2", tags=["assessment_v2"])
 
 
 class InternalCohortRequest(BaseModel):
     concept_slugs: list[str] = Field(default_factory=list, max_length=200)
+
+
+class InternalZpdAttemptsRequest(BaseModel):
+    concept_slugs: list[str] | None = Field(default=None, max_length=200)
+    user_id: uuid.UUID | None = None
+    limit: int = Field(default=500, ge=1, le=500)
 
 
 @router.post(
@@ -398,17 +403,32 @@ def get_pilot_metrics_internal(
     }
 
 
-@router.get("/internal/outbox/pending-count", dependencies=[Depends(require_internal_service)])
-def get_outbox_pending_count_internal(db: DbSession) -> dict[str, Any]:
-    """Internal endpoint returning pending outbox event count & breakdown by event_type."""
-    cnt, by_type = AssessmentRepository(db).count_pending_outbox()
-    return {"pending_count": cnt, "by_event_type": by_type}
-
-
-@router.post("/internal/outbox/relay", dependencies=[Depends(require_internal_service)])
-def post_outbox_relay_internal(db: DbSession) -> dict[str, int]:
-    """Internal endpoint triggering immediate outbox relay on assess_svc."""
-    return {"relayed": relay_pending_outbox_events(db)}
+@router.post("/internal/analytics/zpd-attempts", dependencies=[Depends(require_internal_service)])
+def post_zpd_attempts_internal(
+    payload: InternalZpdAttemptsRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Internal read-only recent AttemptRecord summaries for cross-schema ZPD analytics."""
+    stmt = select(AttemptRecordModel)
+    if payload.concept_slugs:
+        stmt = stmt.where(AttemptRecordModel.concept_slug.in_(payload.concept_slugs))
+    if payload.user_id is not None:
+        stmt = stmt.where(AttemptRecordModel.user_id == payload.user_id)
+    rows = db.scalars(stmt.order_by(desc(AttemptRecordModel.created_at)).limit(payload.limit)).all()
+    return {
+        "attempts": [
+            {
+                "user_id": str(r.user_id),
+                "concept_slug": r.concept_slug,
+                "grader_source": r.grader_source,
+                "step_score": float(r.step_score),
+                "zpd_feedback": r.zpd_feedback,
+                "attempt_type": r.attempt_type,
+                "passed": bool(r.passed),
+            }
+            for r in rows
+        ]
+    }
 
 
 @router.post("/internal/users/{user_id}/purge", dependencies=[Depends(require_internal_service)])

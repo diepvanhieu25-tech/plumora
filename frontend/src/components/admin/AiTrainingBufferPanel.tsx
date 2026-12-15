@@ -1,7 +1,14 @@
 import { Database } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { OnlineRlBufferSummaryResponse } from '../../types/admin'
-import { CHART_AXIS_TICK, CHART_COLORS, CHART_GRID_PROPS, DOMAIN_PALETTE } from '../ui/chartTheme'
+import {
+  CHART_ANIMATION,
+  CHART_AXIS_TICK,
+  CHART_COLORS,
+  CHART_GRID_PROPS,
+  DOMAIN_PALETTE,
+  shouldAnimateChart,
+} from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 
 const MODE_LABELS: Record<string, string> = {
@@ -64,8 +71,8 @@ export function AiTrainingBufferPanel({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="p-3.5 rounded-xl bg-surface-container-low">
               <div className="text-[11px] text-outline">Mẫu học thật hợp lệ</div>
-              <div className="mt-1 text-xl font-bold font-mono text-primary">
-                {bufferSummary.total_transitions}
+              <div className="mt-1 text-xl font-bold font-mono text-primary" data-testid="buffer-non-demo-count">
+                {bufferSummary.non_demo_samples ?? bufferSummary.total_transitions}
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-surface-container-low">
@@ -162,7 +169,13 @@ export function AiTrainingBufferPanel({
                           />
                         }
                       />
-                      <Bar dataKey="count" radius={[0, 8, 8, 0]} isAnimationActive={false}>
+                      <Bar
+                        dataKey="count"
+                        radius={[0, 8, 8, 0]}
+                        isAnimationActive={shouldAnimateChart()}
+                        animationDuration={CHART_ANIMATION.duration}
+                        animationEasing={CHART_ANIMATION.easing}
+                      >
                         {domainChartData.map((d) => (
                           <Cell
                             key={d.domain}
@@ -213,7 +226,7 @@ export function AiTrainingBufferPanel({
             return (
               <div className="p-4 rounded-xl bg-surface-container-low space-y-3">
                 <span className="font-medium text-xs text-outline block">Phân bố theo chế độ học</span>
-                <div className="h-2.5 w-full rounded-full bg-surface-container overflow-hidden flex gap-0.5">
+                <div className="h-2.5 w-full rounded-full bg-surface-container overflow-hidden flex gap-0.5 bo-bar-grow">
                   {modeRows
                     .filter((r) => r.count > 0)
                     .map((r) => (

@@ -184,8 +184,9 @@ export function ExpertDagCanvas({
                       return (
                         <div
                           key={node.slug}
+                          onClick={() => onSelectNode(node.slug)}
                           onDoubleClick={() => onOpenStudio?.(node.slug)}
-                          className={`p-3.5 rounded-xl bg-surface-bright transition-colors duration-150 flex flex-col justify-between gap-2.5 ${
+                          className={`relative p-3.5 rounded-xl bg-surface-bright bo-card-interactive flex flex-col justify-between gap-2.5 select-none cursor-pointer ${
                             inCycle
                               ? 'border-2 border-error bg-error-container/30'
                               : isSelected
@@ -195,11 +196,26 @@ export function ExpertDagCanvas({
                         >
                           <button
                             type="button"
-                            onClick={() => onSelectNode(node.slug)}
-                            className="w-full text-left space-y-1 cursor-pointer"
-                          >
+                            aria-pressed={isSelected}
+                            aria-label={`Chọn chủ đề ${node.title}`}
+                            data-testid={`dag-select-node-${node.slug}`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onSelectNode(node.slug)
+                            }}
+                            onDoubleClick={(e) => {
+                              e.stopPropagation()
+                              onOpenStudio?.(node.slug)
+                            }}
+                            className="absolute inset-0 rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          />
+
+                          <div className="relative pointer-events-none space-y-1">
                             <div className="flex items-start justify-between gap-2">
-                              <h3 className="text-[13px] font-semibold text-on-surface leading-snug line-clamp-1">
+                              <h3
+                                title={node.title}
+                                className="text-[13px] font-semibold text-on-surface leading-snug line-clamp-2 break-words"
+                              >
                                 {node.title}
                               </h3>
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-on-surface-variant shrink-0">
@@ -218,9 +234,9 @@ export function ExpertDagCanvas({
                                 <span className="text-primary font-medium"> · Dùng chung</span>
                               )}
                             </div>
-                          </button>
+                          </div>
 
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-outline pt-2 border-t border-outline-variant/60 tabular-nums">
+                          <div className="relative pointer-events-none flex items-center justify-between gap-2 text-[11px] font-mono text-outline pt-2 border-t border-outline-variant/60 tabular-nums">
                             <span>
                               In {node.prerequisites.length} · Out {outDegreeMap[node.slug] ?? 0} · {coveredTiers}/5 đề
                               {node.has_code_challenge ? ' · Lab' : ''}
@@ -229,9 +245,13 @@ export function ExpertDagCanvas({
                             {onOpenStudio && (
                               <button
                                 type="button"
-                                onClick={() => onOpenStudio(node.slug)}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onOpenStudio(node.slug)
+                                }}
+                                onDoubleClick={(e) => e.stopPropagation()}
                                 data-testid={`dag-open-studio-${node.slug}`}
-                                className="inline-flex items-center gap-1 font-sans text-[11px] font-semibold text-primary hover:underline cursor-pointer shrink-0"
+                                className="relative z-10 pointer-events-auto inline-flex items-center gap-1 font-sans text-[11px] font-semibold text-primary hover:underline cursor-pointer shrink-0"
                               >
                                 <span>Biên soạn</span>
                                 <ArrowRight className="w-3 h-3" aria-hidden="true" />

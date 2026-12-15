@@ -66,7 +66,8 @@ def test_arch_zero_dual_mode_service_url_spaghetti_in_business_services() -> Non
     """Core business services must use Hexagonal Ports, never `if content_service_url()` / `assessment_service_url()`."""
     target_files = [
         MODULES_ROOT / "content" / "kg_service.py",
-        MODULES_ROOT / "assessment" / "service_v2.py",
+        MODULES_ROOT / "assessment" / "services" / "depth_probe.py",
+        MODULES_ROOT / "assessment" / "services" / "code_sandbox.py",
         MODULES_ROOT / "recommendation" / "service_v2.py",
     ]
     forbidden_calls = {"content_service_url", "assessment_service_url"}

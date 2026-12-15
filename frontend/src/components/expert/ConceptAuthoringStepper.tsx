@@ -264,7 +264,7 @@ export function ConceptAuthoringStepper({
             </div>
             <div className="h-1.5 w-full rounded-full bg-brand-soft overflow-hidden">
               <div
-                className="h-full rounded-full pl-gradient-bar"
+                className="h-full rounded-full pl-gradient-bar transition-[width] duration-300 ease-out"
                 style={{ width: `${(totalChecklistDone / 5) * 100}%` }}
               />
             </div>
@@ -288,7 +288,7 @@ export function ConceptAuthoringStepper({
                   aria-selected={active}
                   data-testid={step.testId}
                   onClick={() => onSelectStep(step.id)}
-                  className={`w-full text-left rounded-xl px-2.5 py-2 transition-colors cursor-pointer border flex items-start gap-2.5 ${
+                  className={`w-full text-left rounded-xl px-2.5 py-2 bo-btn-press cursor-pointer border flex items-start gap-2.5 ${
                     active
                       ? 'bg-primary-container border-brand text-on-surface'
                       : 'bg-surface-bright border-transparent hover:bg-surface-container-low text-on-surface-variant'

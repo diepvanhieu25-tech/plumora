@@ -17,11 +17,9 @@ from app.modules.content.seed_v2_loader import seed_phase3_v2_data
 
 logger = logging.getLogger(__name__)
 
-SEED_USERS: tuple[tuple[str, str, str], ...] = ()
-
-STAFF_SEED_USERS: tuple[tuple[str, str, str, str], ...] = (
-    ("expert", "expert_demo", "Chuyên gia Nội dung & KG", "expert"),
-    ("admin", "admin_demo", "Quản trị Hệ thống & Online RL", "admin"),
+STAFF_SEED_USERS: tuple[tuple[str, str, str], ...] = (
+    ("expert", "Chuyên gia Nội dung & KG", "expert"),
+    ("admin", "Quản trị Hệ thống & Online RL", "admin"),
 )
 
 
@@ -46,26 +44,19 @@ def init_db_and_seed() -> None:
     with Session(engine) as db:
         if should_seed_demo_accounts():
             demo_hash = hash_password(DEMO_PASSWORD)
-            for staff_username, legacy_username, staff_display, staff_role in STAFF_SEED_USERS:
+            for staff_username, staff_display, staff_role in STAFF_SEED_USERS:
                 staff = db.scalar(select(UserModel).where(UserModel.username == staff_username))
                 if staff is None:
-                    legacy = db.scalar(select(UserModel).where(UserModel.username == legacy_username))
-                    if legacy is not None:
-                        legacy.username = staff_username
-                        legacy.display_name = staff_display
-                        legacy.cohort_type = "standard"
-                        staff = legacy
-                    else:
-                        staff = UserModel(
-                            id=uuid.uuid4(),
-                            username=staff_username,
-                            display_name=staff_display,
-                            password_hash=demo_hash,
-                            role=staff_role,
-                            cohort_type="standard",
-                            state_version=1,
-                        )
-                        db.add(staff)
+                    staff = UserModel(
+                        id=uuid.uuid4(),
+                        username=staff_username,
+                        display_name=staff_display,
+                        password_hash=demo_hash,
+                        role=staff_role,
+                        cohort_type="standard",
+                        state_version=1,
+                    )
+                    db.add(staff)
                 elif staff.cohort_type == "demo":
                     staff.cohort_type = "standard"
 

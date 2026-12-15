@@ -85,12 +85,12 @@ export function DiagramDslVisualForm({
     <div className="space-y-4 text-xs" data-testid="diagram-dsl-visual-form">
       <label className="block font-semibold text-on-surface">
         Tiêu đề Sơ đồ Động
-        <input
-          type="text"
+        <textarea
+          rows={2}
           aria-label="Tiêu đề Sơ đồ Động"
           value={title}
           onChange={(e) => patch({ title: e.target.value })}
-          className="mt-1 w-full rounded-lg border border-outline-variant bg-background px-3 py-1.5 text-xs text-on-surface"
+          className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface leading-relaxed focus:border-primary focus:outline-none resize-y"
         />
       </label>
 
@@ -186,7 +186,7 @@ export function DiagramDslVisualForm({
                 patch({ edges: edges.map((item, i) => (i === idx ? { ...item, from: e.target.value } : item)) })
               }
               placeholder="from"
-              className="col-span-3 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
+              className="col-span-2 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
             />
             <input
               type="text"
@@ -195,7 +195,7 @@ export function DiagramDslVisualForm({
                 patch({ edges: edges.map((item, i) => (i === idx ? { ...item, to: e.target.value } : item)) })
               }
               placeholder="to"
-              className="col-span-3 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
+              className="col-span-2 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
             />
             <input
               type="text"
@@ -204,7 +204,7 @@ export function DiagramDslVisualForm({
                 patch({ edges: edges.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item)) })
               }
               placeholder="Nhãn luồng"
-              className="col-span-5 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+              className="col-span-7 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
             />
             <button
               type="button"
@@ -238,70 +238,72 @@ export function DiagramDslVisualForm({
           </button>
         </div>
         {steps.map((st, idx) => (
-          <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
-            <span className="col-span-1 font-mono font-bold text-primary">#{idx + 1}</span>
-            <input
-              type="text"
+          <div key={idx} className="rounded-lg border border-outline-variant/80 bg-surface-bright p-2.5 space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-bold text-primary shrink-0">#{idx + 1}</span>
+              <input
+                type="text"
+                value={st.active_nodes.join(', ')}
+                onChange={(e) =>
+                  patch({
+                    steps: steps.map((item, i) =>
+                      i === idx
+                        ? {
+                            ...item,
+                            active_nodes: e.target.value
+                              .split(',')
+                              .map((x) => x.trim())
+                              .filter(Boolean),
+                          }
+                        : item,
+                    ),
+                  })
+                }
+                placeholder="active_nodes (vd: client, service)"
+                className="flex-1 min-w-0 rounded border border-outline-variant bg-background px-2 py-1 font-mono text-[11px]"
+              />
+              <button
+                type="button"
+                onClick={() => patch({ steps: steps.filter((_, i) => i !== idx) })}
+                className="text-error cursor-pointer p-1 shrink-0"
+                aria-label={`Xóa step ${idx + 1}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <textarea
+              rows={2}
               value={st.caption ?? ''}
               onChange={(e) =>
                 patch({ steps: steps.map((item, i) => (i === idx ? { ...item, caption: e.target.value } : item)) })
               }
               placeholder="Diễn giải bước này"
-              className="col-span-6 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+              className="w-full rounded border border-outline-variant bg-background px-2.5 py-1.5 text-[11px] leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
             />
-            <input
-              type="text"
-              value={st.active_nodes.join(', ')}
-              onChange={(e) =>
-                patch({
-                  steps: steps.map((item, i) =>
-                    i === idx
-                      ? {
-                          ...item,
-                          active_nodes: e.target.value
-                            .split(',')
-                            .map((x) => x.trim())
-                            .filter(Boolean),
-                        }
-                      : item,
-                  ),
-                })
-              }
-              placeholder="active_nodes (vd: client, service)"
-              className="col-span-4 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
-            />
-            <button
-              type="button"
-              onClick={() => patch({ steps: steps.filter((_, i) => i !== idx) })}
-              className="col-span-1 text-error cursor-pointer flex justify-center"
-              aria-label={`Xóa step ${idx + 1}`}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
           </div>
         ))}
       </div>
 
       {/* Failure Scenario */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-outline-variant bg-background p-3">
+      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-outline-variant bg-background p-3">
         <label className="text-[11px] font-medium text-on-surface-variant">
           Kịch bản sự cố (Trigger)
-          <input
-            type="text"
+          <textarea
+            rows={2}
             value={failure.trigger_label ?? ''}
             onChange={(e) => patch({ failure_scenario: { ...failure, trigger_label: e.target.value } })}
             placeholder="vd: Giả lập DB timeout"
-            className="mt-0.5 w-full rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+            className="mt-1 w-full rounded border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-[11px] leading-relaxed focus:border-primary focus:outline-none resize-y"
           />
         </label>
         <label className="text-[11px] font-medium text-on-surface-variant">
           Nút lỗi &amp; Cách khắc phục (Mitigation)
-          <input
-            type="text"
+          <textarea
+            rows={2}
             value={failure.mitigation ?? ''}
             onChange={(e) => patch({ failure_scenario: { ...failure, mitigation: e.target.value } })}
             placeholder="vd: Circuit breaker + retry backoff"
-            className="mt-0.5 w-full rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+            className="mt-1 w-full rounded border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-[11px] leading-relaxed focus:border-primary focus:outline-none resize-y"
           />
         </label>
       </div>

@@ -1,4 +1,5 @@
-import { Database, Plus, Search } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, Database, History, Plus, Search } from 'lucide-react'
 import type {
   CodeLanguage,
   EngineeringLabType,
@@ -66,6 +67,9 @@ export function ExpertChallengeMetadataBar({
   setupSql,
   onSetupSqlChange,
 }: ExpertChallengeMetadataBarProps) {
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const activeChallenge = existingChallenges.find((ch) => ch.is_active) ?? existingChallenges[0] ?? null
+  const archivedChallenges = existingChallenges.filter((ch) => !ch.is_active)
   const showSandboxConfig =
     labType === 'code_fix' || labType === 'pr_audit' || allowSandboxFallback
 
@@ -101,7 +105,7 @@ export function ExpertChallengeMetadataBar({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container/50 border border-primary/30 text-on-primary-container text-xs font-bold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tạo bản mới</span>
+            <span>Tạo phiên bản mới</span>
           </button>
         </div>
       )}
@@ -238,27 +242,67 @@ export function ExpertChallengeMetadataBar({
       </div>
 
       {existingChallenges.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant/60 text-xs">
-          <span className="font-bold text-outline">Phiên bản trong CSDL:</span>
-          {existingChallenges.map((ch) => (
-            <button
-              key={ch.id}
-              type="button"
-              onClick={() => onHydrateChallenge(ch)}
-              className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] cursor-pointer ${
-                selectedChallengeId === ch.id
-                  ? 'bg-primary-container border-primary text-on-primary-container font-bold'
-                  : 'bg-background border-outline-variant text-on-surface-variant'
-              }`}
-            >
-              v{ch.version} • {ch.lab_type ?? 'code_fix'} • {ch.language}{' '}
-              {ch.is_active ? '(Active)' : '(Archived)'}
-            </button>
-          ))}
+        <div className="pt-2 border-t border-outline-variant/60 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-outline">Phiên bản đang áp dụng:</span>
+              {activeChallenge && (
+                <button
+                  type="button"
+                  onClick={() => onHydrateChallenge(activeChallenge)}
+                  className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] cursor-pointer transition-colors ${
+                    selectedChallengeId === activeChallenge.id
+                      ? 'bg-primary-container border-primary text-on-primary-container font-bold'
+                      : 'bg-background border-outline-variant text-on-surface'
+                  }`}
+                >
+                  v{activeChallenge.version} · {activeChallenge.lab_type ?? 'code_fix'} ·{' '}
+                  {activeChallenge.language} (Active)
+                </button>
+              )}
+            </div>
+            {archivedChallenges.length > 0 && (
+              <button
+                type="button"
+                data-testid="lab-version-history-toggle"
+                aria-expanded={historyOpen}
+                onClick={() => setHistoryOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-outline-variant bg-background hover:bg-surface-container-low text-[11px] font-semibold text-on-surface-variant cursor-pointer transition-colors"
+              >
+                <History className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Lịch sử phiên bản ({archivedChallenges.length} bản lưu trữ)</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${historyOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+
+          {historyOpen && archivedChallenges.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/70 bo-subtab-enter">
+              <span className="text-[11px] text-outline font-medium">Các bản cũ (Archived):</span>
+              {archivedChallenges.map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  data-testid={`archived-version-${ch.id}`}
+                  onClick={() => onHydrateChallenge(ch)}
+                  className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] cursor-pointer transition-colors ${
+                    selectedChallengeId === ch.id
+                      ? 'bg-primary-container border-primary text-on-primary-container font-bold'
+                      : 'bg-surface-bright border-outline-variant text-on-surface-variant hover:border-primary/40'
+                  }`}
+                >
+                  v{ch.version} · {ch.lab_type ?? 'code_fix'} · {ch.language} (Archived)
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="space-y-3">
         <div>
           <label htmlFor="scr17-title-input" className="block text-xs font-bold text-on-surface mb-1">
             Tiêu đề bài tập
@@ -281,7 +325,7 @@ export function ExpertChallengeMetadataBar({
             value={prompt}
             onChange={(e) => onPromptChange(e.target.value)}
             placeholder="Mô tả lỗi cần sửa hoặc phạm vi cần review..."
-            className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
+            className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
           />
         </div>
       </div>

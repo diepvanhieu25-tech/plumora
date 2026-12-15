@@ -1,5 +1,6 @@
 import { Activity, BarChart3, CheckCircle2, Compass, Target } from 'lucide-react'
 import type { AdminRlAnalyticsResponse } from '../../types/admin'
+import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
 import { CounterfactualDualInspector } from './CounterfactualDualInspector'
 import { RlModeDonutChart } from './RlModeDonutChart'
@@ -40,7 +41,7 @@ export function AiOverviewTab({
           <option value="">Tất cả chuyên ngành</option>
           {domains.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {getDomainDisplayName(d)}
             </option>
           ))}
         </select>
@@ -50,7 +51,7 @@ export function AiOverviewTab({
         <>
           {/* MSU Green Spotlight KPI + 3 Harmonic Brand KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="pl-bo-spotlight p-5 space-y-2.5">
+            <div className="pl-bo-spotlight p-5 space-y-2.5 bo-card-interactive">
               <div className="flex items-center justify-between text-xs text-on-brand-muted">
                 <span className="font-medium">Tổng lượt gợi ý AI</span>
                 <span className="w-8 h-8 rounded-lg bg-brand-soft border border-brand-border text-accent flex items-center justify-center shrink-0">
@@ -62,7 +63,7 @@ export function AiOverviewTab({
               </div>
             </div>
 
-            <div className="pl-surface-card p-5 space-y-2.5">
+            <div className="pl-surface-card p-5 space-y-2.5 bo-card-interactive">
               <div className="flex items-center justify-between text-xs text-on-surface-variant">
                 <span className="font-medium">Đúng điều kiện tiên quyết</span>
                 <span className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
@@ -78,7 +79,7 @@ export function AiOverviewTab({
               </div>
             </div>
 
-            <div className="pl-surface-card p-5 space-y-2.5">
+            <div className="pl-surface-card p-5 space-y-2.5 bo-card-interactive">
               <div className="flex items-center justify-between text-xs text-on-surface-variant">
                 <span className="font-medium">Học viên làm theo gợi ý</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container-low text-brand flex items-center justify-center shrink-0">
@@ -98,24 +99,65 @@ export function AiOverviewTab({
               </div>
             </div>
 
-            <div className="pl-surface-card p-5 space-y-2.5">
+            <div className="pl-surface-card p-5 space-y-2.5 bo-card-interactive">
               <div className="flex items-center justify-between text-xs text-on-surface-variant">
                 <span className="font-medium">Gợi ý vừa sức (ZPD)</span>
                 <span className="w-8 h-8 rounded-lg bg-tertiary-container text-tertiary flex items-center justify-center shrink-0">
                   <Target className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </span>
               </div>
-              <div className="text-2xl font-semibold font-mono text-tertiary tabular-nums">
-                {analytics.zpd_distribution ? (
-                  <AnimatedCounter
-                    value={analytics.zpd_distribution.from_outcomes.zpd_hit_rate * 100}
-                    decimals={1}
-                    suffix="%"
-                  />
-                ) : (
-                  '--'
-                )}
-              </div>
+              {(() => {
+                const zpdDist = analytics.zpd_distribution
+                const fb = zpdDist?.from_pilot_feedback
+                const out = zpdDist?.from_outcomes
+                const effectiveRate =
+                  zpdDist?.effective_zpd_rate !== undefined
+                    ? zpdDist.effective_zpd_rate
+                    : fb && (fb.total ?? 0) > 0
+                      ? fb.just_right_rate
+                      : out && (out.total ?? 0) > 0
+                        ? out.zpd_hit_rate
+                        : (out?.zpd_hit_rate ?? null)
+                const effectiveSource =
+                  zpdDist?.effective_source ??
+                  (fb && (fb.total ?? 0) > 0
+                    ? 'pilot_feedback'
+                    : out && (out.total ?? 0) > 0
+                      ? 'outcomes'
+                      : out?.zpd_hit_rate != null
+                        ? 'outcomes'
+                        : 'none')
+                const subtitle =
+                  effectiveSource === 'pilot_feedback' && fb
+                    ? `Phản hồi học viên: ${fb.just_right ?? 0}/${fb.total ?? 0} vừa sức`
+                    : effectiveSource === 'outcomes' && out && (out.total ?? 0) > 0
+                      ? `Theo kết quả học: ${out.just_right ?? 0}/${out.total ?? 0} cụm`
+                      : effectiveRate == null
+                        ? 'Chưa có đủ lượt đánh giá'
+                        : null
+
+                return (
+                  <div className="space-y-1">
+                    <div
+                      data-testid="ai-overview-zpd-value"
+                      className="text-2xl font-semibold font-mono text-tertiary tabular-nums"
+                    >
+                      {effectiveRate != null ? (
+                        <AnimatedCounter
+                          value={effectiveRate * 100}
+                          decimals={1}
+                          suffix="%"
+                        />
+                      ) : (
+                        '--'
+                      )}
+                    </div>
+                    {subtitle && (
+                      <p className="text-[11px] text-outline">{subtitle}</p>
+                    )}
+                  </div>
+                )
+              })()}
             </div>
           </div>
 
@@ -186,7 +228,7 @@ export function AiOverviewTab({
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-primary transition-[width] duration-300"
+                            className="h-full rounded-full bg-primary bo-bar-grow transition-[width] duration-500"
                             style={{ width: `${relWidth}%` }}
                           />
                         </div>

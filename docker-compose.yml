@@ -108,6 +108,7 @@ services:
       DATABASE_URL: postgresql+psycopg://content_svc_user:${CONTENT_DB_PASSWORD:-plumora_dev_pass_local_only}@postgres:5432/${DB_NAME:-plumora_dev}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-plumora_local_dev_secret_key_min_32_chars_01}
+      AUTH_SERVICE_URL: http://user-auth-service:8001
       ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
       RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
       PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
