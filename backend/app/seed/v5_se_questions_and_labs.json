@@ -1699,7 +1699,7 @@
     {
       "id": "f5010001-0001-5000-8000-000000000001",
       "concept_slug": "de-data-modeling",
-      "title": "[PR Audit] Vá lỗi Fan-out & SCD Type 2 khi tính doanh thu",
+      "title": "Vá lỗi Fan-out & SCD Type 2 khi tính doanh thu",
       "language": "python",
       "lab_type": "code_fix",
       "lab_config": {
@@ -1755,7 +1755,7 @@
     {
       "id": "f5010002-0001-5000-8000-000000000002",
       "concept_slug": "de-batch-etl",
-      "title": "[PR Audit] Vá lỗi ETL không lũy đẳng khi Retry phân vùng ngày",
+      "title": "Vá lỗi ETL không lũy đẳng khi Retry phân vùng ngày",
       "language": "python",
       "lab_type": "code_fix",
       "lab_config": {
@@ -1852,7 +1852,7 @@
     {
       "id": "f5010003-0001-5000-8000-000000000003",
       "concept_slug": "de-stream-events",
-      "title": "[PR Audit] Xây Idempotent Event Consumer & Dead-Letter Queue",
+      "title": "Xây Idempotent Event Consumer & Dead-Letter Queue",
       "language": "python",
       "lab_type": "incident_triage",
       "lab_config": {
@@ -1929,7 +1929,7 @@
     {
       "id": "f5010005-0001-5000-8000-000000000005",
       "concept_slug": "de-data-quality",
-      "title": "[PR Audit] Xây Cổng Kiểm định Chất lượng Dữ liệu (WAP Quality Gate)",
+      "title": "Xây Cổng Kiểm định Chất lượng Dữ liệu (WAP Quality Gate)",
       "language": "python",
       "lab_type": "pr_review",
       "lab_config": {
@@ -1976,7 +1976,7 @@
     {
       "id": "f5010006-0001-5000-8000-000000000006",
       "concept_slug": "de-distributed-processing",
-      "title": "[PR Audit] Phá điểm nghẽn Data Skew bằng Key Salting 2 pha",
+      "title": "Phá điểm nghẽn Data Skew bằng Key Salting 2 pha",
       "language": "python",
       "lab_type": "incident_triage",
       "lab_config": {
@@ -2010,7 +2010,7 @@
     {
       "id": "f5020001-0001-5000-8000-000000000001",
       "concept_slug": "qa-test-pyramid",
-      "title": "[PR Audit] Vá hàm khóa tuần tự INV-SEQ-02 & Giết Mutant biên",
+      "title": "Vá hàm khóa tuần tự INV-SEQ-02 & Giết Mutant biên",
       "language": "python",
       "lab_type": "pr_review",
       "lab_config": {
@@ -2051,7 +2051,7 @@
     {
       "id": "f5020002-0001-5000-8000-000000000002",
       "concept_slug": "qa-contract-testing",
-      "title": "[PR Audit] Kiểm chứng Hợp đồng API Tương thích ngược (Postel Principle)",
+      "title": "Kiểm chứng Hợp đồng API Tương thích ngược (Postel Principle)",
       "language": "python",
       "lab_type": "pr_review",
       "lab_config": {
@@ -2092,7 +2092,7 @@
     {
       "id": "f5020003-0001-5000-8000-000000000003",
       "concept_slug": "qa-integration-containers",
-      "title": "[PR Audit] Chống Flaky Test & Cô lập Trạng thái Tích hợp",
+      "title": "Chống Flaky Test & Cô lập Trạng thái Tích hợp",
       "language": "python",
       "lab_type": "pr_review",
       "lab_config": {

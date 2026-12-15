@@ -47,6 +47,43 @@ export function buildHeaders(): HeadersInit {
   return headers
 }
 
+const VALIDATION_FIELD_LABELS: Record<string, string> = {
+  name: 'Tên tiêu chí',
+  weight: 'Trọng số',
+  required_keywords: 'Từ khóa bắt buộc',
+  prompt: 'Nội dung câu hỏi',
+  sample_answer: 'Câu trả lời mẫu',
+  title: 'Tiêu đề',
+  reference_explanation: 'Đáp án mẫu chuẩn',
+}
+
+function formatValidationDetail(rawDetail: unknown): string | null {
+  if (!Array.isArray(rawDetail) || rawDetail.length === 0) return null
+  const first = rawDetail[0] as Record<string, unknown> | null
+  if (!first || typeof first !== 'object') return null
+
+  const loc = Array.isArray(first.loc) ? first.loc.map((x) => String(x)) : []
+  const leaf = [...loc].reverse().find((seg) => !/^\d+$/.test(seg) && seg !== 'body') ?? ''
+  const fieldLabel = VALIDATION_FIELD_LABELS[leaf] || leaf || 'Trường nhập'
+  const errType = String(first.type ?? '')
+  const ctx = (first.ctx && typeof first.ctx === 'object' ? first.ctx : {}) as Record<string, unknown>
+
+  if (errType === 'string_too_long' && ctx.max_length !== undefined) {
+    return `${fieldLabel} vượt quá tối đa ${String(ctx.max_length)} ký tự.`
+  }
+  if (errType === 'string_too_short' && ctx.min_length !== undefined) {
+    return `${fieldLabel} cần tối thiểu ${String(ctx.min_length)} ký tự.`
+  }
+  if (errType === 'too_short' && ctx.min_length !== undefined) {
+    return `${fieldLabel} cần ít nhất ${String(ctx.min_length)} phần tử.`
+  }
+  if (errType === 'greater_than' || errType === 'less_than_equal') {
+    return `${fieldLabel} nằm ngoài phạm vi hợp lệ.`
+  }
+  const msg = typeof first.msg === 'string' ? first.msg : ''
+  return msg ? `${fieldLabel}: ${msg}` : null
+}
+
 export async function requestJson<T>(
   url: string,
   options: RequestInit = {},
@@ -88,6 +125,7 @@ export async function requestJson<T>(
     }
     const obj = (rawData && typeof rawData === 'object' ? rawData : {}) as Record<string, unknown>
     const rawDetail = obj.detail
+    const validationMsg = formatValidationDetail(rawDetail)
     const detailObj: ApiErrorDetail =
       rawDetail && typeof rawDetail === 'object' && !Array.isArray(rawDetail)
         ? (rawDetail as ApiErrorDetail)
@@ -101,6 +139,7 @@ export async function requestJson<T>(
       `HTTP_${res.status}`
 
     const baseMessage =
+      validationMsg ||
       (typeof detailObj.message === 'string' && detailObj.message) ||
       (typeof obj.message === 'string' && obj.message) ||
       (res.status === 502 || res.status === 503 || res.status === 504

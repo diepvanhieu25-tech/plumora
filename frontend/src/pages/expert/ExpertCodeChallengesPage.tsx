@@ -66,6 +66,7 @@ export function ExpertCodeChallengesPage({
 
   const [submitting, setSubmitting] = useState(false)
   const [dryRunning, setDryRunning] = useState(false)
+  const [loadingChallenges, setLoadingChallenges] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [verificationResults, setVerificationResults] = useState<SandboxTestResultItem[]>([])
@@ -133,7 +134,10 @@ export function ExpertCodeChallengesPage({
   const loadChallenges = useCallback(
     async (slug: string, silent = false) => {
       if (!slug) return
-      if (!silent) setErrorMsg(null)
+      if (!silent) {
+        setErrorMsg(null)
+        setLoadingChallenges(true)
+      }
       try {
         const res = await apiExpertListCodeChallenges(slug)
         setExistingChallenges(res.challenges)
@@ -149,6 +153,8 @@ export function ExpertCodeChallengesPage({
           setExistingChallenges([])
           setErrorMsg(err instanceof Error ? err.message : 'Không thể tải bài tập Engineering Lab')
         }
+      } finally {
+        if (!silent) setLoadingChallenges(false)
       }
     },
     [hydrateFromChallenge, resetToNewChallenge],
@@ -177,11 +183,21 @@ export function ExpertCodeChallengesPage({
   }
 
   function buildChallengePayload() {
+    const cleanLabConfig = Array.isArray(labConfig.mitigation_steps)
+      ? {
+          ...labConfig,
+          mitigation_steps: labConfig.mitigation_steps
+            .filter((s): s is string => typeof s === 'string')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }
+      : labConfig
+
     return {
       title: title.trim() || `Bài tập thực hành ${conceptSlug}`,
       language,
       lab_type: labType,
-      lab_config: labConfig,
+      lab_config: cleanLabConfig,
       prompt: prompt.trim() || 'Hoàn thiện mã nguồn vượt qua toàn bộ kiểm thử.',
       buggy_starter_code: starterCode,
       solution_code: solutionCode,
@@ -279,11 +295,18 @@ export function ExpertCodeChallengesPage({
         allowSandboxFallback={Boolean(labConfig.allow_code_sandbox_fallback)}
         onLabTypeChange={(nextType) => {
           setLabType(nextType)
-          if (
-            (nextType === 'pr_review' || nextType === 'incident_triage') &&
-            !Array.isArray(labConfig.artifact_lines)
-          ) {
-            setLabConfig((prev) => ({ ...defaultReviewLabConfig(), ...prev }))
+          if (nextType === 'pr_review' || nextType === 'incident_triage') {
+            const defaults = defaultReviewLabConfig(nextType)
+            setLabConfig((prev) => ({
+              ...defaults,
+              ...prev,
+              ...(nextType === 'incident_triage' && !prev.incident_log
+                ? { incident_log: defaults.incident_log, incident_severity: defaults.incident_severity, mitigation_steps: defaults.mitigation_steps }
+                : {}),
+              ...(nextType === 'pr_review' && !prev.pr_branch
+                ? { pr_branch: defaults.pr_branch, pr_author: defaults.pr_author, pr_summary: defaults.pr_summary }
+                : {}),
+            }))
           }
         }}
         language={language}
@@ -304,45 +327,54 @@ export function ExpertCodeChallengesPage({
         onSetupSqlChange={setSetupSql}
       />
 
-      {isReviewMode && (
-        <ExpertReviewLabConfigPanel
-          labType={labType}
-          labConfig={labConfig}
-          onLabConfigChange={setLabConfig}
-          errorMsg={errorMsg}
-          statusMsg={statusMsg}
-          verificationResults={verificationResults}
-          dryRunning={dryRunning}
-          submitting={submitting}
-          onDryRun={() => void handleDryRun()}
-          onPublish={() => void handlePublish()}
-          hideActionFooter={Boolean(labConfig.allow_code_sandbox_fallback)}
-        />
-      )}
+      {loadingChallenges ? (
+        <div className="space-y-4">
+          <div className="h-28 rounded-xl bg-surface-container-low animate-pulse" />
+          <div className="h-64 rounded-xl bg-surface-container-low animate-pulse" />
+        </div>
+      ) : (
+        <div key={`${conceptSlug}:${labType}:${selectedChallengeId ?? 'new'}`} className="space-y-5 bo-subtab-enter">
+          {isReviewMode && (
+            <ExpertReviewLabConfigPanel
+              labType={labType}
+              labConfig={labConfig}
+              onLabConfigChange={setLabConfig}
+              errorMsg={errorMsg}
+              statusMsg={statusMsg}
+              verificationResults={verificationResults}
+              dryRunning={dryRunning}
+              submitting={submitting}
+              onDryRun={() => void handleDryRun()}
+              onPublish={() => void handlePublish()}
+              hideActionFooter={Boolean(labConfig.allow_code_sandbox_fallback)}
+            />
+          )}
 
-      {(!isReviewMode || Boolean(labConfig.allow_code_sandbox_fallback)) && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <ExpertChallengeCodeEditor
-            starterCode={starterCode}
-            solutionCode={solutionCode}
-            onStarterCodeChange={setStarterCode}
-            onSolutionCodeChange={setSolutionCode}
-          />
+          {(!isReviewMode || Boolean(labConfig.allow_code_sandbox_fallback)) && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <ExpertChallengeCodeEditor
+                starterCode={starterCode}
+                solutionCode={solutionCode}
+                onStarterCodeChange={setStarterCode}
+                onSolutionCodeChange={setSolutionCode}
+              />
 
-          <ExpertChallengeTestCasesPanel
-            conceptSlug={conceptSlug}
-            language={language}
-            testCases={testCases}
-            onTestCasesChange={setTestCases}
-            errorMsg={errorMsg}
-            statusMsg={statusMsg}
-            verificationResults={verificationResults}
-            verificationMeta={verificationMeta}
-            dryRunning={dryRunning}
-            submitting={submitting}
-            onDryRun={() => void handleDryRun()}
-            onPublish={() => void handlePublish()}
-          />
+              <ExpertChallengeTestCasesPanel
+                conceptSlug={conceptSlug}
+                language={language}
+                testCases={testCases}
+                onTestCasesChange={setTestCases}
+                errorMsg={errorMsg}
+                statusMsg={statusMsg}
+                verificationResults={verificationResults}
+                verificationMeta={verificationMeta}
+                dryRunning={dryRunning}
+                submitting={submitting}
+                onDryRun={() => void handleDryRun()}
+                onPublish={() => void handlePublish()}
+              />
+            </div>
+          )}
         </div>
       )}
     </section>

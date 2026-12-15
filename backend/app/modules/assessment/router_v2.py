@@ -418,6 +418,9 @@ def post_zpd_attempts_internal(
     return {
         "attempts": [
             {
+                "user_id": str(r.user_id),
+                "concept_slug": r.concept_slug,
+                "grader_source": r.grader_source,
                 "step_score": float(r.step_score),
                 "zpd_feedback": r.zpd_feedback,
                 "attempt_type": r.attempt_type,

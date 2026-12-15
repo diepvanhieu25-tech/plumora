@@ -125,6 +125,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
   const pagedUsers = sortedUsers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   const pilotCount = users.filter((u) => u.cohort_type === 'pilot').length
+  const demoCount = users.filter((u) => u.cohort_type === 'demo').length
   const staffCount = users.filter((u) => u.role !== 'learner').length
   const activeCount = users.filter((u) => u.is_active).length
 
@@ -217,9 +218,10 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
               <option value="">Tất cả nhóm học viên</option>
               <option value="pilot">Pilot (Thực nghiệm)</option>
               <option value="standard">Standard</option>
+              <option value="demo">Demo (Test · Loại khỏi RL)</option>
             </select>
             <InfoTooltip
-              text="Pilot: học viên tham gia thử nghiệm đóng góp mẫu cho Online RL. Standard: học viên phổ thông và nhân sự nội bộ."
+              text="Pilot: đóng góp mẫu cho Online RL. Standard: học viên phổ thông & nhân sự nội bộ. Demo: tài khoản test nội bộ, tự động loại khỏi dữ liệu Online RL & thống kê Pilot."
               align="right"
             />
           </div>
@@ -247,8 +249,15 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
               <UserCheck className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </span>
           </div>
-          <div className="text-2xl font-semibold font-mono text-primary tabular-nums">
-            {pilotCount}
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="text-2xl font-semibold font-mono text-primary tabular-nums">
+              {pilotCount}
+            </div>
+            {demoCount > 0 && (
+              <span className="text-[11px] font-mono text-tertiary font-medium">
+                {demoCount} Demo (loại khỏi RL)
+              </span>
+            )}
           </div>
         </div>
 
@@ -292,46 +301,25 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
           <table className="pl-data-table min-w-[740px] text-left text-xs">
             <thead>
               <tr>
-                <th>
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('name')}
-                    className="inline-flex items-center gap-1 hover:text-on-surface cursor-pointer"
-                  >
-                    <span>Tài khoản</span>
-                    {renderSortIcon('name')}
-                  </button>
-                </th>
-                <th>
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('role')}
-                    className="inline-flex items-center gap-1 hover:text-on-surface cursor-pointer"
-                  >
-                    <span>Vai trò (RBAC)</span>
-                    {renderSortIcon('role')}
-                  </button>
-                </th>
-                <th>
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('cohort')}
-                    className="inline-flex items-center gap-1 hover:text-on-surface cursor-pointer"
-                  >
-                    <span>Nhóm học viên (Cohort)</span>
-                    {renderSortIcon('cohort')}
-                  </button>
-                </th>
-                <th>
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('active')}
-                    className="inline-flex items-center gap-1 hover:text-on-surface cursor-pointer"
-                  >
-                    <span>Trạng thái</span>
-                    {renderSortIcon('active')}
-                  </button>
-                </th>
+                {(
+                  [
+                    ['name', 'Tài khoản'],
+                    ['role', 'Vai trò (RBAC)'],
+                    ['cohort', 'Nhóm học viên (Cohort)'],
+                    ['active', 'Trạng thái'],
+                  ] as const
+                ).map(([colKey, colLabel]) => (
+                  <th key={colKey}>
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(colKey)}
+                      className="inline-flex items-center gap-1 hover:text-on-surface cursor-pointer"
+                    >
+                      <span>{colLabel}</span>
+                      {renderSortIcon(colKey)}
+                    </button>
+                  </th>
+                ))}
                 <th className="text-right">Hành động</th>
               </tr>
             </thead>
@@ -436,9 +424,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                               user: u,
                               actionType: 'patch',
                               patch: { is_active: !u.is_active },
-                              title: u.is_active
-                                ? `Vô hiệu hóa tài khoản @${u.username}?`
-                                : `Mở khóa tài khoản @${u.username}?`,
+                              title: u.is_active ? `Vô hiệu hóa tài khoản @${u.username}?` : `Mở khóa tài khoản @${u.username}?`,
                               description: u.is_active
                                 ? 'Tài khoản sẽ bị thu hồi phiên đăng nhập ngay lập tức và không thể truy cập hệ thống.'
                                 : 'Tài khoản sẽ được khôi phục quyền đăng nhập vào hệ thống.',
@@ -530,11 +516,8 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
         isSubmitting={Boolean(pendingAction && busyId === pendingAction.user.id)}
         onConfirm={() => {
           if (!pendingAction) return
-          if (pendingAction.actionType === 'delete') {
-            void executeDelete(pendingAction.user)
-          } else {
-            void executePatch(pendingAction.user, pendingAction.patch)
-          }
+          if (pendingAction.actionType === 'delete') void executeDelete(pendingAction.user)
+          else void executePatch(pendingAction.user, pendingAction.patch)
         }}
         onCancel={() => {
           setModalError(null)

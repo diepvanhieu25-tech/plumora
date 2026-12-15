@@ -294,9 +294,9 @@ Các tài khoản demo học viên và nút điền nhanh demo đã được g�
 ./scripts/ci_check.sh
 ```
 
-- **Bộ kiểm thử tự động hiện có (`Plumora v11.2`):**
-  - **Kiểm tra Tĩnh & Bảo mật:** `ruff` (`0` lỗi), `eslint` (`0` lỗi/cảnh báo), `npm audit` (`0` lỗ hổng mức high), `mypy` (`178` file Backend + `24` file RL sạch lỗi), `tsc --noEmit` (`0` lỗi).
-  - **Bộ Test Chức năng & Kiến trúc:** **`193` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, guard bảo mật & parity `v11.0`–`v11.2`, RL parity, Safe Online RL), **`26` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`126` Frontend Vitest unit tests** (`28` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`25/25` `audit_v11_1_learn_e2e.cjs` + Dual-Portal `audit_p3_slice1.cjs` + Negative-Control probe)**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
+- **Bộ kiểm thử tự động hiện có (`Plumora v11.3`):**
+  - **Kiểm tra Tĩnh & Bảo mật:** `ruff` (`0` lỗi), `eslint` (`0` lỗi/cảnh báo), `npm audit` (`0` lỗ hổng mức high), `mypy` (`179` file Backend + `24` file RL sạch lỗi), `tsc --noEmit` (`0` lỗi).
+  - **Bộ Test Chức năng & Kiến trúc:** **`196` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, guard bảo mật, parity & rubric `v11.0`–`v11.3`, RL parity, Safe Online RL), **`26` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`131` Frontend Vitest unit tests** (`29` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`25/25` `audit_v11_1_learn_e2e.cjs` + Dual-Portal `audit_p3_slice1.cjs` + Back-Office Studio `v11.3` + Negative-Control probe)**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
 
 <details>
 <summary><strong>Danh mục Tài liệu Dự án Đầy đủ (docs/)</strong></summary>
@@ -308,7 +308,7 @@ Các tài khoản demo học viên và nút điền nhanh demo đã được g�
 | [docs/spec.md](docs/spec.md) | Tiêu chí hành vi, bất biến tuần tự & hợp đồng nghiệp vụ |
 | [docs/design.md](docs/design.md) | Kiến trúc Hexagonal, ERD 4 Schema (Alembic `0001`–`0007`) & Redis Streams |
 | [docs/ui-design-system.md](docs/ui-design-system.md) | Hệ thống token giao diện, Modern Calm Light/Dark Slate IDE |
-| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.2`, `D-01`–`D-75`) & phê duyệt Gate 1–4 |
+| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.3`, `D-01`–`D-76`) & phê duyệt Gate 1–4 |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | Thiết kế `UnifiedSEStudentSimulatorEnv` 14 chiều, `GNN-PPO v6.1` & Online RL |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Báo cáo thực nghiệm 3 seeds, 8 Hard Gates, ablation & Zero-Shot |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Kịch bản trình diễn & bảo vệ đồ án |

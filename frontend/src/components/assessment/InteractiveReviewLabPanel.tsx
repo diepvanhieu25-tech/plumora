@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle,
-  ArrowRight,
-  Check,
-  CheckCircle2,
   Code2,
   FileCode2,
   Loader2,
   RotateCcw,
   Send,
   ShieldAlert,
-  XCircle,
 } from 'lucide-react'
 import { apiSubmitEngineeringLabReview } from '../../api'
 import type {
@@ -27,6 +22,8 @@ import {
 import { generateSubmissionId } from '../../utils/submission'
 import { tokenizeCodeLine } from '../../utils/syntaxTokenizer'
 import { InlineMarkdownText } from '../ui/MarkdownRenderer'
+import { ReviewLabFeedbackCard } from './ReviewLabFeedbackCard'
+import { ReviewLabModeHeader } from './ReviewLabModeHeader'
 
 interface InteractiveReviewLabPanelProps {
   domainSlug: string
@@ -194,18 +191,39 @@ export function InteractiveReviewLabPanel({
     }
   }
 
+  const isIncidentMode = challenge.lab_type === 'incident_triage'
+  const diffAddedLines = useMemo(
+    () =>
+      new Set<number>(
+        Array.isArray(cfg.diff_added_lines)
+          ? cfg.diff_added_lines.filter((n): n is number => typeof n === 'number')
+          : [],
+      ),
+    [cfg.diff_added_lines],
+  )
+  const mitigationSteps = useMemo(
+    () =>
+      Array.isArray(cfg.mitigation_steps)
+        ? cfg.mitigation_steps.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        : [],
+    [cfg.mitigation_steps],
+  )
+
   return (
     <div
       data-testid="interactive-review-lab-panel"
       className="flex-1 flex flex-col bg-surface-bright divide-y divide-outline-variant"
     >
-      {/* Header */}
-      <div className="px-4 py-2.5 bg-surface-container-low/70 flex flex-wrap items-center justify-between gap-2">
+      {/* Mode-Specific PR Diff / Production Incident Header */}
+      <ReviewLabModeHeader challenge={challenge} artifactFilename={artifactFilename} />
+
+      {/* Workspace Bar */}
+      <div className="px-4 py-2 bg-surface-container-low/70 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FileCode2 className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
           <span className="font-mono text-xs font-semibold text-on-surface">{artifactFilename}</span>
           <span className="px-2 py-0.5 rounded bg-surface-bright border border-outline-variant text-on-surface-variant text-[11px] font-mono font-medium">
-            {challenge.lab_type === 'incident_triage' ? 'Incident Triage' : 'PR Review'}
+            {isIncidentMode ? 'Incident Triage' : 'PR Review'}
           </span>
           <span className="text-[11px] text-on-surface-variant hidden sm:inline">
             · {copy.artifactLabel}
@@ -231,11 +249,13 @@ export function InteractiveReviewLabPanel({
         ))}
       </div>
 
-      {/* Step 1: Clickable numbered code lines (Graphite IDE) */}
+      {/* Step 1: Clickable numbered code lines (PR Diff vs Incident Inspector) */}
       <div className="p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold text-on-surface">
-            Bước 1: Nhấn vào các dòng chứa lỗi hoặc rủi ro vận hành ({selectedLines.length} dòng đã chọn)
+            {isIncidentMode
+              ? `Bước 1: Khoanh vùng dòng cấu hình / sự cố nghi vấn (${selectedLines.length} dòng đã chọn)`
+              : `Bước 1: Đánh dấu dòng mã cần Request Changes trong PR Diff (${selectedLines.length} dòng đã chọn)`}
           </h3>
           {selectedLines.length > 0 && (
             <span className="text-[11px] font-mono text-primary font-semibold tabular-nums">
@@ -252,13 +272,18 @@ export function InteractiveReviewLabPanel({
           {artifactLines.map((lineText, idx) => {
             const lineNo = idx + 1
             const isSelected = selectedLines.includes(lineNo)
+            const isDiffAdded = !isIncidentMode && diffAddedLines.has(lineNo)
             const isMatched = reviewResult?.line_feedback.matched.includes(lineNo)
             const isExtra = reviewResult?.line_feedback.extra.includes(lineNo)
             const isMissed = reviewResult?.line_feedback.missed.includes(lineNo)
 
-            let rowStyle = 'hover:bg-white/[0.04] text-obsidian-ink border-l-[3px] border-l-transparent'
+            let rowStyle = isDiffAdded
+              ? 'bg-primary/10 hover:bg-primary/20 text-obsidian-ink border-l-[3px] border-l-primary'
+              : 'hover:bg-white/[0.04] text-obsidian-ink border-l-[3px] border-l-transparent'
             if (isSelected) {
-              rowStyle = 'bg-accent/15 text-on-brand border-l-[3px] border-l-accent'
+              rowStyle = isIncidentMode
+                ? 'bg-error/20 text-on-brand border-l-[3px] border-l-error'
+                : 'bg-accent/15 text-on-brand border-l-[3px] border-l-accent'
             }
             if (isMatched) {
               rowStyle = 'bg-primary/25 text-on-brand border-l-[3px] border-l-accent'
@@ -276,11 +301,30 @@ export function InteractiveReviewLabPanel({
                 onClick={() => toggleLine(lineNo)}
                 aria-pressed={isSelected}
                 data-testid={`review-line-${lineNo}`}
-                className={`w-full text-left px-3 py-1.5 font-mono text-xs flex items-start gap-3 transition-colors cursor-pointer disabled:cursor-not-allowed ${rowStyle}`}
+                className={`w-full text-left px-3 py-1.5 font-mono text-xs flex items-start gap-2.5 transition-colors cursor-pointer disabled:cursor-not-allowed ${rowStyle}`}
               >
                 <span className="w-7 pr-2 border-r border-obsidian-border shrink-0 text-right select-none text-obsidian-muted tabular-nums">
                   {lineNo}
                 </span>
+                {!isIncidentMode ? (
+                  <span
+                    aria-hidden="true"
+                    className={`w-3 shrink-0 text-center select-none font-bold ${
+                      isDiffAdded ? 'text-obsidian-accent' : 'text-obsidian-muted/50'
+                    }`}
+                  >
+                    {isDiffAdded ? '+' : ' '}
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className={`w-3 shrink-0 text-center select-none font-bold ${
+                      isSelected ? 'text-error-container' : 'text-obsidian-muted/45'
+                    }`}
+                  >
+                    {isSelected ? '!' : '·'}
+                  </span>
+                )}
                 <span className="whitespace-pre-wrap break-words flex-1">
                   {lineText ? (
                     tokenizeCodeLine(lineText, challenge.language).map((tok, tIdx) => (
@@ -293,8 +337,14 @@ export function InteractiveReviewLabPanel({
                   )}
                 </span>
                 {isSelected && (
-                  <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-accent text-on-accent">
-                    Đã chọn
+                  <span
+                    className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                      isIncidentMode
+                        ? 'bg-error text-on-error'
+                        : 'bg-accent text-on-accent'
+                    }`}
+                  >
+                    {isIncidentMode ? 'Dấu vết lỗi' : 'Review'}
                   </span>
                 )}
               </button>
@@ -335,6 +385,19 @@ export function InteractiveReviewLabPanel({
             )
           })}
         </div>
+
+        {isIncidentMode && mitigationSteps.length > 0 && (
+          <div className="p-3 rounded-lg bg-ai-sunlit-bg/70 border border-ai-sunlit-border space-y-1.5">
+            <p className="text-[11px] font-bold text-ai-sunlit-text">
+              Quy trình Ứng cứu tức thời gợi ý (Mitigation Runbook)
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-[11px] text-on-surface-variant">
+              {mitigationSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* Step 3: Technical remediation rationale */}
@@ -426,91 +489,14 @@ export function InteractiveReviewLabPanel({
 
       {/* Grading Feedback */}
       {reviewResult && (
-        <div
-          ref={feedbackRef}
-          data-testid="review-lab-feedback"
-          className="p-4 space-y-3 bg-surface-container-low/40"
-        >
-          <div
-            className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
-              reviewResult.passed
-                ? 'bg-primary-container/50 border-primary/40'
-                : 'bg-ai-sunlit-bg border-ai-sunlit-border'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {reviewResult.passed ? (
-                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
-              )}
-              <div>
-                <p className="text-xs font-bold text-on-surface">
-                  {copy.feedbackHeading}: {Math.round(reviewResult.total_score * 100)}%{' '}
-                  {reviewResult.passed ? '(ĐẠT)' : '(CHƯA ĐẠT — cần >= 75%)'}
-                </p>
-                <p className="text-[11px] text-on-surface-variant font-mono">
-                  Dòng lỗi: {Math.round(reviewResult.line_score * 100)}% · Nguyên nhân:{' '}
-                  {Math.round(reviewResult.cause_score * 100)}% · Giải pháp:{' '}
-                  {Math.round(reviewResult.rubric_score * 100)}%
-                </p>
-              </div>
-            </div>
-            {reviewResult.passed && canOpenOutcome && onOpenOutcomeView && (
-              <button
-                type="button"
-                data-testid="open-lab-outcome-btn"
-                onClick={onOpenOutcomeView}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <span>Hoàn tất &amp; Xem bước tiếp theo</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
-            {reviewResult.passed && !canOpenOutcome && onBackToRoadmap && (
-              <button
-                type="button"
-                data-testid="review-passed-back-roadmap-btn"
-                onClick={onBackToRoadmap}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand text-on-surface text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <span>Quay lại lộ trình</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-outline-variant bg-surface-bright p-3.5 space-y-2.5">
-            <p className="text-xs font-semibold text-on-surface">
-              Nhận xét gia sư AI: {reviewResult.tutor_feedback.summary}
-            </p>
-            <div className="space-y-1.5">
-              {reviewResult.tutor_feedback.criteria_results.map((cr, idx) => (
-                <div
-                  key={`${cr.name}-${idx}`}
-                  className="p-2.5 rounded-lg bg-surface-container-low text-xs space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-on-surface flex items-center gap-1.5">
-                      {cr.score >= 0.75 ? (
-                        <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                      ) : (
-                        <XCircle className="w-3.5 h-3.5 text-error" aria-hidden="true" />
-                      )}
-                      {cr.name}
-                    </span>
-                    <span className="font-mono font-bold text-primary tabular-nums">
-                      {Math.round(cr.score * 100)}%
-                    </span>
-                  </div>
-                  {(cr.feedback || cr.socratic_hint) && (
-                    <p className="text-on-surface-variant">{cr.feedback ?? cr.socratic_hint}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ReviewLabFeedbackCard
+          feedbackRef={feedbackRef}
+          reviewResult={reviewResult}
+          feedbackHeading={copy.feedbackHeading}
+          canOpenOutcome={canOpenOutcome}
+          onOpenOutcomeView={onOpenOutcomeView}
+          onBackToRoadmap={onBackToRoadmap}
+        />
       )}
     </div>
   )

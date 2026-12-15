@@ -1,4 +1,4 @@
-import type { CodeLanguage } from '../types/expert'
+import type { CodeLanguage, EngineeringLabType } from '../types/expert'
 
 export function defaultStarterForLanguage(lang: CodeLanguage): string {
   if (lang === 'sql') return 'SELECT id, name FROM items;'
@@ -22,10 +22,33 @@ export function extractTestResultsFromError(err: unknown) {
   return []
 }
 
-export function defaultReviewLabConfig(): Record<string, unknown> {
+export function defaultReviewLabConfig(
+  labType: EngineeringLabType = 'pr_review',
+): Record<string, unknown> {
+  const modeMeta =
+    labType === 'incident_triage'
+      ? {
+          artifact_filename: 'system-incident.log',
+          incident_severity: 'SEV-1',
+          service_name: 'api-worker',
+          alert_metric: '5xx = 12.4% | p99 = 2,100ms',
+          incident_log:
+            '10:14:02 ERROR worker: Unhandled timeout on downstream dependency\n10:14:04 WARN  pool: Connection pool exhausted (64/64 active)',
+          mitigation_steps: [
+            'Cô lập / rollback phiên bản vừa triển khai gây nghẽn tài nguyên.',
+            'Giới hạn timeout & giải phóng kết nối bị treo an toàn.',
+          ],
+        }
+      : {
+          artifact_filename: 'review_target.py',
+          pr_branch: 'feat/harden-handler',
+          pr_author: 'engineer',
+          pr_summary: 'Rà soát Pull Request dưới đây để tìm dòng mã rủi ro và đề xuất chỉnh sửa.',
+          diff_added_lines: [2, 3],
+        }
+
   return {
-    artifact_filename: 'review_target.py',
-    pr_summary: 'Rà soát đoạn mã dưới đây để tìm dòng lỗi và nguyên nhân gốc.',
+    ...modeMeta,
     artifact_lines: [
       'def process_request(item):',
       '    # TODO: kiểm tra biên và xử lý an toàn',

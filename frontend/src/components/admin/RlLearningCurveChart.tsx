@@ -11,7 +11,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { CHART_AXIS_TICK, CHART_COLORS, CHART_GRID_PROPS } from '../ui/chartTheme'
+import {
+  CHART_ANIMATION,
+  CHART_AXIS_TICK,
+  CHART_COLORS,
+  CHART_GRID_PROPS,
+  shouldAnimateChart,
+} from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 
 interface LearningCurvePoint {
@@ -242,7 +248,9 @@ export function RlLearningCurveChart({
                     fill="url(#curveSproutGrad)"
                     dot={{ r: 3.25, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
                     activeDot={{ r: 5, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
-                    isAnimationActive={false}
+                    isAnimationActive={shouldAnimateChart()}
+                    animationDuration={CHART_ANIMATION.duration}
+                    animationEasing={CHART_ANIMATION.easing}
                   />
                 )}
                 <Area
@@ -253,7 +261,9 @@ export function RlLearningCurveChart({
                   stroke={CHART_COLORS.water}
                   strokeWidth={2.35}
                   fill="url(#curveWaterGrad)"
-                  isAnimationActive={false}
+                  isAnimationActive={shouldAnimateChart()}
+                  animationDuration={CHART_ANIMATION.duration}
+                  animationEasing={CHART_ANIMATION.easing}
                   dot={{ r: 3.25, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.water, strokeWidth: 2 }}
                   activeDot={{
                     r: 5,
@@ -323,7 +333,9 @@ export function RlLearningCurveChart({
                 strokeWidth={2.35}
                 fill="url(#rlR2RechartsFill)"
                 dot={{ r: 3.5, fill: CHART_COLORS.surfaceBright, stroke: CHART_COLORS.sprout, strokeWidth: 2 }}
-                isAnimationActive={false}
+                isAnimationActive={shouldAnimateChart()}
+                animationDuration={CHART_ANIMATION.duration}
+                animationEasing={CHART_ANIMATION.easing}
               />
             </AreaChart>
           </ResponsiveContainer>

@@ -116,3 +116,16 @@ Phiên bản hiện hành: **`11.0.0`** — **APPROVED & VERIFIED (`D-73`)**. Th
 | `AC-V11.2-08` | UX & Copy Back-Office (`P1`) | F5 `/backoffice/*` hiện `"Đang khôi phục phiên Back-Office..."`; dropdown AI Center hiển thị nhãn tiếng Việt cho `se_adaptive`; sửa `"3"` -> `"5"` sanity checks & `"N x 14 features"`. |
 | `AC-V11.2-09` | Dọn Rác Nhóm A (`P2`) | Gỡ 5 Admin System API (`system_health.py` + routes `/llm-monitor*`, `/outbox/relay`, `/streams/dlq`, `/system-health`) trả `404`; xóa `assessment/service_v2.py` & `rlUiHelpers.ts`; bỏ dead exports FE, `/infra/system-health`, `cohort_analytics`, 2 `.zip` rác. |
 | `AC-V11.2-10` | Tài liệu & Kiểm chứng | Đồng bộ docs lên `v11.2`, mọi file `<= 550 LOC`, `./scripts/ci_check.sh` 7/7 PASS, Live Docker E2E Learn & Back-Office PASS, Gate 3 đạt `0 P0 / 0 P1 / 0 P2`. |
+
+---
+
+## 8. Tiêu chí Nghiệm thu `Plumora v11.3` (`AC-V11.3-01`..`AC-V11.3-06` — `D-76`)
+
+| Mã AC | Hạng mục | Phạm vi Nghiệm thu Bắt buộc |
+| :--- | :--- | :--- |
+| `AC-V11.3-01` | Live Rubric Dry-Run | `ExpertRubricCriterionIn.name` hỗ trợ tối đa `256` ký tự (`max_length=256`); toàn bộ `165` Rubric đang active (kể cả `web-http`, `fe-xss-csrf`, `os-basics` dài >128 ký tự) đạt `200 OK` khi gọi `POST /api/v2/expert/rubric/dry-run` với `reference_explanation`. |
+| `AC-V11.3-02` | Giải thích lỗi `422` chi tiết | `httpClient.ts` phân tích mảng `detail` từ `VALIDATION_ERROR` trả thông báo tiếng Việt rõ tên trường và ràng buộc (thay vì câu chung chung `"Dữ liệu đầu vào không hợp lệ."`). |
+| `AC-V11.3-03` | Tách biệt `PR Review` vs `Incident Triage` | Gỡ sạch tiền tố `"[PR Audit] "` trong seed & DB; phân biệt rõ `pr_review` (`pr_branch`, `pr_author`, `diff_added_lines`, giao diện PR Diff) và `incident_triage` (`incident_severity`, `service_name`, `alert_metric`, `incident_log`, `mitigation_steps`, giao diện Production Incident Console) ở cả Back-Office Studio lẫn Learn Portal. |
+| `AC-V11.3-04` | Lịch sử phiên bản Lab gọn rõ | `ExpertChallengeMetadataBar` hiển thị duy nhất thẻ `Active` nổi bật, thu gọn các bản `Archived` trong nút `"Lịch sử phiên bản"` để tránh hiểu nhầm 1 chủ đề có nhiều bài Lab song song. |
+| `AC-V11.3-05` | Back-Office Fluid UX | Bổ sung `.bo-panel-enter`, `.bo-subtab-enter`, `.bo-drawer-enter`, `.bo-card-interactive`, `.bo-btn-press` (hỗ trợ `prefers-reduced-motion: reduce`), tooltip slide & skeleton loading khi chuyển Space/Tab/Node/Tier trong Back-Office. |
+| `AC-V11.3-06` | Chất lượng & Kiểm chứng | Giữ `<= 550 LOC/file`, `0` emoji Unicode, `0` màu hex hardcode, `./scripts/ci_check.sh` 7/7 PASS, `audit_v11_1_learn_e2e.cjs` 25/25 PASS, Gate 3 đạt `0 P0 / 0 P1 / 0 P2`. |

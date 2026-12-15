@@ -101,7 +101,7 @@ export function PlaybookMicroChecksEditor({
           Chưa có câu hỏi kiểm nhanh. Bấm &ldquo;Thêm câu kiểm nhanh&rdquo; để soạn thảo.
         </p>
       ) : (
-        <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+        <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
           {normalized.map((mc, idx) => (
             <div
               key={mc.id}
@@ -142,39 +142,39 @@ export function PlaybookMicroChecksEditor({
                 </div>
               </div>
 
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 aria-label={`Nội dung câu kiểm nhanh ${idx + 1}`}
                 value={mc.question ?? ''}
                 onChange={(e) => updateAt(idx, { question: e.target.value })}
                 placeholder="Nhập câu hỏi kiểm nhanh..."
-                className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-xs text-on-surface"
+                className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-xs text-on-surface leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {OPTION_KEYS.map((key) => (
-                  <label key={key} className="flex items-center gap-1.5 text-[11px]">
-                    <span className="font-mono font-bold text-primary w-4 shrink-0">{key}.</span>
-                    <input
-                      type="text"
+                  <label key={key} className="flex items-start gap-1.5 text-[11px]">
+                    <span className="font-mono font-bold text-primary w-4 pt-1 shrink-0">{key}.</span>
+                    <textarea
+                      rows={2}
                       aria-label={`Đáp án ${key} câu ${idx + 1}`}
                       value={mc.options[key] ?? ''}
                       onChange={(e) => updateOption(idx, key, e.target.value)}
                       placeholder={`Phương án ${key}`}
-                      className="flex-1 rounded border border-outline-variant bg-background px-2 py-1 text-[11px]"
+                      className="flex-1 min-w-0 rounded-lg border border-outline-variant bg-background px-2 py-1 text-[11px] leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
                     />
                   </label>
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-start">
                 <label className="text-[11px] font-medium text-on-surface-variant">
                   Đáp án đúng
                   <select
                     aria-label={`Đáp án đúng câu ${idx + 1}`}
                     value={mc.correct_key ?? 'A'}
                     onChange={(e) => updateAt(idx, { correct_key: e.target.value })}
-                    className="mt-0.5 w-full rounded border border-outline-variant bg-background px-2 py-1 text-[11px] font-bold"
+                    className="mt-1 w-full rounded-lg border border-outline-variant bg-background px-2 py-1.5 text-[11px] font-bold"
                   >
                     {OPTION_KEYS.map((k) => (
                       <option key={k} value={k}>
@@ -185,13 +185,13 @@ export function PlaybookMicroChecksEditor({
                 </label>
                 <label className="sm:col-span-2 text-[11px] font-medium text-on-surface-variant">
                   Giải thích ngắn (khi học viên trả lời)
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     aria-label={`Giải thích câu ${idx + 1}`}
                     value={mc.explanation ?? ''}
                     onChange={(e) => updateAt(idx, { explanation: e.target.value })}
                     placeholder="Lý do phương án đúng..."
-                    className="mt-0.5 w-full rounded border border-outline-variant bg-background px-2 py-1 text-[11px]"
+                    className="mt-1 w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-[11px] leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
                   />
                 </label>
               </div>

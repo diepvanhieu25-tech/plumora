@@ -46,7 +46,7 @@ class ExpertUpdateGraphRequest(BaseModel):
 class ExpertRubricCriterionIn(BaseModel):
     """Single rubric criterion with weight and optional Socratic hint."""
 
-    name: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=256)
     weight: float = Field(gt=0.0, le=1.0)
     required_keywords: list[str] = Field(min_length=1)
     socratic_hint: str | None = None
@@ -89,7 +89,7 @@ class ExpertCreateQuestionRequest(BaseModel):
 class ExpertRubricDryRunRequest(BaseModel):
     """Live grading preview request for Expert Rubric Dry-Run."""
 
-    prompt: str = Field(min_length=5)
+    prompt: str = Field(min_length=1)
     sample_answer: str = Field(min_length=1)
     rubric: ExpertRubricIn
 

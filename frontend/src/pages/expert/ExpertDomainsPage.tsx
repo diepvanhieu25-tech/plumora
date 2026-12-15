@@ -212,40 +212,44 @@ export function ExpertDomainsPage({
       )}
 
       {isStudioMode && (
-        <ConceptAuthoringStepper
-          domainTitle={selectedDomainTitle}
-          activeSubTab={cms.activeSubTab}
-          selectedNode={
-            selectedNode
-              ? {
-                  slug: selectedNode.slug,
-                  title: selectedNode.title,
-                  tier: selectedNode.tier,
-                  lifecycle_status: selectedNode.lifecycle_status,
-                }
-              : null
-          }
-          nodes={nodes.map((n) => ({
-            slug: n.slug,
-            title: n.title,
-            tier: n.tier,
-            lifecycle_status: n.lifecycle_status,
-          }))}
-          isPersistedOnServer={Boolean(selectedNode && serverSlugs.has(selectedNode.slug))}
-          readinessRow={cms.selectedReadinessRow}
-          publishingConcept={cms.publishingConcept}
-          onSelectStep={(tab) => cms.setActiveSubTab(tab)}
-          onSelectConcept={cms.handleSelectNode}
-          onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
-          onUnpublishConcept={(slug) => void cms.handleUnpublishConcept(slug)}
-          onSaveGraph={() => void cms.handleSaveGraph()}
-        >
-          {activeStudioEditor}
-        </ConceptAuthoringStepper>
+        <div key="cms-space-studio" className="bo-subtab-enter">
+          <ConceptAuthoringStepper
+            domainTitle={selectedDomainTitle}
+            activeSubTab={cms.activeSubTab}
+            selectedNode={
+              selectedNode
+                ? {
+                    slug: selectedNode.slug,
+                    title: selectedNode.title,
+                    tier: selectedNode.tier,
+                    lifecycle_status: selectedNode.lifecycle_status,
+                  }
+                : null
+            }
+            nodes={nodes.map((n) => ({
+              slug: n.slug,
+              title: n.title,
+              tier: n.tier,
+              lifecycle_status: n.lifecycle_status,
+            }))}
+            isPersistedOnServer={Boolean(selectedNode && serverSlugs.has(selectedNode.slug))}
+            readinessRow={cms.selectedReadinessRow}
+            publishingConcept={cms.publishingConcept}
+            onSelectStep={(tab) => cms.setActiveSubTab(tab)}
+            onSelectConcept={cms.handleSelectNode}
+            onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
+            onUnpublishConcept={(slug) => void cms.handleUnpublishConcept(slug)}
+            onSaveGraph={() => void cms.handleSaveGraph()}
+          >
+            <div key={`${cms.activeSubTab}:${selectedNode?.slug ?? 'none'}`} className="bo-subtab-enter">
+              {activeStudioEditor}
+            </div>
+          </ConceptAuthoringStepper>
+        </div>
       )}
 
       {cms.activeSubTab === 'graph' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div key="cms-space-graph" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start bo-subtab-enter">
           <ExpertDagCanvas
             selectedDomain={cms.selectedDomain}
             nodes={nodes}
@@ -284,33 +288,35 @@ export function ExpertDomainsPage({
       )}
 
       {(cms.activeSubTab === 'governance' || cms.activeSubTab === 'blueprints') && (
-        <ExpertGovernancePanel
-          domainSlug={cms.selectedDomain}
-          mode={cms.activeSubTab === 'blueprints' ? 'blueprints' : 'readiness'}
-          nodes={nodes}
-          readiness={cms.readiness}
-          loadingReadiness={cms.loadingReadiness}
-          onRefreshReadiness={() => {
-            void cms.loadReadiness(cms.selectedDomain)
-            onAuditTrigger?.()
-          }}
-          allDomains={cms.domains.map((d) => ({ slug: d.slug, title: d.title }))}
-          allConcepts={cms.allConcepts}
-          onSelectConcept={(slug) => {
-            cms.handleSelectNode(slug)
-            cms.setActiveSubTab('playbook')
-          }}
-          onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
-          onGraphChanged={() => {
-            void cms.loadDomainGraph(cms.selectedDomain, selectedNode?.slug)
-            if (cms.studio) void cms.studio.refreshDomains()
-            onAuditTrigger?.()
-          }}
-          onFeedback={(msg, isErr) => {
-            if (isErr) cms.reportError(msg)
-            else cms.reportSuccess(msg)
-          }}
-        />
+        <div key={cms.activeSubTab} className="bo-subtab-enter">
+          <ExpertGovernancePanel
+            domainSlug={cms.selectedDomain}
+            mode={cms.activeSubTab === 'blueprints' ? 'blueprints' : 'readiness'}
+            nodes={nodes}
+            readiness={cms.readiness}
+            loadingReadiness={cms.loadingReadiness}
+            onRefreshReadiness={() => {
+              void cms.loadReadiness(cms.selectedDomain)
+              onAuditTrigger?.()
+            }}
+            allDomains={cms.domains.map((d) => ({ slug: d.slug, title: d.title }))}
+            allConcepts={cms.allConcepts}
+            onSelectConcept={(slug) => {
+              cms.handleSelectNode(slug)
+              cms.setActiveSubTab('playbook')
+            }}
+            onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
+            onGraphChanged={() => {
+              void cms.loadDomainGraph(cms.selectedDomain, selectedNode?.slug)
+              if (cms.studio) void cms.studio.refreshDomains()
+              onAuditTrigger?.()
+            }}
+            onFeedback={(msg, isErr) => {
+              if (isErr) cms.reportError(msg)
+              else cms.reportSuccess(msg)
+            }}
+          />
+        </div>
       )}
 
       <CreateDomainModal

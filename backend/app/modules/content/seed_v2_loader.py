@@ -478,6 +478,9 @@ def seed_phase3_v2_data(db: Session) -> None:
                 )
             )
         elif bool(existing_ch.is_active) and int(existing_ch.version) == 1:
+            new_title = str(ch["title"])
+            if existing_ch.title != new_title:
+                existing_ch.title = new_title
             if existing_ch.lab_type != resolved_lab_type:
                 existing_ch.lab_type = resolved_lab_type
             if existing_ch.lab_config_json != resolved_lab_cfg:
@@ -497,5 +500,14 @@ def seed_phase3_v2_data(db: Session) -> None:
                 existing_ch.test_cases_json = new_tests
             if existing_ch.setup_sql != new_sql:
                 existing_ch.setup_sql = new_sql
+
+    # Clean legacy '[PR Audit] ' prefix if an active v2+ challenge inherited it
+    for active_ch in db.scalars(
+        select(CodeChallengeModel).where(
+            CodeChallengeModel.is_active.is_(True),
+            CodeChallengeModel.title.like("[PR Audit] %"),
+        )
+    ).all():
+        active_ch.title = active_ch.title.removeprefix("[PR Audit] ").strip()
 
     db.commit()

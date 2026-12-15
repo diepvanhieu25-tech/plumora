@@ -439,16 +439,18 @@ export function ExpertQuestionsPage({
                 type="button"
                 data-testid={`scr16-tier-btn-${item.tier}`}
                 onClick={() => handleSelectTier(item.tier)}
-                className={`p-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
+                className={`p-2.5 rounded-xl border text-left bo-btn-press cursor-pointer ${
                   active
                     ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
                     : 'bg-surface-bright border-outline-variant hover:bg-background'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-bold text-on-surface">{item.short}</span>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-bold text-on-surface min-w-0 truncate" title={item.short}>
+                    {item.short}
+                  </span>
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap shrink-0 ${
                       count === 0
                         ? 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/50'
                         : 'bg-primary-container text-on-primary-container'
@@ -465,7 +467,10 @@ export function ExpertQuestionsPage({
       </div>
 
       {/* Master-Detail Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div
+        key={`${conceptSlug}:${depthTier}`}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start bo-subtab-enter"
+      >
         <ExpertQuestionListSidebar
           conceptSlug={conceptSlug}
           depthTier={depthTier}

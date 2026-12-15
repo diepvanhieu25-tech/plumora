@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import { CHART_COLORS } from '../ui/chartTheme'
+import { CHART_ANIMATION, CHART_COLORS, shouldAnimateChart } from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 
 interface ModeShareItem {
@@ -106,7 +106,9 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
               stroke="none"
               startAngle={90}
               endAngle={-270}
-              isAnimationActive={false}
+              isAnimationActive={shouldAnimateChart()}
+              animationDuration={CHART_ANIMATION.duration}
+              animationEasing={CHART_ANIMATION.easing}
               onMouseEnter={(_data, idx) => {
                 const seg = segments[idx]
                 if (seg) setHoveredMode(seg.mode)
@@ -175,7 +177,7 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
               </div>
               <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-[width] duration-300"
+                  className="h-full rounded-full bo-bar-grow transition-[width] duration-500"
                   style={{
                     width: `${Math.max(0, Math.min(100, seg.share_pct))}%`,
                     backgroundColor: seg.color,
@@ -271,6 +273,7 @@ export function SemiGaugeChart({
             strokeLinecap="round"
             strokeDasharray={arcLen}
             strokeDashoffset={dashOffset}
+            className="transition-[stroke-dashoffset] duration-700 ease-out"
           />
         )}
 

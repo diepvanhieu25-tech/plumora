@@ -407,14 +407,97 @@ pre,
 @keyframes boPanelEnter {
   from {
     opacity: 0;
+    transform: translateY(10px) scale(0.995);
   }
   to {
     opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
 .bo-panel-enter {
-  animation: boPanelEnter 120ms ease-out;
+  animation: boPanelEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes boSubtabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bo-subtab-enter {
+  animation: boSubtabEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bo-sliding-pill {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes boBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.bo-bar-grow {
+  transform-origin: left center;
+  animation: boBarGrow 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes boDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.bo-drawer-enter {
+  animation: boDrawerEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bo-card-interactive {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.bo-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.14);
+}
+
+.bo-card-interactive:active {
+  transform: scale(0.992);
+}
+
+.bo-btn-press {
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.bo-btn-press:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 @keyframes plPageEnter {
@@ -513,6 +596,9 @@ pre,
 
 @media (prefers-reduced-motion: reduce) {
   .bo-panel-enter,
+  .bo-subtab-enter,
+  .bo-drawer-enter,
+  .bo-bar-grow,
   .pl-page-enter,
   .pl-water-flow,
   .pl-step-enter,
@@ -523,6 +609,9 @@ pre,
   .pl-mascot-orbit {
     animation: none !important;
   }
+  .bo-card-interactive,
+  .bo-btn-press,
+  .bo-sliding-pill,
   .pl-card-lift,
   .pl-card-hover,
   .pl-btn-slide-primary,

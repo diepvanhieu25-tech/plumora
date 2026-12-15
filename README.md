@@ -293,9 +293,9 @@ Demo learner quick-fill buttons and demo learner accounts have been permanently 
 ./scripts/ci_check.sh
 ```
 
-- **Verified Test & Quality Suite (Plumora `v11.2`):**
-  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`178` backend + `24` RL source files clean), `tsc --noEmit` (`0` errors).
-  - **Automated Suites:** **`193` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0`–`v11.2` security/parity guards, RL parity, Safe Online RL), **`26` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`126` Frontend Vitest unit tests** (`28` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`25/25` `audit_v11_1_learn_e2e.cjs` + Dual-Portal `audit_p3_slice1.cjs` + Negative-Control probe)**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
+- **Verified Test & Quality Suite (Plumora `v11.3`):**
+  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`179` backend + `24` RL source files clean), `tsc --noEmit` (`0` errors).
+  - **Automated Suites:** **`196` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0`–`v11.3` security/parity/rubric guards, RL parity, Safe Online RL), **`26` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`131` Frontend Vitest unit tests** (`29` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`25/25` `audit_v11_1_learn_e2e.cjs` + Dual-Portal `audit_p3_slice1.cjs` + Back-Office Studio `v11.3` check + Negative-Control probe)**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
 
 <details>
 <summary><strong>Full Project Documentation Index (docs/)</strong></summary>
@@ -307,7 +307,7 @@ Demo learner quick-fill buttons and demo learner accounts have been permanently 
 | [docs/spec.md](docs/spec.md) | Behavioral specs, `INV-SEQ` invariants & domain contracts |
 | [docs/design.md](docs/design.md) | Hexagonal architecture, 4-schema ERD (Alembic `0001`–`0007`) & Redis Streams |
 | [docs/ui-design-system.md](docs/ui-design-system.md) | Visual tokens, Modern Calm Light/Dark Slate IDE & UI architecture |
-| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.2`, `D-01`–`D-75`) & Gate 1–4 approvals |
+| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.3`, `D-01`–`D-76`) & Gate 1–4 approvals |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | 14-dim `UnifiedSEStudentSimulatorEnv`, Maskable `GNN-PPO v6.1` & Online RL spec |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Training history, 8 Hard Exit Gates, ablations & Zero-Shot evaluation |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Defense demonstration & live walkthrough runbook |

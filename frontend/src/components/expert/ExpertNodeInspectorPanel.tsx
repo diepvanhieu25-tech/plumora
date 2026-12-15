@@ -152,12 +152,12 @@ export function ExpertNodeInspectorPanel({
                 <label htmlFor="inspector-node-title" className="text-xs font-medium text-on-surface-variant block">
                   Tên hiển thị tiếng Việt
                 </label>
-                <input
+                <textarea
                   id="inspector-node-title"
-                  type="text"
+                  rows={2}
                   value={selectedNode.title}
                   onChange={(e) => onUpdateNode(selectedNode.slug, { title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright text-xs font-medium text-on-surface focus:border-primary focus:outline-none"
+                  className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright text-xs font-medium text-on-surface leading-snug focus:border-primary focus:outline-none resize-y"
                 />
               </div>
 

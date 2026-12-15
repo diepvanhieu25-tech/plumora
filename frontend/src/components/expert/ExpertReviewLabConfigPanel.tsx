@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, FileCode2, Loader2, Play, Plus, Send, Trash2 } from 'lucide-react'
 import type { SandboxTestResultItem } from '../../types/expert'
+import { ExpertReviewLabModeMeta } from './ExpertReviewLabModeMeta'
 
 interface RootCauseOption {
   id: string
@@ -72,18 +73,16 @@ export function ExpertReviewLabConfigPanel({
   onPublish,
   hideActionFooter = false,
 }: ExpertReviewLabConfigPanelProps) {
-  const artifactFilename =
-    typeof labConfig.artifact_filename === 'string' ? labConfig.artifact_filename : 'review_target.py'
-  const prSummary = typeof labConfig.pr_summary === 'string' ? labConfig.pr_summary : ''
-  const incidentLog = typeof labConfig.incident_log === 'string' ? labConfig.incident_log : ''
   const artifactLines = asLines(labConfig.artifact_lines)
   const buggyLines = asBuggyLines(labConfig.buggy_lines)
+  const diffAddedLines = asBuggyLines(labConfig.diff_added_lines)
   const rootCauseOptions = asCauses(labConfig.root_cause_options)
   const correctCauses = asLines(labConfig.correct_causes)
   const rubricCriteria = asCriteria(labConfig.rubric_criteria)
   const refExplanation =
     typeof labConfig.reference_explanation === 'string' ? labConfig.reference_explanation : ''
   const allowFallback = Boolean(labConfig.allow_code_sandbox_fallback)
+  const isIncident = labType === 'incident_triage'
 
   const patchCfg = (patch: Record<string, unknown>) =>
     onLabConfigChange({ ...labConfig, ...patch })
@@ -126,43 +125,19 @@ export function ExpertReviewLabConfigPanel({
         </label>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="lab-artifact-file" className="block text-xs font-bold text-on-surface mb-1">
-            Tên tệp mã nguồn / log hiển thị
-          </label>
-          <input
-            id="lab-artifact-file"
-            value={artifactFilename}
-            onChange={(e) => patchCfg({ artifact_filename: e.target.value })}
-            className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs font-mono"
-          />
-        </div>
-        <div>
-          <label htmlFor="lab-context-summary" className="block text-xs font-bold text-on-surface mb-1">
-            {labType === 'incident_triage' ? 'Log sự cố Production (Incident Log)' : 'Bối cảnh Pull Request'}
-          </label>
-          <input
-            id="lab-context-summary"
-            value={labType === 'incident_triage' ? incidentLog || prSummary : prSummary}
-            onChange={(e) =>
-              patchCfg(
-                labType === 'incident_triage'
-                  ? { incident_log: e.target.value }
-                  : { pr_summary: e.target.value },
-              )
-            }
-            placeholder="Mô tả PR hoặc đoạn log cảnh báo để học viên định hướng phân tích..."
-            className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs"
-          />
-        </div>
-      </div>
+      <ExpertReviewLabModeMeta
+        labType={labType}
+        labConfig={labConfig}
+        onPatchConfig={patchCfg}
+      />
 
       {/* Artifact Lines + Interactive Buggy Line Selector */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <label htmlFor="lab-artifact-lines" className="block text-xs font-bold text-on-surface">
-            Nội dung mã nguồn rà soát (mỗi dòng 1 câu lệnh)
+            {isIncident
+              ? 'Nội dung cấu hình / mã nguồn gây sự cố (mỗi dòng 1 câu lệnh)'
+              : 'Nội dung PR Diff cần rà soát (mỗi dòng 1 câu lệnh)'}
           </label>
           <textarea
             id="lab-artifact-lines"
@@ -175,7 +150,7 @@ export function ExpertReviewLabConfigPanel({
         </div>
         <div className="space-y-1.5">
           <span className="block text-xs font-bold text-on-surface">
-            Bấm số dòng để đánh dấu dòng lỗi (
+            {isIncident ? 'Đánh dấu dấu vết dòng gây sự cố (' : 'Đánh dấu dòng cần Request Changes ('}
             <code className="px-1 py-0.5 rounded bg-surface-container font-mono text-[11px]">
               buggy_lines
             </code>
@@ -185,16 +160,24 @@ export function ExpertReviewLabConfigPanel({
             {artifactLines.map((ln, idx) => {
               const lineNo = idx + 1
               const isBug = buggyLines.includes(lineNo)
+              const isDiffPlus = !isIncident && (diffAddedLines.includes(lineNo) || isBug)
               return (
                 <button
                   key={lineNo}
                   type="button"
                   onClick={() => toggleBugLine(lineNo)}
-                  className={`w-full text-left px-3 py-1.5 flex items-start gap-2.5 cursor-pointer ${
-                    isBug ? 'bg-error/25 text-white font-semibold' : 'hover:bg-white/5'
+                  className={`w-full text-left px-3 py-1.5 flex items-start gap-2 cursor-pointer ${
+                    isBug
+                      ? 'bg-error/25 text-white font-semibold'
+                      : isDiffPlus
+                        ? 'bg-primary/15 hover:bg-primary/25'
+                        : 'hover:bg-white/5'
                   }`}
                 >
-                  <span className="w-6 shrink-0 text-right opacity-75">{lineNo}</span>
+                  <span className="w-5 shrink-0 text-right opacity-75">{lineNo}</span>
+                  <span className="w-3 shrink-0 text-center opacity-85">
+                    {isIncident ? (isBug ? '!' : '·') : isDiffPlus ? '+' : ' '}
+                  </span>
                   <span className="whitespace-pre-wrap break-all">{ln || ' '}</span>
                 </button>
               )
@@ -219,7 +202,7 @@ export function ExpertReviewLabConfigPanel({
                 ],
               })
             }
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-outline-variant text-xs font-bold text-primary cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-bright border border-outline-variant text-xs font-bold text-primary cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Thêm phương án</span>
@@ -227,13 +210,13 @@ export function ExpertReviewLabConfigPanel({
         </div>
         <div className="space-y-2">
           {rootCauseOptions.map((opt, idx) => (
-            <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-xs">
+            <div key={idx} className="flex flex-wrap sm:flex-nowrap items-start gap-2 text-xs">
               <input
                 type="checkbox"
                 checked={correctCauses.includes(opt.id)}
                 onChange={() => toggleCorrectCause(opt.id)}
                 title="Đánh dấu nguyên nhân đúng"
-                className="accent-primary"
+                className="accent-primary mt-2 shrink-0"
               />
               <input
                 value={opt.id}
@@ -244,9 +227,10 @@ export function ExpertReviewLabConfigPanel({
                   patchCfg({ root_cause_options: nextOpts })
                 }}
                 placeholder="cause_id"
-                className="w-36 rounded-lg border border-outline-variant bg-white px-2.5 py-1.5 font-mono"
+                className="w-44 shrink-0 rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 font-mono"
               />
-              <input
+              <textarea
+                rows={2}
                 value={opt.label}
                 onChange={(e) => {
                   const nextOpts = rootCauseOptions.map((o, i) =>
@@ -255,7 +239,7 @@ export function ExpertReviewLabConfigPanel({
                   patchCfg({ root_cause_options: nextOpts })
                 }}
                 placeholder="Mô tả nguyên nhân gốc..."
-                className="flex-1 rounded-lg border border-outline-variant bg-white px-2.5 py-1.5"
+                className="flex-1 min-w-0 rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 leading-relaxed focus:border-primary focus:outline-none resize-y"
               />
               <button
                 type="button"
@@ -267,7 +251,7 @@ export function ExpertReviewLabConfigPanel({
                     correct_causes: correctCauses.filter((c) => c !== opt.id),
                   })
                 }}
-                className="p-1.5 rounded-lg text-error hover:bg-error/10 disabled:opacity-30 cursor-pointer"
+                className="p-1.5 mt-0.5 rounded-lg text-error hover:bg-error/10 disabled:opacity-30 cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -308,7 +292,7 @@ export function ExpertReviewLabConfigPanel({
                   ],
                 })
               }
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-outline-variant text-xs font-bold text-primary cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-bright border border-outline-variant text-xs font-bold text-primary cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Thêm tiêu chí</span>
@@ -316,9 +300,10 @@ export function ExpertReviewLabConfigPanel({
           </div>
         </div>
         {rubricCriteria.map((c, idx) => (
-          <div key={idx} className="p-3 rounded-lg bg-white border border-outline-variant space-y-2 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <input
+          <div key={idx} className="p-3 rounded-lg bg-surface-bright border border-outline-variant space-y-2 text-xs">
+            <div className="flex items-start gap-2">
+              <textarea
+                rows={2}
                 value={c.name}
                 onChange={(e) =>
                   patchCfg({
@@ -328,7 +313,7 @@ export function ExpertReviewLabConfigPanel({
                   })
                 }
                 placeholder="Tên tiêu chí"
-                className="sm:col-span-7 rounded border border-outline-variant px-2.5 py-1"
+                className="flex-1 min-w-0 rounded border border-outline-variant bg-background px-2.5 py-1.5 leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
               />
               <input
                 type="number"
@@ -343,22 +328,21 @@ export function ExpertReviewLabConfigPanel({
                     ),
                   })
                 }
-                className="sm:col-span-3 rounded border border-outline-variant px-2.5 py-1 font-mono"
+                className="w-24 shrink-0 rounded border border-outline-variant bg-background px-2.5 py-1.5 font-mono"
               />
-              <div className="sm:col-span-2 flex justify-end">
-                <button
-                  type="button"
-                  disabled={rubricCriteria.length <= 1}
-                  onClick={() =>
-                    patchCfg({ rubric_criteria: rubricCriteria.filter((_, i) => i !== idx) })
-                  }
-                  className="p-1 text-error disabled:opacity-30 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={rubricCriteria.length <= 1}
+                onClick={() =>
+                  patchCfg({ rubric_criteria: rubricCriteria.filter((_, i) => i !== idx) })
+                }
+                className="p-1.5 text-error disabled:opacity-30 cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             </div>
-            <input
+            <textarea
+              rows={2}
               value={c.required_keywords.join(', ')}
               onChange={(e) =>
                 patchCfg({
@@ -376,7 +360,7 @@ export function ExpertReviewLabConfigPanel({
                 })
               }
               placeholder="Từ khóa bắt buộc (phân tách bằng dấu phẩy)"
-              className="w-full rounded border border-outline-variant px-2.5 py-1 font-mono text-[11px]"
+              className="w-full rounded border border-outline-variant bg-background px-2.5 py-1.5 font-mono text-[11px] leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
             />
           </div>
         ))}
@@ -386,10 +370,10 @@ export function ExpertReviewLabConfigPanel({
           </label>
           <textarea
             id="lab-ref-exp"
-            rows={2}
+            rows={3}
             value={refExplanation}
             onChange={(e) => patchCfg({ reference_explanation: e.target.value })}
-            className="w-full rounded-lg border border-outline-variant bg-white p-2.5 text-xs"
+            className="w-full rounded-lg border border-outline-variant bg-surface-bright p-2.5 text-xs leading-relaxed focus:border-primary focus:outline-none resize-y"
           />
         </div>
       </div>

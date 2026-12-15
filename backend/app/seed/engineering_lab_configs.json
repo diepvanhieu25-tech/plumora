@@ -77,7 +77,14 @@
             "socratic_hint": "Khi học viên bấm đăng xuất trước khi token hết hạn, làm sao chặn token cũ không dùng lại được?"
           }
         ],
-        "reference_explanation": "Cần khóa cứng `algorithms=['RS256']` (không lấy `alg` từ header chưa xác thực), bật `verify_exp=True`, và từ chối nếu `payload.get('jti') in revoked_jtis`."
+        "reference_explanation": "Cần khóa cứng `algorithms=['RS256']` (không lấy `alg` từ header chưa xác thực), bật `verify_exp=True`, và từ chối nếu `payload.get('jti') in revoked_jtis`.",
+        "pr_branch": "feat/jwt-auth-middleware",
+        "pr_author": "minh.nguyen",
+        "diff_added_lines": [
+          6,
+          7,
+          9
+        ]
       }
     },
     "sec-api": {
@@ -155,7 +162,15 @@
             "socratic_hint": "Attacker có thể đổi liên tục giá trị header `X-Forwarded-For` trên mỗi request không?"
           }
         ],
-        "reference_explanation": "Thay thế chuỗi SQL f-string bằng parameterized query (bind parameter :q) để vá triệt để lỗ hổng SQL Injection. Không tin cậy header X-Forwarded-For thô dễ bị giả mạo (spoof IP) từ client mà đọc từ trusted proxy hoặc khóa theo client.host/user_id."
+        "reference_explanation": "Thay thế chuỗi SQL f-string bằng parameterized query (bind parameter :q) để vá triệt để lỗ hổng SQL Injection. Không tin cậy header X-Forwarded-For thô dễ bị giả mạo (spoof IP) từ client mà đọc từ trusted proxy hoặc khóa theo client.host/user_id.",
+        "pr_branch": "feat/search-rate-limit-waf",
+        "pr_author": "lan.tran",
+        "diff_added_lines": [
+          3,
+          4,
+          6,
+          7
+        ]
       }
     },
     "fe-xss-csrf": {
@@ -235,7 +250,14 @@
             "socratic_hint": "Tại sao không bao giờ được dùng HTTP GET để thực hiện thao tác xóa/cập nhật dữ liệu?"
           }
         ],
-        "reference_explanation": "Render plain text (hoặc sanitize qua DOMPurify), chỉ chấp nhận URL `https://`/`http://`, và đổi endpoint xóa tài khoản sang `POST`/`DELETE` có CSRF protection."
+        "reference_explanation": "Render plain text (hoặc sanitize qua DOMPurify), chỉ chấp nhận URL `https://`/`http://`, và đổi endpoint xóa tài khoản sang `POST`/`DELETE` có CSRF protection.",
+        "pr_branch": "feat/profile-bio-card",
+        "pr_author": "huy.le",
+        "diff_added_lines": [
+          5,
+          6,
+          7
+        ]
       }
     },
     "docker-containers": {
@@ -313,7 +335,16 @@
             "socratic_hint": "Nếu sửa 1 dòng code Python mà `COPY .` nằm trước `RUN pip install`, Docker có dùng lại cache bước cài thư viện không?"
           }
         ],
-        "reference_explanation": "Pin base image `python:3.12-slim`, xóa `ENV API_SECRET_KEY`, tách `COPY requirements.txt` -> `RUN pip install` trước `COPY .`, và chuyển sang `USER nonroot` trước `CMD`."
+        "reference_explanation": "Pin base image `python:3.12-slim`, xóa `ENV API_SECRET_KEY`, tách `COPY requirements.txt` -> `RUN pip install` trước `COPY .`, và chuyển sang `USER nonroot` trước `CMD`.",
+        "pr_branch": "chore/grader-dockerfile-hardening",
+        "pr_author": "tuan.pham",
+        "diff_added_lines": [
+          1,
+          2,
+          3,
+          4,
+          7
+        ]
       }
     },
     "ci-cd-pipelines": {
@@ -392,7 +423,15 @@
             "socratic_hint": "Làm thế nào tách bước chạy test khỏi bước deploy và bảo vệ khóa Production?"
           }
         ],
-        "reference_explanation": "Gỡ `|| true` để fail ngay khi test rớt, giới hạn job deploy chỉ chạy khi `github.ref == 'refs/heads/main'` và `needs: test`, đồng thời không bao giờ in secret ra log."
+        "reference_explanation": "Gỡ `|| true` để fail ngay khi test rớt, giới hạn job deploy chỉ chạy khi `github.ref == 'refs/heads/main'` và `needs: test`, đồng thời không bao giờ in secret ra log.",
+        "pr_branch": "ci/canary-auto-rollback",
+        "pr_author": "vy.hoang",
+        "diff_added_lines": [
+          1,
+          2,
+          7,
+          8
+        ]
       }
     },
     "de-data-quality": {
@@ -468,7 +507,14 @@
             "socratic_hint": "Tại sao phải so sánh `len(seen_ids)` với `len(staging_rows)` và kiểm tra trường bắt buộc trước khi publish?"
           }
         ],
-        "reference_explanation": "Khi staging rỗng (empty, 0 dòng), phải chặn ngay lệnh swap_with để không xóa sạch bảng Production. Đồng thời kiểm tra duplicate (len(seen_ids) == len(staging_rows)) và tỷ lệ null (user_id, event_id) theo Data Contract trước khi chạy audit swap."
+        "reference_explanation": "Khi staging rỗng (empty, 0 dòng), phải chặn ngay lệnh swap_with để không xóa sạch bảng Production. Đồng thời kiểm tra duplicate (len(seen_ids) == len(staging_rows)) và tỷ lệ null (user_id, event_id) theo Data Contract trước khi chạy audit swap.",
+        "pr_branch": "feat/wap-revenue-quality-gate",
+        "pr_author": "nam.do",
+        "diff_added_lines": [
+          2,
+          3,
+          7
+        ]
       }
     },
     "qa-test-pyramid": {
@@ -546,7 +592,15 @@
             "socratic_hint": "Cần thêm những test case nào để đảm bảo mọi biến điều kiện (`depth`, `has_lab`, `prereqs_met`) đều thực sự được kiểm chứng?"
           }
         ],
-        "reference_explanation": "Sửa `can_open_lab` thành `prereqs_met and has_lab and depth_norm >= 0.75`; sửa test dùng `assert res is True` và bổ sung test biên `0.74 -> False`, `0.75 -> True`, `has_lab=False -> False`, `prereqs_met=False -> False`."
+        "reference_explanation": "Sửa `can_open_lab` thành `prereqs_met and has_lab and depth_norm >= 0.75`; sửa test dùng `assert res is True` và bổ sung test biên `0.74 -> False`, `0.75 -> True`, `has_lab=False -> False`, `prereqs_met=False -> False`.",
+        "pr_branch": "test/inv-seq-02-unit-guards",
+        "pr_author": "linh.vo",
+        "diff_added_lines": [
+          2,
+          3,
+          5,
+          6
+        ]
       }
     },
     "qa-contract-testing": {
@@ -624,7 +678,15 @@
             "socratic_hint": "Nếu `tier` bị trả thành chuỗi `'1'` thay vì số `1`, hàm hiện tại có phát hiện ra không?"
           }
         ],
-        "reference_explanation": "Thay `!=` bằng kiểm tra `field not in payload` cho các trường bắt buộc (cho phép field mới thừa theo Postel Principle), và kiểm tra đúng kiểu dữ liệu từng trường."
+        "reference_explanation": "Thay `!=` bằng kiểm tra `field not in payload` cho các trường bắt buộc (cho phép field mới thừa theo Postel Principle), và kiểm tra đúng kiểu dữ liệu từng trường.",
+        "pr_branch": "test/content-assess-pact-contract",
+        "pr_author": "khoa.bui",
+        "diff_added_lines": [
+          2,
+          3,
+          4,
+          5
+        ]
       }
     },
     "qa-integration-containers": {
@@ -701,7 +763,14 @@
             "socratic_hint": "Nếu API `/api/v2/domains` trả về HTTP 500, dòng `assert domains is not None` có phát hiện ra lỗi không?"
           }
         ],
-        "reference_explanation": "Cô lập dữ liệu mỗi ca test bằng username uuid ngẫu nhiên tránh trùng lặp trạng thái; thay hard sleep(2) flaky bằng cơ chế polling chờ điều kiện sẵn sàng; bổ sung assert chặt chẽ status_code == 200/201 và bài test negative control (401/403)."
+        "reference_explanation": "Cô lập dữ liệu mỗi ca test bằng username uuid ngẫu nhiên tránh trùng lặp trạng thái; thay hard sleep(2) flaky bằng cơ chế polling chờ điều kiện sẵn sàng; bổ sung assert chặt chẽ status_code == 200/201 và bài test negative control (401/403).",
+        "pr_branch": "test/e2e-registration-flow",
+        "pr_author": "thao.dang",
+        "diff_added_lines": [
+          2,
+          3,
+          5
+        ]
       }
     },
     "os-basics": {
@@ -776,7 +845,15 @@
             "socratic_hint": "Nếu chỉ tăng `ulimit -n` lên 65535 mà không đóng/tái sử dụng HTTP client, sự cố có tái diễn không?"
           }
         ],
-        "reference_explanation": "Nguyên nhân gốc là rò rỉ socket/FD (`CLOSE_WAIT=742`) vì khởi tạo `httpx.Client()` mới liên tục mà không đóng, chạm trần `ulimit -n=1024`. Cần dùng singleton shared connection pool (hoặc `with` block) và nâng giới hạn `nofile`."
+        "reference_explanation": "Nguyên nhân gốc là rò rỉ socket/FD (`CLOSE_WAIT=742`) vì khởi tạo `httpx.Client()` mới liên tục mà không đóng, chạm trần `ulimit -n=1024`. Cần dùng singleton shared connection pool (hoặc `with` block) và nâng giới hạn `nofile`.",
+        "incident_severity": "SEV-1",
+        "service_name": "assessment-api-worker",
+        "alert_metric": "FD Usage = 100% (1024/1024)",
+        "mitigation_steps": [
+          "Nâng ulimit -n tạm thời lên 65536 trên node gặp sự cố và graceful reload worker.",
+          "Đảm bảo mọi HTTP/DB/File handle mở trong request đều bọc context manager with/finally.",
+          "Thiết lập cảnh báo Prometheus process_open_fds / process_max_fds > 75%."
+        ]
       }
     },
     "reverse-proxy-caching": {
@@ -856,7 +933,14 @@
             "socratic_hint": "Làm thế nào Nginx tự loại tạm thời `app-2` khỏi vòng quay Load Balancing khi node này lỗi liên tiếp?"
           }
         ],
-        "reference_explanation": "Gỡ bỏ proxy_cache và proxy_ignore_headers (bỏ qua Cache-Control private và Set-Cookie) trên /api/ để chấm dứt lỗi rò rỉ dữ liệu cá nhân giữa các người dùng. Thêm passive health check max_fails=3 fail_timeout=15s cho upstream app-2 để tự cô lập node chết."
+        "reference_explanation": "Gỡ bỏ proxy_cache và proxy_ignore_headers (bỏ qua Cache-Control private và Set-Cookie) trên /api/ để chấm dứt lỗi rò rỉ dữ liệu cá nhân giữa các người dùng. Thêm passive health check max_fails=3 fail_timeout=15s cho upstream app-2 để tự cô lập node chết.",
+        "incident_severity": "SEV-1",
+        "service_name": "api-gateway-nginx",
+        "alert_metric": "504 Gateway Timeout = 18.4%",
+        "mitigation_steps": [
+          "Kiểm tra kết nối upstream + tăng proxy_read_timeout hợp lý cho endpoint nặng.",
+          "Cô lập cache theo Authorization/Vary và tách đường truyền streaming/async thay vì giữ kết nối mở."
+        ]
       }
     },
     "k8s-orchestration": {
@@ -936,7 +1020,14 @@
             "socratic_hint": "Làm sao Service biết container đã sẵn sàng nhận request trước khi điều hướng traffic vào?"
           }
         ],
-        "reference_explanation": "Thêm `resources.requests` và `limits` (để HPA tính tỷ lệ sử dụng và giới hạn RAM), cấu hình `readinessProbe` trỏ `/api/v1/health` (chặn traffic khi chưa sẵn sàng), và tăng `replicas >= 2`."
+        "reference_explanation": "Thêm `resources.requests` và `limits` (để HPA tính tỷ lệ sử dụng và giới hạn RAM), cấu hình `readinessProbe` trỏ `/api/v1/health` (chặn traffic khi chưa sẵn sàng), và tăng `replicas >= 2`.",
+        "incident_severity": "SEV-1",
+        "service_name": "assessment-grader-pod",
+        "alert_metric": "OOMKilled Exit 137 (3 restarts/5m)",
+        "mitigation_steps": [
+          "Nâng memory limits hoặc giảm worker concurrency để tránh vượt ngưỡng cgroup.",
+          "Bật livenessProbe/readinessProbe tách biệt và áp dụng streaming/chunking cho payload lớn."
+        ]
       }
     },
     "fe-perf-caching": {
@@ -1018,7 +1109,14 @@
             "socratic_hint": "Tại sao trình duyệt bị giật bố cục khi ảnh `/banner.jpg` tải xong?"
           }
         ],
-        "reference_explanation": "Thay `key={Math.random()}` bằng `key={it.id}`, bọc lọc mảng trong `useMemo` kết hợp `useDeferredValue` / List Virtualization để giữ Main Thread mượt (< 200ms INP), và gắn `width`/`height` cố định cho `<img>` để triệt tiêu CLS."
+        "reference_explanation": "Thay `key={Math.random()}` bằng `key={it.id}`, bọc lọc mảng trong `useMemo` kết hợp `useDeferredValue` / List Virtualization để giữ Main Thread mượt (< 200ms INP), và gắn `width`/`height` cố định cho `<img>` để triệt tiêu CLS.",
+        "incident_severity": "SEV-2",
+        "service_name": "plumora-web-catalog",
+        "alert_metric": "INP = 680ms (SLO <= 200ms) | CLS = 0.28",
+        "mitigation_steps": [
+          "Memoize bộ lọc danh sách nặng / chuyển sang virtualized list và debounce input tìm kiếm.",
+          "Cố định kích thước khung chứa (aspect-ratio/min-height) để triệt tiêu Layout Shift (CLS)."
+        ]
       }
     },
     "de-distributed-processing": {
@@ -1092,7 +1190,14 @@
             "socratic_hint": "Bảng `dim_countries` chỉ có 250 dòng — có cần shuffle 420 triệu dòng để JOIN với nó không?"
           }
         ],
-        "reference_explanation": "Dùng `broadcast(countries_df)` khi JOIN để tránh shuffle bảng 420M dòng, và áp dụng Key Salting 2 pha (gắn salt ngẫu nhiên 0..K -> groupBy `(country_code, salt)` -> groupBy lại theo `country_code`) để phân tán tải khóa `'US'`."
+        "reference_explanation": "Dùng `broadcast(countries_df)` khi JOIN để tránh shuffle bảng 420M dòng, và áp dụng Key Salting 2 pha (gắn salt ngẫu nhiên 0..K -> groupBy `(country_code, salt)` -> groupBy lại theo `country_code`) để phân tán tải khóa `'US'`.",
+        "incident_severity": "SEV-2",
+        "service_name": "spark-revenue-agg-job",
+        "alert_metric": "Stage 4 Skew: Task #142 = 24m (p50=18s)",
+        "mitigation_steps": [
+          "Áp dụng Salting Key 2 pha cho khóa phân phối lệch (hot tenant/null key) trước groupBy.",
+          "Bật Adaptive Query Execution (AQE) skewJoin và lọc/tách null key sớm trước khi shuffle."
+        ]
       }
     },
     "qa-load-chaos-testing": {
@@ -1168,7 +1273,14 @@
             "socratic_hint": "Khi Redis trễ 300ms hoặc upstream treo mà `httpx.post` không có timeout, điều gì xảy ra với các worker còn lại?"
           }
         ],
-        "reference_explanation": "Đặt `timeout` chặt (ví dụ 2.0s) kèm Circuit Breaker + fallback rule (`fallback_rule`) để tránh nghẽn toàn bộ worker pool, và chuyển tiêu chuẩn nghiệm thu SLA sang `p95 < 400ms` & `p99`."
+        "reference_explanation": "Đặt `timeout` chặt (ví dụ 2.0s) kèm Circuit Breaker + fallback rule (`fallback_rule`) để tránh nghẽn toàn bộ worker pool, và chuyển tiêu chuẩn nghiệm thu SLA sang `p95 < 400ms` & `p99`.",
+        "incident_severity": "SEV-1",
+        "service_name": "checkout-api-cluster",
+        "alert_metric": "p95 = 1,840ms (SLA < 400ms) @ 100 VUs",
+        "mitigation_steps": [
+          "Kích hoạt connection pool bounds, circuit breaker và fail-fast timeout tới dịch vụ hạ nguồn.",
+          "Thêm jittered backoff khi retry để tránh thundering herd khi dịch vụ phục hồi."
+        ]
       }
     },
     "qa-observability-slo": {
@@ -1246,7 +1358,14 @@
             "socratic_hint": "Khi 1 request đi qua API Gateway -> Assessment -> Content -> Recommendation bị lỗi, làm sao gom toàn bộ log của đúng request đó?"
           }
         ],
-        "reference_explanation": "Thay ngưỡng tĩnh 5% bằng cảnh báo Error Budget Burn Rate (SLO 99.9% chỉ cho phép ngân sách lỗi 0.1%). Chuyển log từ plain_text sang Structured JSON Logs kèm correlation X-Request-ID / trace_id xuyên suốt 4 microservices."
+        "reference_explanation": "Thay ngưỡng tĩnh 5% bằng cảnh báo Error Budget Burn Rate (SLO 99.9% chỉ cho phép ngân sách lỗi 0.1%). Chuyển log từ plain_text sang Structured JSON Logs kèm correlation X-Request-ID / trace_id xuyên suốt 4 microservices.",
+        "incident_severity": "SEV-1",
+        "service_name": "edge-api-burn-rate",
+        "alert_metric": "Error Budget Burn = 14.4x (5xx = 0.40%)",
+        "mitigation_steps": [
+          "Cấu hình Multi-Window Multi-Burn-Rate Alert (5m/1h và 30m/6h) thay cho ngưỡng tĩnh.",
+          "Đóng băng rollout mới (rollback canary gần nhất) khi burn rate vượt ngưỡng trang 1."
+        ]
       }
     },
     "net-internet": {
@@ -1539,7 +1658,14 @@
             "socratic_hint": "Sau 20 phút worker sập, đọc bù 148.000 sự kiện theo `now_utc()` làm lệch biểu đồ thống kê thế nào?"
           }
         ],
-        "reference_explanation": "Ghi khóa `event_id` vào bảng `consumed_events` với `ON CONFLICT DO NOTHING` để chống cộng trùng (*idempotent consumer*), kiểm tra bản tin và đẩy bản tin hỏng (Poison Pill) sang `dlq` (Dead-Letter Queue), đồng thời thay `now_utc()` (Processing Time) bằng `event_time` kèm Watermark khi replay."
+        "reference_explanation": "Ghi khóa `event_id` vào bảng `consumed_events` với `ON CONFLICT DO NOTHING` để chống cộng trùng (*idempotent consumer*), kiểm tra bản tin và đẩy bản tin hỏng (Poison Pill) sang `dlq` (Dead-Letter Queue), đồng thời thay `now_utc()` (Processing Time) bằng `event_time` kèm Watermark khi replay.",
+        "incident_severity": "SEV-1",
+        "service_name": "payment-kafka-consumer",
+        "alert_metric": "Duplicate Charge Rate = 0.8% after rebalance",
+        "mitigation_steps": [
+          "Chuyển sang Idempotent Consumer bằng khóa unique (event_id) + upsert nguyên tử trong CSDL.",
+          "Đẩy bản ghi lỗi lặp/hỏng vào Dead-Letter Queue (DLQ) thay vì commit offset mù."
+        ]
       }
     },
     "de-data-warehouse": {
@@ -1615,7 +1741,16 @@
             "socratic_hint": "Nếu chia thư mục phân vùng vật lý theo từng `user_id` cho 1 triệu học viên thì chuyện gì xảy ra?"
           }
         ],
-        "reference_explanation": "Thay `SELECT *` bằng danh sách cột cụ thể để giữ Projection Pushdown, viết điều kiện SARGable dạng `event_date BETWEEN '2026-11-01' AND '2026-11-30'` để bật Partition Pruning đúng mốc biên, và phân vùng theo `event_date` thay vì `user_id` high-cardinality nhằm tránh bùng nổ Small Files."
+        "reference_explanation": "Thay `SELECT *` bằng danh sách cột cụ thể để giữ Projection Pushdown, viết điều kiện SARGable dạng `event_date BETWEEN '2026-11-01' AND '2026-11-30'` để bật Partition Pruning đúng mốc biên, và phân vùng theo `event_date` thay vì `user_id` high-cardinality nhằm tránh bùng nổ Small Files.",
+        "pr_branch": "perf/olap-partition-pruning",
+        "pr_author": "duc.vu",
+        "diff_added_lines": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
       }
     }
   }

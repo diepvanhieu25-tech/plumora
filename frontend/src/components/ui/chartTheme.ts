@@ -46,3 +46,15 @@ export const CHART_GRID_PROPS = {
   strokeDasharray: '3 4',
   vertical: false,
 } as const
+
+export const CHART_ANIMATION = {
+  duration: 650,
+  easing: 'ease-out' as const,
+} as const
+
+export function shouldAnimateChart(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true
+  }
+  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
