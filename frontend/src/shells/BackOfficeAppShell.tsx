@@ -106,7 +106,7 @@ function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView 
   ) {
     return rawView
   }
-  if (rawView === 'cohort' || rawView === 'cohort_analytics' || rawView === 'backoffice_cohort') {
+  if (rawView === 'cohort' || rawView === 'backoffice_cohort') {
     return 'expert_cohort'
   }
   return role === 'admin' ? 'admin_online_rl' : 'expert_domains'

@@ -128,7 +128,7 @@ export async function apiAdminRunSanityChecks(payload?: {
   return requestJson<PolicySanityChecksResponse>(
     '/api/v2/admin/policy-inspector/sanity-checks',
     { method: 'POST', body: JSON.stringify(payload ?? { domain_slug: 'backend' }) },
-    'Không thể chạy 3 bài kiểm thử đơn điệu sư phạm',
+    'Không thể chạy 5 bài kiểm thử đơn điệu sư phạm',
   )
 }
 

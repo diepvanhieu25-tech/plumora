@@ -20,16 +20,10 @@ import { LearnerAppShell } from './shells/LearnerAppShell'
 import { PublicShowcaseShell } from './shells/PublicShowcaseShell'
 import { defaultViewForRole } from './types'
 import type { ActiveView, LearnerUser, ToastNotification, ToastType } from './types'
-import type { BackOfficeView } from './types/expert'
 
 interface AppProps {
   initialUser?: LearnerUser | null
   initialView?: ActiveView
-}
-
-function mapBackOfficeViewToActiveView(view: BackOfficeView): ActiveView {
-  if (view === 'expert_cohort') return 'cohort_analytics'
-  return view
 }
 
 export function App({ initialUser = null, initialView }: AppProps = {}) {
@@ -261,7 +255,11 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           </div>
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <Loader2 className="w-4 h-4 text-primary animate-spin" aria-hidden="true" />
-            <span>Đang khôi phục phiên học tập...</span>
+            <span>
+              {isBackOfficeRoute
+                ? 'Đang khôi phục phiên Back-Office...'
+                : 'Đang khôi phục phiên học tập...'}
+            </span>
           </div>
         </div>
       </div>
@@ -348,9 +346,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           activeView={effectiveView}
           initialDomainSlug={route.domainSlug}
           initialConceptSlug={route.conceptSlug}
-          onNavigate={(boView, params) =>
-            navigate(mapBackOfficeViewToActiveView(boView), params)
-          }
+          onNavigate={(boView, params) => navigate(boView, params)}
           onLogout={handleLogout}
           onNotify={showToast}
         />

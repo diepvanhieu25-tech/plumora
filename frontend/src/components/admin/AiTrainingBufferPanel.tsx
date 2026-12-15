@@ -64,8 +64,8 @@ export function AiTrainingBufferPanel({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="p-3.5 rounded-xl bg-surface-container-low">
               <div className="text-[11px] text-outline">Mẫu học thật hợp lệ</div>
-              <div className="mt-1 text-xl font-bold font-mono text-primary">
-                {bufferSummary.total_transitions}
+              <div className="mt-1 text-xl font-bold font-mono text-primary" data-testid="buffer-non-demo-count">
+                {bufferSummary.non_demo_samples ?? bufferSummary.total_transitions}
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-surface-container-low">

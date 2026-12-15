@@ -15,6 +15,10 @@ from app.db.models import (
     RlExperienceBufferModel,
 )
 from app.shared.contracts.adapters import get_content_catalog_port
+from app.shared.events.internal_client import (
+    assessment_service_url,
+    fetch_zpd_attempts_internal,
+)
 
 
 def _compute_zpd_and_transfer(
@@ -32,29 +36,55 @@ def _compute_zpd_and_transfer(
         topo = get_content_catalog_port(db).get_domain_topology(domain_slug)
         if topo is not None and topo.nodes:
             domain_concept_slugs = {n.concept_slug for n in topo.nodes}
-    try:
-        stmt = select(AttemptRecordModel)
-        if domain_concept_slugs:
-            stmt = stmt.where(AttemptRecordModel.concept_slug.in_(domain_concept_slugs))
-        if user_id is not None:
-            stmt = stmt.where(AttemptRecordModel.user_id == user_id)
-        attempts = db.scalars(
-            stmt.order_by(desc(AttemptRecordModel.created_at)).limit(500)
-        ).all()
-        for a in attempts:
-            if a.zpd_feedback in zpd_self:
-                zpd_self[a.zpd_feedback] += 1
-            score = float(a.step_score)
-            if 0.55 <= score <= 0.90:
-                zpd_outcome["just_right"] += 1
-            elif score < 0.55:
-                zpd_outcome["too_hard"] += 1
-            else:
-                zpd_outcome["too_easy"] += 1
-            if a.attempt_type in ("spaced_review", "transfer_review", "depth_probe"):
-                transfer_scores.append(1.0 if a.passed else 0.0)
-    except SQLAlchemyError:
-        db.rollback()
+
+    rows_data: list[dict[str, Any]] | None = None
+    if assessment_service_url():
+        rows_data = fetch_zpd_attempts_internal(
+            concept_slugs=sorted(domain_concept_slugs) if domain_concept_slugs else None,
+            user_id=user_id,
+            limit=500,
+        )
+
+    if rows_data is None:
+        try:
+            stmt = select(AttemptRecordModel)
+            if domain_concept_slugs:
+                stmt = stmt.where(AttemptRecordModel.concept_slug.in_(domain_concept_slugs))
+            if user_id is not None:
+                stmt = stmt.where(AttemptRecordModel.user_id == user_id)
+            attempts = db.scalars(
+                stmt.order_by(desc(AttemptRecordModel.created_at)).limit(500)
+            ).all()
+            rows_data = [
+                {
+                    "step_score": float(a.step_score),
+                    "zpd_feedback": a.zpd_feedback,
+                    "attempt_type": a.attempt_type,
+                    "passed": bool(a.passed),
+                }
+                for a in attempts
+            ]
+        except SQLAlchemyError:
+            db.rollback()
+            rows_data = fetch_zpd_attempts_internal(
+                concept_slugs=sorted(domain_concept_slugs) if domain_concept_slugs else None,
+                user_id=user_id,
+                limit=500,
+            ) or []
+
+    for a in rows_data or ():
+        fb = a.get("zpd_feedback")
+        if isinstance(fb, str) and fb in zpd_self:
+            zpd_self[fb] += 1
+        score = float(a.get("step_score", 0.0))
+        if 0.55 <= score <= 0.90:
+            zpd_outcome["just_right"] += 1
+        elif score < 0.55:
+            zpd_outcome["too_hard"] += 1
+        else:
+            zpd_outcome["too_easy"] += 1
+        if a.get("attempt_type") in ("spaced_review", "transfer_review", "depth_probe"):
+            transfer_scores.append(1.0 if a.get("passed") else 0.0)
 
     total_self = sum(zpd_self.values())
     total_out = sum(zpd_outcome.values())

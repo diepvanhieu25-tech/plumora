@@ -27,6 +27,8 @@ router = APIRouter(prefix="/api/v2/backoffice/notifications", tags=["backoffice_
 
 def _infer_cms_target_tab(missing_items: list[str]) -> str:
     joined = " ".join(missing_items).lower()
+    if "playbook" in joined or "bài giảng" in joined:
+        return "playbook"
     if "câu hỏi" in joined or "rubric" in joined or "tier" in joined:
         return "questions"
     if "lab" in joined or "code" in joined:
@@ -81,7 +83,7 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
                 "target_tab": "training",
                 "domain_slug": None,
                 "concept_slug": None,
-                "action_url": "/backoffice/ai-center?tab=training",
+                "action_url": "/backoffice/mlops/online-rl",
             }
         )
 
@@ -108,7 +110,7 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
                 "target_tab": "registry",
                 "domain_slug": None,
                 "concept_slug": None,
-                "action_url": "/backoffice/ai-center?tab=registry",
+                "action_url": "/backoffice/mlops/model-registry",
             }
         )
 
@@ -135,7 +137,7 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
                 "target_tab": "training",
                 "domain_slug": None,
                 "concept_slug": None,
-                "action_url": "/backoffice/ai-center?tab=training",
+                "action_url": "/backoffice/mlops/online-rl",
             }
         )
 
@@ -157,7 +159,7 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
                 "target_tab": tab,
                 "domain_slug": d_slug,
                 "concept_slug": c_slug,
-                "action_url": f"/backoffice/cms?domain={d_slug}&concept={c_slug}&tab={tab}",
+                "action_url": f"/backoffice/studio/domains/{d_slug}",
             }
         )
     return candidates

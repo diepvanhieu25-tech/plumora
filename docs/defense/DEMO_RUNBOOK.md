@@ -1,4 +1,4 @@
-# Kịch bản Trình diễn & Bảo vệ Đồ án Plumora (`v11.0` — `D-73`)
+# Kịch bản Trình diễn & Bảo vệ Đồ án Plumora (`v11.2` — `D-75`)
 
 **Thời lượng mục tiêu:** `12–15 phút` | **Môi trường:** Cụm Docker Compose sống (`8/8` container `healthy`) tại [http://localhost:3000](http://localhost:3000).
 
@@ -12,7 +12,7 @@ docker compose ps
 curl -s http://localhost:3000/api/v1/health
 ```
 
-- Xác nhận `8/8` dịch vụ runtime `healthy` và `db-migrate-seed` `Exited (0)` (`alembic = 0006_v11_db_hardening_and_parity`).
+- Xác nhận `8/8` dịch vụ runtime `healthy` và `db-migrate-seed` `Exited (0)` (`alembic = 0007_v11_1_learn_ux_and_snooze`).
 - **Tài khoản trình diễn (nhập thủ công — đã gỡ sạch nút/tài khoản demo học viên):**
   - **Học viên (`Web Client`):** Đăng ký mới nhanh tại `/register` (hoặc Google/GitHub OAuth tại `/login`).
   - **Chuyên gia (`Back-Office`):** `expert` / `PlumoraDemo#2026` tại `/backoffice/login`.
@@ -31,7 +31,7 @@ curl -s http://localhost:3000/api/v1/health
 
 1. Đăng ký học viên mới tại `/register` -> tự động vào **Bước 1 Onboarding Discovery** (`/onboarding/discover`): làm hoặc bỏ qua để chọn **1 Active Goal** (`fresher-se-core` chế độ `se_adaptive` hoặc 1 chuyên ngành) tại `/domains`.
 2. **Adaptive Placement (`INV-SEQ-05` <= 50% cap):** Làm `/domains/backend/placement` (thử chọn đáp án đúng và `"Chưa chắc chắn"`). Cho thấy Placement cấp tối đa `50%` và bật `placement_cleared` mở bài con nhưng vẫn giữ `Deep_Probe`.
-3. **Bản đồ Lộ trình & Gợi ý `GNN-PPO v6.1` (`/domains/backend/roadmap`):** Chỉ ra gợi ý AI kèm lý do sư phạm, `planned_next_steps`, và đánh giá nhanh `QuickZpdFeedbackBar`.
+3. **Bản đồ Lộ trình & Plumi Single-Orchestrator (`/domains/backend/roadmap`):** Chỉ ra linh vật **Plumi** điều phối duy nhất (lý do sư phạm, `planned_next_steps`, hoãn ôn tập 24h `snooze-review`, chuyển lộ trình `Fit Advisor`) cùng `QuickZpdFeedbackBar`.
 4. **Chặng 1 — Playbook Doanh nghiệp & Interactive SVG Canvas (`/concepts/net-internet/playbook`):**
    - Bấm các node trên **SVG Canvas** (`ArchitectureMotionPlayer`), chạy từng bước hoặc bấm *Mô phỏng sự cố*.
    - Cho thấy phần lý thuyết 5 khối (từ khóa + 2 nguồn chuẩn ở Mục 4, thẻ phản tư duy nhất ở `#playbook-sec-5`) và vượt **Server Quick Check (`>= 80%`)** để mở khóa Đào sâu 5 tầng.

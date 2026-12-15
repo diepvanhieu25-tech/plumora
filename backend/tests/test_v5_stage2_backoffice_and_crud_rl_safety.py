@@ -426,12 +426,12 @@ def test_admin_4layer_rl_inspector_sanity_checks_llm_pilot_and_rbac() -> None:
         assert sanity["total_checks"] == 5
         assert len(sanity["checks"]) == 5
 
-        # 4. LLM Monitor & Ping (never exposes API keys)
-        res_llm = client.get("/api/v2/admin/llm-monitor", headers=admin_headers)
-        assert res_llm.status_code == 200
-        assert "api_key" not in res_llm.text.lower()
-        res_ping = client.post("/api/v2/admin/llm-monitor/ping", headers=admin_headers)
-        assert res_ping.status_code == 200
+        # 4. Shared LLM Gateway runtime config check (never exposes API keys; admin llm-monitor route removed)
+        from app.shared.llm_gateway import SharedLlmGatewayAdapter
+
+        rt_health = SharedLlmGatewayAdapter.get_runtime_health()
+        assert "configured" in rt_health and "circuit_open" in rt_health
+        assert client.get("/api/v2/admin/llm-monitor", headers=admin_headers).status_code == 404
 
         # 5. Admin Users / RBAC + Pilot Study separation + CSV/JSON Export
         uname = f"pilot_{uuid.uuid4().hex[:6]}"

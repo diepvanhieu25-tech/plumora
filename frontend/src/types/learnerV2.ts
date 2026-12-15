@@ -149,6 +149,7 @@ export interface DomainRoadmapNode {
   stability_s: number
   retention_ebbinghaus: number
   effective_mastery?: number
+  fail_streak?: number
   is_eligible: boolean
   needs_review: boolean
   code_practice_score: number
@@ -253,6 +254,7 @@ export interface UpdatedCompetencyOut {
   next_review_due_at?: string | null
   highest_verified_tier?: number
   placement_cleared?: boolean
+  effective_mastery?: number
 }
 
 export interface PlaybookCompleteResponse {

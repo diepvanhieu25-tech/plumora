@@ -1,4 +1,4 @@
-"""Admin RL Observability (4-Layer Scientific Evidence), 5 Sanity Checks & LLM Monitor (D-45, D-47, D-73)."""
+"""Admin RL Observability (4-Layer Scientific Evidence) & 5 Sanity Checks (D-45, D-47, D-73, D-75)."""
 
 from __future__ import annotations
 
@@ -17,12 +17,9 @@ from plumora_rl.domain import (
     normalize_adjacency_rows,
 )
 from sqlalchemy import desc, select
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import (
-    DomainModel,
-    LlmUsageLogModel,
     ModelRegistryModel,
     RecommendationLogModel,
 )
@@ -33,25 +30,15 @@ from app.modules.recommendation.services.rl_metrics_helpers import (
     _compute_zpd_and_transfer,
 )
 from app.shared.contracts.adapters import get_content_catalog_port
-from app.shared.llm_gateway import SharedLlmGatewayAdapter
+from app.shared.events.internal_client import fetch_published_domains_internal
 
 
 def _list_available_domains(db: Session) -> list[str]:
-    """Dynamically fetch published domain slugs without hardcoding 3 domains."""
-    try:
-        rows = db.scalars(
-            select(DomainModel.slug)
-            .where(DomainModel.is_published.is_(True))
-            .order_by(DomainModel.slug)
-        ).all()
-        if rows:
-            return [str(r) for r in rows]
-    except SQLAlchemyError:
-        db.rollback()
-    # Fallback via RecommendationLog distinct domains or default SE clusters
-    seen = db.scalars(
-        select(RecommendationLogModel.domain_slug).distinct()
-    ).all()
+    """Dynamically fetch published domain slugs via Content internal API or local DB + log fallback."""
+    pub = fetch_published_domains_internal(db)
+    seen = db.scalars(select(RecommendationLogModel.domain_slug).distinct()).all()
+    if pub:
+        return sorted(set(pub) | {str(s) for s in seen if s})
     base = {"backend", "frontend", "devops", "data_engineering", "testing_qa"}
     return sorted(base | {str(s) for s in seen if s})
 
@@ -438,70 +425,3 @@ def run_policy_sanity_checks(
         target_row.sanity_checks_json = result
         db.commit()
     return result
-
-
-def get_admin_llm_monitor(db: Session) -> dict[str, Any]:
-    """Return LLM Gateway runtime health, fallback rate, p95 latency & daily quota usage."""
-    runtime = SharedLlmGatewayAdapter.get_runtime_health()
-    logs = db.scalars(
-        select(LlmUsageLogModel)
-        .order_by(desc(LlmUsageLogModel.created_at))
-        .limit(200)
-    ).all()
-    total = len(logs)
-    llm_ok = sum(1 for x in logs if x.status == "llm_ok")
-    fallback = sum(1 for x in logs if x.status == "fallback")
-    timeouts = sum(1 for x in logs if x.status == "timeout")
-    latencies = sorted(int(x.latency_ms) for x in logs if x.latency_ms > 0)
-    p95_ms = latencies[int(0.95 * (len(latencies) - 1))] if latencies else 0
-    tokens_sum = sum(int(x.tokens_total) for x in logs)
-
-    return {
-        "runtime": runtime,
-        "telemetry": {
-            "total_calls": total,
-            "llm_ok_count": llm_ok,
-            "fallback_count": fallback,
-            "timeout_count": timeouts,
-            "llm_success_rate": round(llm_ok / total, 4) if total else 0.0,
-            "fallback_rate": round(fallback / total, 4) if total else 0.0,
-            "p95_latency_ms": p95_ms,
-            "tokens_logged": tokens_sum,
-        },
-        "recent_logs": [
-            {
-                "id": str(x.id),
-                "caller_feature": x.caller_feature,
-                "model_name": x.model_name,
-                "status": x.status,
-                "latency_ms": x.latency_ms,
-                "tokens_total": x.tokens_total,
-                "created_at": x.created_at.isoformat(),
-            }
-            for x in logs[:25]
-        ],
-    }
-
-
-def ping_admin_llm_gateway(db: Session) -> dict[str, Any]:
-    """Run a live non-destructive health ping against SharedLlmGatewayAdapter (never exposes API key)."""
-    gw = SharedLlmGatewayAdapter(timeout_s=5.0)
-    res = gw.call_json(
-        caller_feature="admin_ping",
-        system_prompt="Return ONLY JSON: {\"pong\": true}.",
-        user_payload={"ping": "plumora_admin_health_check"},
-        db=db,
-        temperature=0.0,
-    )
-    return {
-        "ok": res.ok,
-        "status": res.status,
-        "model_name": res.model_name,
-        "latency_ms": res.latency_ms,
-        "tokens_total": res.tokens_total,
-        "message": (
-            "Kết nối LLM Gateway thành công."
-            if res.ok
-            else f"Chưa kết nối được LLM ({res.status}): hệ thống tự động dùng Deterministic Fallback."
-        ),
-    }

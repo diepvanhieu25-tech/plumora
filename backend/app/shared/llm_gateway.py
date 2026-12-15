@@ -75,7 +75,7 @@ class SharedLlmGatewayAdapter:
         cls._roll_daily_quota()
         api_url = os.environ.get("PLUMORA_LLM_API_URL", "").strip()
         api_key = os.environ.get("PLUMORA_LLM_API_KEY", "").strip()
-        model = os.environ.get("PLUMORA_LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+        model = os.environ.get("PLUMORA_LLM_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
         now = time.monotonic()
         return {
             "configured": bool(api_url and api_key),
@@ -137,7 +137,7 @@ class SharedLlmGatewayAdapter:
 
         api_url = os.environ.get("PLUMORA_LLM_API_URL", "").strip()
         api_key = os.environ.get("PLUMORA_LLM_API_KEY", "").strip()
-        model = os.environ.get("PLUMORA_LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+        model = os.environ.get("PLUMORA_LLM_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
 
         if not api_url or not api_key:
             res = LlmGatewayCallResult(

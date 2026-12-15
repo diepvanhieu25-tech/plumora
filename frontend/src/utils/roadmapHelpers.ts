@@ -14,7 +14,7 @@ import type {
   V2RecommendationResponse,
 } from '../types'
 
-export const CORE_SPINE_SLUGS = new Set([
+const CORE_SPINE_SLUGS = new Set([
   'net-internet',
   'os-basics',
   'web-http',

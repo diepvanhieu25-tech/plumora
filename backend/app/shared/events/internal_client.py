@@ -25,7 +25,17 @@ _BUNDLE_CACHE: dict[str, tuple[float, int, dict[str, Any]]] = {}
 _BUNDLE_TTL_S = 30.0
 _SVC_TOKEN_CACHE: tuple[float, str] | None = None
 
+_COHORTS_CACHE: tuple[float, dict[str, str]] | None = None
+_COHORTS_TTL_S = 30.0
+_DOMAINS_CACHE: tuple[float, int, list[str]] | None = None
+_DOMAINS_TTL_S = 30.0
 KG_EPOCH_REDIS_KEY = "plumora:kg:epoch"
+
+
+def invalidate_cohorts_cache() -> None:
+    """Clear in-memory auth cohort cache immediately after RBAC/cohort updates."""
+    global _COHORTS_CACHE
+    _COHORTS_CACHE = None
 
 
 def _get_service_token() -> str:
@@ -170,16 +180,24 @@ def fetch_cohort_analytics_data_internal(concept_slugs: list[str]) -> dict[str, 
 
 
 def fetch_user_cohorts_map_internal(db: Any = None) -> dict[str, str]:
-    """Resolve {user_id_str: cohort_type} via Auth internal endpoint or local auth_svc SQL."""
+    """Resolve {user_id_str: cohort_type} via 30s-cached Auth internal endpoint or local auth_svc SQL."""
+    global _COHORTS_CACHE
     base = auth_service_url()
     if base:
+        now = time.monotonic()
+        if _COHORTS_CACHE is not None and (now - _COHORTS_CACHE[0]) < _COHORTS_TTL_S:
+            return _COHORTS_CACHE[1]
         data = _get_json(f"{base}/api/v1/auth/internal/users")
         if isinstance(data, dict) and isinstance(data.get("users"), list):
-            return {
+            resolved = {
                 str(u["id"]): str(u.get("cohort_type") or "standard")
                 for u in data["users"]
                 if isinstance(u, dict) and u.get("id")
             }
+            _COHORTS_CACHE = (now, resolved)
+            return resolved
+        if _COHORTS_CACHE is not None:
+            return _COHORTS_CACHE[1]
     if db is not None:
         from sqlalchemy import select
         from sqlalchemy.exc import SQLAlchemyError
@@ -195,42 +213,58 @@ def fetch_user_cohorts_map_internal(db: Any = None) -> dict[str, str]:
     return {}
 
 
-def fetch_all_outbox_pending_internal() -> tuple[int, dict[str, int]] | None:
-    """Aggregate pending outbox count & breakdown by event_type across assessment & content services."""
-    targets = [u for u in (assessment_service_url(), content_service_url()) if u]
-    if not targets:
+def fetch_published_domains_internal(db: Any = None) -> list[str]:
+    """Resolve published domain slugs via epoch-cached Content internal API or local content_svc SQL."""
+    global _DOMAINS_CACHE
+    base = content_service_url()
+    if base:
+        now = time.monotonic()
+        epoch = _get_current_kg_epoch()
+        if _DOMAINS_CACHE is not None and _DOMAINS_CACHE[1] == epoch and (now - _DOMAINS_CACHE[0]) < _DOMAINS_TTL_S:
+            return list(_DOMAINS_CACHE[2])
+        data = _get_json(f"{base}/api/v2/internal/domains")
+        if isinstance(data, dict) and isinstance(data.get("domains"), list):
+            slugs = [str(s) for s in data["domains"] if s]
+            _DOMAINS_CACHE = (now, epoch, slugs)
+            return list(slugs)
+    if db is not None:
+        from sqlalchemy import select
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from app.modules.content.models import DomainModel
+
+        try:
+            with db.begin_nested():
+                rows = db.scalars(
+                    select(DomainModel.slug)
+                    .where(DomainModel.is_published.is_(True))
+                    .order_by(DomainModel.slug)
+                ).all()
+                return [str(r) for r in rows]
+        except SQLAlchemyError:
+            return []
+    return []
+
+
+def fetch_zpd_attempts_internal(
+    *,
+    concept_slugs: list[str] | None = None,
+    user_id: uuid.UUID | None = None,
+    limit: int = 500,
+) -> list[dict[str, Any]] | None:
+    """Fetch recent AttemptRecord summaries from assessment-grader-service for cross-schema ZPD stats."""
+    base = assessment_service_url()
+    if not base:
         return None
-
-    total = 0
-    by_type: dict[str, int] = {
-        "CompetencyUpdatedEvent": 0,
-        "DomainGraphUpdatedEvent": 0,
-    }
-    any_ok = False
-    for base in targets:
-        data = _get_json(f"{base}/api/v2/internal/outbox/pending-count")
-        if data is not None and "pending_count" in data:
-            any_ok = True
-            total += int(data["pending_count"])
-            raw_by = data.get("by_event_type")
-            if isinstance(raw_by, dict):
-                for ev_t, cnt in raw_by.items():
-                    by_type[str(ev_t)] = by_type.get(str(ev_t), 0) + int(cnt)
-    if not any_ok:
-        return None
-    return total, by_type
-
-
-def trigger_remote_outbox_relays_internal() -> int:
-    """Trigger immediate outbox relay on assessment-grader-service and content-kg-service."""
-    relayed_total = 0
-    for base in (assessment_service_url(), content_service_url()):
-        if not base:
-            continue
-        data = _post_json(f"{base}/api/v2/internal/outbox/relay")
-        if data is not None and "relayed" in data:
-            relayed_total += int(data["relayed"])
-    return relayed_total
+    payload: dict[str, Any] = {"limit": max(1, min(int(limit), 500))}
+    if concept_slugs is not None:
+        payload["concept_slugs"] = concept_slugs
+    if user_id is not None:
+        payload["user_id"] = str(user_id)
+    data = _post_json(f"{base}/api/v2/internal/analytics/zpd-attempts", payload)
+    if isinstance(data, dict) and isinstance(data.get("attempts"), list):
+        return [dict(a) for a in data["attempts"] if isinstance(a, dict)]
+    return None
 
 
 def fetch_cms_readiness_gaps_internal(db: Any = None) -> list[dict[str, Any]]:
@@ -252,9 +286,9 @@ def fetch_cms_readiness_gaps_internal(db: Any = None) -> list[dict[str, Any]]:
                 for d in list_expert_domains(db).get("domains", []):
                     d_slug = str(d["slug"])
                     r = get_domain_readiness(db, d_slug)
-                    for item in r.get("concepts", []):
-                        missing = list(item.get("missing_items") or [])
-                        if not item.get("ready") and missing:
+                    for item in r.get("matrix", []):
+                        missing = list(item.get("missing") or [])
+                        if not item.get("is_ready") and missing:
                             gaps.append(
                                 {
                                     "domain_slug": d_slug,

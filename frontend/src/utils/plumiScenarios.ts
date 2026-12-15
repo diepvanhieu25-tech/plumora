@@ -8,7 +8,31 @@ import type {
 } from '../types'
 import type { MascotMood } from '../components/ui/PlumoraMascot'
 import { getDomainDisplayName } from './learningUiFormatters'
-import { hasMeasuredClusterTelemetry } from './rlUiHelpers'
+
+function getTotalClusterAttempts(
+  rec: V2RecommendationResponse | null | undefined,
+): number {
+  const stats = rec?.cluster_attempt_stats
+  if (!stats) return 0
+  let total = 0
+  for (const entry of Object.values(stats)) {
+    total += entry.total ?? 0
+  }
+  return total
+}
+
+function hasMeasuredClusterTelemetry(
+  rec: V2RecommendationResponse | null | undefined,
+): boolean {
+  if (!rec) return false
+  const stats = rec.cluster_attempt_stats
+  if (stats && Object.keys(stats).length > 0) {
+    return getTotalClusterAttempts(rec) > 0
+  }
+  const rates = rec.cluster_pass_rates
+  if (!rates || Object.keys(rates).length === 0) return false
+  return Object.values(rates).some((rate) => rate !== 0.5)
+}
 
 export type PlumiScenarioId =
   | 'discovery'
@@ -84,14 +108,14 @@ export const PLUMI_MODE_LABELS: Record<string, string> = {
   Spaced_Review: 'Ôn tập',
 }
 
-export const PLUMI_MODE_CTA: Record<string, string> = {
+const PLUMI_MODE_CTA: Record<string, string> = {
   Learn_New: 'Học Lý thuyết Ngay',
   Deep_Probe: 'Vào Đào sâu 5 tầng',
   Code_Practice: 'Mở Thực hành Lab',
   Spaced_Review: 'Ôn tập Nhanh Ngay',
 }
 
-export const FOCUS_VIEWS = new Set<ActiveView>([
+const FOCUS_VIEWS = new Set<ActiveView>([
   'playbook',
   'depth_probe',
   'code_sandbox',

@@ -435,14 +435,19 @@ def test_rem03_policy_inspector_model_version_matches_actual_loaded_checkpoint()
                 if prev_obj is not None:
                     prev_obj.is_active = True
             else:
+                from app.modules.recommendation.services.model_registry import BASE_VERSION_TAG
+
                 base_obj = db.scalars(
                     select(ModelRegistryModel).where(
-                        ModelRegistryModel.version_tag == "gnn_ppo_v2_base"
+                        ModelRegistryModel.version_tag == BASE_VERSION_TAG
                     )
                 ).first()
                 if base_obj is not None:
                     base_obj.is_active = True
             db.commit()
+            from app.modules.recommendation.service_v2 import invalidate_active_model_cache
+
+            invalidate_active_model_cache()
 
 
 def test_rem03_internal_cohort_and_outbox_aggregation_across_microservices(
@@ -451,7 +456,6 @@ def test_rem03_internal_cohort_and_outbox_aggregation_across_microservices(
     """Cohort analytics and Admin outbox health/relay must delegate via internal microservice APIs."""
     from app.modules.content import expert_service
     from app.modules.content.services import challenge_and_cohort
-    from app.modules.recommendation import admin_service
     from app.shared.events import internal_client
 
     monkeypatch.setenv("ASSESSMENT_SERVICE_URL", "http://assessment-grader-service:8003")
@@ -487,23 +491,6 @@ def test_rem03_internal_cohort_and_outbox_aggregation_across_microservices(
         first_node = cohort["concepts"][0]
         assert first_node["deep_count"] == 1
         assert first_node["bottleneck_tier"] == 3
-
-        from app.modules.recommendation.services import system_health as system_health_service
-
-        monkeypatch.setattr(
-            system_health_service,
-            "fetch_all_outbox_pending_internal",
-            lambda: (5, {"CompetencyUpdatedEvent": 3, "DomainGraphUpdatedEvent": 2}),
-        )
-        health = admin_service.get_system_health_status(db)
-        assert health["outbox_pending_count"] == 5
-        assert health["outbox_pending_by_event_type"]["CompetencyUpdatedEvent"] == 3
-        assert health["outbox_pending_by_event_type"]["DomainGraphUpdatedEvent"] == 2
-
-        monkeypatch.setattr(system_health_service, "trigger_remote_outbox_relays_internal", lambda: 4)
-        relay_res = admin_service.trigger_manual_outbox_relay(db)
-        assert relay_res["status"] == "ok"
-        assert relay_res["relayed"] == 4
 
         # Verify Expert question update bumps Redis KG epoch for cross-worker _BUNDLE_CACHE invalidation
         epoch_before = internal_client._get_current_kg_epoch()
@@ -595,7 +582,7 @@ def test_rem03_playbook_complete_invalidates_redis_cache_after_commit(
 ) -> None:
     """complete_concept_playbook must invalidate Redis competency cache strictly AFTER transaction commit."""
     from app.db.uow import SqlAlchemyUnitOfWork
-    from app.modules.assessment import service_v2
+    from app.modules.assessment import services as service_v2
     from app.modules.assessment.schemas_v2 import PlaybookCompleteRequest
 
     events: list[str] = []
@@ -688,7 +675,7 @@ def test_rem03_soft_deleted_questions_block_new_session_but_preserve_inflight_mi
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Soft-deleting questions must return 404 on new session start (never serving inactive) while letting in-flight microservice sessions finish their current step."""
-    from app.modules.assessment import service_v2
+    from app.modules.assessment import services as service_v2
     from app.modules.assessment.schemas_v2 import (
         AssessmentStartRequest,
         AssessmentSubmitRequest,
@@ -915,6 +902,11 @@ def test_rem03_activate_candidate_handles_concurrent_active_row_flip_and_auth_av
     try:
         with SessionLocal() as db:
             admin_service._ensure_prod_model_seeded(db)
+            prev_active_ids = list(
+                db.scalars(
+                    select(ModelRegistryModel.id).where(ModelRegistryModel.is_active.is_(True))
+                ).all()
+            )
             for cid, cfile, tag in (
                 (c1_id, c1_file, f"cand_conc_1_{c1_id.hex[:6]}"),
                 (c2_id, c2_file, f"cand_conc_2_{c2_id.hex[:6]}"),
@@ -966,21 +958,26 @@ def test_rem03_activate_candidate_handles_concurrent_active_row_flip_and_auth_av
                 if row is not None:
                     db.delete(row)
             db.flush()
-            base_row = db.scalars(
-                select(ModelRegistryModel).where(
-                    ModelRegistryModel.version_tag == "gnn_ppo_v2_base"
-                )
-            ).first()
-            if base_row is not None:
-                for m in db.scalars(
-                    select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True))
-                ).all():
-                    if m.id != base_row.id:
-                        m.is_active = False
-                db.flush()
-                base_row.is_active = True
+            for m in db.scalars(
+                select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True))
+            ).all():
+                m.is_active = False
+            db.flush()
+            from app.modules.recommendation.services.model_registry import BASE_VERSION_TAG
+
+            restore_row = (
+                db.get(ModelRegistryModel, prev_active_ids[0])
+                if prev_active_ids
+                else db.scalars(
+                    select(ModelRegistryModel).where(
+                        ModelRegistryModel.version_tag == BASE_VERSION_TAG
+                    )
+                ).first()
+            )
+            if restore_row is not None:
+                restore_row.is_active = True
                 publish_active_model_pointer(
-                    str(base_row.checkpoint_path), str(base_row.checkpoint_sha256)
+                    str(restore_row.checkpoint_path), str(restore_row.checkpoint_sha256)
                 )
             db.commit()
 

@@ -10,6 +10,7 @@ import type {
   PolicyInspectResponse,
   PolicySanityChecksResponse,
 } from '../../types/admin'
+import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 
 interface CounterfactualDualInspectorProps {
   availableDomains: string[]
@@ -182,7 +183,7 @@ export function CounterfactualDualInspector({
           >
             {domains.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {getDomainDisplayName(d)}
               </option>
             ))}
           </select>

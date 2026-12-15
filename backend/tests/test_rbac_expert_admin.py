@@ -52,7 +52,7 @@ def test_pl3_role_01_rbac_matrix_blocks_unauthorized_roles_with_403() -> None:
         _login(client, learner_uname)
         assert client.post("/api/v2/expert/domains", json={"slug": "xx", "title": "XX"}).status_code == 403
         assert client.get("/api/v2/admin/online-rl/status").status_code == 403
-        assert client.get("/api/v2/admin/system-health").status_code == 403
+        assert client.get("/api/v2/admin/rl-analytics").status_code == 403
 
         _login(client, "expert")
         assert client.get("/api/v2/admin/online-rl/status").status_code == 403

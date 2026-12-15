@@ -351,8 +351,8 @@ def test_f06_microservices_end_to_end_with_isolated_db_roles() -> None:
                 json={"username": "admin", "password": "PlumoraDemo#2026", "portal": "admin"},
             )
             assert adm_login.status_code == 200, f"Gateway admin login failed: {adm_login.text}"
-            adm_health = client.get("/api/v2/admin/system-health")
-            assert adm_health.status_code == 200 and adm_health.json()["mode"] == "microservices"
+            adm_rl = client.get("/api/v2/admin/online-rl/status")
+            assert adm_rl.status_code == 200 and adm_rl.json()["active_model"] is not None
     finally:
         for p in procs:
             p.terminate()

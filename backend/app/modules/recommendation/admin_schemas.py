@@ -40,7 +40,7 @@ class ModelRegistryItemOut(BaseModel):
 
 
 class PolicySanityCheckRequest(BaseModel):
-    """Run 3 Pedagogical Monotonicity Sanity Checks on selected RL checkpoint (D-47)."""
+    """Run 5 Pedagogical Monotonicity Sanity Checks on selected RL checkpoint (D-47, D-73)."""
 
     domain_slug: str = Field(default="backend", min_length=1, max_length=64)
     checkpoint_model_id: uuid.UUID | None = None

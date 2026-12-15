@@ -20,14 +20,12 @@ def compute_goal_subgraph_slugs(
     primary_domain_slug: str | None = None,
 ) -> list[str]:
     """Compute minimal prerequisite closure (IS_GOAL_PATH) across the SE knowledge graph."""
-    stmt = select(DomainConceptMapModel).where(
-        DomainConceptMapModel.lifecycle_status != "archived"
-    )
-    if primary_domain_slug:
-        # Load primary domain nodes plus any cross-domain prerequisite references
-        rows = db.scalars(stmt).all()
-    else:
-        rows = db.scalars(stmt).all()
+    _ = primary_domain_slug
+    rows = db.scalars(
+        select(DomainConceptMapModel).where(
+            DomainConceptMapModel.lifecycle_status != "archived"
+        )
+    ).all()
 
     prereq_by_slug: dict[str, set[str]] = {}
     for row in rows:

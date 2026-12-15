@@ -19,17 +19,13 @@ describe('Portal Separation, URL Routing & RBAC Enforcement', () => {
       portal: 'admin',
       view: 'admin_registry',
     })
-    expect(parseRoute('/backoffice/infra/system-health')).toMatchObject({
-      portal: 'admin',
-      view: 'admin_online_rl',
-    })
     expect(parseRoute('/backoffice/studio/questions')).toMatchObject({
       portal: 'expert',
       view: 'expert_questions',
     })
     expect(parseRoute('/backoffice/cohort')).toMatchObject({
       portal: 'expert',
-      view: 'cohort_analytics',
+      view: 'expert_cohort',
     })
     expect(parseRoute('/domains/frontend/roadmap')).toMatchObject({
       portal: 'learner',
