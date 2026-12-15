@@ -88,12 +88,6 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
   ) {
     return { portal: 'admin', view: 'admin_registry', isLoginPath: false, isRegisterPath: false }
   }
-  if (
-    clean === '/backoffice/infra/system-health' ||
-    clean === '/admin/system-health'
-  ) {
-    return { portal: 'admin', view: 'admin_online_rl', isLoginPath: false, isRegisterPath: false }
-  }
   if (clean === '/backoffice/admin/users' || clean === '/admin/users') {
     return { portal: 'admin', view: 'admin_users', isLoginPath: false, isRegisterPath: false }
   }
@@ -102,7 +96,6 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
   }
   if (
     clean.startsWith('/backoffice/mlops/') ||
-    clean.startsWith('/backoffice/infra/') ||
     clean.startsWith('/backoffice/admin/') ||
     clean.startsWith('/admin/')
   ) {
@@ -142,7 +135,7 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
     }
   }
   if (clean === '/backoffice/cohort' || clean === '/expert/cohort') {
-    return { portal: 'expert', view: 'cohort_analytics', isLoginPath: false, isRegisterPath: false }
+    return { portal: 'expert', view: 'expert_cohort', isLoginPath: false, isRegisterPath: false }
   }
   if (clean.startsWith('/backoffice/') || clean.startsWith('/expert/')) {
     return { portal: 'expert', view: 'expert_domains', isLoginPath: false, isRegisterPath: false }
@@ -333,7 +326,7 @@ export function pathForView(
       return '/backoffice/studio/questions'
     case 'expert_code':
       return '/backoffice/studio/code-challenges'
-    case 'cohort_analytics':
+    case 'expert_cohort':
       return '/backoffice/cohort'
     case 'backoffice_notifications':
       return '/backoffice/notifications'

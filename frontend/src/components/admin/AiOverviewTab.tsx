@@ -1,5 +1,6 @@
 import { Activity, BarChart3, CheckCircle2, Compass, Target } from 'lucide-react'
 import type { AdminRlAnalyticsResponse } from '../../types/admin'
+import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
 import { CounterfactualDualInspector } from './CounterfactualDualInspector'
 import { RlModeDonutChart } from './RlModeDonutChart'
@@ -40,7 +41,7 @@ export function AiOverviewTab({
           <option value="">Tất cả chuyên ngành</option>
           {domains.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {getDomainDisplayName(d)}
             </option>
           ))}
         </select>

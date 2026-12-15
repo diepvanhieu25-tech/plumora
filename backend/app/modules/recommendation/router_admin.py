@@ -22,20 +22,15 @@ from app.modules.recommendation.admin_service import (
     cleanup_blocked_models,
     delete_candidate_model,
     export_admin_pilot_csv,
-    get_admin_llm_monitor,
     get_admin_pilot_summary,
     get_admin_rl_analytics_v5,
     get_online_rl_buffer_summary,
     get_online_rl_status,
-    get_streams_dlq_entries,
-    get_system_health_status,
     inspect_policy_for_admin,
     list_admin_learners,
-    ping_admin_llm_gateway,
     rollback_active_model,
     run_micro_batch_online_rl,
     run_policy_sanity_checks,
-    trigger_manual_outbox_relay,
 )
 
 AdminUser = Annotated[UserModel, Depends(require_roles("admin"))]
@@ -60,25 +55,13 @@ def post_admin_policy_sanity_checks(
     db: DbSession,
     payload: PolicySanityCheckRequest | None = None,
 ) -> dict[str, Any]:
-    """Run 3 Pedagogical Monotonicity Sanity Checks on selected RL checkpoint (D-47)."""
+    """Run 5 Pedagogical Monotonicity Sanity Checks on selected RL checkpoint (D-47, D-73)."""
     req = payload or PolicySanityCheckRequest()
     return run_policy_sanity_checks(
         db,
         checkpoint_model_id=req.checkpoint_model_id,
         domain_slug=req.domain_slug,
     )
-
-
-@router.get("/llm-monitor")
-def get_admin_llm_monitor_route(_user: AdminUser, db: DbSession) -> dict[str, Any]:
-    """Monitor Shared LLM Gateway fallback rate, p95 latency, circuit breaker & daily quota."""
-    return get_admin_llm_monitor(db)
-
-
-@router.post("/llm-monitor/ping")
-def post_admin_llm_monitor_ping(_user: AdminUser, db: DbSession) -> dict[str, Any]:
-    """Test LLM Gateway API Key connectivity without exposing secrets."""
-    return ping_admin_llm_gateway(db)
 
 
 @router.get("/learners")
@@ -136,7 +119,7 @@ def post_admin_policy_inspect(
     payload: PolicyInspectRequest,
     db: DbSession,
 ) -> dict[str, Any]:
-    """Inspect N x 8 features, raw & guarded action probabilities, with Admin What-If clock."""
+    """Inspect N x 14 features, raw & guarded action probabilities, with Admin What-If clock."""
     return inspect_policy_for_admin(db, payload, default_user_id=user.id)
 
 
@@ -190,24 +173,3 @@ def delete_admin_candidate_model(
 ) -> dict[str, Any]:
     """Delete a non-active, non-base candidate model and candidate artifact (D-66)."""
     return delete_candidate_model(db, model_id, actor_id=str(user.id))
-
-
-@router.post("/outbox/relay")
-def post_admin_outbox_relay(_user: AdminUser, db: DbSession) -> dict[str, Any]:
-    """Trigger immediate outbox relay and Redis Streams consumption."""
-    return trigger_manual_outbox_relay(db)
-
-
-@router.get("/streams/dlq")
-def get_admin_streams_dlq(
-    _user: AdminUser,
-    limit: int = Query(default=50, ge=1, le=200),
-) -> dict[str, Any]:
-    """Inspect Redis Streams Dead-Letter Queue entries."""
-    return get_streams_dlq_entries(limit=limit)
-
-
-@router.get("/system-health")
-def get_admin_system_health(_user: AdminUser, db: DbSession) -> dict[str, Any]:
-    """Get 4 Microservices, 4-Schema isolation, Outbox & Redis Streams health (admin only)."""
-    return get_system_health_status(db)

@@ -406,13 +406,10 @@ def test_fg3_04_active_model_registry_serving_redis_cache_and_real_online_rl() -
             assert adm.status_code == 200
             adm_headers = {"Authorization": f"Bearer {adm.json()['access_token']}"}
 
-            # Real system health probe
-            health = client.get("/api/v2/admin/system-health", headers=adm_headers)
-            assert health.status_code == 200
-            hbody = health.json()
-            assert hbody["mode"] in ("monolith", "microservices")
-            assert hbody["postgres_connected"] is True
-            assert hbody["rl_checkpoint_verified"] is True
+            # Active Online RL status & analytics probe (replacing removed system-health route)
+            rl_status = client.get("/api/v2/admin/online-rl/status", headers=adm_headers)
+            assert rl_status.status_code == 200
+            assert rl_status.json()["active_model"] is not None
 
             # Run micro-batch Online RL
             mb = client.post(

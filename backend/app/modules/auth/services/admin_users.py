@@ -14,6 +14,7 @@ from app.core.observability import emit_audit_event
 from app.modules.auth.models import UserModel
 from app.modules.auth.security import clear_user_token_revocation, revoke_user_tokens
 from app.shared.events.internal_client import (
+    invalidate_cohorts_cache,
     purge_user_cross_schema_data_internal,
     sync_user_cohort_internal,
 )
@@ -131,12 +132,16 @@ def patch_admin_user(
 
     db.commit()
     db.refresh(target)
+    if "role" in changes:
+        revoke_user_tokens(target.id)
     if "is_active" in changes:
         if target.is_active:
-            clear_user_token_revocation(target.id)
+            if "role" not in changes:
+                clear_user_token_revocation(target.id)
         else:
             revoke_user_tokens(target.id)
     if "cohort_type" in changes:
+        invalidate_cohorts_cache()
         sync_user_cohort_internal(target.id, target.cohort_type, db=db)
     emit_audit_event(
         action="admin.patch_user",
@@ -196,6 +201,7 @@ def delete_admin_user(
 
     db.delete(target)
     db.commit()
+    invalidate_cohorts_cache()
     revoke_user_tokens(target_user_id)
     emit_audit_event(
         action="admin.delete_user",

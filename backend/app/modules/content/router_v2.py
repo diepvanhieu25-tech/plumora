@@ -20,7 +20,6 @@ from app.modules.content.schemas_v2 import (
     DomainsListResponse,
     SeGoalBlueprintsResponse,
 )
-from app.shared.events.outbox import relay_pending_outbox_events
 
 router = APIRouter(prefix="/api/v2", tags=["content_kg"])
 
@@ -43,6 +42,15 @@ def get_internal_goal_blueprints(db: DbSession) -> SeGoalBlueprintsResponse:
 
 
 @router.get(
+    "/internal/domains",
+    dependencies=[Depends(require_internal_service)],
+)
+def get_internal_published_domains(db: DbSession) -> dict[str, list[str]]:
+    """Internal read-only list of published domain slugs for recommendation-ai-service."""
+    return {"domains": [d.slug for d in ContentRepository(db).list_published_domains(limit=100)]}
+
+
+@router.get(
     "/internal/readiness-summary",
     dependencies=[Depends(require_internal_service)],
 )
@@ -56,9 +64,9 @@ def get_internal_readiness_summary(db: DbSession) -> dict[str, Any]:
     for d in doms:
         d_slug = str(d["slug"])
         r = get_domain_readiness(db, d_slug)
-        for item in r.get("concepts", []):
-            missing = list(item.get("missing_items") or [])
-            if not item.get("ready") and missing:
+        for item in r.get("matrix", []):
+            missing = list(item.get("missing") or [])
+            if not item.get("is_ready") and missing:
                 gaps.append(
                     {
                         "domain_slug": d_slug,
@@ -257,16 +265,3 @@ def get_concept_bundle_internal(
             else None
         ),
     }
-
-
-@router.get("/internal/outbox/pending-count", dependencies=[Depends(require_internal_service)])
-def get_content_outbox_pending_count_internal(db: DbSession) -> dict[str, Any]:
-    """Internal endpoint returning pending outbox event count & breakdown on content_svc."""
-    cnt, by_type = ContentRepository(db).count_pending_outbox()
-    return {"pending_count": cnt, "by_event_type": by_type}
-
-
-@router.post("/internal/outbox/relay", dependencies=[Depends(require_internal_service)])
-def post_content_outbox_relay_internal(db: DbSession) -> dict[str, int]:
-    """Internal endpoint triggering immediate outbox relay on content_svc."""
-    return {"relayed": relay_pending_outbox_events(db)}

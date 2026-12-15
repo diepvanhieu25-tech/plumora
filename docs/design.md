@@ -1,6 +1,6 @@
-# Tài liệu Thiết kế Hệ thống Plumora (`v11.0`)
+# Tài liệu Thiết kế Hệ thống Plumora (`v11.2`)
 
-Phiên bản hiện hành: **`11.0.0`** — **APPROVED & VERIFIED (`D-73`, `main` `7c814e3`)**.
+Phiên bản hiện hành: **`11.2.0`** — **Hardening & Back-Office Parity (`D-73`..`D-75`)**.
 Kiến trúc tuân thủ **Modular Clean Architecture (`<= 550 LOC/file`)**, **Hexagonal Ports & Adapters**, **3-Phase `SqlAlchemyUnitOfWork`**, **4 Isolated Microservices + API Gateway + PostgreSQL 16 (4 Schema & Role cô lập) + Redis 7 Streams**, và **Zero-Torch RL Kernel (`GNN-PPO v6.1`)**.
 
 ---
@@ -28,7 +28,7 @@ flowchart TB
     LLM["SharedLlmGatewayAdapter\nOpenAI-compatible (8.0s) + DeterministicRubricGrader Fallback"]
     RLCore["Shared Zero-Torch RL Kernel & Artifacts\nrl/src/plumora_rl/{domain,inference} + gnn_ppo_v6_1_base.zip (SHA-256)"]
 
-    PG[("PostgreSQL 16 — 4 Isolated Schemas (Alembic 0001–0006)\nauth_svc | content_svc | assess_svc | rec_ai_svc")]
+    PG[("PostgreSQL 16 — 4 Isolated Schemas (Alembic 0001–0007)\nauth_svc | content_svc | assess_svc | rec_ai_svc")]
     RD[("Redis 7 (Shared RedisConnectionProvider)\nFeature Cache • KG Epoch • Active Model Sync • Ghost-JWT\nStreams: plumora:competency_events & plumora:stream:domain_events")]
 
     AssessSvc --> Sandbox

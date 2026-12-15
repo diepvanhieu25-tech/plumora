@@ -111,7 +111,13 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
             base_row.checkpoint_sha256 != sha or base_row.checkpoint_path != rel_ckpt_path
         )
         needs_artifacts = not base_row.training_history_json or not base_row.benchmark_4tier_json
-        if sha_changed or needs_artifacts:
+        has_active = (
+            db.scalars(
+                select(ModelRegistryModel.id).where(ModelRegistryModel.is_active.is_(True)).limit(1)
+            ).first()
+            is not None
+        )
+        if sha_changed or needs_artifacts or not has_active:
             _acquire_model_registry_lock(db)
             base_row = db.scalars(
                 select(ModelRegistryModel).where(ModelRegistryModel.version_tag == version_tag)
@@ -119,6 +125,17 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
             if base_row is None:
                 return None
             hist_json, bench_json = _load_rl_artifacts_for_version(version_tag)
+            activated_now = False
+            if (
+                not base_row.is_active
+                and db.scalars(
+                    select(ModelRegistryModel.id).where(ModelRegistryModel.is_active.is_(True)).limit(1)
+                ).first()
+                is None
+            ):
+                base_row.is_active = True
+                base_row.activated_at = datetime.now(UTC)
+                activated_now = True
             if sha_changed:
                 base_row.checkpoint_path = rel_ckpt_path
                 base_row.checkpoint_sha256 = sha
@@ -128,7 +145,7 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
                 base_row.benchmark_4tier_json = bench_json
                 base_row.eval_metrics_json = _extract_initial_eval_metrics(bench_json)
             db.commit()
-            if base_row.is_active:
+            if base_row.is_active or activated_now:
                 invalidate_active_model_cache()
                 publish_active_model_pointer(str(base_row.checkpoint_path), sha)
         return base_row
@@ -213,7 +230,7 @@ def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusRespo
     benchmark_report: dict[str, Any] | None = None
     for candidate_name in report_candidates:
         loaded = _load_json_artifact(candidate_name)
-        if loaded is not None:
+        if loaded:
             benchmark_report = loaded
             break
     if benchmark_report is None and active is not None and isinstance(active.benchmark_4tier_json, dict) and active.benchmark_4tier_json:

@@ -46,6 +46,9 @@ export function resolveNotificationTarget(n: BackOfficeNotificationItem): Notifi
     if (n.target_tab === 'diagram') {
       return { view: 'expert_domains', cmsSubTab: 'diagram', domainSlug, conceptSlug }
     }
+    if (n.target_tab === 'playbook') {
+      return { view: 'expert_domains', cmsSubTab: 'playbook', domainSlug, conceptSlug }
+    }
     if (n.target_tab === 'governance') {
       return { view: 'expert_domains', cmsSubTab: 'governance', domainSlug, conceptSlug }
     }

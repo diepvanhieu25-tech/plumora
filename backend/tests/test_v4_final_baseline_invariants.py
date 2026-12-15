@@ -17,7 +17,7 @@ from app.core.config import REPO_ROOT
 from app.db.models import RecommendationLogModel, SessionLocal
 from app.main import app
 from app.modules.assessment.depth_state_machine import map_depth_to_competency
-from app.modules.assessment.service_v2 import _RUBRIC_SERVICE
+from app.modules.assessment.services.competency_helpers import _RUBRIC_SERVICE
 from app.modules.content import kg_service
 from services.api_gateway import app as gateway_app
 from tests.playbook_test_helpers import complete_playbook_passing

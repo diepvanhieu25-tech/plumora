@@ -182,6 +182,8 @@ spec:
                 secretKeyRef:
                   name: plumora-secrets
                   key: jwt-secret-key
+            - name: AUTH_SERVICE_URL
+              value: "http://user-auth-service:8001"
             - name: ASSESSMENT_SERVICE_URL
               value: "http://assessment-grader-service:8003"
             - name: RECOMMENDATION_SERVICE_URL

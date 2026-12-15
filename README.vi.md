@@ -28,12 +28,12 @@
 
 Tên gọi **Plumora** bắt nguồn từ *Plumule* (chồi cây non) — biểu tượng của lộ trình học tập vững chắc từ gốc đến ngọn. Hệ thống mô hình hóa năng lực Kỹ sư Phần mềm trên **Đồ thị Có hướng Không chu trình (DAG)** có khóa tiên quyết chặt chẽ (`INV-SEQ-01..05`), kết hợp chính sách `GNN-PPO v6.1` không phụ thuộc PyTorch và phòng Lab thực hành cô lập.
 
-| Trụ cột | Năng lực Thực tế của `Plumora v11.0` |
+| Trụ cột | Năng lực Thực tế của `Plumora v11.2` |
 | :--- | :--- |
 | **Đồ thị Tri thức SE 5 Cụm** | Quản lý **33 khái niệm lõi** trải rộng trên **5 cụm chuyên ngành** (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`) với **47 ánh xạ chủ đề–cụm** (4 tầng DAG), **6 Goal Blueprints** (gồm lộ trình tổng hợp `fresher-se-core` chế độ `se_adaptive`), và đồ thị giữ ngoài **10 nút** (`heldout_cloud_security_10`) để kiểm chứng *Zero-Shot Transfer*. |
 | **Học liệu Thời đại AI & Phòng Lab Cô lập** | **33 Playbook Doanh nghiệp 5 khối** (kèm từ khóa tự học & nguồn tham khảo chính thống), **33 sơ đồ kiến trúc SVG tương tác** (`ArchitectureMotionPlayer`), **275 câu hỏi đào sâu** (**110 trắc nghiệm cân bằng** `<= 35%` mỗi phương án + **165 tự luận chấm rubric**), và **33 Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) bằng Python/JS/SQL (`128MB` RAM, `<= 3000ms`), tách biệt **`Chạy thử`** chỉ đọc (`/code-sandbox/run`) với **`Nộp bài`** + màn hình kết quả nội tuyến `LabOutcomeView`. |
 | **Động cơ Thích ứng `GNN-PPO v6.1` & Rào chắn Sư phạm** | Dùng chung lõi toán học Zero-Torch `plumora_rl` (`rl/src/plumora_rl/`) với **14 đặc trưng/nút**, chuẩn hóa đồ thị $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$, **suy giảm trí nhớ *Ebbinghaus*** $R(t) = e^{-\Delta t/S}$, **ZPD Fatigue Safety Guardrail**, checkpoint `gnn_ppo_v6_1_base.zip` huấn luyện `3 seeds × 350,000` bước (**8/8 Hard Exit Gates**, **5/5 Sanity Checks Đạt**), đồng thời bảo toàn `gnn_ppo_v6_base.zip` để **1-Click Rollback**. |
-| **Kiến trúc Microservices & Giao diện Hiện đại** | Monorepo mô-đun triển khai thành **4 Microservices FastAPI cô lập + API Gateway + `db-migrate-seed` (Alembic `0001`–`0006`) + Frontend React 19 Nginx non-root**, **4 Schema & 4 Role PostgreSQL 16 riêng biệt**, **Redis 7 Streams** kèm *Ghost-JWT Revocation*, Google/GitHub OAuth, giao diện **Modern Calm Light + Dark Slate IDE** đồng bộ Learn & Back-Office, Public Showcase bảng màu Botanical Forest (kèm khung xem trước sản phẩm tương tác & Back-to-Top), cùng luồng Auth split-screen & Đăng xuất an toàn đồng bộ. |
+| **Kiến trúc Microservices & Giao diện Hiện đại** | Monorepo mô-đun triển khai thành **4 Microservices FastAPI cô lập + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + Frontend React 19 Nginx non-root**, **4 Schema & 4 Role PostgreSQL 16 riêng biệt**, **Redis 7 Streams** kèm *Ghost-JWT Revocation* (thu hồi tức thì khi đổi quyền), Google/GitHub OAuth, giao diện **Modern Calm Light + Dark Slate IDE** đồng bộ Learn (linh vật **Plumi** điều phối duy nhất) & Back-Office, Public Showcase bảng màu Botanical Forest, cùng luồng Auth split-screen & Đăng xuất an toàn. |
 
 ---
 
@@ -164,7 +164,7 @@ flowchart TB
     GW --> S4
 
     subgraph Data_and_Event_Bus["Lưu trữ Cô lập, Redis Streams & RL Artifacts"]
-        PG[("PostgreSQL 16 (Alembic 0001–0006)\n4 Schema & 4 DB Role Cô lập\nauth_svc • content_svc • assess_svc • rec_ai_svc")]
+        PG[("PostgreSQL 16 (Alembic 0001–0007)\n4 Schema & 4 DB Role Cô lập\nauth_svc • content_svc • assess_svc • rec_ai_svc")]
         RD[("Redis 7\nFeature Cache • KG Epoch • Active Model Sync\nGhost-JWT • Streams (competency_events & domain_events)")]
         RLCore["Zero-Torch RL Kernel & Signed Checkpoints\nrl/src/plumora_rl/domain + gnn_ppo_v6_1_base.zip"]
     end
@@ -181,7 +181,7 @@ flowchart TB
     S4 --> RLCore
 ```
 
-- **PostgreSQL 16 (4 Schema & Role cô lập):** `auth_svc`, `content_svc` (kèm `outbox_events`), `assess_svc` (`outbox_events` & `consumed_events`), `rec_ai_svc` (`consumed_events`), kiểm chứng cô lập bằng `pg_catalog` và nâng cấp schema qua `Alembic` `0001`–`0006` (`0006_v11_db_hardening_and_parity`).
+- **PostgreSQL 16 (4 Schema & Role cô lập):** `auth_svc`, `content_svc` (kèm `outbox_events`), `assess_svc` (`outbox_events` & `consumed_events`), `rec_ai_svc` (`consumed_events`), kiểm chứng cô lập bằng `pg_catalog` và nâng cấp schema qua `Alembic` `0001`–`0007` (`0007_v11_1_learn_ux_and_snooze`).
 - **Redis 7 Event Bus & Cache Bảo mật:** Xóa cache đặc trưng tức thì (`plumora:raw_comp_state:*`), đồng bộ epoch KG đa worker, đồng bộ con trỏ Active Model, thu hồi `jti` và Ghost-JWT theo `user_id` (`plumora:revoked_user:{id}`), cùng 2 luồng `Redis Streams` phục hồi lỗi qua `XAUTOCLAIM`.
 - **Toàn vẹn Artifact RL:** Tập trung kiểm tra SHA-256 và path containment tại [backend/app/shared/rl_checkpoint.py](backend/app/shared/rl_checkpoint.py), gắn volume bền vững `plumora_rl_candidates` và Safe Micro-batch Online RL (`KL <= 0.02`, **1-Click Rollback**).
 
@@ -261,7 +261,7 @@ docker compose ps
 ### Cấu trúc Monorepo
 ```text
 plumora/
-├── backend/       # Clean Architecture, Alembic (0001-0006), 4 microservices & seeder dữ liệu v11
+├── backend/       # Clean Architecture, Alembic (0001-0007), 4 microservices & seeder dữ liệu v11
 ├── frontend/      # React 19 + TypeScript + Vite 6 + Tailwind v4 SPA (Public, Learn, Back-Office)
 ├── rl/            # Zero-Torch plumora_rl kernel, GNN-PPO v6.1, 8 Hard Gates & artifacts
 ├── scripts/       # Script chạy CI 7 cổng, kiểm thử Chromium E2E & tạo biểu đồ SVG luận văn
@@ -294,21 +294,21 @@ Các tài khoản demo học viên và nút điền nhanh demo đã được g�
 ./scripts/ci_check.sh
 ```
 
-- **Bộ kiểm thử tự động hiện có (`Plumora v11.0`):**
-  - **Kiểm tra Tĩnh & Bảo mật:** `ruff` (`0` lỗi), `eslint` (`0` lỗi/cảnh báo), `npm audit` (`0` lỗ hổng mức high), `mypy` (`171` file Backend + `24` file RL sạch lỗi), `tsc --noEmit` (`0` lỗi).
-  - **Bộ Test Chức năng & Kiến trúc:** **`171` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, 5 guard chất lượng học liệu `v11.0`, RL parity, Safe Online RL), **`26` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`102` Frontend Vitest unit tests** (`23` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E + Negative-Control probe**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
+- **Bộ kiểm thử tự động hiện có (`Plumora v11.2`):**
+  - **Kiểm tra Tĩnh & Bảo mật:** `ruff` (`0` lỗi), `eslint` (`0` lỗi/cảnh báo), `npm audit` (`0` lỗ hổng mức high), `mypy` (`178` file Backend + `24` file RL sạch lỗi), `tsc --noEmit` (`0` lỗi).
+  - **Bộ Test Chức năng & Kiến trúc:** **`193` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, guard bảo mật & parity `v11.0`–`v11.2`, RL parity, Safe Online RL), **`26` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`126` Frontend Vitest unit tests** (`28` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`25/25` `audit_v11_1_learn_e2e.cjs` + Dual-Portal `audit_p3_slice1.cjs` + Negative-Control probe)**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
 
 <details>
 <summary><strong>Danh mục Tài liệu Dự án Đầy đủ (docs/)</strong></summary>
 
 | Tài liệu | Phạm vi & Vai trò |
 | :--- | :--- |
-| [docs/README.md](docs/README.md) | Bản đồ tài liệu chuẩn hệ thống (`v11.0`) |
+| [docs/README.md](docs/README.md) | Bản đồ tài liệu chuẩn hệ thống (`v11.2`) |
 | [docs/intent.md](docs/intent.md) | Mục tiêu sản phẩm, ranh giới kiến trúc & KPI |
 | [docs/spec.md](docs/spec.md) | Tiêu chí hành vi, bất biến tuần tự & hợp đồng nghiệp vụ |
-| [docs/design.md](docs/design.md) | Kiến trúc Hexagonal, ERD 4 Schema (Alembic `0001`–`0006`) & Redis Streams |
+| [docs/design.md](docs/design.md) | Kiến trúc Hexagonal, ERD 4 Schema (Alembic `0001`–`0007`) & Redis Streams |
 | [docs/ui-design-system.md](docs/ui-design-system.md) | Hệ thống token giao diện, Modern Calm Light/Dark Slate IDE |
-| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.0`, `D-01`–`D-73`) & phê duyệt Gate 1–4 |
+| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.2`, `D-01`–`D-75`) & phê duyệt Gate 1–4 |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | Thiết kế `UnifiedSEStudentSimulatorEnv` 14 chiều, `GNN-PPO v6.1` & Online RL |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Báo cáo thực nghiệm 3 seeds, 8 Hard Gates, ablation & Zero-Shot |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Kịch bản trình diễn & bảo vệ đồ án |

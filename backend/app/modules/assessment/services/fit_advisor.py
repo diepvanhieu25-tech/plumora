@@ -204,14 +204,15 @@ def get_live_fit_advisor(
         )
         or 0
     )
-    active_attempt_cnt = int(
-        db.scalar(
-            select(func.count())
-            .select_from(AttemptRecordModel)
-            .where(AttemptRecordModel.user_id == user.id)
-        )
-        or 0
-    )
+    active_dom_slugs: set[str] = set()
+    if active_dom:
+        active_topo = c_port.get_domain_topology(active_dom)
+        if active_topo is not None:
+            active_dom_slugs = {n.concept_slug for n in active_topo.nodes}
+    attempt_stmt = select(func.count()).select_from(AttemptRecordModel).where(AttemptRecordModel.user_id == user.id)
+    if active_dom_slugs:
+        attempt_stmt = attempt_stmt.where(AttemptRecordModel.concept_slug.in_(active_dom_slugs))
+    active_attempt_cnt = int(db.scalar(attempt_stmt) or 0)
     disc_profile = db.get(LearnerDiscoveryProfileModel, user.id)
     disc_interests = set(disc_profile.interest_tracks_json or []) if disc_profile else set()
     disc_scores = dict(disc_profile.cluster_scores_json or {}) if disc_profile else {}

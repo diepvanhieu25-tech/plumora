@@ -27,12 +27,12 @@
 
 Plumora (*inspired by the Plumule*) models Software Engineering mastery as a gated prerequisite **Directed Acyclic Graph (DAG)** rather than an unstructured playlist, pairing strict sequential mastery invariants (`INV-SEQ-01..05`) with a Zero-Torch Graph PPO policy and isolated code/review engineering labs.
 
-| Pillar | What Plumora v11.0 Delivers |
+| Pillar | What Plumora v11.2 Delivers |
 | :--- | :--- |
 | **Unified 5-Cluster SE Knowledge Graph** | **33 core SE concepts** across `backend`, `frontend`, `devops`, `data_engineering`, and `testing_qa` (**47 domain-concept mappings**, 4 DAG tiers), **6 Goal Blueprints** (including cross-cluster `fresher-se-core` in `se_adaptive` mode), and a held-out **10-node Cloud Security graph** (`heldout_cloud_security_10`) for Zero-Shot transfer evaluation. |
 | **AI-Era Curriculum & Isolated Labs** | **33 Enterprise 5-Block Playbooks** (with keywords and primary engineering references), **33 interactive SVG architecture diagrams** (`ArchitectureMotionPlayer`), **275 depth items** (**110 balanced MCQs** `<= 35%` per option + **165 rubric-graded essays**), and **33 isolated Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) in Python/JS/SQL (`128MB` RAM, `<= 3000ms`), separating read-only **`Run`** (`/code-sandbox/run`) from persisted **`Submit`** + inline `LabOutcomeView`. |
 | **Graph RL (`GNN-PPO v6.1`) & Safety Guards** | Shared Zero-Torch `plumora_rl` kernel (`rl/src/plumora_rl/`) with **14-dim node features**, row-normalized graph propagation $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$, **Ebbinghaus memory decay** $R(t) = e^{-\Delta t/S}$, **ZPD Fatigue Safety Guardrail**, `gnn_ppo_v6_1_base.zip` trained across `3 seeds × 350k` steps (**8/8 Hard Exit Gates**, **5/5 Sanity Checks PASS**), plus `gnn_ppo_v6_base.zip` preserved for 1-Click Rollback. |
-| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0006`) + non-root Nginx React 19 SPA**, backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation, Google/GitHub OAuth, **Modern Calm Light + Dark Slate IDE** Learn/Back-Office workspaces, and a Botanical Forest Public Showcase (interactive product preview stage & Back-to-Top), plus unified split-screen Auth & Safe Logout flows. |
+| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + non-root Nginx React 19 SPA**, backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation (including instant revocation on role demotion), Google/GitHub OAuth, **Modern Calm Light + Dark Slate IDE** Learn (**Plumi** single-orchestrator companion) & Back-Office workspaces, Botanical Forest Public Showcase, and clean split-screen Auth flows. |
 
 ---
 
@@ -163,7 +163,7 @@ flowchart TB
     GW --> S4
 
     subgraph Data_and_Event_Bus["Isolated Persistence, Redis Streams & RL Artifacts"]
-        PG[("PostgreSQL 16 (Alembic 0001–0006)\n4 Isolated Schemas & DB Roles\nauth_svc • content_svc • assess_svc • rec_ai_svc")]
+        PG[("PostgreSQL 16 (Alembic 0001–0007)\n4 Isolated Schemas & DB Roles\nauth_svc • content_svc • assess_svc • rec_ai_svc")]
         RD[("Redis 7\nFeature Cache • KG Epoch • Active Model Sync\nGhost-JWT • Streams (competency_events & domain_events)")]
         RLCore["Zero-Torch RL Kernel + Signed Checkpoints\nrl/src/plumora_rl/domain + gnn_ppo_v6_1_base.zip"]
     end
@@ -180,7 +180,7 @@ flowchart TB
     S4 --> RLCore
 ```
 
-- **PostgreSQL 16 (4 Isolated Schemas & Roles):** `auth_svc`, `content_svc` (+ `outbox_events`), `assess_svc` (+ `outbox_events` & `consumed_events`), `rec_ai_svc` (+ `consumed_events`), verified at schema-role level with `Alembic` revisions `0001`–`0006` (`0006_v11_db_hardening_and_parity`).
+- **PostgreSQL 16 (4 Isolated Schemas & Roles):** `auth_svc`, `content_svc` (+ `outbox_events`), `assess_svc` (+ `outbox_events` & `consumed_events`), `rec_ai_svc` (+ `consumed_events`), verified at schema-role level with `Alembic` revisions `0001`–`0007` (`0007_v11_1_learn_ux_and_snooze`).
 - **Redis 7 Event Bus & Security Cache:** Instant feature cache invalidation (`plumora:raw_comp_state:*`), worker KG epoch sync, active model pointer sync, JWT `jti` + user-level Ghost-JWT revocation (`plumora:revoked_user:{id}`), and transactional Redis Streams with `XAUTOCLAIM` recovery.
 - **RL Artifact Integrity:** Centralized SHA-256 verification and path-containment inside [backend/app/shared/rl_checkpoint.py](backend/app/shared/rl_checkpoint.py), paired with a persistent `plumora_rl_candidates` volume and Safe Micro-batch Online RL (`KL <= 0.02` guard & 1-Click Rollback).
 
@@ -260,7 +260,7 @@ docker compose ps
 ### Repository Layout
 ```text
 plumora/
-├── backend/       # Clean Architecture monorepo, Alembic (0001-0006), 4 microservices & seeders
+├── backend/       # Clean Architecture monorepo, Alembic (0001-0007), 4 microservices & seeders
 ├── frontend/      # React 19 + TypeScript + Vite 6 + Tailwind v4 SPA (Public, Learn, Back-Office)
 ├── rl/            # Zero-Torch plumora_rl kernel, GNN-PPO v6.1 trainer, 8 Hard Gates & artifacts
 ├── scripts/       # 7-gate CI runner, Chromium E2E audits & thesis SVG chart generator
@@ -293,21 +293,21 @@ Demo learner quick-fill buttons and demo learner accounts have been permanently 
 ./scripts/ci_check.sh
 ```
 
-- **Verified Test & Quality Suite (Plumora `v11.0`):**
-  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`171` backend + `24` RL source files clean), `tsc --noEmit` (`0` errors).
-  - **Automated Suites:** **`171` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0` 5 content quality guards, RL parity, Safe Online RL), **`26` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`102` Frontend Vitest unit tests** (`23` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E + Negative-Control probe**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
+- **Verified Test & Quality Suite (Plumora `v11.2`):**
+  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`178` backend + `24` RL source files clean), `tsc --noEmit` (`0` errors).
+  - **Automated Suites:** **`193` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0`–`v11.2` security/parity guards, RL parity, Safe Online RL), **`26` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`126` Frontend Vitest unit tests** (`28` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`25/25` `audit_v11_1_learn_e2e.cjs` + Dual-Portal `audit_p3_slice1.cjs` + Negative-Control probe)**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
 
 <details>
 <summary><strong>Full Project Documentation Index (docs/)</strong></summary>
 
 | Document | Scope & Authority |
 | :--- | :--- |
-| [docs/README.md](docs/README.md) | Authoritative documentation map (`v11.0`) |
+| [docs/README.md](docs/README.md) | Authoritative documentation map (`v11.2`) |
 | [docs/intent.md](docs/intent.md) | Product intent, scope boundaries & quantitative KPIs |
 | [docs/spec.md](docs/spec.md) | Behavioral specs, `INV-SEQ` invariants & domain contracts |
-| [docs/design.md](docs/design.md) | Hexagonal architecture, 4-schema ERD (Alembic `0001`–`0006`) & Redis Streams |
+| [docs/design.md](docs/design.md) | Hexagonal architecture, 4-schema ERD (Alembic `0001`–`0007`) & Redis Streams |
 | [docs/ui-design-system.md](docs/ui-design-system.md) | Visual tokens, Modern Calm Light/Dark Slate IDE & UI architecture |
-| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.0`, `D-01`–`D-73`) & Gate 1–4 approvals |
+| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.2`, `D-01`–`D-75`) & Gate 1–4 approvals |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | 14-dim `UnifiedSEStudentSimulatorEnv`, Maskable `GNN-PPO v6.1` & Online RL spec |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Training history, 8 Hard Exit Gates, ablations & Zero-Shot evaluation |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Defense demonstration & live walkthrough runbook |

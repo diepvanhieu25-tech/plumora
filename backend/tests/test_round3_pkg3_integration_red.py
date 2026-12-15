@@ -13,40 +13,29 @@ from app.core.config import settings
 from app.db.models import RlExperienceBufferModel, SessionLocal
 
 
-def test_r3_07_system_health_honest_monolith_vs_microservices_and_unknown_metrics(
+def test_r3_07_cross_service_internal_clients_return_none_when_unset_or_unreachable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """R3-07: Telemetry must distinguish monolith vs microservices, and return -1/None for unknown metrics."""
-    from app.modules.recommendation.admin_service import get_system_health_status
+    """R3-07: Internal cross-service HTTP helpers must never fake metrics when target service is unreachable."""
+    from app.shared.events.internal_client import (
+        fetch_published_domains_internal,
+        fetch_zpd_attempts_internal,
+    )
 
-    # 1. Monolith mode (no external service URLs)
     for var in (
         "AUTH_SERVICE_URL",
         "CONTENT_SERVICE_URL",
         "ASSESSMENT_SERVICE_URL",
-        "ASSESS_SERVICE_URL",
         "RECOMMENDATION_SERVICE_URL",
-        "REC_AI_SERVICE_URL",
     ):
         monkeypatch.delenv(var, raising=False)
 
-    with SessionLocal() as db:
-        health = get_system_health_status(db)
-        assert health["mode"] == "monolith"
-        # Monolith must NOT claim independent microservices are "up" — should report "in_process"
-        assert all(v == "in_process" for v in health["services"].values()), (
-            f"Monolith reported misleading service statuses: {health['services']}"
-        )
+    assert fetch_zpd_attempts_internal() is None
 
-    # 2. Unreachable assessment service -> outbox_pending_count must be -1 (unknown), NOT fake 0
     monkeypatch.setenv("ASSESSMENT_SERVICE_URL", "http://127.0.0.1:19999")
-    with SessionLocal() as db:
-        health2 = get_system_health_status(db)
-        assert health2["mode"] == "microservices"
-        assert health2["outbox_pending_count"] == -1, (
-            f"Expected -1 (unknown) when assessment service unreachable, got {health2['outbox_pending_count']}"
-        )
-        assert health2["services"]["assessment_grader"] == "down"
+    monkeypatch.setenv("CONTENT_SERVICE_URL", "http://127.0.0.1:19998")
+    assert fetch_zpd_attempts_internal() is None
+    assert fetch_published_domains_internal() == []
 
 
 def test_r3_08_poison_message_goes_to_dlq_and_does_not_block_valid_events() -> None:

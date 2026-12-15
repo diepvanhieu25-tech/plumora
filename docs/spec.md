@@ -99,3 +99,20 @@ Phiên bản hiện hành: **`11.0.0`** — **APPROVED & VERIFIED (`D-73`)**. Th
 | `AC-V11.1-14` | `#7` | Placement không tự đóng dấu `playbook_completed_at`; Quick Check giữ tương tác không lộ đáp án trước khi chọn & lưu `last_quick_check_answers`; mục #5 thành thẻ phản tư đối chiếu. |
 | `AC-V11.1-15` | `#4` (UI Companion) | `SeAdaptiveCompanionPanel` 2 pha (Core Spine `X/6` → Cụm chuyên sâu) + hiển thị Live Fit Advisor trong `GoalChangeModal`. |
 | `AC-V11.1-16` | `#25` | `DomainMasteryCelebrationCard` 100% + gợi ý chuyên ngành kế tiếp (tận dụng Core Spine), sửa lỗi `ActiveMissionHero` rơi về câu người mới khi `status === 'completed'`. |
+
+---
+
+## 7. Tiêu chí Nghiệm thu `Plumora v11.2` (`AC-V11.2-01`..`AC-V11.2-10` — `D-75`)
+
+| Mã AC | Nhóm lỗi | Phạm vi Nghiệm thu Bắt buộc |
+| :--- | :--- | :--- |
+| `AC-V11.2-01` | Bảo mật RBAC (`P0`) | Đổi `role` qua `PATCH /api/v2/admin/users/{id}` lập tức gọi `revoke_user_tokens(target.id)`; JWT cũ của user bị hạ quyền bị từ chối `401` ngay trên mọi service. |
+| `AC-V11.2-02` | CMS Notifications (`P0`) | `/api/v2/internal/readiness-summary` & `fetch_cms_readiness_gaps_internal()` đọc đúng `matrix`/`is_ready`/`missing`; Back-Office Notifications sinh đúng `cms_readiness`, hỗ trợ `target_tab="playbook"` và `action_url` khớp `router.ts`. |
+| `AC-V11.2-03` | ZPD KPI 4-Schema (`P0`) | Thêm `POST /api/v2/internal/analytics/zpd-attempts`; `rl_metrics_helpers.py` gọi internal HTTP trên Docker -> KPI `"Gợi ý vừa sức (ZPD)"` & `delayed_transfer_accuracy` phản ánh đúng số liệu thật. |
+| `AC-V11.2-04` | Cohort Lọc Demo (`P0`) | Cấp `AUTH_SERVICE_URL` cho `content-kg-service` trong `docker-compose.yml` & `k8s/microservices.yaml`; tài khoản `demo` bị loại khỏi Cohort Analytics trên Docker. |
+| `AC-V11.2-05` | Policy Inspector Parity (`P1`) | `inspect_policy_for_admin()` dùng đủ `goal_target_slugs` (cả `se_adaptive` 2 pha), `cluster_pass_rates`, `session_fatigue_signal` và `build_snooze_masked_observation()` khớp `Plumi` trên Learn. |
+| `AC-V11.2-06` | Buffer DTO & Domains (`P1`) | `get_online_rl_buffer_summary()` trả `non_demo_samples`, `excluded_demo_samples`, `avg_behavior_prob`; `rl_diagnostics.py` & `online_rl_eval.py` lấy domain qua `GET /api/v2/internal/domains`. |
+| `AC-V11.2-07` | Registry, Lock & Consistency (`P1`) | Sửa `if loaded:` ở `model_registry.py`; default `gemini-3.8-flash` ở `llm_gateway.py`; cache `30s` `cohorts_map`; thêm `enforce_active_goal_domain` ở `get_code_challenge_for_concept`; lọc `active_attempt_cnt` theo `active_dom` ở `fit_advisor.py`. |
+| `AC-V11.2-08` | UX & Copy Back-Office (`P1`) | F5 `/backoffice/*` hiện `"Đang khôi phục phiên Back-Office..."`; dropdown AI Center hiển thị nhãn tiếng Việt cho `se_adaptive`; sửa `"3"` -> `"5"` sanity checks & `"N x 14 features"`. |
+| `AC-V11.2-09` | Dọn Rác Nhóm A (`P2`) | Gỡ 5 Admin System API (`system_health.py` + routes `/llm-monitor*`, `/outbox/relay`, `/streams/dlq`, `/system-health`) trả `404`; xóa `assessment/service_v2.py` & `rlUiHelpers.ts`; bỏ dead exports FE, `/infra/system-health`, `cohort_analytics`, 2 `.zip` rác. |
+| `AC-V11.2-10` | Tài liệu & Kiểm chứng | Đồng bộ docs lên `v11.2`, mọi file `<= 550 LOC`, `./scripts/ci_check.sh` 7/7 PASS, Live Docker E2E Learn & Back-Office PASS, Gate 3 đạt `0 P0 / 0 P1 / 0 P2`. |
