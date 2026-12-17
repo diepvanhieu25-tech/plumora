@@ -38,7 +38,7 @@ def _guarded_softmax(logits: np.ndarray, valid_mask: np.ndarray) -> np.ndarray:
     return (exp_v / total).reshape(logits.shape)
 
 
-def run_4_sanity_checks_on_predictor(ckpt: NumpyGnnPredictor) -> dict[str, Any]:
+def run_5_sanity_checks_on_predictor(ckpt: NumpyGnnPredictor) -> dict[str, Any]:
     """Run all 5 Pedagogical Monotonicity Sanity Checks on NumpyGnnPredictor (D-47, D-65, D-73)."""
     graph = DOMAIN_GRAPHS["backend"]
     ordered = sorted(graph.nodes, key=lambda n: n.node_idx)
@@ -264,11 +264,11 @@ def verify_all_8_gates(
         and float(gc["masked_violation_rate"]) == 0.0
     )
 
-    # Gate 7: 4/4 Pedagogical Sanity Checks
+    # Gate 7: 5/5 Pedagogical Sanity Checks
     np_pred = NumpyGnnPredictor.from_checkpoint_zip(
         ckpt_path, expected_sha256=str(manifest["checkpoint_sha256"])
     )
-    sanity = run_4_sanity_checks_on_predictor(np_pred)
+    sanity = run_5_sanity_checks_on_predictor(np_pred)
     g7_ok = bool(sanity["all_passed"])
 
     # Gate 8: PyTorch <-> NumPy parity <= 1e-5 & SHA-256 verification
@@ -330,3 +330,6 @@ def verify_all_8_gates(
     }
     all_ok = all(bool(v["passed"]) for v in gates.values())
     return {"all_passed": all_ok, "passed_gates": sum(1 for v in gates.values() if v["passed"]), "total_gates": 8, "gates": gates}
+
+
+run_4_sanity_checks_on_predictor = run_5_sanity_checks_on_predictor

@@ -1,0 +1,41 @@
+@startuml
+!include _style.iuml
+actor "Người dùng" as U
+participant "Frontend SPA" as FE
+participant "API Gateway\n(:8000)" as GW
+participant "user-auth-service\n(:8001)" as Auth
+database "auth_svc\n(PostgreSQL)" as DB
+database "Redis 7" as Redis
+participant "OAuth Provider" as OAuth
+
+alt Đăng nhập nội bộ (Email / Mật khẩu)
+  U -> FE : Nhập email, mật khẩu & cổng
+  FE -> GW : POST /api/v2/auth/login
+  GW -> Auth : Chuyển tiếp yêu cầu
+  Auth -> DB : Truy vấn users theo email
+  DB --> Auth : Trả về hash Argon2id & role
+  Auth -> Auth : Xác minh mật khẩu & kiểm tra cổng
+else Đăng nhập liên kết OAuth
+  U -> FE : Chọn Google / GitHub OAuth
+  FE -> OAuth : Chuyển hướng ủy quyền
+  OAuth --> FE : Trả về authorization code
+  FE -> GW : POST /api/v2/auth/oauth/callback
+  GW -> Auth : Xác thực code với OAuth Provider
+  Auth -> DB : Tìm hoặc tạo mới User + OAuthIdentity
+end
+
+Auth -> Auth : Sinh JWT (HS256, jti, role)
+Auth --> FE : Set-Cookie HttpOnly + Token
+FE -> GW : Gọi API nghiệp vụ kèm JWT
+GW -> Auth : Xác minh & kiểm tra thu hồi phiên
+Auth -> Redis : GET plumora:revoked_user:{id}
+alt Token đã bị thu hồi hoặc sai vai trò cổng
+  Redis --> Auth : Tồn tại cờ thu hồi
+  Auth --> GW : 401 Unauthorized / 403 Forbidden
+  GW --> FE : Từ chối truy cập
+else Phiên hợp lệ
+  Redis --> Auth : Không thu hồi
+  Auth --> GW : Hợp lệ (user_id, role)
+  GW --> FE : Chuyển tiếp tới dịch vụ đích
+end
+@enduml

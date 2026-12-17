@@ -23,7 +23,7 @@ export function ExpertQuestionListSidebar({
   onRequestDelete,
 }: ExpertQuestionListSidebarProps) {
   return (
-    <div className="lg:col-span-4 bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-3">
+    <div className="lg:col-span-4 lg:sticky lg:top-20 bg-surface-bright rounded-xl border border-outline-variant p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant/60">
         <div className="flex items-center gap-1.5">
           <FileQuestion className="w-4 h-4 text-primary" aria-hidden="true" />

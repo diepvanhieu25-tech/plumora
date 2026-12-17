@@ -1,0 +1,36 @@
+@startuml
+!include _style.iuml
+start
+if (Vai trò Back-Office?) then (Chuyên gia nội dung)
+  :Mở Không gian 2-Space CMS;
+  if (Thao tác?) then (Quản trị Đồ thị DAG)
+    :Thêm/sửa nút hoặc nối cạnh tiên quyết;
+    :Chạy thuật toán Kahn kiểm tra chu trình;
+    if (Phát hiện chu trình?) then (Có chu trình)
+      :Từ chối lưu (422 DAG_CYCLE_DETECTED);
+      stop
+    else (Hợp lệ)
+    endif
+  else (Biên soạn & Kiểm định học liệu)
+    if (Dùng AI Authoring Copilot?) then (Có)
+      :Gọi LLM / Fallback sinh bản nháp đầy đủ\n(luôn giữ trạng thái Nháp);
+    else (Soạn trực tiếp)
+    endif
+    :Chạy thử Rubric Dry-Run &\nKiểm tra Cổng sẵn sàng (Readiness Gate);
+  endif
+  :Lưu cấu hình & Đồng bộ KG Epoch qua Outbox;
+else (Quản trị viên)
+  if (Phân hệ?) then (Trung tâm AI & Safe Online RL)
+    :Xem ZPD KPI, 5 Kiểm chứng & Giả định chính sách;
+    :Khởi chạy Safe Online RL (lọc mẫu hợp lệ,\nkiểm tra phân kỳ KL ≤ 0,02 và cổng 200 kịch bản);
+    if (Vượt cổng an toàn?) then (Đạt)
+      :Kích hoạt hoặc khôi phục mô hình (< 2s, SHA-256);
+    else (Không đạt)
+      :Từ chối kích hoạt, giữ nguyên mô hình hiện tại;
+    endif
+  else (Quản trị RBAC & Xuất dữ liệu)
+    :Đổi vai trò / khóa user → Thu hồi JWT Redis tức thì\nhoặc xuất CSV (trung hòa chống tiêm công thức);
+  endif
+endif
+stop
+@enduml

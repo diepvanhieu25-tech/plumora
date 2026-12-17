@@ -287,7 +287,7 @@ describe('Plumora v11.3 Back-Office UX, Validation Detail & Lab Mode Differentia
     expect(screen.getByText(/Phản hồi học viên: 2\/2 vừa sức/)).toBeInTheDocument()
   })
 
-  it('renders BackOfficeLoginPage with architectural Plumora capabilities and zero e-commerce image', () => {
+  it('renders BackOfficeLoginPage with Plumora Back-Office scene visual and RBAC staff notice', () => {
     render(
       <BackOfficeLoginPage
         usernameInput=""
@@ -301,9 +301,9 @@ describe('Plumora v11.3 Back-Office UX, Validation Detail & Lab Mode Differentia
       />,
     )
     const root = screen.getByTestId('backoffice-login-page')
-    expect(root.querySelector('img[src="/images/auth-backoffice-scene.webp"]')).toBeNull()
-    expect(screen.getByText(/Đồ thị Tri thức & Học liệu 5 trụ cột/)).toBeInTheDocument()
-    expect(screen.getByText(/Trung tâm AI Khuyến nghị/)).toBeInTheDocument()
+    expect(root.querySelector('img[src="/images/auth-backoffice-scene.webp"]')).toBeInTheDocument()
+    expect(screen.getByText(/Điều hành học liệu và mô hình khuyến nghị/)).toBeInTheDocument()
+    expect(screen.getByText(/Đồ thị Tri thức/)).toBeInTheDocument()
     expect(screen.getByTestId('staff-portal-notice')).toBeInTheDocument()
   })
 })

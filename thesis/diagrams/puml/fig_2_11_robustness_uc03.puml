@@ -1,0 +1,31 @@
+@startuml
+!include _style.iuml
+left to right direction
+
+actor "Học viên" as Learner
+actor "Shared LLM\nGateway" as LLM
+
+boundary "Trang Playbook &\nSơ đồ SVG" as B_Play
+boundary "Phòng Đào sâu\n5 Tầng" as B_Studio
+control "QuickCheck &\nDepthStateMachine" as C_Depth
+control "RubricGrader\n(LLM / Fallback)" as C_Grader
+entity "DomainConceptMap" as E_Concept
+entity "DepthQuestion &\nGradingRubric" as E_Q
+entity "AssessmentSession &\nAttemptRecord" as E_Sess
+entity "UserNodeCompetency" as E_Comp
+entity "OutboxEvent" as E_Outbox
+
+Learner -- B_Play
+Learner -- B_Studio
+
+B_Play --> C_Depth : Nộp Quick Check
+B_Studio --> C_Depth : Nộp câu trả lời T1..T5
+
+C_Depth --> E_Concept : Đọc Playbook & DSL
+C_Depth --> E_Q : Đọc câu hỏi & Rubric
+C_Depth --> C_Grader : Chấm tự luận T3..T5
+C_Grader --> LLM : Yêu cầu chấm (≤ 8s)
+C_Depth --> E_Sess : Cộng dồn 3 lượt &\nsinh Remediation
+C_Depth --> E_Comp : Cập nhật depth ≥ 0,75 &\nverified_tier = 5
+C_Depth --> E_Outbox : Ghi sự kiện Outbox
+@enduml

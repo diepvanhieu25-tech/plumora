@@ -1,0 +1,145 @@
+@startuml
+!include _style.iuml
+skinparam nodesep 22
+skinparam ranksep 28
+
+package "auth_svc" {
+  class User {
+    +id: int
+    +email: string
+    +password_hash: string
+    +role: string
+    +cohort_type: string
+    +is_active: bool
+    +verifyPassword(raw): bool
+  }
+  class UserOAuthIdentity {
+    +id: int
+    +user_id: int
+    +provider: string
+    +provider_uid: string
+  }
+  class EmailVerificationToken {
+    +id: int
+    +user_id: int
+    +token_hash: string
+    +expires_at: datetime
+  }
+  User "1" *-- "0..*" UserOAuthIdentity
+  User "1" *-- "0..*" EmailVerificationToken
+}
+
+package "assess_svc" {
+  class UserLearningPath {
+    +id: int
+    +user_id: int
+    +goal_slug: string
+    +path_mode: string
+    +is_active: bool
+  }
+  class UserNodeCompetency {
+    +id: int
+    +user_id: int
+    +concept_slug: string
+    +depth_level_norm: float
+    +highest_verified_tier: int
+    +memory_strength_s: float
+    +placement_cleared: bool
+    +computeRetention(now): float
+  }
+  class AssessmentSession {
+    +id: int
+    +user_id: int
+    +concept_slug: string
+    +current_tier: int
+    +consecutive_fails: int
+    +session_status: string
+  }
+  class AttemptRecord {
+    +id: int
+    +session_id: int
+    +submission_id: uuid
+    +score: float
+    +passed: bool
+  }
+  UserLearningPath "1" -- "0..*" UserNodeCompetency
+  AssessmentSession "1" *-- "0..*" AttemptRecord
+}
+
+package "content_svc" {
+  class Domain {
+    +id: int
+    +slug: string
+    +title: string
+    +graph_version: int
+    +validateAcyclic(): bool
+  }
+  class DomainConceptMap {
+    +id: int
+    +domain_id: int
+    +concept_slug: string
+    +tier: int
+    +is_shared: bool
+    +lifecycle_status: string
+  }
+  class DepthQuestion {
+    +id: int
+    +concept_slug: string
+    +depth_tier: int
+    +task_type: string
+    +options_json: jsonb
+  }
+  class GradingRubric {
+    +id: int
+    +question_id: int
+    +criteria_json: jsonb
+    +evaluate(answer): float
+  }
+  class CodeChallenge {
+    +id: int
+    +concept_slug: string
+    +lab_type: string
+    +language: string
+    +timeout_ms: int
+  }
+  Domain "1" *-- "0..*" DomainConceptMap
+  DomainConceptMap "1" o-- "0..*" DepthQuestion
+  DepthQuestion "1" *-- "0..1" GradingRubric
+  DomainConceptMap "1" o-- "0..*" CodeChallenge
+}
+
+package "rec_ai_svc" {
+  class ModelRegistry {
+    +id: int
+    +version_tag: string
+    +artifact_path: string
+    +sha256: string
+    +is_active: bool
+  }
+  class RecommendationLog {
+    +id: int
+    +user_id: int
+    +target_slug: string
+    +learning_mode: string
+    +rationale: string
+  }
+  class RlExperienceBuffer {
+    +id: int
+    +user_id: int
+    +graph_version: int
+    +reward: float
+    +behavior_prob: float
+  }
+  ModelRegistry "1" ..> "0..*" RecommendationLog : sinh gợi ý
+  RecommendationLog "1" ..> "0..*" RlExperienceBuffer : thu thập phản hồi
+}
+
+User "1" ..> "0..*" UserLearningPath : định danh logic\n(user_id)
+User "1" ..> "0..*" RecommendationLog : nhận khuyến nghị\n(user_id)
+UserNodeCompetency "0..*" ..> "1" DomainConceptMap : tham chiếu logic\n(concept_slug)
+
+' Bố cục 2x2 cân đối: auth_svc | assess_svc trên, rec_ai_svc | content_svc dưới
+User -[hidden]down- ModelRegistry
+User -[hidden]right- UserLearningPath
+ModelRegistry -[hidden]right- Domain
+@enduml

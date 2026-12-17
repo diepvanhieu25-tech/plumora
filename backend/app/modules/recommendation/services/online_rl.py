@@ -159,7 +159,10 @@ def _build_transition_tensors(
         if not math.isfinite(reward):
             continue
         valid_mask = PolicyGuardrailStrategy.compute_valid_action_mask(feats_before)
-        done = bool(
+        stored_goal_mastered = (
+            s.get("goal_mastered") if is_dict else getattr(s, "goal_mastered", None)
+        )
+        done = bool(stored_goal_mastered) or bool(
             np.all(feats_after[:, NodeFeatureIdx.DEPTH_NORM] >= 1.0)
             and np.all(feats_after[:, NodeFeatureIdx.RETENTION] >= 0.65)
         )
@@ -308,12 +311,23 @@ def run_micro_batch_online_rl(
             },
         )
 
-    samples = db.scalars(
+    candidate_pool = db.scalars(
         select(RlExperienceBufferModel)
         .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
         .order_by(RlExperienceBufferModel.created_at.desc())
-        .limit(payload.batch_size)
+        .limit(max(payload.batch_size * 4, 256))
     ).all()
+    latest_ver_by_domain: dict[str, tuple[int, int]] = {}
+    for s in candidate_pool:
+        ver = (int(getattr(s, "graph_version", 1)), int(getattr(s, "content_version", 1)))
+        if ver > latest_ver_by_domain.get(s.domain_slug, (0, 0)):
+            latest_ver_by_domain[s.domain_slug] = ver
+    samples = [
+        s
+        for s in candidate_pool
+        if (int(getattr(s, "graph_version", 1)), int(getattr(s, "content_version", 1)))
+        == latest_ver_by_domain.get(s.domain_slug, (1, 1))
+    ][: payload.batch_size]
 
     mean_buf_reward = sum(s.reward for s in samples) / max(1, len(samples))
     cand_id = uuid.uuid4()

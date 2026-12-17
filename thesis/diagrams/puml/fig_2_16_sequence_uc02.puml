@@ -1,0 +1,34 @@
+@startuml
+!include _style.iuml
+actor "Học viên" as L
+participant "Learn SPA" as FE
+participant "API Gateway" as GW
+participant "assessment-grader\n(:8003)" as Assess
+participant "content-kg\n(:8002)" as Content
+database "assess_svc\n(PostgreSQL)" as DB
+
+L -> FE : Hoàn thành Khảo sát & 10 câu Chẩn đoán
+FE -> GW : POST /api/v2/onboarding/discovery/submit
+GW -> Assess : Chuyển tiếp dữ liệu khảo sát
+Assess -> Content : GET /api/v2/internal/domains
+Content --> Assess : Danh sách 6 Goal Blueprints
+Assess -> Assess : Tính FitScore & xếp hạng Top 3
+Assess -> DB : Lưu learner_discovery_profiles
+Assess --> FE : Trả danh sách mục tiêu gợi ý
+
+L -> FE : Chọn mục tiêu & bắt đầu Kiểm tra xếp lớp
+FE -> GW : POST /api/v2/domains/{slug}/placement/start
+GW -> Assess : Nạp câu hỏi DAG (trừ câu đã làm)
+Assess --> FE : Trả câu hỏi phân tầng đầu tiên
+
+loop Tối đa 5-6 câu hỏi thích ứng
+  L -> FE : Chọn đáp án / "Chưa chắc chắn"
+  FE -> GW : POST /api/v2/domains/{slug}/placement/answer
+  GW -> Assess : Cập nhật ước lượng nhánh DAG
+  Assess --> FE : Câu hỏi kế tiếp hoặc kết thúc
+end
+
+Assess -> Assess : Chặn cứng điểm ≤ PLACEMENT_DEPTH_CAP (0,50)
+Assess -> DB : Ghi user_node_competency (placement_cleared=True)\n+ user_learning_paths + outbox_events
+Assess --> FE : Trả kết quả xếp lớp & mở khóa nút con
+@enduml

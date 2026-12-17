@@ -95,32 +95,41 @@ class SharedLlmGatewayAdapter:
         caller_feature: str,
         res: LlmGatewayCallResult,
     ) -> None:
-        """Best-effort write into rec_ai_svc.llm_usage_logs without breaking isolated service schemas."""
-        if db is None:
-            return
-        try:
-            from app.modules.recommendation.models import LlmUsageLogModel
+        """Write to rec_ai_svc.llm_usage_logs locally if privileged, else forward via internal REST."""
+        if db is not None:
+            try:
+                from app.modules.recommendation.models import LlmUsageLogModel
 
-            bind = db.get_bind()
-            if bind is not None and bind.dialect.name == "postgresql":
-                has_tbl = bool(
-                    db.execute(text("SELECT to_regclass('llm_usage_logs') IS NOT NULL")).scalar()
-                )
-                if not has_tbl:
-                    return
-            with db.begin_nested():
-                db.add(
-                    LlmUsageLogModel(
-                        caller_feature=caller_feature[:48],
-                        model_name=res.model_name[:64],
-                        status=res.status[:24],
-                        latency_ms=res.latency_ms,
-                        tokens_total=res.tokens_total,
+                bind = db.get_bind()
+                has_tbl = True
+                if bind is not None and bind.dialect.name == "postgresql":
+                    has_tbl = bool(
+                        db.execute(text("SELECT to_regclass('llm_usage_logs') IS NOT NULL")).scalar()
                     )
-                )
-        except SQLAlchemyError:
-            # Isolated services (e.g., assess_svc_user) cannot write rec_ai_svc; silently skip
-            return
+                if has_tbl:
+                    with db.begin_nested():
+                        db.add(
+                            LlmUsageLogModel(
+                                caller_feature=caller_feature[:48],
+                                model_name=res.model_name[:64],
+                                status=res.status[:24],
+                                latency_ms=res.latency_ms,
+                                tokens_total=res.tokens_total,
+                            )
+                        )
+                    return
+            except SQLAlchemyError:
+                pass
+
+        from app.shared.events.internal_client import record_llm_usage_internal
+
+        record_llm_usage_internal(
+            caller_feature=caller_feature,
+            model_name=res.model_name,
+            status=res.status,
+            latency_ms=res.latency_ms,
+            tokens_total=res.tokens_total,
+        )
 
     def call_json(
         self,

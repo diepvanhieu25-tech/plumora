@@ -1,0 +1,52 @@
+@startuml
+!include _style.iuml
+skinparam swimlaneWidth 265
+
+|Chuyên gia nội dung|
+start
+:Khởi tạo / Chỉnh sửa Đồ thị DAG\n(Kiểm tra chu trình Kahn);
+if (Dùng AI Copilot?) then (Có)
+  :Sinh bản nháp (Playbook, Sơ đồ,\nCâu hỏi Rubric, Lab) [Nháp];
+else (Soạn thủ công)
+  :Soạn 5 khối Playbook, DSL,\nCâu hỏi 5 tầng & Lab;
+endif
+:Chạy thử bộ chấm Rubric &\nKiểm tra Cổng sẵn sàng;
+:Xuất bản khái niệm lên Learn;
+
+|Hệ thống Plumora (AI & Sandbox)|
+:Đồng bộ KG Epoch &\nCập nhật bộ nhớ đệm đồ thị;
+
+|Học viên|
+:Đăng ký / Đăng nhập\n(Email Argon2id hoặc OAuth);
+:Làm Khảo sát định hướng &\nKiểm tra xếp lớp (trần 50%);
+:Chọn mục tiêu hoạt động\n(1 trong 6 khuôn mẫu);
+:Nhận khuyến nghị lộ trình\ntừ GNN-PPO & lịch Ebbinghaus;
+:Học Playbook + Sơ đồ SVG &\nLàm Kiểm tra nhanh (≥ 80%);
+:Đào sâu 5 Tầng (T1-T2 MCQ;\nT3-T5 Rubric 3 lượt + Socratic);
+if (Đạt Tầng 5 & ≥ 75%?) then (Đạt)
+  :Thực hành Engineering Lab\n(Chạy thử chỉ đọc / Nộp bài);
+else (Chạm trần 3 lượt)
+  :Thực hiện Kế hoạch củng cố\n& Ôn tiên quyết yếu;
+endif
+
+|Hệ thống Plumora (AI & Sandbox)|
+:Chấm điểm (LLM ≤ 8s / Fallback),\nSandbox (Không mạng, ≤ 3s);
+:Giao dịch 3 pha + Outbox\n→ Redis Streams → Experience Buffer;
+:Cập nhật độ bền trí nhớ R(t)\nvà trạng thái nút 14 đặc trưng;
+if (Hoàn thành 100% mục tiêu?) then (Chưa xong)
+  |Học viên|
+  :Tiếp tục vòng học khái niệm kế tiếp\nhoặc ôn tập nhắc lại;
+  detach
+else (Đạt 100%)
+endif
+
+|Quản trị viên|
+:Giám sát ZPD KPI, 5 Kiểm chứng\nvà Quản trị người dùng (RBAC);
+:Kích hoạt Safe Online RL\n(KL ≤ 0,02, Đánh giá 200 kịch bản);
+if (Chất lượng ổn định?) then (Đạt)
+  :Kích hoạt mô hình mới (SHA-256);
+else (Hồi quy)
+  :Khôi phục nhanh phiên bản cũ (< 2s);
+endif
+stop
+@enduml

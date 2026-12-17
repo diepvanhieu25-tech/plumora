@@ -1,0 +1,406 @@
+// Plumora Adaptive Learning — So do ERD muc Logic (21 thuc the nghiep vu doc lap DBMS)
+// Chuan dbdiagram.io DBML v2 — Dan truc tiep vao https://dbdiagram.io/d de xuat PNG/SVG
+
+Project plumora_database_vi {
+  database_type: 'PostgreSQL'
+  Note: '21 thuc the nghiep vu chia 4 phan he doc lap (khong khoa ngoai vat ly lien luoc do)'
+}
+
+// ============================================================================
+// PHAN HE: xac_thuc (3 thuc the)
+// ============================================================================
+
+Table xac_thuc.nguoi_dung {
+  id uuid [pk, not null]
+  ten_dang_nhap string [not null]
+  ten_hien_thi string [not null]
+  mat_khau_bam string
+  phien_ban_trang_thai int [not null]
+  ngay_tao datetime [not null]
+  vai_tro string [not null, default: 'learner']
+  nhom_thu_nghiem string [not null, default: 'standard']
+  dang_hoat_dong bool [not null, default: true]
+  email string
+  da_xac_minh_email bool [not null, default: true]
+  phuong_thuc_dang_nhap string [not null, default: 'local']
+  avatar_url string
+  lan_dang_nhap_cuoi datetime
+}
+
+Table xac_thuc.danh_tinh_oauth {
+  id uuid [pk, not null]
+  nguoi_dung_id uuid [not null, note: 'Khoa ngoai vat ly -> xac_thuc.nguoi_dung.id']
+  nha_cung_cap string [not null]
+  tai_khoan_oauth_id string [not null]
+  email string
+  ngay_lien_ket datetime [not null, default: `now()`]
+}
+
+Table xac_thuc.ma_xac_minh_email {
+  id uuid [pk, not null]
+  nguoi_dung_id uuid [not null, note: 'Khoa ngoai vat ly -> xac_thuc.nguoi_dung.id']
+  token_hash string [not null, unique]
+  thoi_han_hieu_luc datetime [not null]
+  thoi_diem_su_dung datetime
+  ngay_tao datetime [not null, default: `now()`]
+}
+
+// ============================================================================
+// PHAN HE: hoc_lieu_do_thi (6 thuc the)
+// ============================================================================
+
+Table hoc_lieu_do_thi.linh_vuc {
+  slug string [pk, not null]
+  tieu_de string [not null]
+  mo_ta text [not null]
+  da_xuat_ban bool [not null]
+  phien_ban_do_thi int [not null]
+  ngay_tao datetime [not null]
+  trang_thai_vong_doi string [not null, default: 'published']
+  phien_ban_noi_dung int [not null, default: 1]
+}
+
+Table hoc_lieu_do_thi.khuon_mau_muc_tieu {
+  slug string [pk, not null]
+  tieu_de string [not null]
+  mo_ta text [not null, default: '']
+  vai_tro_muc_tieu string [not null, default: 'Software Engineer']
+  linh_vuc_chinh_slug string [not null, default: 'backend', note: 'Tham chieu logic']
+  danh_sach_nut_dich json [not null, default: '[]']
+  so_phut_tuan_mac_dinh int [not null, default: 180]
+  da_xuat_ban bool [not null, default: true]
+  ngay_tao datetime [not null, default: `now()`]
+  che_do_lo_trinh string [not null, default: 'focused_domain']
+}
+
+Table hoc_lieu_do_thi.khai_niem_do_thi {
+  linh_vuc_slug string [not null, note: 'Khoa ngoai vat ly -> hoc_lieu_do_thi.linh_vuc.slug']
+  khai_niem_slug string [not null]
+  chi_so_nut int [not null]
+  ten_khai_niem string [not null]
+  bac_do_kho int [not null]
+  la_truc_loi_chung bool [not null]
+  ds_tien_quyet json [not null]
+  noi_dung_bai_hoc text [not null]
+  cum_chuyen_mon string [not null, default: 'backend']
+  trang_thai_kiem_duyet string [not null, default: 'published']
+  dac_ta_so_do json
+  trong_so_on_ngam json [not null, default: '{}']
+
+  indexes {
+    (linh_vuc_slug, khai_niem_slug) [pk]
+  }
+}
+
+Table hoc_lieu_do_thi.cau_hoi_dao_sau {
+  id uuid [pk, not null]
+  khai_niem_slug string [not null, note: 'Tham chieu logic']
+  tang_do_sau int [not null]
+  loai_cau_hoi string [not null]
+  de_bai text [not null]
+  cac_lua_chon json
+  dap_an_dung string
+  dung_xep_lop bool [not null]
+  dang_hoat_dong bool [not null, default: true]
+  phien_ban int [not null, default: 1]
+  thu_tu_hien_thi int [not null, default: 0]
+  vai_tro_cau_hoi string [not null, default: 'depth_probe']
+}
+
+Table hoc_lieu_do_thi.tieu_chi_cham_rubric {
+  id uuid [pk, not null]
+  cau_hoi_id uuid [not null, unique, note: 'Khoa ngoai vat ly -> hoc_lieu_do_thi.cau_hoi_dao_sau.id']
+  ds_tieu_chi_cham json [not null]
+  giai_thich_chuan text [not null]
+}
+
+Table hoc_lieu_do_thi.bai_thuc_hanh_lab {
+  id uuid [pk, not null]
+  khai_niem_slug string [not null, note: 'Tham chieu logic']
+  tieu_de string [not null]
+  ngon_ngu string [not null]
+  mo_ta_de_bai text [not null]
+  ma_khoi_dau_co_loi text [not null]
+  ma_loi_giai_chuan text [not null]
+  tap_kiem_thu json [not null]
+  gioi_han_thoi_gian_ms int [not null]
+  gioi_han_ram_mb int [not null]
+  tap_lenh_khoi_tao_sql text
+  dang_hoat_dong bool [not null, default: true]
+  phien_ban int [not null, default: 1]
+  thu_tu_hien_thi int [not null, default: 0]
+  loai_bai_lab string [not null, default: 'pr_audit']
+  cau_hinh_lab json [not null, default: '{}']
+}
+
+// ============================================================================
+// PHAN HE: danh_gia_nang_luc (6 thuc the)
+// ============================================================================
+
+Table danh_gia_nang_luc.ho_so_kham_pha {
+  nguoi_dung_id uuid [pk, not null, note: 'Tham chieu logic']
+  nhom_nganh_quan_tam json [not null, default: '[]']
+  trinh_do_nen_tang string [not null, default: 'beginner']
+  so_phut_hoc_tuan int [not null, default: 240]
+  diem_uoc_luong_cum json [not null, default: '{}']
+  khuon_mau_de_xuat json [not null, default: '[]']
+  ds_cau_hoi_da_tra_loi json [not null, default: '[]']
+  da_bo_qua bool [not null, default: false]
+  thoi_diem_hoan_tat datetime
+  ngay_cap_nhat datetime [not null, default: `now()`]
+}
+
+Table danh_gia_nang_luc.lo_trinh_hoc_tap {
+  id uuid [pk, not null]
+  nguoi_dung_id uuid [not null, note: 'Tham chieu logic']
+  linh_vuc_slug string [not null, default: 'backend', note: 'Tham chieu logic']
+  khuon_mau_slug string [note: 'Tham chieu logic']
+  kieu_muc_tieu string [not null, default: 'full_domain']
+  ds_khai_niem_dich json [not null, default: '[]']
+  so_phut_hoc_tuan int [not null, default: 180]
+  phien_ban_do_thi int [not null, default: 1]
+  trang_thai string [not null, default: 'active']
+  ngay_tao datetime [not null, default: `now()`]
+  ngay_cap_nhat datetime [not null, default: `now()`]
+  che_do_lo_trinh string [not null, default: 'focused_domain']
+}
+
+Table danh_gia_nang_luc.nang_luc_khai_niem {
+  nguoi_dung_id uuid [not null, note: 'Tham chieu logic']
+  khai_niem_slug string [not null, note: 'Tham chieu logic']
+  do_sau_chuan_hoa float [not null]
+  do_sau_cao_nhat float [not null]
+  nhan_cap_do string [not null]
+  do_tu_tin float [not null]
+  do_ben_tri_nho_s float [not null]
+  lan_thuc_hanh_cuoi datetime
+  diem_thuc_hanh_lab float [not null]
+  ngay_cap_nhat datetime [not null]
+  ngay_xong_playbook datetime
+  lam_chu_hieu_dung float [not null, default: 0.0]
+  do_bat_dinh float [not null, default: 1.0]
+  chuoi_that_bai int [not null, default: 0]
+  ty_le_xin_goi_y float [not null, default: 0.0]
+  do_tre_trung_binh_ms int [not null, default: 0]
+  da_qua_xep_lop bool [not null, default: false]
+  tang_xac_thuc_cao_nhat int [not null, default: 0]
+  hoan_nhac_on_den datetime
+
+  indexes {
+    (nguoi_dung_id, khai_niem_slug) [pk]
+  }
+}
+
+Table danh_gia_nang_luc.phien_danh_gia {
+  id uuid [pk, not null]
+  nguoi_dung_id uuid [not null, note: 'Tham chieu logic']
+  linh_vuc_slug string [not null, note: 'Tham chieu logic']
+  khai_niem_slug string [note: 'Tham chieu logic']
+  che_do_phien string [not null]
+  trang_thai string [not null]
+  tang_hien_tai int [not null]
+  so_lan_sai_lien_tiep int [not null]
+  tang_dat_cao_nhat int [not null]
+  so_buoc_da_xong int [not null]
+  trang_thai_chi_tiet json [not null]
+  ngay_bat_dau datetime [not null]
+  ngay_cap_nhat datetime [not null]
+}
+
+Table danh_gia_nang_luc.luot_nop_bai {
+  id uuid [pk, not null]
+  nguoi_dung_id uuid [not null, note: 'Tham chieu logic']
+  luot_gui_id uuid [not null]
+  phien_id uuid [note: 'Tham chieu logic']
+  khai_niem_slug string [not null, note: 'Tham chieu logic']
+  loai_danh_gia string [not null]
+  cau_hoi_hoac_lab_id uuid [not null, note: 'Tham chieu logic']
+  diem_buoc float [not null]
+  ket_qua_dat bool [not null]
+  nguon_cham_diem string [not null]
+  chi_tiet_bai_lam json [not null]
+  ngay_nop datetime [not null]
+  thoi_gian_lam_ms int [not null, default: 0]
+  so_luot_goi_y int [not null, default: 0]
+  so_lan_chay_thu int [not null, default: 0]
+  phien_ban_noi_dung int [not null, default: 1]
+  phan_hoi_zpd string
+}
+
+Table danh_gia_nang_luc.thong_bao_hoc_vien {
+  id uuid [pk, not null]
+  nguoi_dung_id uuid [not null, note: 'Tham chieu logic']
+  phan_loai string [not null]
+  muc_do_uu_tien string [not null, default: 'info']
+  tieu_de string [not null]
+  noi_dung text [not null]
+  action_url string
+  khoa_chong_trung string
+  da_doc bool [not null, default: false]
+  ngay_tao datetime [not null, default: `now()`]
+}
+
+// ============================================================================
+// PHAN HE: khuyen_nghi_ai (6 thuc the)
+// ============================================================================
+
+Table khuyen_nghi_ai.so_dang_ky_mo_hinh {
+  id uuid [pk, not null]
+  nhan_phien_ban string [not null, unique]
+  duong_dan_trong_so string [not null]
+  checkpoint_sha256 string [not null]
+  do_phan_ky_kl float [not null]
+  ket_qua_cong_an_toan string [not null]
+  dang_phuc_vu bool [not null]
+  chi_so_danh_gia json [not null]
+  ngay_tao datetime [not null]
+  ngay_kich_hoat datetime
+  so_lop_gnn int [not null, default: 3]
+  de_xuat_huan_luyen_lai bool [not null, default: false]
+  lich_su_huan_luyen json [not null, default: '{}']
+  ket_qua_doi_sanh json [not null, default: '{}']
+  kiem_dinh_su_pham json [not null, default: '{}']
+}
+
+Table khuyen_nghi_ai.luot_kiem_dinh_truc_tuyen {
+  id uuid [pk, not null]
+  mo_hinh_ung_vien_id uuid [not null, note: 'Khoa ngoai vat ly -> khuyen_nghi_ai.so_dang_ky_mo_hinh.id']
+  ket_qua_cong_an_toan string [not null]
+  ty_le_vi_pham_tho float [not null]
+  ty_le_vi_pham_che float [not null]
+  ty_le_thuong_so_ban_chinh float [not null]
+  ngay_kiem_dinh datetime [not null]
+}
+
+Table khuyen_nghi_ai.nhat_ky_su_dung_llm {
+  id uuid [pk, not null]
+  tinh_nang_goi string [not null]
+  ten_mo_hinh_llm string [not null, default: 'deterministic']
+  trang_thai string [not null, default: 'fallback']
+  do_tre_ms int [not null, default: 0]
+  tong_so_token int [not null, default: 0]
+  ngay_ghi datetime [not null, default: `now()`]
+}
+
+Table khuyen_nghi_ai.nhat_ky_khuyen_nghi {
+  id uuid [pk, not null]
+  nguoi_dung_id uuid [not null, note: 'Tham chieu logic']
+  phien_ban_trang_thai int [not null, default: 1]
+  nguon_chinh_sach string [not null]
+  nguon_du_lieu_trang_thai string [not null]
+  da_ap_rao_chan bool [not null]
+  checkpoint_sha256 string
+  ngay_tao datetime [not null]
+  linh_vuc_slug string [not null, default: 'backend', note: 'Tham chieu logic']
+  khai_niem_de_xuat_slug string [note: 'Tham chieu logic']
+  che_do_de_xuat string
+  phien_ban_do_thi int [not null, default: 1]
+  hanh_dong_tho_hop_le bool [not null, default: true]
+  gia_tri_du_bao_v float [not null, default: 0.0]
+  xac_suat_hanh_vi float [not null, default: 1.0]
+  trang_thai_doi_soat string [not null, default: 'pending']
+  thoi_diem_doi_soat datetime
+}
+
+Table khuyen_nghi_ai.bo_dem_kinh_nghiem_rl {
+  id uuid [pk, not null]
+  su_kien_id uuid [not null, unique]
+  nguoi_dung_id uuid [not null, note: 'Tham chieu logic']
+  linh_vuc_slug string [not null, note: 'Tham chieu logic']
+  khai_niem_slug string [not null, note: 'Tham chieu logic']
+  che_do_hoc string [not null]
+  phan_thuong float [not null]
+  trang_thai_truoc json [not null]
+  trang_thai_sau json [not null]
+  ngay_nap datetime [not null]
+  phien_ban_do_thi int [not null, default: 1]
+  phien_ban_noi_dung int [not null, default: 1]
+  xac_suat_hanh_vi float [not null, default: 1.0]
+  da_dat_muc_tieu bool [not null, default: false]
+  nhom_thu_nghiem string [not null, default: 'standard']
+  thu_tu_nut_do_thi json [not null, default: '[]']
+  anh_chup_canh_do_thi json [not null, default: '{}']
+  mat_na_co_lab json [not null, default: '[]']
+}
+
+Table khuyen_nghi_ai.thong_bao_quan_tri {
+  id uuid [pk, not null]
+  khoa_chong_trung string [unique]
+  phan_loai string [not null]
+  muc_do string [not null, default: 'warning']
+  tieu_de string [not null]
+  thong_diep text [not null]
+  vai_tro_nhan string [not null, default: 'all']
+  man_hinh_dich string [not null]
+  the_con_dich string
+  linh_vuc_slug string [note: 'Tham chieu logic']
+  khai_niem_slug string [note: 'Tham chieu logic']
+  action_url string
+  thoi_diem_doc datetime
+  thoi_diem_an datetime
+  thoi_diem_xu_ly datetime
+  ngay_tao datetime [not null, default: `now()`]
+  ngay_cap_nhat datetime [not null, default: `now()`]
+}
+
+TableGroup xac_thuc [color: #1E3A5F] {
+  xac_thuc.nguoi_dung
+  xac_thuc.danh_tinh_oauth
+  xac_thuc.ma_xac_minh_email
+}
+
+TableGroup hoc_lieu_do_thi [color: #1D4ED8] {
+  hoc_lieu_do_thi.linh_vuc
+  hoc_lieu_do_thi.khuon_mau_muc_tieu
+  hoc_lieu_do_thi.khai_niem_do_thi
+  hoc_lieu_do_thi.cau_hoi_dao_sau
+  hoc_lieu_do_thi.tieu_chi_cham_rubric
+  hoc_lieu_do_thi.bai_thuc_hanh_lab
+}
+
+TableGroup danh_gia_nang_luc [color: #0F766E] {
+  danh_gia_nang_luc.ho_so_kham_pha
+  danh_gia_nang_luc.lo_trinh_hoc_tap
+  danh_gia_nang_luc.nang_luc_khai_niem
+  danh_gia_nang_luc.phien_danh_gia
+  danh_gia_nang_luc.luot_nop_bai
+  danh_gia_nang_luc.thong_bao_hoc_vien
+}
+
+TableGroup khuyen_nghi_ai [color: #4F46E5] {
+  khuyen_nghi_ai.so_dang_ky_mo_hinh
+  khuyen_nghi_ai.luot_kiem_dinh_truc_tuyen
+  khuyen_nghi_ai.nhat_ky_su_dung_llm
+  khuyen_nghi_ai.nhat_ky_khuyen_nghi
+  khuyen_nghi_ai.bo_dem_kinh_nghiem_rl
+  khuyen_nghi_ai.thong_bao_quan_tri
+}
+
+// Khoa ngoai vat ly noi luoc do (5 rang buoc)
+Ref: xac_thuc.danh_tinh_oauth.nguoi_dung_id > xac_thuc.nguoi_dung.id [delete: cascade]
+Ref: xac_thuc.ma_xac_minh_email.nguoi_dung_id > xac_thuc.nguoi_dung.id [delete: cascade]
+Ref: hoc_lieu_do_thi.khai_niem_do_thi.linh_vuc_slug > hoc_lieu_do_thi.linh_vuc.slug [delete: cascade]
+Ref: hoc_lieu_do_thi.tieu_chi_cham_rubric.cau_hoi_id > hoc_lieu_do_thi.cau_hoi_dao_sau.id [delete: cascade]
+Ref: khuyen_nghi_ai.luot_kiem_dinh_truc_tuyen.mo_hinh_ung_vien_id > khuyen_nghi_ai.so_dang_ky_mo_hinh.id [delete: cascade]
+
+// Tham chieu logic noi luoc do & lien dich vu
+Ref: hoc_lieu_do_thi.linh_vuc.slug < hoc_lieu_do_thi.khuon_mau_muc_tieu.linh_vuc_chinh_slug
+Ref: hoc_lieu_do_thi.khai_niem_do_thi.khai_niem_slug < hoc_lieu_do_thi.cau_hoi_dao_sau.khai_niem_slug
+Ref: hoc_lieu_do_thi.khai_niem_do_thi.khai_niem_slug < hoc_lieu_do_thi.bai_thuc_hanh_lab.khai_niem_slug
+Ref: danh_gia_nang_luc.phien_danh_gia.id < danh_gia_nang_luc.luot_nop_bai.phien_id
+Ref: danh_gia_nang_luc.nang_luc_khai_niem.khai_niem_slug < danh_gia_nang_luc.phien_danh_gia.khai_niem_slug
+Ref: xac_thuc.nguoi_dung.id < danh_gia_nang_luc.ho_so_kham_pha.nguoi_dung_id
+Ref: xac_thuc.nguoi_dung.id < danh_gia_nang_luc.lo_trinh_hoc_tap.nguoi_dung_id
+Ref: xac_thuc.nguoi_dung.id < danh_gia_nang_luc.nang_luc_khai_niem.nguoi_dung_id
+Ref: xac_thuc.nguoi_dung.id < danh_gia_nang_luc.phien_danh_gia.nguoi_dung_id
+Ref: xac_thuc.nguoi_dung.id < danh_gia_nang_luc.luot_nop_bai.nguoi_dung_id
+Ref: xac_thuc.nguoi_dung.id < danh_gia_nang_luc.thong_bao_hoc_vien.nguoi_dung_id
+Ref: xac_thuc.nguoi_dung.id < khuyen_nghi_ai.nhat_ky_khuyen_nghi.nguoi_dung_id
+Ref: xac_thuc.nguoi_dung.id < khuyen_nghi_ai.bo_dem_kinh_nghiem_rl.nguoi_dung_id
+Ref: hoc_lieu_do_thi.linh_vuc.slug < danh_gia_nang_luc.lo_trinh_hoc_tap.linh_vuc_slug
+Ref: hoc_lieu_do_thi.linh_vuc.slug < danh_gia_nang_luc.phien_danh_gia.linh_vuc_slug
+Ref: hoc_lieu_do_thi.linh_vuc.slug < khuyen_nghi_ai.nhat_ky_khuyen_nghi.linh_vuc_slug
+Ref: hoc_lieu_do_thi.linh_vuc.slug < khuyen_nghi_ai.bo_dem_kinh_nghiem_rl.linh_vuc_slug
+Ref: hoc_lieu_do_thi.khai_niem_do_thi.khai_niem_slug < danh_gia_nang_luc.nang_luc_khai_niem.khai_niem_slug
+Ref: hoc_lieu_do_thi.khai_niem_do_thi.khai_niem_slug < danh_gia_nang_luc.luot_nop_bai.khai_niem_slug
+Ref: hoc_lieu_do_thi.khai_niem_do_thi.khai_niem_slug < khuyen_nghi_ai.bo_dem_kinh_nghiem_rl.khai_niem_slug

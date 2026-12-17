@@ -142,6 +142,7 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-plumora_local_dev_secret_key_min_32_chars_01}
       AUTH_SERVICE_URL: http://user-auth-service:8001
       CONTENT_SERVICE_URL: http://content-kg-service:8002
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
       PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
       PLUMORA_LLM_API_KEY: ${PLUMORA_LLM_API_KEY:-}
       PLUMORA_LLM_MODEL: ${PLUMORA_LLM_MODEL:-gemini-3.8-flash}

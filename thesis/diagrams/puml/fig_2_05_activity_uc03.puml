@@ -1,0 +1,37 @@
+@startuml
+!include _style.iuml
+start
+:Học viên mở khái niệm đã mở khóa (tiên quyết ≥ 0,75);
+:Đọc Playbook 5 khối & tương tác Sơ đồ SVG;
+repeat
+  :Làm bài Kiểm tra nhanh (Quick Check);
+  :Máy chủ chấm điểm (không lộ đáp án client);
+  if (Điểm ≥ 80%?) then (Chưa đạt)
+    :Áp dụng thời gian chờ 20 giây (cooldown);
+  else (Đạt ≥ 80%)
+  endif
+repeat while (Điểm < 80%?) is (Thử lại)
+-> Đạt ≥ 80% (Mở khóa Đào sâu);
+
+:Khởi tạo / Khôi phục phiên Đào sâu từ tầng đạt cao nhất;
+while (Chưa qua Tầng 5?) is (Đang học T1..T5)
+  if (Tầng hiện tại ≤ 2?) then (T1-T2 MCQ)
+    :Chấm trắc nghiệm tất định phía máy chủ;
+  else (T3-T5 Tự luận)
+    :Chấm theo Rubric (LLM ≤ 8s / Dự phòng tất định);
+    :Cộng dồn tiêu chí đã đạt qua các lượt;
+  endif
+  if (Đạt ≥ 0,75?) then (Đạt tầng)
+    :Tăng highest_verified_tier & chuyển tầng kế tiếp;
+  else (Chưa đạt)
+    if (Số lượt sai liên tiếp ≥ 3?) then (Chạm trần)
+      :Sinh Kế hoạch củng cố (Remediation) &\ncảnh báo khái niệm tiên quyết yếu;
+      stop
+    else (< 3 lượt)
+      :Hiển thị gợi ý Socratic theo mức độ;
+    endif
+  endif
+endwhile (Hoàn tất Tầng 5)
+:Cập nhật depth ≥ 0,75 & Mở khóa Phòng thực hành;
+stop
+@enduml

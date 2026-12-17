@@ -1,0 +1,28 @@
+@startuml
+!include _style.iuml
+left to right direction
+
+actor "Học viên" as Learner
+
+boundary "Trang Khảo sát\nĐịnh hướng" as B_Disc
+boundary "Trang Kiểm tra\nXếp lớp" as B_Place
+control "Discovery &\nFitAdvisorCtrl" as C_Disc
+control "PlacementEngine\n(Cap ≤ 50%)" as C_Place
+entity "LearnerDiscoveryProfile" as E_Disc
+entity "SeGoalBlueprint" as E_Goal
+entity "UserLearningPath" as E_Path
+entity "UserNodeCompetency" as E_Comp
+entity "OutboxEvent" as E_Outbox
+
+Learner -- B_Disc
+Learner -- B_Place
+
+B_Disc --> C_Disc : Nộp khảo sát &\n10 câu chẩn đoán
+B_Place --> C_Place : Chọn câu trả lời\nphân tầng DAG
+
+C_Disc --> E_Disc : Lưu hồ sơ định hướng
+C_Disc --> E_Goal : Đọc 6 khuôn mẫu mục tiêu
+C_Disc --> E_Path : Tạo Active Goal duy nhất
+C_Place --> E_Comp : Ghi depth ≤ 0,50 &\nplacement_cleared = True
+C_Place --> E_Outbox : Ghi sự kiện cập nhật
+@enduml

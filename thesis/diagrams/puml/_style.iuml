@@ -1,0 +1,152 @@
+!pragma layout smetana
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam dpi 220
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #0F172A
+skinparam roundCorner 4
+skinparam padding 5
+skinparam boxPadding 12
+skinparam maxMessageSize 170
+skinparam wrapWidth 200
+skinparam nodesep 36
+skinparam ranksep 42
+
+skinparam arrow {
+  Color #334155
+  Thickness 1.3
+  FontColor #1E293B
+  FontSize 11
+}
+
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+  FontColor #0F172A
+  FontStyle bold
+}
+
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+  FontColor #0F172A
+}
+
+skinparam package {
+  BackgroundColor #FAFCFF
+  BorderColor #94A3B8
+  FontColor #1E3A5F
+  FontStyle bold
+}
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+  FontColor #0F172A
+}
+
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+  FontColor #0F172A
+  DiamondBackgroundColor #F8FAFC
+  DiamondBorderColor #1E3A5F
+  StartColor #1E3A5F
+  EndColor #1E3A5F
+  BarColor #1E3A5F
+}
+
+skinparam swimlane {
+  BorderColor #94A3B8
+  TitleBackgroundColor #EEF2F7
+  TitleFontColor #1E3A5F
+  TitleFontStyle bold
+  Width 270
+}
+
+skinparam partition {
+  BorderColor #94A3B8
+  BackgroundColor #FFFFFF
+  FontColor #1E3A5F
+}
+
+skinparam boundary {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+  FontColor #0F172A
+}
+
+skinparam control {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  FontColor #0F172A
+}
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #0F766E
+  FontColor #0F172A
+}
+
+skinparam participant {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+  FontColor #0F172A
+}
+
+skinparam database {
+  BackgroundColor #F8FAFC
+  BorderColor #0F766E
+  FontColor #0F172A
+}
+
+skinparam collections {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+}
+
+skinparam sequence {
+  ArrowColor #334155
+  ArrowThickness 1.3
+  LifeLineBorderColor #64748B
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #1E3A5F
+  ParticipantBackgroundColor #FFFFFF
+  ActorBorderColor #1E3A5F
+  ActorBackgroundColor #FFFFFF
+  GroupBorderColor #94A3B8
+  GroupBackgroundColor #F8FAFC
+  GroupHeaderFontColor #1E3A5F
+  DividerBackgroundColor #EEF2F7
+  DividerBorderColor #94A3B8
+  MessageAlign center
+  ResponseMessageBelowArrow true
+}
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #EEF2F7
+  BorderColor #1E3A5F
+  FontColor #0F172A
+  AttributeFontSize 11
+  AttributeFontColor #334155
+  StereotypeFontColor #475569
+}
+
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A5F
+  FontColor #0F172A
+  StartColor #1E3A5F
+  EndColor #1E3A5F
+  AttributeFontSize 11
+}
+
+skinparam note {
+  BackgroundColor #F8FAFC
+  BorderColor #CBD5E1
+  FontColor #334155
+  FontSize 11
+}

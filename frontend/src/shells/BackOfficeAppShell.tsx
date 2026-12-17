@@ -356,7 +356,7 @@ function BackOfficeShellInner({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:px-7 w-full max-w-none min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-6 lg:px-7 w-full max-w-none min-w-0 overflow-x-clip">
           <div key={portalGroupKey} className="bo-panel-enter">
             {isCmsView && (
               <ExpertDomainsPage

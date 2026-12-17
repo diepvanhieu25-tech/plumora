@@ -6,7 +6,7 @@ interface PortalTransitionLoaderProps {
 }
 
 export function PortalTransitionLoader({
-  message = 'Plumi đang đồng bộ hồ sơ năng lực & lộ trình AI RL...',
+  message = 'Plumi đang đồng bộ hồ sơ năng lực & lộ trình học tập...',
 }: PortalTransitionLoaderProps) {
   return (
     <div

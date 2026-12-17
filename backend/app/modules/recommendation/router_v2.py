@@ -15,6 +15,7 @@ from app.db.redis_pool import get_redis_client
 from app.dependencies import CurrentUser, DbSession, require_internal_service
 from app.modules.assessment.schemas_v2 import V2RecommendationRequest, V2RecommendationResponse
 from app.modules.recommendation.models import (
+    LlmUsageLogModel,
     ModelRegistryModel,
     RecommendationLogModel,
     RlExperienceBufferModel,
@@ -90,3 +91,32 @@ def post_sync_user_cohort_internal(
     )
     db.commit()
     return {"updated_rows": int(getattr(res, "rowcount", 0) or 0)}
+
+
+class LlmUsageInternalRequest(BaseModel):
+    """Internal telemetry payload forwarded from isolated services lacking rec_ai_svc write access."""
+
+    caller_feature: str = Field(min_length=1, max_length=48)
+    model_name: str = Field(min_length=1, max_length=64)
+    status: str = Field(min_length=1, max_length=24)
+    latency_ms: int = Field(ge=0)
+    tokens_total: int = Field(ge=0)
+
+
+@router.post("/internal/llm-usage", dependencies=[Depends(require_internal_service)])
+def post_record_llm_usage_internal(
+    payload: LlmUsageInternalRequest,
+    db: DbSession,
+) -> dict[str, bool]:
+    """Persist SharedLlmGatewayAdapter telemetry into rec_ai_svc.llm_usage_logs."""
+    db.add(
+        LlmUsageLogModel(
+            caller_feature=payload.caller_feature[:48],
+            model_name=payload.model_name[:64],
+            status=payload.status[:24],
+            latency_ms=payload.latency_ms,
+            tokens_total=payload.tokens_total,
+        )
+    )
+    db.commit()
+    return {"recorded": True}

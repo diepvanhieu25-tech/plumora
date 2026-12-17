@@ -1,0 +1,28 @@
+@startuml
+!include _style.iuml
+left to right direction
+
+actor "Học viên" as Learner
+
+boundary "Bảng điều khiển &\nTrợ lý Plumi" as B_Dash
+boundary "Nút Hoãn 24h &\nFit Advisor" as B_Adv
+control "NumpyGnnPredictor\n& PolicyGuardrail" as C_RL
+control "Ebbinghaus &\nRationaleBuilder" as C_Ebb
+entity "Redis Feature\nCache (14-dim)" as E_Cache
+entity "UserNodeCompetency\n(assess_svc)" as E_Comp
+entity "RecommendationLog" as E_Log
+entity "ModelRegistry\n(Active SHA-256)" as E_Model
+
+Learner -- B_Dash
+Learner -- B_Adv
+
+B_Dash --> C_RL : Yêu cầu gợi ý\nbước học tiếp theo
+B_Adv --> C_Ebb : Hoãn ôn 24h /\nKiểm tra chuyển mục tiêu
+
+C_RL --> E_Cache : Đọc vector 14 chiều\n(fallback snapshot)
+C_RL --> E_Model : Nạp trọng số NumPy
+C_RL --> C_Ebb : Tính R(t) & áp dụng\nrào chắn ZPD / Action Mask
+C_Ebb --> E_Comp : Cập nhật snoozed_until
+C_RL --> E_Log : Ghi nhật ký khuyến nghị
+C_RL --> B_Dash : Trả hành động + lý do
+@enduml

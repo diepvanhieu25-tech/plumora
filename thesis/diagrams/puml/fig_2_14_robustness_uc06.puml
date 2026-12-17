@@ -1,0 +1,30 @@
+@startuml
+!include _style.iuml
+left to right direction
+
+actor "Chuyên gia\nnội dung" as Expert
+actor "Quản trị viên" as Admin
+actor "Shared LLM\nGateway" as LLM
+
+boundary "2-Space CMS &\nAI Copilot Drawer" as B_Cms
+boundary "Trung tâm AI &\nQuản trị RBAC" as B_Admin
+control "DagValidator (Kahn)\n& CopilotCtrl" as C_Cms
+control "OnlineRLTrainer\n& UserAdminCtrl" as C_Admin
+entity "DomainConceptMap,\nQuestions & Labs" as E_Content
+entity "RlExperienceBuffer\n& OnlineEvalRun" as E_RL
+entity "ModelRegistry" as E_Model
+entity "User & Redis\nRevocation" as E_User
+
+Expert -- B_Cms
+Admin -- B_Cms
+Admin -- B_Admin
+
+B_Cms --> C_Cms : Lưu DAG / Sinh nháp /\nRubric Dry-Run
+C_Cms --> LLM : Sinh nháp hoặc\nchấm thử Rubric
+C_Cms --> E_Content : Ghi học liệu (Draft) &\nkiểm tra chu trình
+
+B_Admin --> C_Admin : Kích hoạt Online RL /\nRollback / Đổi vai trò
+C_Admin --> E_RL : Lọc mẫu & Đánh giá\n200 kịch bản (KL ≤ 0,02)
+C_Admin --> E_Model : Kích hoạt / Khôi phục\n(SHA-256)
+C_Admin --> E_User : Cập nhật Role &\nThu hồi JWT tức thì
+@enduml

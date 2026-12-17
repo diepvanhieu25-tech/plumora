@@ -18,7 +18,12 @@ build/
 playwright-report/
 test-results/
 coverage/
-screenshots/
+/screenshots/
 .DS_Store
 backend/tests/.artifacts_tmp/
 rl/artifacts/candidates/
+
+# Thesis build artifacts & downloaded helper tools (reproducible locally)
+thesis/tools/
+thesis/scratch/
+thesis/*.docx

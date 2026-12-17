@@ -1,0 +1,41 @@
+@startuml
+!include _style.iuml
+actor "Học viên" as L
+participant "Learn SPA" as FE
+participant "assessment-grader\n(:8003)" as Assess
+participant "Shared LLM\nGateway" as LLM
+database "assess_svc\n(PostgreSQL)" as DB
+
+L -> FE : Làm Kiểm tra nhanh sau khi đọc Playbook
+FE -> Assess : POST /api/v2/concepts/{slug}/quick-check
+Assess -> Assess : Chấm tất định (ngưỡng đạt ≥ 80%)
+alt Điểm < 80%
+  Assess --> FE : 200 (passed=False, cooldown 20s)
+else Điểm ≥ 80%
+  Assess -> DB : Ghi depth ≥ 0,25 & Mở khóa Đào sâu
+  Assess --> FE : 200 (passed=True)
+end
+
+L -> FE : Vào Đào sâu 5 tầng & nộp câu trả lời
+FE -> Assess : POST /api/v2/assessments/{id}/answer
+Assess -> DB : Pha 1: Đọc câu hỏi, Rubric & lịch sử tầng
+
+alt Tầng 1-2 (Trắc nghiệm)
+  Assess -> Assess : Chấm khớp phương án đúng
+else Tầng 3-5 (Tự luận theo Rubric)
+  Assess -> LLM : Pha 2: Chấm theo Rubric (timeout ≤ 8s)
+  alt LLM phản hồi hợp lệ
+    LLM --> Assess : Trả kết quả từng tiêu chí + gợi ý Socratic
+  else LLM timeout / ngoại tuyến
+    Assess -> Assess : Chuyển bộ chấm từ khóa tất định dự phòng
+  end
+end
+
+Assess -> Assess : Cộng dồn passed_criteria_by_q (tối đa 3 lượt)
+Assess -> DB : Pha 3: Lưu attempt_records, competency & outbox_events
+alt Chạm 3 lượt sai liên tiếp
+  Assess --> FE : session_status=ceiling_reached + Remediation Plan
+else Đạt Tầng 5 (depth ≥ 0,75 & tier = 5)
+  Assess --> FE : Mở khóa Phòng thực hành Engineering Lab
+end
+@enduml
