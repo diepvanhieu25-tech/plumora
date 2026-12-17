@@ -42,6 +42,14 @@ export function EngineeringLabWorkspace({
 }: EngineeringLabWorkspaceProps) {
   const labType = challenge.lab_type ?? 'pr_audit'
   const meta = LAB_TYPE_META[labType] ?? LAB_TYPE_META.pr_audit
+  const contextHeading =
+    labType === 'pr_review' || labType === 'pr_audit'
+      ? 'Bối cảnh Pull Request'
+      : labType === 'incident_triage'
+        ? 'Bối cảnh sự cố'
+        : labType === 'architecture_debug'
+          ? 'Bối cảnh kiến trúc'
+          : 'Bối cảnh kỹ thuật'
   const cfg = challenge.lab_config ?? {}
   const prSummary =
     typeof cfg.pr_summary === 'string'
@@ -92,7 +100,7 @@ export function EngineeringLabWorkspace({
         <div className="pt-4 border-t border-outline-variant space-y-1.5">
           <p className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
             <FileDiff className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            <span>Bối cảnh Pull Request</span>
+            <span>{contextHeading}</span>
           </p>
           <p className="text-xs sm:text-[13px] text-on-surface-variant leading-relaxed">
             <InlineMarkdownText text={prSummary} />

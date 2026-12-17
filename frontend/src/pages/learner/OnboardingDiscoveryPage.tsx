@@ -466,7 +466,7 @@ export function OnboardingDiscoveryPage({
                 <strong>Vùng Phát triển Gần ZPD (35%)</strong>,{' '}
                 <strong>Sẵn sàng Tiên quyết trên DAG (15%)</strong> và{' '}
                 <strong>Quỹ thời gian (10%)</strong>. Chọn 1 lộ trình để chuyển sang{' '}
-                <strong>Bước 2: Định vị Ban đầu cho mô hình RL</strong> (không hỏi lại các câu bạn vừa làm).
+                <strong>Bước 2: Kiểm tra Định vị Ban đầu</strong> (không hỏi lại các câu bạn vừa làm).
               </p>
             </div>
           </div>

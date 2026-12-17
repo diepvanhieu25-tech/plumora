@@ -20,13 +20,15 @@ class RewardBreakdown:
     goal_mastered_bonus: float
     total_reward: float
     dropout_penalty: float = 0.0
+    fit_reward: float = 0.0
 
 
 class MultiObjectiveRewardCalculator:
     """Verified multi-objective reward formula shared by Simulator & Online Experience Buffer (v6.0).
 
     R = -0.35 + scale * (5.0 * max(0, depth_after - depth_before) + 2.5 * max(0, code_after - code_before))
-              + 2.0 * proactive_retention_gain (active for R(t) < 0.85)
+              + 2.0 * proactive_retention_gain (active for R(t) < 0.72: 1.5x if R(t) < 0.60, 0.25x for 0.60 <= R(t) < 0.72)
+              + fit_reward
               - cognitive_cost(mode)
               - overload_penalty (-1.2 if zpd_overload else 0.4 on fail_streak >= 2)
               + (25.0 if goal_mastered else 0.0)
@@ -119,4 +121,5 @@ class MultiObjectiveRewardCalculator:
             goal_mastered_bonus=goal_rew,
             total_reward=round(total, 6),
             dropout_penalty=dropout_pen,
+            fit_reward=round(fit_rew, 6),
         )

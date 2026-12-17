@@ -1,0 +1,31 @@
+@startuml
+!include _style.iuml
+actor "Học viên" as L
+participant "Learn SPA (Plumi)" as FE
+participant "recommendation-ai\n(:8004)" as Rec
+database "Redis 7 Cache" as Redis
+participant "assessment-grader\n(:8003)" as Assess
+database "rec_ai_svc\n(PostgreSQL)" as DB
+
+L -> FE : Yêu cầu lộ trình gợi ý tiếp theo
+FE -> Rec : GET /api/v2/domains/{slug}/recommendations/next
+Rec -> Redis : Đọc ma trận đặc trưng 14 chiều
+alt Cache Miss
+  Rec -> Assess : GET /api/v2/internal/users/{id}/snapshot
+  Assess --> Rec : Trả vector năng lực, fatigue & snooze
+end
+
+Rec -> Rec : Tính R(t) = exp(-Δt / S) theo Ebbinghaus
+Rec -> Rec : Áp dụng Action Masking (chặn tiên quyết < 0,75)
+Rec -> Rec : Suy luận NumpyGnnPredictor + Kiểm tra rào chắn ZPD / R < 0,45
+Rec -> Rec : Sinh giải thích sư phạm (PedagogicalRationaleBuilder)
+Rec -> DB : Lưu recommendation_logs
+Rec --> FE : Trả khái niệm, chế độ học & alternative_action
+
+opt Học viên chọn hoãn nhắc ôn 24 giờ
+  L -> FE : Bấm "Hoãn nhắc 24 giờ"
+  FE -> Assess : POST /api/v2/concepts/{slug}/snooze-review
+  Assess -> Assess : Cập nhật review_snoozed_until = now + 24h
+  Assess --> FE : Kích hoạt hành động thay thế song song
+end
+@enduml

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,6 @@ from plumora_rl.domain import (
 from plumora_rl.inference import NumpyGnnPredictor
 from sqlalchemy.orm import Session
 
-from app.modules.recommendation.guardrail import select_guarded_action
 from app.shared.contracts.adapters import (
     get_content_catalog_port,
 )
@@ -97,9 +97,15 @@ def _rollout_policy_eval_on_topologies(
         alpha = float(rng.uniform(0.35, 0.75))
         lambda_forget = float(rng.uniform(0.80, 1.20))
         beta_code = float(rng.uniform(0.35, 0.80))
+        recent_outcomes: deque[int] = deque(maxlen=4)
         ep_rew = 0.0
 
         for _step in range(60):
+            session_fatigue = (
+                min(1.0, max(0.0, float(sum(1 - x for x in recent_outcomes)) / 4.0))
+                if recent_outcomes
+                else 0.0
+            )
             retention = np.ones(n_nodes, dtype=np.float32)
             for i in range(n_nodes):
                 if depth[i] >= EbbinghausMemoryModel.MIN_DEPTH_FOR_RETENTION:
@@ -112,15 +118,11 @@ def _rollout_policy_eval_on_topologies(
                     )
 
             feats = np.zeros((n_nodes, NODE_FEAT_DIM), dtype=np.float32)
-            eligible = np.zeros(n_nodes, dtype=bool)
-            needs_review = np.zeros(n_nodes, dtype=bool)
             for i in range(n_nodes):
                 prereq_ok = all(depth[p] >= 0.75 for p in prereq_indices[i])
                 needs_rev_i = EbbinghausMemoryModel.is_review_needed(
                     float(depth[i]), float(retention[i])
                 )
-                needs_review[i] = needs_rev_i
-                eligible[i] = prereq_ok
                 feats[i, NodeFeatureIdx.DEPTH_NORM] = depth[i]
                 feats[i, NodeFeatureIdx.CONFIDENCE] = confidence[i]
                 feats[i, NodeFeatureIdx.RETENTION] = retention[i]
@@ -131,7 +133,7 @@ def _rollout_policy_eval_on_topologies(
                 feats[i, NodeFeatureIdx.IS_GOAL_PATH] = 1.0
                 feats[i, NodeFeatureIdx.HAS_LAB_FLAG] = 1.0
                 feats[i, NodeFeatureIdx.CLUSTER_PASS_RATE] = 0.5
-                feats[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = 0.0
+                feats[i, NodeFeatureIdx.SESSION_FATIGUE_SIGNAL] = session_fatigue
 
             if bool(np.all(depth >= 1.0) and np.all(retention >= 0.65)):
                 break
@@ -146,14 +148,9 @@ def _rollout_policy_eval_on_topologies(
             if raw_v < 0 or raw_v >= n_nodes or not bool(valid_mask[raw_v, raw_m]):
                 unmasked_invalid += 1
 
-            sel_v, sel_m, _pol_src, _applied = select_guarded_action(
-                logits,
-                eligible=eligible,
-                needs_review=needs_review,
-                depth=depth,
-                retention=retention,
-                code_score=code_score,
-            )
+            decision = PolicyGuardrailStrategy.select_action(logits, feats)
+            sel_v = decision.node_idx
+            sel_m = int(decision.mode)
 
             for u in range(n_nodes):
                 if u != sel_v and depth[u] >= EbbinghausMemoryModel.MIN_DEPTH_FOR_RETENTION:
@@ -216,6 +213,9 @@ def _rollout_policy_eval_on_topologies(
 
             passed = bool(rng.random() < p_pass)
             score = float(rng.uniform(0.75, 1.0)) if passed else float(rng.uniform(0.25, 0.60))
+            recent_outcomes.append(1 if passed else 0)
+            if passed and sel_m == LearningMode.SPACED_REVIEW:
+                recent_outcomes.clear()
 
             if passed:
                 dt_days[sel_v] = 0.0

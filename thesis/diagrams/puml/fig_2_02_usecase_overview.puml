@@ -1,0 +1,75 @@
+@startuml
+!include _style.iuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam nodesep 18
+skinparam ranksep 38
+
+actor "Khách vãng lai" as Guest
+actor "Học viên" as Learner
+actor "Chuyên gia nội dung" as Expert
+actor "Quản trị viên" as Admin
+
+rectangle "Hệ thống Plumora" {
+  package "1. Xác thực & Phân quyền" {
+    usecase "Đăng ký & Xác thực Email" as UC_Reg
+    usecase "Đăng nhập (Local / OAuth)" as UC_Login
+    usecase "Đăng xuất & Thu hồi phiên" as UC_Logout
+  }
+
+  package "2. Học tập & Đánh giá 5 tầng" {
+    usecase "Khảo sát định hướng &\nXếp lớp thích ứng (≤ 50%)" as UC_Place
+    usecase "Chọn mục tiêu & Theo dõi DAG" as UC_Goal
+    usecase "Học Playbook & Kiểm tra nhanh" as UC_Playbook
+    usecase "Đào sâu 5 tầng (MCQ / Rubric)" as UC_Probe
+    usecase "Thực hành Engineering Lab cô lập" as UC_Lab
+  }
+
+  package "3. Khuyến nghị RL & Ôn tập" {
+    usecase "Nhận khuyến nghị GNN-PPO" as UC_Rec
+    usecase "Ôn tập Ebbinghaus &\nHoãn nhắc 24 giờ" as UC_Review
+  }
+
+  package "4. Quản trị CMS & Vận hành AI" {
+    usecase "Biên soạn học liệu đa tầng &\nAI Authoring Copilot" as UC_Cms
+    usecase "Chạy thử bộ chấm Rubric &\nKiểm tra Cổng sẵn sàng" as UC_DryRun
+    usecase "Quản trị Đồ thị DAG\n(Kiểm tra chu trình Kahn)" as UC_Dag
+    usecase "Theo dõi phân tích nhóm học viên" as UC_Cohort
+    usecase "Giám sát AI, Safe Online RL &\nKhôi phục mô hình" as UC_AiOps
+    usecase "Quản lý người dùng (RBAC) &\nXuất dữ liệu nghiên cứu" as UC_Users
+  }
+}
+
+actor "OAuth Google / GitHub" as OAuth
+actor "Shared LLM Gateway" as LLM
+
+Guest --> UC_Reg
+Guest --> UC_Login
+
+Learner -up-|> Guest
+Learner --> UC_Logout
+Learner --> UC_Place
+Learner --> UC_Goal
+Learner --> UC_Playbook
+Learner --> UC_Probe
+Learner --> UC_Lab
+Learner --> UC_Rec
+Learner --> UC_Review
+
+Expert --> UC_Login
+Expert --> UC_Logout
+Expert --> UC_Dag
+Expert --> UC_Cms
+Expert --> UC_DryRun
+Expert --> UC_Cohort
+
+Admin -up-|> Expert
+Admin --> UC_AiOps
+Admin --> UC_Users
+
+UC_Login ..> OAuth : <<include>>
+UC_Probe ..> LLM : <<extend>>
+UC_Lab ..> LLM : <<extend>>
+UC_Cms ..> LLM : <<extend>>
+UC_DryRun ..> LLM : <<extend>>
+@enduml

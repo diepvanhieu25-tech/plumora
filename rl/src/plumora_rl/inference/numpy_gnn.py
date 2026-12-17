@@ -52,7 +52,7 @@ def _softmax(flat_logits: np.ndarray) -> np.ndarray:
 class ActorTransition:
     """Single validated transition for KL-regularized micro-batch PPO actor update."""
 
-    node_features: np.ndarray  # (N, 12) or (N, 8)
+    node_features: np.ndarray  # (N, 14) Zero-Leakage features
     adj_in: np.ndarray  # (N, N) row-degree normalized
     adj_out: np.ndarray  # (N, N) row-degree normalized
     action_idx: int
@@ -83,7 +83,7 @@ class NumpyGnnPredictor:
             k: v.astype(np.float32, copy=False) for k, v in weights.items()
         }
         in_w = self.w.get("input_proj__weight")
-        self.input_dim: int = int(in_w.shape[1]) if in_w is not None and in_w.ndim == 2 else 12
+        self.input_dim: int = int(in_w.shape[1]) if in_w is not None and in_w.ndim == 2 else 14
         layer_idx = 0
         while f"layers__{layer_idx}__w_self__weight" in self.w:
             layer_idx += 1

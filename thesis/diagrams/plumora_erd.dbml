@@ -1,0 +1,407 @@
+// Plumora Adaptive Learning — Entity-Relationship Diagram (21 Business Tables across 4 PostgreSQL Schemas)
+// Auto-generated verbatim from thesis/assets/pg_schema_snapshot.json (dbdiagram.io DBML v2)
+// Paste directly into https://dbdiagram.io/d to render or customize layout
+
+Project plumora_database {
+  database_type: 'PostgreSQL'
+  Note: '4 bounded contexts: auth_svc, content_svc, assess_svc, rec_ai_svc (cross-schema isolation with zero physical cross-schema FKs)'
+}
+
+// ============================================================================
+// SCHEMA: auth_svc (3 business tables)
+// ============================================================================
+
+Table auth_svc.users {
+  id uuid [pk, not null]
+  username varchar(32) [not null]
+  display_name varchar(64) [not null]
+  password_hash varchar(255)
+  state_version int4 [not null]
+  created_at timestamptz [not null]
+  role varchar(16) [not null, default: 'learner']
+  cohort_type varchar(16) [not null, default: 'standard']
+  is_active bool [not null, default: true]
+  email varchar(255)
+  email_verified bool [not null, default: true]
+  auth_provider varchar(32) [not null, default: 'local']
+  avatar_url varchar(512)
+  last_login_at timestamptz
+}
+
+Table auth_svc.user_oauth_identities {
+  id uuid [pk, not null]
+  user_id uuid [not null, note: 'Physical FK -> auth_svc.users.id']
+  provider varchar(32) [not null]
+  provider_user_id varchar(128) [not null]
+  email varchar(255)
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table auth_svc.email_verification_tokens {
+  id uuid [pk, not null]
+  user_id uuid [not null, note: 'Physical FK -> auth_svc.users.id']
+  token_hash varchar(64) [not null, unique]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+}
+
+// ============================================================================
+// SCHEMA: content_svc (6 business tables)
+// ============================================================================
+
+Table content_svc.domains {
+  slug varchar(64) [pk, not null]
+  title varchar(128) [not null]
+  description text [not null]
+  is_published bool [not null]
+  graph_version int4 [not null]
+  created_at timestamptz [not null]
+  lifecycle_status varchar(24) [not null, default: 'published']
+  content_version int4 [not null, default: 1]
+}
+
+Table content_svc.se_goal_blueprints {
+  slug varchar(64) [pk, not null]
+  title varchar(128) [not null]
+  description text [not null, default: '']
+  target_role varchar(64) [not null, default: 'Software Engineer']
+  primary_domain_slug varchar(64) [not null, default: 'backend', note: 'Logical reference']
+  goal_nodes_json jsonb [not null, default: '[]']
+  default_weekly_minutes int4 [not null, default: 180]
+  is_published bool [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  path_mode varchar(32) [not null, default: 'focused_domain']
+}
+
+Table content_svc.domain_concept_map {
+  domain_slug varchar(64) [not null, note: 'Physical FK -> content_svc.domains.slug']
+  concept_slug varchar(64) [not null]
+  node_idx int4 [not null]
+  title varchar(128) [not null]
+  tier int4 [not null]
+  is_shared bool [not null]
+  prerequisites_json jsonb [not null]
+  lesson_markdown text [not null]
+  sdlc_cluster varchar(32) [not null, default: 'backend']
+  lifecycle_status varchar(24) [not null, default: 'published']
+  diagram_dsl_json jsonb
+  implicit_review_weights_json jsonb [not null, default: '{}']
+
+  indexes {
+    (domain_slug, concept_slug) [pk]
+  }
+}
+
+Table content_svc.depth_questions {
+  id uuid [pk, not null]
+  concept_slug varchar(64) [not null, note: 'Logical reference']
+  depth_tier int4 [not null]
+  task_type varchar(32) [not null]
+  prompt text [not null]
+  options_json jsonb
+  correct_option_key varchar(1)
+  is_placement_eligible bool [not null]
+  is_active bool [not null, default: true]
+  version int4 [not null, default: 1]
+  display_order int4 [not null, default: 0]
+  question_role varchar(24) [not null, default: 'depth_probe']
+}
+
+Table content_svc.grading_rubrics {
+  id uuid [pk, not null]
+  question_id uuid [not null, unique, note: 'Physical FK -> content_svc.depth_questions.id']
+  criteria_json jsonb [not null]
+  reference_explanation text [not null]
+}
+
+Table content_svc.code_challenges {
+  id uuid [pk, not null]
+  concept_slug varchar(64) [not null, note: 'Logical reference']
+  title varchar(128) [not null]
+  language varchar(16) [not null]
+  prompt text [not null]
+  buggy_starter_code text [not null]
+  solution_code text [not null]
+  test_cases_json jsonb [not null]
+  timeout_ms int4 [not null]
+  memory_limit_mb int4 [not null]
+  setup_sql text
+  is_active bool [not null, default: true]
+  version int4 [not null, default: 1]
+  display_order int4 [not null, default: 0]
+  lab_type varchar(32) [not null, default: 'pr_audit']
+  lab_config_json jsonb [not null, default: '{}']
+}
+
+// ============================================================================
+// SCHEMA: assess_svc (6 business tables)
+// ============================================================================
+
+Table assess_svc.learner_discovery_profiles {
+  user_id uuid [pk, not null, note: 'Logical reference']
+  interest_tracks_json jsonb [not null, default: '[]']
+  experience_level varchar(32) [not null, default: 'beginner']
+  weekly_minutes int4 [not null, default: 240]
+  cluster_scores_json jsonb [not null, default: '{}']
+  recommended_blueprints_json jsonb [not null, default: '[]']
+  answered_question_ids_json jsonb [not null, default: '[]']
+  skipped bool [not null, default: false]
+  completed_at timestamptz
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table assess_svc.user_learning_paths {
+  id uuid [pk, not null]
+  user_id uuid [not null, note: 'Logical reference']
+  domain_slug varchar(64) [not null, default: 'backend', note: 'Logical reference']
+  goal_blueprint_slug varchar(64) [note: 'Logical reference']
+  goal_type varchar(24) [not null, default: 'full_domain']
+  target_concept_slugs_json jsonb [not null, default: '[]']
+  weekly_minutes int4 [not null, default: 180]
+  active_graph_version int4 [not null, default: 1]
+  status varchar(24) [not null, default: 'active']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  path_mode varchar(32) [not null, default: 'focused_domain']
+}
+
+Table assess_svc.user_node_competency {
+  user_id uuid [not null, note: 'Logical reference']
+  concept_slug varchar(64) [not null, note: 'Logical reference']
+  depth_level_norm float8 [not null]
+  peak_depth_level_norm float8 [not null]
+  depth_label varchar(64) [not null]
+  confidence float8 [not null]
+  stability_s float8 [not null]
+  last_practiced_at timestamptz
+  code_practice_score float8 [not null]
+  updated_at timestamptz [not null]
+  playbook_completed_at timestamptz
+  effective_mastery float8 [not null, default: 0.0]
+  uncertainty float8 [not null, default: 1.0]
+  fail_streak int4 [not null, default: 0]
+  hint_usage_rate float8 [not null, default: 0.0]
+  avg_latency_ms int4 [not null, default: 0]
+  placement_cleared bool [not null, default: false]
+  highest_verified_tier int4 [not null, default: 0]
+  review_snoozed_until timestamptz
+
+  indexes {
+    (user_id, concept_slug) [pk]
+  }
+}
+
+Table assess_svc.assessment_sessions {
+  id uuid [pk, not null]
+  user_id uuid [not null, note: 'Logical reference']
+  domain_slug varchar(64) [not null, note: 'Logical reference']
+  concept_slug varchar(64) [note: 'Logical reference']
+  session_mode varchar(32) [not null]
+  status varchar(32) [not null]
+  current_depth_tier int4 [not null]
+  consecutive_fails_at_tier int4 [not null]
+  highest_passed_tier int4 [not null]
+  steps_completed int4 [not null]
+  state_json jsonb [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table assess_svc.attempt_records {
+  id uuid [pk, not null]
+  user_id uuid [not null, note: 'Logical reference']
+  submission_id uuid [not null]
+  session_id uuid [note: 'Logical reference']
+  concept_slug varchar(64) [not null, note: 'Logical reference']
+  attempt_type varchar(32) [not null]
+  question_or_challenge_id uuid [not null, note: 'Logical reference']
+  step_score float8 [not null]
+  passed bool [not null]
+  grader_source varchar(32) [not null]
+  response_json jsonb [not null]
+  created_at timestamptz [not null]
+  latency_ms int4 [not null, default: 0]
+  hint_count int4 [not null, default: 0]
+  runs_to_pass int4 [not null, default: 0]
+  content_version int4 [not null, default: 1]
+  zpd_feedback varchar(24)
+}
+
+Table assess_svc.user_notifications {
+  id uuid [pk, not null]
+  user_id uuid [not null, note: 'Logical reference']
+  category varchar(32) [not null]
+  severity varchar(16) [not null, default: 'info']
+  title varchar(160) [not null]
+  body text [not null]
+  action_url varchar(256)
+  dedupe_key varchar(128)
+  is_read bool [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+// ============================================================================
+// SCHEMA: rec_ai_svc (6 business tables)
+// ============================================================================
+
+Table rec_ai_svc.model_registry {
+  id uuid [pk, not null]
+  version_tag varchar(64) [not null, unique]
+  checkpoint_path varchar(255) [not null]
+  checkpoint_sha256 varchar(64) [not null]
+  kl_divergence float8 [not null]
+  gate_verdict varchar(16) [not null]
+  is_active bool [not null]
+  eval_metrics_json jsonb [not null]
+  created_at timestamptz [not null]
+  activated_at timestamptz
+  num_layers int4 [not null, default: 3]
+  retrain_recommended bool [not null, default: false]
+  training_history_json jsonb [not null, default: '{}']
+  benchmark_4tier_json jsonb [not null, default: '{}']
+  sanity_checks_json jsonb [not null, default: '{}']
+}
+
+Table rec_ai_svc.online_eval_runs {
+  id uuid [pk, not null]
+  candidate_model_id uuid [not null, note: 'Physical FK -> rec_ai_svc.model_registry.id']
+  gate_verdict varchar(16) [not null]
+  invalid_action_rate_unmasked float8 [not null]
+  masked_violation_rate float8 [not null]
+  mean_reward_ratio_vs_prod float8 [not null]
+  created_at timestamptz [not null]
+}
+
+Table rec_ai_svc.llm_usage_logs {
+  id uuid [pk, not null]
+  caller_feature varchar(48) [not null]
+  model_name varchar(64) [not null, default: 'deterministic']
+  status varchar(24) [not null, default: 'fallback']
+  latency_ms int4 [not null, default: 0]
+  tokens_total int4 [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table rec_ai_svc.recommendation_logs {
+  id uuid [pk, not null]
+  user_id uuid [not null, note: 'Logical reference']
+  state_version int4 [not null, default: 1]
+  policy_source varchar(32) [not null]
+  state_source varchar(32) [not null]
+  guardrail_applied bool [not null]
+  checkpoint_sha256 varchar(64)
+  created_at timestamptz [not null]
+  domain_slug varchar(64) [not null, default: 'backend', note: 'Logical reference']
+  recommended_concept_slug varchar(64) [note: 'Logical reference']
+  recommended_mode varchar(32)
+  graph_version int4 [not null, default: 1]
+  unmasked_valid bool [not null, default: true]
+  predicted_value_v float8 [not null, default: 0.0]
+  behavior_prob float8 [not null, default: 1.0]
+  outcome_status varchar(24) [not null, default: 'pending']
+  resolved_at timestamptz
+}
+
+Table rec_ai_svc.rl_experience_buffer {
+  id uuid [pk, not null]
+  event_id uuid [not null, unique]
+  user_id uuid [not null, note: 'Logical reference']
+  domain_slug varchar(64) [not null, note: 'Logical reference']
+  concept_slug varchar(64) [not null, note: 'Logical reference']
+  action_mode varchar(32) [not null]
+  reward float8 [not null]
+  obs_before_json jsonb [not null]
+  obs_after_json jsonb [not null]
+  created_at timestamptz [not null]
+  graph_version int4 [not null, default: 1]
+  content_version int4 [not null, default: 1]
+  behavior_prob float8 [not null, default: 1.0]
+  goal_mastered bool [not null, default: false]
+  cohort_type varchar(16) [not null, default: 'standard']
+  node_order_json jsonb [not null, default: '[]']
+  adj_snapshot_json jsonb [not null, default: '{}']
+  has_lab_mask_json jsonb [not null, default: '[]']
+}
+
+Table rec_ai_svc.backoffice_notifications {
+  id uuid [pk, not null]
+  dedupe_key varchar(160) [unique]
+  category varchar(32) [not null]
+  severity varchar(16) [not null, default: 'warning']
+  title varchar(200) [not null]
+  message text [not null]
+  target_role varchar(16) [not null, default: 'all']
+  target_view varchar(48) [not null]
+  target_tab varchar(32)
+  domain_slug varchar(64) [note: 'Logical reference']
+  concept_slug varchar(64) [note: 'Logical reference']
+  action_url varchar(256)
+  read_at timestamptz
+  dismissed_at timestamptz
+  resolved_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+TableGroup auth_svc [color: #1E3A5F] {
+  auth_svc.users
+  auth_svc.user_oauth_identities
+  auth_svc.email_verification_tokens
+}
+
+TableGroup content_svc [color: #1D4ED8] {
+  content_svc.domains
+  content_svc.se_goal_blueprints
+  content_svc.domain_concept_map
+  content_svc.depth_questions
+  content_svc.grading_rubrics
+  content_svc.code_challenges
+}
+
+TableGroup assess_svc [color: #0F766E] {
+  assess_svc.learner_discovery_profiles
+  assess_svc.user_learning_paths
+  assess_svc.user_node_competency
+  assess_svc.assessment_sessions
+  assess_svc.attempt_records
+  assess_svc.user_notifications
+}
+
+TableGroup rec_ai_svc [color: #4F46E5] {
+  rec_ai_svc.model_registry
+  rec_ai_svc.online_eval_runs
+  rec_ai_svc.llm_usage_logs
+  rec_ai_svc.recommendation_logs
+  rec_ai_svc.rl_experience_buffer
+  rec_ai_svc.backoffice_notifications
+}
+
+// Physical Foreign Keys (5 intra-schema physical FKs)
+Ref: auth_svc.user_oauth_identities.user_id > auth_svc.users.id [delete: cascade]
+Ref: auth_svc.email_verification_tokens.user_id > auth_svc.users.id [delete: cascade]
+Ref: content_svc.domain_concept_map.domain_slug > content_svc.domains.slug [delete: cascade]
+Ref: content_svc.grading_rubrics.question_id > content_svc.depth_questions.id [delete: cascade]
+Ref: rec_ai_svc.online_eval_runs.candidate_model_id > rec_ai_svc.model_registry.id [delete: cascade]
+
+// Intra & Cross-Schema Logical References
+Ref: content_svc.domains.slug < content_svc.se_goal_blueprints.primary_domain_slug
+Ref: content_svc.domain_concept_map.concept_slug < content_svc.depth_questions.concept_slug
+Ref: content_svc.domain_concept_map.concept_slug < content_svc.code_challenges.concept_slug
+Ref: assess_svc.assessment_sessions.id < assess_svc.attempt_records.session_id
+Ref: assess_svc.user_node_competency.concept_slug < assess_svc.assessment_sessions.concept_slug
+Ref: auth_svc.users.id < assess_svc.learner_discovery_profiles.user_id
+Ref: auth_svc.users.id < assess_svc.user_learning_paths.user_id
+Ref: auth_svc.users.id < assess_svc.user_node_competency.user_id
+Ref: auth_svc.users.id < assess_svc.assessment_sessions.user_id
+Ref: auth_svc.users.id < assess_svc.attempt_records.user_id
+Ref: auth_svc.users.id < assess_svc.user_notifications.user_id
+Ref: auth_svc.users.id < rec_ai_svc.recommendation_logs.user_id
+Ref: auth_svc.users.id < rec_ai_svc.rl_experience_buffer.user_id
+Ref: content_svc.domains.slug < assess_svc.user_learning_paths.domain_slug
+Ref: content_svc.domains.slug < assess_svc.assessment_sessions.domain_slug
+Ref: content_svc.domains.slug < rec_ai_svc.recommendation_logs.domain_slug
+Ref: content_svc.domains.slug < rec_ai_svc.rl_experience_buffer.domain_slug
+Ref: content_svc.domain_concept_map.concept_slug < assess_svc.user_node_competency.concept_slug
+Ref: content_svc.domain_concept_map.concept_slug < assess_svc.attempt_records.concept_slug
+Ref: content_svc.domain_concept_map.concept_slug < rec_ai_svc.rl_experience_buffer.concept_slug

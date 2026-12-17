@@ -1,0 +1,36 @@
+@startuml
+!include _style.iuml
+start
+:Người dùng chọn Đăng ký\nhoặc Đăng nhập;
+if (Chọn phương thức OAuth?) then (Google / GitHub)
+  :Chuyển hướng tới OAuth Provider;
+  :Nhận authorization code & Xác thực;
+  if (Tài khoản đã liên kết?) then (Chưa)
+    :Tạo tài khoản Learner\n(cohort mặc định = pilot);
+  else (Đã có)
+  endif
+else (Email & Mật khẩu)
+  if (Tài khoản mới?) then (Đăng ký)
+    :Kiểm tra định dạng & trùng email;
+    :Băm mật khẩu bằng Argon2id;
+    :Sinh token xác thực email có hạn;
+  else (Đăng nhập)
+    :Kiểm tra hash Argon2id;
+    if (Mật khẩu hợp lệ?) then (Sai)
+      :Trả lỗi 401 (Sai thông tin);
+      stop
+    else (Đúng)
+    endif
+  endif
+endif
+
+:Phát hành JWT (chứa jti) + Cookie HttpOnly;
+:Người dùng gửi yêu cầu vào API Gateway;
+if (Kiểm tra Redis revoked_user\nvà quyền cổng RBAC?) then (Bị thu hồi / Sai vai trò)
+  :Từ chối truy cập (401 hoặc 403);
+  stop
+else (Hợp lệ)
+  :Điều hướng tới Cổng Học viên\nhoặc Cổng Back-Office;
+endif
+stop
+@enduml

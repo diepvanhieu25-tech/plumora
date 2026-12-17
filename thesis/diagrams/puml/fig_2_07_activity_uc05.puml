@@ -1,0 +1,31 @@
+@startuml
+!include _style.iuml
+start
+:Học viên mở Bảng điều khiển / Trợ lý Plumi;
+:Đọc ma trận đặc trưng 14 chiều của đồ thị\n(Redis Feature Cache hoặc Assessment Snapshot);
+:Tính toán độ bền trí nhớ Ebbinghaus\nR(t) = exp(-Δt / S) cho các nút đã học;
+
+if (Có khái niệm nào depth ≥ 0,50,\nR(t) < 0,45 và chưa hoãn 24h?) then (Có)
+  :Kích hoạt rào chắn ép Ôn tập (Spaced Review);
+else (Không)
+  :Lọc tập hành động hợp lệ trên đồ thị\n(Action Masking: chặn nút tiên quyết < 0,75);
+  :Bộ suy luận NumpyGnnPredictor tính điểm nút & chế độ;
+  if (Tín hiệu mệt mỏi ZPD vượt ngưỡng?) then (Mệt mỏi)
+    :Kích hoạt ZPD Safety Guard\n(Chuyển sang củng cố / ôn tập vừa sức);
+  else (Ổn định)
+    :Giữ đề xuất tối ưu từ GNN-PPO;
+  endif
+endif
+
+:Sinh lời giải thích sư phạm & trả khuyến nghị;
+if (Học viên chọn Hoãn nhắc ôn 24 giờ?) then (Chọn Hoãn)
+  :Ghi nhận snoozed_until = now + 24h\nvà trả hành động thay thế song song;
+else (Chấp nhận / Kiểm tra Fit Advisor)
+  if (Phát hiện chạm trần / trượt liên tiếp cụm?) then (Gợi ý chuyển mục tiêu)
+    :Hiển thị Fit Advisor đề xuất lộ trình phù hợp hơn;
+  else (Tiếp tục học)
+    :Điều hướng trực tiếp tới khái niệm & chế độ đề xuất;
+  endif
+endif
+stop
+@enduml

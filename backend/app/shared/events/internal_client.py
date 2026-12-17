@@ -398,3 +398,34 @@ def sync_user_cohort_internal(
         except SQLAlchemyError:
             db.rollback()
     return 0
+
+
+def record_llm_usage_internal(
+    *,
+    caller_feature: str,
+    model_name: str,
+    status: str,
+    latency_ms: int,
+    tokens_total: int,
+) -> bool:
+    """Best-effort internal HTTP forwarder for rec_ai_svc.llm_usage_logs (0.5s short timeout)."""
+    rec_base = recommendation_service_url()
+    if not rec_base:
+        return False
+    try:
+        token = _get_service_token()
+        resp = _HTTP_CLIENT.post(
+            f"{rec_base}/api/v2/internal/llm-usage",
+            json={
+                "caller_feature": caller_feature[:48],
+                "model_name": model_name[:64],
+                "status": status[:24],
+                "latency_ms": max(0, int(latency_ms)),
+                "tokens_total": max(0, int(tokens_total)),
+            },
+            headers={"X-Service-Token": token},
+            timeout=0.5,
+        )
+        return resp.status_code == 200
+    except (httpx.HTTPError, ValueError):
+        return False

@@ -23,7 +23,7 @@ export function AdaptivePlacementCtaBanner({
             Bước 2: Kiểm tra Định vị Đầu vào cho {domainTitle} (tối đa 6 câu)
           </p>
           <p className="text-on-surface-variant leading-relaxed">
-            Đánh giá nhanh kiến thức nền bạn đã biết để RL bỏ qua phần cơ bản và khởi tạo đúng điểm xuất phát trên đồ thị.
+            Đánh giá nhanh kiến thức nền bạn đã biết để hệ thống bỏ qua phần cơ bản và khởi tạo đúng điểm xuất phát trên lộ trình.
           </p>
         </div>
       </div>

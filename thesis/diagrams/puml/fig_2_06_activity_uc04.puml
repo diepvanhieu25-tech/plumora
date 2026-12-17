@@ -1,0 +1,33 @@
+@startuml
+!include _style.iuml
+start
+:Học viên truy cập Phòng thực hành Engineering Lab;
+if (Kiểm tra điều kiện:\ndepth ≥ 0,75 VÀ tier ≥ 5?) then (Chưa đạt)
+  :Từ chối mở Lab (403 CONCEPT_LOCKED);
+  stop
+else (Đủ điều kiện)
+endif
+
+if (Loại bài thực hành?) then (Sửa lỗi mã nguồn)
+  :Soạn mã nguồn trên trình soạn thảo chia đôi\n(Python / JavaScript / SQL);
+  if (Hành động?) then (Chạy thử chỉ đọc)
+    :Gọi /code-sandbox/run\n(Không mạng, read-only, 128 MB, ≤ 3s);
+    :Trả về kết quả test công khai\n(Không ghi DB, không phát sự kiện RL);
+    stop
+  else (Nộp bài chính thức)
+    :Gọi /code-sandbox/submit kèm submission_id;
+    :Thực thi toàn bộ test công khai + test ẩn;
+  endif
+else (Đánh giá mã / Phân tích sự cố)
+  :Chọn các dòng lỗi, nguyên nhân gốc\nvà viết giải thích khắc phục;
+  :Chấm kết hợp (0,35 line_F1 + 0,25 cause_F1 + 0,40 rubric);
+endif
+
+if (Tổng điểm ≥ 0,75?) then (Đạt)
+  :Cập nhật Làm chủ 1,00 (nếu chưa đạt trước đó)\nvà đồng bộ 6 khái niệm lõi dùng chung;
+  :Hiển thị kết quả nội tuyến (LabOutcomeView);
+else (Chưa đạt)
+  :Hiển thị phản hồi từng test case / tiêu chí để sửa lại;
+endif
+stop
+@enduml

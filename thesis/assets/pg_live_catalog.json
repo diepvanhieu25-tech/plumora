@@ -1,0 +1,620 @@
+{
+  "pg_version": "PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "roles": [
+    {
+      "name": "assess_svc_user",
+      "is_super": false,
+      "can_login": true
+    },
+    {
+      "name": "auth_svc_user",
+      "is_super": false,
+      "can_login": true
+    },
+    {
+      "name": "content_svc_user",
+      "is_super": false,
+      "can_login": true
+    },
+    {
+      "name": "rec_ai_svc_user",
+      "is_super": false,
+      "can_login": true
+    }
+  ],
+  "total_tables": 31,
+  "business_tables": 21,
+  "infra_tables": 10,
+  "tables": [
+    {
+      "schema": "assess_svc",
+      "table": "assessment_sessions",
+      "kind": "business",
+      "columns": 13,
+      "rows": 13,
+      "constraints": [
+        {
+          "name": "assessment_sessions_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "assess_svc",
+      "table": "attempt_records",
+      "kind": "business",
+      "columns": 17,
+      "rows": 35,
+      "constraints": [
+        {
+          "name": "attempt_records_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "uq_attempt_records_user_submission",
+          "type": "u",
+          "def": "UNIQUE (user_id, submission_id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "assess_svc",
+      "table": "consumed_events",
+      "kind": "infra",
+      "columns": 3,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "consumed_events_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (event_id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "assess_svc",
+      "table": "learner_discovery_profiles",
+      "kind": "business",
+      "columns": 10,
+      "rows": 4,
+      "constraints": [
+        {
+          "name": "learner_discovery_profiles_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (user_id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "assess_svc",
+      "table": "outbox_events",
+      "kind": "infra",
+      "columns": 7,
+      "rows": 177,
+      "constraints": [
+        {
+          "name": "outbox_events_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "outbox_events_event_id_key",
+          "type": "u",
+          "def": "UNIQUE (event_id)"
+        }
+      ],
+      "partial_indexes": [
+        {
+          "name": "idx_assess_outbox_pending",
+          "def": "CREATE INDEX idx_assess_outbox_pending ON assess_svc.outbox_events USING btree (created_at) WHERE (published_at IS NULL)"
+        }
+      ]
+    },
+    {
+      "schema": "assess_svc",
+      "table": "service_marker",
+      "kind": "infra",
+      "columns": 2,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "service_marker_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (service_name)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "assess_svc",
+      "table": "user_learning_paths",
+      "kind": "business",
+      "columns": 12,
+      "rows": 5,
+      "constraints": [
+        {
+          "name": "user_learning_paths_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "uq_user_learning_paths_user_domain",
+          "type": "u",
+          "def": "UNIQUE (user_id, domain_slug)"
+        }
+      ],
+      "partial_indexes": [
+        {
+          "name": "uq_user_learning_paths_single_active",
+          "def": "CREATE UNIQUE INDEX uq_user_learning_paths_single_active ON assess_svc.user_learning_paths USING btree (user_id) WHERE ((status)::text = 'active'::text)"
+        }
+      ]
+    },
+    {
+      "schema": "assess_svc",
+      "table": "user_node_competency",
+      "kind": "business",
+      "columns": 19,
+      "rows": 11,
+      "constraints": [
+        {
+          "name": "ck_comp_highest_verified_tier",
+          "type": "c",
+          "def": "CHECK (((highest_verified_tier >= 0) AND (highest_verified_tier <= 5)))"
+        },
+        {
+          "name": "ck_user_node_depth_0_1",
+          "type": "c",
+          "def": "CHECK (((depth_level_norm >= (0.0)::double precision) AND (depth_level_norm <= (1.0)::double precision)))"
+        },
+        {
+          "name": "user_node_competency_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (user_id, concept_slug)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "assess_svc",
+      "table": "user_notifications",
+      "kind": "business",
+      "columns": 10,
+      "rows": 7,
+      "constraints": [
+        {
+          "name": "user_notifications_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "auth_svc",
+      "table": "alembic_version",
+      "kind": "infra",
+      "columns": 1,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "alembic_version_pkc",
+          "type": "p",
+          "def": "PRIMARY KEY (version_num)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "auth_svc",
+      "table": "email_verification_tokens",
+      "kind": "business",
+      "columns": 6,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "email_verification_tokens_user_id_fkey",
+          "type": "f",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "email_verification_tokens_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "email_verification_tokens_token_hash_key",
+          "type": "u",
+          "def": "UNIQUE (token_hash)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "auth_svc",
+      "table": "schema_migrations",
+      "kind": "infra",
+      "columns": 2,
+      "rows": 17,
+      "constraints": [
+        {
+          "name": "schema_migrations_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (version)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "auth_svc",
+      "table": "service_marker",
+      "kind": "infra",
+      "columns": 2,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "service_marker_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (service_name)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "auth_svc",
+      "table": "user_oauth_identities",
+      "kind": "business",
+      "columns": 6,
+      "rows": 3,
+      "constraints": [
+        {
+          "name": "user_oauth_identities_user_id_fkey",
+          "type": "f",
+          "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "user_oauth_identities_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "uq_oauth_provider_uid",
+          "type": "u",
+          "def": "UNIQUE (provider, provider_user_id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "auth_svc",
+      "table": "users",
+      "kind": "business",
+      "columns": 14,
+      "rows": 6,
+      "constraints": [
+        {
+          "name": "users_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": [
+        {
+          "name": "uq_auth_users_email_lower",
+          "def": "CREATE UNIQUE INDEX uq_auth_users_email_lower ON auth_svc.users USING btree (lower((email)::text)) WHERE (email IS NOT NULL)"
+        }
+      ]
+    },
+    {
+      "schema": "content_svc",
+      "table": "code_challenges",
+      "kind": "business",
+      "columns": 16,
+      "rows": 35,
+      "constraints": [
+        {
+          "name": "code_challenges_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": [
+        {
+          "name": "uq_code_challenges_single_active",
+          "def": "CREATE UNIQUE INDEX uq_code_challenges_single_active ON content_svc.code_challenges USING btree (concept_slug) WHERE (is_active IS TRUE)"
+        }
+      ]
+    },
+    {
+      "schema": "content_svc",
+      "table": "depth_questions",
+      "kind": "business",
+      "columns": 12,
+      "rows": 275,
+      "constraints": [
+        {
+          "name": "ck_depth_questions_tier_1_5",
+          "type": "c",
+          "def": "CHECK (((depth_tier >= 1) AND (depth_tier <= 5)))"
+        },
+        {
+          "name": "depth_questions_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "content_svc",
+      "table": "domain_concept_map",
+      "kind": "business",
+      "columns": 12,
+      "rows": 47,
+      "constraints": [
+        {
+          "name": "ck_domain_concept_tier_1_4",
+          "type": "c",
+          "def": "CHECK (((tier >= 1) AND (tier <= 4)))"
+        },
+        {
+          "name": "domain_concept_map_domain_slug_fkey",
+          "type": "f",
+          "def": "FOREIGN KEY (domain_slug) REFERENCES domains(slug) ON DELETE CASCADE"
+        },
+        {
+          "name": "domain_concept_map_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (domain_slug, concept_slug)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "content_svc",
+      "table": "domains",
+      "kind": "business",
+      "columns": 8,
+      "rows": 5,
+      "constraints": [
+        {
+          "name": "domains_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (slug)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "content_svc",
+      "table": "grading_rubrics",
+      "kind": "business",
+      "columns": 4,
+      "rows": 165,
+      "constraints": [
+        {
+          "name": "grading_rubrics_question_id_fkey",
+          "type": "f",
+          "def": "FOREIGN KEY (question_id) REFERENCES depth_questions(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "grading_rubrics_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "grading_rubrics_question_id_key",
+          "type": "u",
+          "def": "UNIQUE (question_id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "content_svc",
+      "table": "outbox_events",
+      "kind": "infra",
+      "columns": 7,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "outbox_events_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "outbox_events_event_id_key",
+          "type": "u",
+          "def": "UNIQUE (event_id)"
+        }
+      ],
+      "partial_indexes": [
+        {
+          "name": "idx_content_outbox_pending",
+          "def": "CREATE INDEX idx_content_outbox_pending ON content_svc.outbox_events USING btree (created_at) WHERE (published_at IS NULL)"
+        }
+      ]
+    },
+    {
+      "schema": "content_svc",
+      "table": "se_goal_blueprints",
+      "kind": "business",
+      "columns": 10,
+      "rows": 6,
+      "constraints": [
+        {
+          "name": "se_goal_blueprints_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (slug)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "content_svc",
+      "table": "service_marker",
+      "kind": "infra",
+      "columns": 2,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "service_marker_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (service_name)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "backoffice_notifications",
+      "kind": "business",
+      "columns": 17,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "backoffice_notifications_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "backoffice_notifications_dedupe_key_key",
+          "type": "u",
+          "def": "UNIQUE (dedupe_key)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "consumed_events",
+      "kind": "infra",
+      "columns": 3,
+      "rows": 178,
+      "constraints": [
+        {
+          "name": "consumed_events_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (event_id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "llm_usage_logs",
+      "kind": "business",
+      "columns": 7,
+      "rows": 0,
+      "constraints": [
+        {
+          "name": "llm_usage_logs_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "model_registry",
+      "kind": "business",
+      "columns": 15,
+      "rows": 3,
+      "constraints": [
+        {
+          "name": "model_registry_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "model_registry_version_tag_key",
+          "type": "u",
+          "def": "UNIQUE (version_tag)"
+        }
+      ],
+      "partial_indexes": [
+        {
+          "name": "uq_model_registry_single_active",
+          "def": "CREATE UNIQUE INDEX uq_model_registry_single_active ON rec_ai_svc.model_registry USING btree (is_active) WHERE (is_active IS TRUE)"
+        }
+      ]
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "online_eval_runs",
+      "kind": "business",
+      "columns": 7,
+      "rows": 0,
+      "constraints": [
+        {
+          "name": "online_eval_runs_candidate_model_id_fkey",
+          "type": "f",
+          "def": "FOREIGN KEY (candidate_model_id) REFERENCES model_registry(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "online_eval_runs_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "recommendation_logs",
+      "kind": "business",
+      "columns": 17,
+      "rows": 15,
+      "constraints": [
+        {
+          "name": "recommendation_logs_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "rl_experience_buffer",
+      "kind": "business",
+      "columns": 18,
+      "rows": 8,
+      "constraints": [
+        {
+          "name": "rl_experience_buffer_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "rl_experience_buffer_event_id_key",
+          "type": "u",
+          "def": "UNIQUE (event_id)"
+        }
+      ],
+      "partial_indexes": []
+    },
+    {
+      "schema": "rec_ai_svc",
+      "table": "service_marker",
+      "kind": "infra",
+      "columns": 2,
+      "rows": 1,
+      "constraints": [
+        {
+          "name": "service_marker_pkey",
+          "type": "p",
+          "def": "PRIMARY KEY (service_name)"
+        }
+      ],
+      "partial_indexes": []
+    }
+  ]
+}

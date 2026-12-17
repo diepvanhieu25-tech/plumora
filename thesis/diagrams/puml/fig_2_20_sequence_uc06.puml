@@ -1,0 +1,37 @@
+@startuml
+!include _style.iuml
+actor "Chuyên gia" as Exp
+actor "Quản trị viên" as Adm
+participant "Back-Office SPA" as FE
+participant "content-kg\n(:8002)" as Cont
+participant "recommendation-ai\n(:8004)" as Rec
+participant "user-auth\n(:8001)" as Auth
+database "PostgreSQL\n& Redis 7" as Infra
+
+== Luồng 1: Chuyên gia biên soạn & xuất bản học liệu ==
+Exp -> FE : Mở AI Authoring Copilot & nhập chủ đề mới
+FE -> Cont : POST /api/v2/expert/copilot/draft-concept
+Cont --> FE : Trả bản nháp (Playbook, DSL, 5 câu hỏi, Lab) [Nháp]
+Exp -> FE : Chỉnh sửa, chạy thử Rubric Dry-Run & lưu đồ thị
+FE -> Cont : PUT /api/v2/expert/domains/{slug}/graph
+Cont -> Cont : Kiểm tra chu trình bằng thuật toán Kahn
+Cont -> Infra : Lưu học liệu + outbox_events (cập nhật KG Epoch)
+Cont --> FE : Trả kết quả lưu & Readiness Gate
+
+== Luồng 2: Quản trị viên vận hành Safe Online RL & RBAC ==
+Adm -> FE : Kích hoạt huấn luyện cập nhật trực tuyến
+FE -> Rec : POST /api/v2/admin/rl/online-train
+Rec -> Infra : Lọc rl_experience_buffer (loại demo, khớp version)
+Rec -> Rec : Huấn luyện vi lô (KL ≤ 0,02) & Safety Gate 200 kịch bản
+alt Vượt cổng an toàn
+  Rec -> Infra : Lưu ứng viên vào model_registry (SHA-256)
+  Rec --> FE : Sẵn sàng kích hoạt / Rollback < 2s
+else Vi phạm ngưỡng an toàn
+  Rec --> FE : Chặn kích hoạt, giữ nguyên mô hình đang chạy
+end
+
+Adm -> FE : Thay đổi vai trò / khóa tài khoản người dùng
+FE -> Auth : PATCH /api/v2/admin/users/{id}
+Auth -> Infra : Cập nhật role & ghi plumora:revoked_user:{id} lên Redis
+Auth --> FE : Hoàn tất (JWT cũ bị từ chối 401 tức thì)
+@enduml

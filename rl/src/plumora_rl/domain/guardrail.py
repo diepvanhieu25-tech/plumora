@@ -41,7 +41,7 @@ class PolicyGuardrailStrategy:
         - `depth >= 0.50` -> `LEARN_NEW` blocked.
         - `has_code_challenge == False` or (`code_score >= 1.0` and (`depth < 0.75` or `depth >= 1.0`)) -> `CODE_PRACTICE` blocked (`INV-SEQ-02`, `INV-SEQ-03`).
         - `depth >= 1.0` -> `DEEP_PROBE` blocked (`1.00 Mastery` already reached).
-        - `SPACED_REVIEW` only allowed when `needs_review == True` (or `depth >= 0.50` and `retention < 0.85`).
+        - `SPACED_REVIEW` only allowed when `needs_review == True` (`R(t) < 0.60`), or `depth >= 0.50` and (`R(t) < 0.72` or `fatigue >= 0.50 and R(t) < 0.96`).
         """
         if isinstance(obs, GraphObservation):
             feats = obs.node_features

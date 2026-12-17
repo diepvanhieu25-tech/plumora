@@ -77,7 +77,7 @@ export function PathReplanDiffCard({
               </span>
             </div>
             <p className="text-xs text-on-surface-variant">
-              AI RL chỉ ưu tiên tối ưu các chủ đề nằm trên nhánh mục tiêu của bạn (Goal-Conditioned Subgraph).
+              Hệ thống chỉ ưu tiên tối ưu các chủ đề nằm trên nhánh mục tiêu bạn đã chọn.
             </p>
           </div>
         </div>

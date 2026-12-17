@@ -1,0 +1,28 @@
+@startuml
+!include _style.iuml
+left to right direction
+
+actor "Học viên" as Learner
+actor "Shared LLM\nGateway" as LLM
+
+boundary "Phòng Lab\nChia đôi khung" as B_Lab
+boundary "Khung Kết quả\nLabOutcomeView" as B_Out
+control "LabGate & Review\nEvaluator" as C_Eval
+control "Isolated Sandbox\nWorker (No-Net)" as C_Box
+entity "CodeChallenge" as E_Lab
+entity "UserNodeCompetency" as E_Comp
+entity "AttemptRecord" as E_Att
+entity "OutboxEvent" as E_Outbox
+
+Learner -- B_Lab
+Learner -- B_Out
+
+B_Lab --> C_Eval : Chạy thử (/run)\nhoặc Nộp (/submit)
+B_Out <-- C_Eval : Hiển thị kết quả\nnội tuyến
+C_Eval --> E_Comp : Kiểm tra cổng (≥0,75 & T5)\nvà nâng Mastery 1,00
+C_Eval --> E_Lab : Nạp test ẩn & đáp án
+C_Eval --> C_Box : Thực thi cô lập\n(≤ 128 MB, ≤ 3s)
+C_Eval --> LLM : Chấm tự luận sự cố
+C_Eval --> E_Att : Ghi Attempt (chỉ /submit)
+C_Eval --> E_Outbox : Ghi sự kiện Outbox
+@enduml

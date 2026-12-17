@@ -1,4 +1,4 @@
-"""Single Source of Truth for building (N, 8) node features & row-degree normalized adjacencies."""
+"""Single Source of Truth for building (N, 14) node features & row-degree normalized adjacencies."""
 
 from __future__ import annotations
 

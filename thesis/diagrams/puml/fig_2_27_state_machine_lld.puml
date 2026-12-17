@@ -1,0 +1,36 @@
+@startuml
+!include _style.iuml
+[*] --> Locked : Khởi tạo lộ trình\n(Tiên quyết < 0,75)
+
+Locked --> Available : Tiên quyết đạt ≥ 0,75\nhoặc placement_cleared = True
+Locked --> PlacementCleared : Vượt Kiểm tra xếp lớp\n(DEPTH_CAP ≤ 0,50)
+
+Available --> PlaybookInProgress : Mở bài học Playbook 5 khối
+PlacementCleared --> PlaybookInProgress : Đào sâu bổ sung từ Tầng 1
+
+PlaybookInProgress --> QuickCheckPassed : Quick Check ≥ 80%\n(depth ≥ 0,25)
+note right of PlaybookInProgress
+  Nếu < 80%: áp cooldown 20s,
+  không lộ đáp án phía client
+end note
+
+QuickCheckPassed --> Probing5Depth : Mở phiên Đào sâu 5 tầng
+
+state Probing5Depth {
+  [*] --> Tier1_2_MCQ
+  Tier1_2_MCQ --> Tier3_5_Rubric : Đạt T1 & T2
+  Tier3_5_Rubric --> Tier3_5_Rubric : Cộng dồn tiêu chí\n(< 3 lượt + Socratic)
+  Tier3_5_Rubric --> RemediationPlan : Chạm trần 3 lượt sai
+  RemediationPlan --> Tier3_5_Rubric : Ôn lại Playbook &\nkhái niệm tiên quyết
+}
+
+Probing5Depth --> LabUnlocked : depth ≥ 0,75 VÀ\nhighest_verified_tier ≥ 5
+
+LabUnlocked --> LabUnlocked : Chạy thử (/run chỉ đọc)\nhoặc Nộp bài chưa đạt
+LabUnlocked --> Mastered : Nộp bài Lab đạt ≥ 0,75\n(depth = 1,00 & đồng bộ Core Spine)
+
+Mastered --> SpacedReview : Độ bền R(t) = exp(-Δt/S)\ngiảm < 0,85 (Ép ôn khi < 0,45)
+SpacedReview --> Mastered : Ôn tập đạt ≥ 0,75\n(R = 1,0; tăng độ bền S)
+SpacedReview --> Snoozed24h : Học viên chọn Hoãn 24h\n(trả alternative_action)
+Snoozed24h --> SpacedReview : Hết hạn 24 giờ
+@enduml

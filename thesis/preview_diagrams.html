@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plumora — Thư viện Xem trước Sơ đồ, Biểu đồ &amp; Giao diện (52 Hình)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "DejaVu Sans", system-ui, -apple-system, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #ffffff;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 17px;
+      color: #1e3a5f;
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: #475569;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1e3a5f;
+      color: #ffffff;
+      border-color: #1e3a5f;
+    }
+    main {
+      max-width: 1360px;
+      margin: 20px auto;
+      padding: 0 20px 48px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.hidden { display: none; }
+    .card-head {
+      padding: 12px 16px;
+      background: #eef2f7;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+    }
+    .badge {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #1e3a5f;
+    }
+    .badge.drawio {
+      border-color: #0f766e;
+      color: #0f766e;
+    }
+    .img-wrap {
+      padding: 14px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 240px;
+      cursor: zoom-in;
+    }
+    .img-wrap img {
+      max-width: 100%;
+      max-height: 440px;
+      object-fit: contain;
+      display: block;
+    }
+    .card-foot {
+      padding: 8px 16px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 11.5px;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.88);
+      display: none;
+      flex-direction: column;
+      padding: 16px 24px;
+    }
+    .lightbox.open { display: flex; }
+    .lb-bar {
+      color: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .lb-actions { display: flex; gap: 8px; }
+    .lb-btn {
+      background: #1e293b;
+      color: #ffffff;
+      border: 1px solid #475569;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .lb-stage {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .lb-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Bộ Sơ đồ, Biểu đồ &amp; Giao diện — Đồ án Tốt nghiệp Plumora (52 Hình)</h1>
+      <p>Nhấp vào từng ảnh để phóng to xem chi tiết • Dùng phím mũi tên &larr; / &rarr; để chuyển hình và Esc để đóng.</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-filter="all">Tất cả (52)</button>
+      <button class="tab-btn" data-filter="uml">2.1 &amp; 2.2 UML (21)</button>
+      <button class="tab-btn" data-filter="hld">2.3.1 HLD Draw.io (4)</button>
+      <button class="tab-btn" data-filter="lld">2.3.2 LLD Draw.io (2)</button>
+      <button class="tab-btn" data-filter="dbai">2.4 &amp; 2.5 CSDL &amp; AI (3)</button>
+      <button class="tab-btn" data-filter="ch3">Chương 3 Thực nghiệm &amp; UI (22)</button>
+    </div>
+  </header>
+
+  <main id="grid"></main>
+
+  <div class="lightbox" id="lightbox">
+    <div class="lb-bar">
+      <strong id="lb-title"></strong>
+      <div class="lb-actions">
+        <button class="lb-btn" id="lb-prev">&larr; Trước</button>
+        <button class="lb-btn" id="lb-next">Sau &rarr;</button>
+        <button class="lb-btn" id="lb-close">Đóng (Esc)</button>
+      </div>
+    </div>
+    <div class="lb-stage" id="lb-stage">
+      <img id="lb-img" alt="" />
+    </div>
+  </div>
+
+  <script>
+    const DIAGRAMS = [
+      { id: "Hình 2.1", cat: "uml", tool: "PlantUML", title: "Swimlane Diagram — Quy trình nghiệp vụ tổng quát hệ thống Plumora", file: "assets/diagrams/fig_2_01_swimlane.png", src: "diagrams/puml/fig_2_01_swimlane.puml" },
+      { id: "Hình 2.2", cat: "uml", tool: "PlantUML", title: "Use Case Diagram — Tổng quát hệ thống Plumora", file: "assets/diagrams/fig_2_02_usecase_overview.png", src: "diagrams/puml/fig_2_02_usecase_overview.puml" },
+      { id: "Hình 2.3", cat: "uml", tool: "PlantUML", title: "Activity Diagram UC-01 — Đăng ký, Đăng nhập và Xác thực đa cổng", file: "assets/diagrams/fig_2_03_activity_uc01.png", src: "diagrams/puml/fig_2_03_activity_uc01.puml" },
+      { id: "Hình 2.4", cat: "uml", tool: "PlantUML", title: "Activity Diagram UC-02 — Onboarding Discovery và Adaptive Placement (trần 50%)", file: "assets/diagrams/fig_2_04_activity_uc02.png", src: "diagrams/puml/fig_2_04_activity_uc02.puml" },
+      { id: "Hình 2.5", cat: "uml", tool: "PlantUML", title: "Activity Diagram UC-03 — Playbook, Quick Check và 5-Depth Probing", file: "assets/diagrams/fig_2_05_activity_uc03.png", src: "diagrams/puml/fig_2_05_activity_uc03.puml" },
+      { id: "Hình 2.6", cat: "uml", tool: "PlantUML", title: "Activity Diagram UC-04 — Thực hành Isolated Engineering Lab", file: "assets/diagrams/fig_2_06_activity_uc04.png", src: "diagrams/puml/fig_2_06_activity_uc04.puml" },
+      { id: "Hình 2.7", cat: "uml", tool: "PlantUML", title: "Activity Diagram UC-05 — GNN-PPO Recommendation và Ebbinghaus Spaced Review", file: "assets/diagrams/fig_2_07_activity_uc05.png", src: "diagrams/puml/fig_2_07_activity_uc05.puml" },
+      { id: "Hình 2.8", cat: "uml", tool: "PlantUML", title: "Activity Diagram UC-06 — Back-Office CMS, AI Copilot và Safe Online RL / RBAC", file: "assets/diagrams/fig_2_08_activity_uc06.png", src: "diagrams/puml/fig_2_08_activity_uc06.puml" },
+      { id: "Hình 2.9", cat: "uml", tool: "PlantUML", title: "Robustness Diagram UC-01 — Đăng ký, Đăng nhập và Xác thực đa cổng", file: "assets/diagrams/fig_2_09_robustness_uc01.png", src: "diagrams/puml/fig_2_09_robustness_uc01.puml" },
+      { id: "Hình 2.10", cat: "uml", tool: "PlantUML", title: "Robustness Diagram UC-02 — Onboarding Discovery và Adaptive Placement", file: "assets/diagrams/fig_2_10_robustness_uc02.png", src: "diagrams/puml/fig_2_10_robustness_uc02.puml" },
+      { id: "Hình 2.11", cat: "uml", tool: "PlantUML", title: "Robustness Diagram UC-03 — Playbook, Quick Check và 5-Depth Probing", file: "assets/diagrams/fig_2_11_robustness_uc03.png", src: "diagrams/puml/fig_2_11_robustness_uc03.puml" },
+      { id: "Hình 2.12", cat: "uml", tool: "PlantUML", title: "Robustness Diagram UC-04 — Thực hành Isolated Engineering Lab", file: "assets/diagrams/fig_2_12_robustness_uc04.png", src: "diagrams/puml/fig_2_12_robustness_uc04.puml" },
+      { id: "Hình 2.13", cat: "uml", tool: "PlantUML", title: "Robustness Diagram UC-05 — GNN-PPO Recommendation và Ebbinghaus Spaced Review", file: "assets/diagrams/fig_2_13_robustness_uc05.png", src: "diagrams/puml/fig_2_13_robustness_uc05.puml" },
+      { id: "Hình 2.14", cat: "uml", tool: "PlantUML", title: "Robustness Diagram UC-06 — Back-Office CMS, AI Copilot và Safe Online RL / RBAC", file: "assets/diagrams/fig_2_14_robustness_uc06.png", src: "diagrams/puml/fig_2_14_robustness_uc06.puml" },
+      { id: "Hình 2.15", cat: "uml", tool: "PlantUML", title: "Sequence Diagram UC-01 — Đăng ký, Đăng nhập và Thu hồi phiên Redis", file: "assets/diagrams/fig_2_15_sequence_uc01.png", src: "diagrams/puml/fig_2_15_sequence_uc01.puml" },
+      { id: "Hình 2.16", cat: "uml", tool: "PlantUML", title: "Sequence Diagram UC-02 — Onboarding Discovery và Adaptive Placement", file: "assets/diagrams/fig_2_16_sequence_uc02.png", src: "diagrams/puml/fig_2_16_sequence_uc02.puml" },
+      { id: "Hình 2.17", cat: "uml", tool: "PlantUML", title: "Sequence Diagram UC-03 — Quick Check và 5-Depth Probing (LLM / Fallback)", file: "assets/diagrams/fig_2_17_sequence_uc03.png", src: "diagrams/puml/fig_2_17_sequence_uc03.puml" },
+      { id: "Hình 2.18", cat: "uml", tool: "PlantUML", title: "Sequence Diagram UC-04 — Tách Read-Only Run khỏi Isolated Submit", file: "assets/diagrams/fig_2_18_sequence_uc04.png", src: "diagrams/puml/fig_2_18_sequence_uc04.puml" },
+      { id: "Hình 2.19", cat: "uml", tool: "PlantUML", title: "Sequence Diagram UC-05 — GNN-PPO Recommendation, Ebbinghaus và Snooze 24h", file: "assets/diagrams/fig_2_19_sequence_uc05.png", src: "diagrams/puml/fig_2_19_sequence_uc05.puml" },
+      { id: "Hình 2.20", cat: "uml", tool: "PlantUML", title: "Sequence Diagram UC-06 — AI Copilot, Safe Online RL và RBAC", file: "assets/diagrams/fig_2_20_sequence_uc06.png", src: "diagrams/puml/fig_2_20_sequence_uc06.puml" },
+      { id: "Hình 2.21", cat: "uml", tool: "Draw.io", title: "Class Diagram — Các lớp thực thể cốt lõi theo 4 Bounded Contexts", file: "assets/diagrams/fig_2_21_class_diagram.png?v=5", src: "diagrams/drawio/fig_2_21_class_diagram.drawio" },
+      { id: "Hình 2.22", cat: "hld", tool: "Draw.io", title: "High-Level Architecture (C4 Container Diagram) — 4 Microservices", file: "assets/diagrams/fig_2_22_hld_architecture.png?v=5", src: "diagrams/drawio/fig_2_22_hld_architecture.drawio" },
+      { id: "Hình 2.23", cat: "hld", tool: "Draw.io", title: "High-Level Data Flow Diagram — Online Learning/RL và Authoring/KG Sync", file: "assets/diagrams/fig_2_23_hld_data_flow.png?v=5", src: "diagrams/drawio/fig_2_23_hld_data_flow.drawio" },
+      { id: "Hình 2.24", cat: "hld", tool: "Draw.io", title: "Security Boundary & Isolated Code Sandbox Architecture", file: "assets/diagrams/fig_2_24_hld_security_boundary.png?v=5", src: "diagrams/drawio/fig_2_24_hld_security_boundary.drawio" },
+      { id: "Hình 2.25", cat: "hld", tool: "Draw.io", title: "Deployment Diagram — Hạ tầng Container Docker Compose", file: "assets/diagrams/fig_2_25_hld_deployment.png?v=5", src: "diagrams/drawio/fig_2_25_hld_deployment.drawio" },
+      { id: "Hình 2.26", cat: "lld", tool: "Draw.io", title: "Clean Architecture, 3-Phase Unit of Work và Transactional Outbox (LLD)", file: "assets/diagrams/fig_2_26_lld_clean_arch_uow_outbox.png?v=5", src: "diagrams/drawio/fig_2_26_lld_clean_arch_uow_outbox.drawio" },
+      { id: "Hình 2.27", cat: "lld", tool: "Draw.io", title: "State Machine Diagram — Vòng đời trạng thái khái niệm (Pedagogical Lifecycle)", file: "assets/diagrams/fig_2_27_state_machine_lld.png?v=6", src: "diagrams/drawio/fig_2_27_state_machine_lld.drawio" },
+      { id: "Hình 2.28a", cat: "dbai", tool: "DBML (dbdiagram.io)", title: "Logical Entity-Relationship Diagram (ERD) — Hệ thống Plumora (khổ A4 ngang)", file: "assets/diagrams/fig_2_28a_erd_vi.png?v=2", src: "diagrams/plumora_erd_vi.dbml" },
+      { id: "Hình 2.28b", cat: "dbai", tool: "DBML (dbdiagram.io)", title: "Physical Entity-Relationship Diagram (ERD) — PostgreSQL 4 Schemas (khổ A4 ngang)", file: "assets/diagrams/fig_2_28b_erd_en.png?v=2", src: "diagrams/plumora_erd.dbml" },
+      { id: "Hình 2.29", cat: "dbai", tool: "Draw.io", title: "GNN-PPO Training, Zero-Torch Serving & Safe Online RL Pipeline", file: "assets/diagrams/fig_2_29_rl_pipeline.png?v=1", src: "diagrams/drawio/fig_2_29_rl_pipeline.drawio" },
+      { id: "Hình 3.1a", cat: "ch3", tool: "DBeaver Live", title: "Lược đồ cơ sở dữ liệu schema auth_svc (6 bảng, 2 khóa ngoại vật lý)", file: "assets/screenshots/auth_svc.png?v=1", src: "DBeaver -> plumora_dev.auth_svc (6 bảng)" },
+      { id: "Hình 3.1b", cat: "ch3", tool: "DBeaver Live", title: "Lược đồ cơ sở dữ liệu schema content_svc (8 bảng, 2 khóa ngoại vật lý)", file: "assets/screenshots/content_svc.png?v=1", src: "DBeaver -> plumora_dev.content_svc (8 bảng)" },
+      { id: "Hình 3.1c", cat: "ch3", tool: "DBeaver Live", title: "Lược đồ cơ sở dữ liệu schema assess_svc (9 bảng độc lập, liên kết logic)", file: "assets/screenshots/assess_svc.png?v=1", src: "DBeaver -> plumora_dev.assess_svc (9 bảng)" },
+      { id: "Hình 3.1d", cat: "ch3", tool: "DBeaver Live", title: "Lược đồ cơ sở dữ liệu schema rec_ai_svc (8 bảng, 1 khóa ngoại vật lý)", file: "assets/screenshots/rec_ai_svc.png?v=1", src: "DBeaver -> plumora_dev.rec_ai_svc (8 bảng)" },
+      { id: "Hình 3.1e", cat: "ch3", tool: "PostgreSQL 16 Live", title: "Sơ đồ tổng hợp triển khai Cơ sở dữ liệu PostgreSQL 16 (4 Schema, 31 Bảng, 4 Role)", file: "assets/diagrams/fig_3_01_pg16_implementation.png?v=2", src: "assets/pg_live_catalog.json" },
+      { id: "Hình 3.2", cat: "ch3", tool: "RL Experiment", title: "Đường cong huấn luyện GNN-PPO (3 Hạt giống) và Hội tụ Critic R²", file: "assets/charts/fig_3_02_training_curve_3seeds.png?v=2", src: "../docs/assets/charts/fig5_training_learning_curve_3seeds.svg" },
+      { id: "Hình 3.3", cat: "ch3", tool: "RL Experiment", title: "Đối sánh phần thưởng tích lũy trung bình 4 nhóm chính sách (500 tập)", file: "assets/charts/fig_3_03_4way_reward.png?v=2", src: "../docs/assets/charts/fig1_4way_reward_and_completion.svg" },
+      { id: "Hình 3.4", cat: "ch3", tool: "RL Experiment", title: "Tỷ lệ hành động thô bất hợp lệ khi tắt lớp che rào chắn", file: "assets/charts/fig_3_04_unmasked_violation.png?v=2", src: "../docs/assets/charts/fig2_unmasked_violation_rate.svg" },
+      { id: "Hình 3.5", cat: "ch3", tool: "RL Experiment", title: "Thử nghiệm cắt bỏ thành phần (Ablation Study): Ngân sách mẫu và Độ sâu GNN", file: "assets/charts/fig_3_05_ablation_study.png?v=2", src: "../docs/assets/charts/fig3_learning_curve_ablation.svg" },
+      { id: "Hình 3.6", cat: "ch3", tool: "Load Test", title: "Độ trễ thực tế chịu tải đồng thời 20 người dùng ảo (4 Microservices)", file: "assets/charts/fig_3_06_20vu_latency.png?v=2", src: "../docs/assets/charts/fig4_microservices_20vu_latency.svg" },
+      { id: "Hình 3.7", cat: "ch3", tool: "Live UI", title: "Trang chủ Công khai hệ thống Plumora", file: "assets/screenshots/fig_3_07_public_showcase.png?v=1", src: "http://localhost:3000/" },
+      { id: "Hình 3.8", cat: "ch3", tool: "Live UI", title: "Đăng nhập đa cổng tách biệt (Cổng Học viên & Cổng Back-Office)", file: "assets/screenshots/fig_3_08_auth_dual_portal.png?v=2", src: "/login & /backoffice/login" },
+      { id: "Hình 3.9", cat: "ch3", tool: "Live UI", title: "Trung tâm Lộ trình & Mục tiêu đa chuyên ngành (Learner)", file: "assets/screenshots/fig_3_09_learner_domains.png?v=1", src: "/domains" },
+      { id: "Hình 3.10", cat: "ch3", tool: "Live UI", title: "Bản đồ lộ trình theo 4 tầng và hộp thoại trợ lý Plumi", file: "assets/screenshots/fig_3_10_learner_roadmap_plumi.png?v=2", src: "/domains/backend/roadmap" },
+      { id: "Hình 3.11", cat: "ch3", tool: "Live UI", title: "Bài học Playbook 5 khối & Sơ đồ kiến trúc SVG tương tác", file: "assets/screenshots/fig_3_11_learner_playbook_svg.png?v=1", src: "/domains/backend/concepts/net-internet/playbook" },
+      { id: "Hình 3.12", cat: "ch3", tool: "Live UI", title: "Phòng đào sâu 5 tầng — Tầng 3 tự luận chấm theo Rubric", file: "assets/screenshots/fig_3_12_learner_depth_probe.png?v=1", src: "/domains/backend/concepts/net-internet/depth-probe" },
+      { id: "Hình 3.13", cat: "ch3", tool: "Live UI", title: "Phòng thực hành Engineering Lab — Sửa lỗi mã nguồn (Code Fix)", file: "assets/screenshots/fig_3_13_learner_code_lab.png?v=2", src: "/domains/backend/concepts/net-internet/code-sandbox" },
+      { id: "Hình 3.14", cat: "ch3", tool: "Live UI", title: "Phòng thực hành Engineering Lab — Phân tích sự cố (Incident Triage)", file: "assets/screenshots/fig_3_14_learner_incident_lab.png?v=1", src: "/domains/backend/concepts/os-basics/code-sandbox" },
+      { id: "Hình 3.15", cat: "ch3", tool: "Live UI", title: "Không gian quản trị học liệu 2 vùng & Bản đồ DAG (Expert)", file: "assets/screenshots/fig_3_15_expert_cms_dag.png?v=1", src: "/backoffice/domains" },
+      { id: "Hình 3.16", cat: "ch3", tool: "Live UI", title: "Studio biên soạn Câu hỏi & Chạy thử Bộ chấm Rubric (Live Dry-Run)", file: "assets/screenshots/fig_3_16_expert_rubric_dryrun.png?v=2", src: "Studio web-http Tier 3" },
+      { id: "Hình 3.17", cat: "ch3", tool: "Live UI", title: "Trung tâm AI Khuyến nghị — KPI ZPD & 5/5 Kiểm chứng Sư phạm (Admin)", file: "assets/screenshots/fig_3_17_admin_ai_center.png?v=1", src: "/backoffice/admin/ai" },
+      { id: "Hình 3.18", cat: "ch3", tool: "Live UI", title: "Kho phiên bản AI, So sánh An toàn & 1-Click Rollback (Admin)", file: "assets/screenshots/fig_3_18_admin_model_registry.png?v=1", src: "Registry Tab" },
+    ];
+
+    const grid = document.getElementById("grid");
+    const cards = [];
+    let visibleIdxList = DIAGRAMS.map((_, i) => i);
+    let currentPos = 0;
+
+    DIAGRAMS.forEach((d, idx) => {
+      const card = document.createElement("article");
+      card.className = "card";
+      card.dataset.cat = d.cat;
+      card.innerHTML = `
+        <div class="card-head">
+          <h2 class="card-title">${d.id}: ${d.title}</h2>
+          <span class="badge ${d.tool === "Draw.io" ? "drawio" : ""}">${d.tool}</span>
+        </div>
+        <div class="img-wrap"><img src="${d.file}" alt="${d.id}" loading="lazy" /></div>
+        <div class="card-foot"><span>Nguồn: ${d.src}</span><span>Nhấp ảnh để phóng to</span></div>
+      `;
+      card.querySelector(".img-wrap").addEventListener("click", () => openLightbox(idx));
+      grid.appendChild(card);
+      cards.push(card);
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const f = btn.dataset.filter;
+        visibleIdxList = [];
+        cards.forEach((card, i) => {
+          const show = f === "all" || card.dataset.cat === f;
+          card.classList.toggle("hidden", !show);
+          if (show) visibleIdxList.push(i);
+        });
+      });
+    });
+
+    const lb = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lb-img");
+    const lbTitle = document.getElementById("lb-title");
+
+    function renderLightbox(idx) {
+      const d = DIAGRAMS[idx];
+      lbTitle.textContent = `${d.id}: ${d.title} (${d.tool})`;
+      lbImg.src = d.file;
+      lbImg.alt = d.id;
+    }
+
+    function openLightbox(idx) {
+      currentPos = Math.max(0, visibleIdxList.indexOf(idx));
+      renderLightbox(visibleIdxList[currentPos]);
+      lb.classList.add("open");
+    }
+
+    function stepLightbox(delta) {
+      if (!visibleIdxList.length) return;
+      currentPos = (currentPos + delta + visibleIdxList.length) % visibleIdxList.length;
+      renderLightbox(visibleIdxList[currentPos]);
+    }
+
+    document.getElementById("lb-prev").addEventListener("click", () => stepLightbox(-1));
+    document.getElementById("lb-next").addEventListener("click", () => stepLightbox(1));
+    document.getElementById("lb-close").addEventListener("click", () => lb.classList.remove("open"));
+    lb.addEventListener("click", (e) => { if (e.target === lb) lb.classList.remove("open"); });
+    window.addEventListener("keydown", (e) => {
+      if (!lb.classList.contains("open")) return;
+      if (e.key === "Escape") lb.classList.remove("open");
+      if (e.key === "ArrowLeft") stepLightbox(-1);
+      if (e.key === "ArrowRight") stepLightbox(1);
+    });
+  </script>
+</body>
+</html>

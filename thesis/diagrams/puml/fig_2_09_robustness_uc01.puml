@@ -1,0 +1,28 @@
+@startuml
+!include _style.iuml
+left to right direction
+
+actor "Khách vãng lai /\nNgười dùng" as User
+actor "OAuth\nGoogle/GitHub" as OAuth
+
+boundary "Trang Đăng ký /\nĐăng nhập" as B_Auth
+boundary "Cổng Học viên /\nBack-Office" as B_Portal
+control "AuthService &\nRBAC Guard" as C_Auth
+control "JWT & Redis\nRevocation" as C_Jwt
+entity "User" as E_User
+entity "UserOAuthIdentity" as E_OAuth
+entity "EmailVerificationToken" as E_Token
+
+User -- B_Auth
+User -- B_Portal
+
+B_Auth --> C_Auth : Gửi thông tin\nđăng nhập/đăng ký
+B_Auth --> OAuth : Chuyển hướng OAuth
+OAuth --> C_Auth : Callback mã ủy quyền
+B_Portal --> C_Jwt : Gửi JWT + Cookie
+
+C_Auth --> E_User : Tạo/Đọc tài khoản\n(Argon2id)
+C_Auth --> E_OAuth : Liên kết danh tính
+C_Auth --> E_Token : Tạo/Xác thực token
+C_Auth --> C_Jwt : Phát hành / Thu hồi\n(jti & revoked_user)
+@enduml

@@ -128,7 +128,7 @@ export function GoalChangeModal({
         <div className="mt-4 rounded-xl border border-primary-fixed bg-primary-container/70 px-4 py-3 text-xs leading-relaxed text-on-primary-container">
           Toàn bộ mức độ thành thạo (Mastery) và lịch ôn tập Ebbinghaus bạn đã tích lũy được
           <strong> luôn được bảo toàn</strong>; việc đổi mục tiêu chỉ điều chỉnh cụm chủ đề đích
-          để RL ưu tiên đề xuất tiếp theo.
+          để hệ thống ưu tiên đề xuất tiếp theo.
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">

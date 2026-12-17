@@ -1,0 +1,23 @@
+@startuml
+!include _style.iuml
+start
+:Học viên truy cập luồng Khảo sát định hướng;
+:Nhập mục tiêu nghề nghiệp & làm tối đa 10 câu\nChẩn đoán mini (Tầng 1-2);
+:Hệ thống tính FitScore và gợi ý\nTop 3 khuôn mẫu mục tiêu;
+:Học viên chọn 1 mục tiêu hoạt động\n(Thích ứng liên cụm hoặc Chuyên sâu);
+:Khởi tạo UserLearningPath (Single Active Goal);
+
+if (Chọn làm Kiểm tra xếp lớp?) then (Thực hiện)
+  :Hệ thống nạp bộ câu hỏi phân tầng theo DAG\n(Loại trừ câu đã làm ở bước Chẩn đoán);
+  while (Còn câu hỏi xếp lớp\ntối đa 5-6 câu?) is (Còn)
+    :Học viên trả lời hoặc chọn "Chưa chắc chắn";
+    :Cập nhật ước lượng nhánh đồ thị hiện tại;
+  endwhile (Hoàn tất)
+  :Tính điểm năng lực ban đầu cho từng khái niệm;
+  :Áp dụng trần cứng PLACEMENT_DEPTH_CAP = 0,50\nvà đặt cờ placement_cleared = True;
+  :Mở khóa khái niệm kế tiếp trên DAG\nnhưng vẫn yêu cầu Đào sâu để đạt 1,00;
+else (Bỏ qua)
+  :Khởi tạo lộ trình từ các khái niệm gốc Tầng 1;
+endif
+stop
+@enduml
