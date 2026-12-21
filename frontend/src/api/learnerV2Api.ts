@@ -11,6 +11,7 @@ import type {
   DomainsListResponse,
   EngineeringLabReviewSubmitResponse,
   FitAdvisorResponse,
+  LabHistoryResponse,
   PlacementAnswerResponse,
   PlacementStartResponse,
   PlaybookCompleteResponse,
@@ -210,6 +211,18 @@ export async function apiGetCodeChallenge(
     `/api/v2/concepts/${encodeURIComponent(conceptSlug)}/code-challenge${query}`,
     { signal },
     'Chủ đề này chưa có bài tập thực hành lập trình',
+  )
+}
+
+export async function apiGetConceptLabHistory(
+  conceptSlug: string,
+  limit: number = 20,
+  signal?: AbortSignal,
+): Promise<LabHistoryResponse> {
+  return requestJson(
+    `/api/v2/concepts/${encodeURIComponent(conceptSlug)}/lab-history?limit=${limit}`,
+    { signal },
+    'Không thể tải lịch sử nộp bài Lab',
   )
 }
 

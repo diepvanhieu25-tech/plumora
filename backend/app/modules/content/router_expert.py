@@ -22,13 +22,17 @@ from app.modules.content.expert_schemas import (
     ExpertRubricDryRunRequest,
     ExpertRubricDryRunResponse,
     ExpertShadowCheckRequest,
+    ExpertUpdateDomainRequest,
     ExpertUpdateGraphRequest,
 )
 from app.modules.content.expert_service import (
+    archive_expert_code_challenge,
     create_expert_code_challenge,
     create_expert_domain,
     create_expert_goal_blueprint,
     create_expert_question,
+    delete_expert_draft_domain,
+    delete_expert_goal_blueprint,
     delete_expert_question,
     deprecate_expert_concept,
     draft_concept_with_copilot,
@@ -48,6 +52,7 @@ from app.modules.content.expert_service import (
     publish_expert_domain,
     run_shadow_topology_check,
     unpublish_expert_concept,
+    update_expert_domain,
     update_expert_domain_graph,
     update_expert_goal_blueprint,
     update_expert_question,
@@ -71,6 +76,27 @@ def post_expert_domain(
 ) -> dict[str, Any]:
     """Create a new domain in draft state (expert/admin only)."""
     return create_expert_domain(db, payload)
+
+
+@router.patch("/domains/{slug}")
+def patch_expert_domain(
+    slug: str,
+    user: ExpertUser,
+    payload: ExpertUpdateDomainRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Update domain title and description."""
+    return update_expert_domain(db, slug, payload, user.id, user.role)
+
+
+@router.delete("/domains/{slug}")
+def del_expert_domain(
+    slug: str,
+    user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Delete a draft domain cleanly (published or referenced domains are locked)."""
+    return delete_expert_draft_domain(db, slug, user.id, user.role)
 
 
 @router.get("/domains/{slug}/readiness")
@@ -175,6 +201,16 @@ def put_expert_goal_blueprint(
 ) -> dict[str, Any]:
     """Update an SE Goal Blueprint and recompute IS_GOAL_PATH closure."""
     return update_expert_goal_blueprint(db, slug, payload)
+
+
+@router.delete("/goal-blueprints/{slug}")
+def del_expert_goal_blueprint(
+    slug: str,
+    user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Delete an unreferenced draft SE Goal Blueprint."""
+    return delete_expert_goal_blueprint(db, slug, user.id, user.role)
 
 
 @router.post("/copilot/draft-concept")
@@ -320,6 +356,17 @@ def put_expert_code_challenge(
 ) -> dict[str, Any]:
     """Publish a new active version of a Code Challenge with Dual Sandbox Verification."""
     return create_expert_code_challenge(db, slug, payload)
+
+
+@router.delete("/concepts/{slug}/code-challenges/{challenge_id}")
+def del_expert_code_challenge(
+    slug: str,
+    challenge_id: uuid.UUID,
+    user: ExpertUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Archive an Engineering Lab version (blocks archiving last active lab on published concepts)."""
+    return archive_expert_code_challenge(db, slug, challenge_id, user.id, user.role)
 
 
 @router.get("/analytics/cohort")

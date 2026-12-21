@@ -93,10 +93,12 @@ class McqGraderStrategy:
                 detail={"error_code": "ANSWER_REQUIRED", "message": "selected_option is required for MCQ."},
             )
         passed = selected_option.upper() == (question.correct_option_key or "").upper()
+        ref_exp = question.rubric.reference_explanation if question.rubric else None
         return StepGradeOutput(
             step_score=1.0 if passed else 0.0,
             step_passed=passed,
             grader_source="deterministic_mcq",
+            tutor_summary=None if passed else (ref_exp or None),
         )
 
 

@@ -13,7 +13,7 @@ import jwt
 import redis
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import Request, Response
+from fastapi import HTTPException, Request, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -31,6 +31,10 @@ TOKEN_EXPIRE_HOURS = 12
 # In-memory fallback blocklist (jti -> exp epoch) and user-level revocation (uid -> (revoked_at, exp)).
 _LOCAL_REVOKED_JTIS: dict[str, int] = {}
 _LOCAL_REVOKED_USERS: dict[str, tuple[int, int]] = {}
+
+
+class RevocationStoreUnavailableError(RuntimeError):
+    """Raised when downstream strict Ghost-JWT revocation verification cannot reach Redis."""
 
 
 def _revoked_jti_key(jti: str) -> str:
@@ -51,10 +55,10 @@ def resolve_signup_cohort(
     supplied_code = (pilot_code or "").strip()
     if configured_code and supplied_code and hmac.compare_digest(configured_code, supplied_code):
         return "pilot"
-    default_cohort = str(getattr(cfg, "default_learner_cohort", "pilot") or "pilot").strip().lower()
-    if default_cohort in ("pilot", "standard", "demo"):
+    default_cohort = str(getattr(cfg, "default_learner_cohort", "standard") or "standard").strip().lower()
+    if default_cohort in ("pilot", "standard", "demo", "qa_internal"):
         return default_cohort
-    return "pilot"
+    return "standard"
 
 
 def _open_redis() -> redis.Redis:
@@ -158,7 +162,7 @@ def revoke_token(token: str) -> None:
         client.close()
 
 
-def is_jti_revoked(jti: str) -> bool:
+def is_jti_revoked(jti: str, *, strict: bool = False) -> bool:
     """Check whether a JWT jti has been revoked via logout."""
     now_ts = int(time.time())
     local_exp = _LOCAL_REVOKED_JTIS.get(jti)
@@ -170,7 +174,9 @@ def is_jti_revoked(jti: str) -> bool:
     client = _open_redis()
     try:
         return bool(client.exists(_revoked_jti_key(jti)))
-    except (redis.RedisError, OSError):
+    except (redis.RedisError, OSError) as exc:
+        if strict:
+            raise RevocationStoreUnavailableError("Redis unavailable during JTI revocation check.") from exc
         return False
     finally:
         client.close()
@@ -204,7 +210,7 @@ def clear_user_token_revocation(user_id: uuid.UUID | str) -> None:
         client.close()
 
 
-def is_user_revoked(user_id: uuid.UUID | str, token_iat: object) -> bool:
+def is_user_revoked(user_id: uuid.UUID | str, token_iat: object, *, strict: bool = False) -> bool:
     """Return True if user_id was deleted/deactivated at or after token issue time (iat)."""
     uid = str(user_id)
     now_ts = int(time.time())
@@ -224,7 +230,9 @@ def is_user_revoked(user_id: uuid.UUID | str, token_iat: object) -> bool:
         raw = client.get(_revoked_user_key(uid))
         if raw is not None and iat_ts <= int(str(raw)):
             return True
-    except (redis.RedisError, OSError, ValueError):
+    except (redis.RedisError, OSError, ValueError) as exc:
+        if strict:
+            raise RevocationStoreUnavailableError("Redis unavailable during user revocation check.") from exc
         return False
     finally:
         client.close()
@@ -327,17 +335,32 @@ def extract_current_user(request: Request, db: Session) -> UserModel | None:
     token = extract_raw_token(request)
     if not token:
         return None
+    can_query_users = _can_query_users_table(db)
+    req_scope = getattr(request, "scope", None)
+    req_method = str(req_scope.get("method", "GET")) if isinstance(req_scope, dict) else str(getattr(request, "method", "GET"))
     try:
         decoded = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        strict = (not can_query_users) and (
+            str(decoded.get("role", "learner")) in ("admin", "expert")
+            or req_method not in ("GET", "HEAD", "OPTIONS")
+        )
         jti = decoded.get("jti")
-        if jti and is_jti_revoked(str(jti)):
+        if jti and is_jti_revoked(str(jti), strict=strict):
             return None
         user_id = uuid.UUID(str(decoded["sub"]))
-        if is_user_revoked(user_id, decoded.get("iat")):
+        if is_user_revoked(user_id, decoded.get("iat"), strict=strict):
             return None
+    except RevocationStoreUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error_code": "AUTH_REVOCATION_UNAVAILABLE",
+                "message": "Token revocation store is temporarily unavailable.",
+            },
+        ) from exc
     except (jwt.PyJWTError, ValueError, KeyError):
         return None
-    if _can_query_users_table(db):
+    if can_query_users:
         try:
             user = db.get(UserModel, user_id)
             if user is None or not getattr(user, "is_active", True):

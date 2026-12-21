@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -12,11 +13,24 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.db.redis_pool import get_redis_client
+
 logger = logging.getLogger(__name__)
+_JSON_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*\n?(.*?)\n?\s*```\s*$", re.DOTALL | re.IGNORECASE)
+
+
+def _open_llm_redis() -> Any:
+    return get_redis_client(decode_responses=True, socket_timeout=0.2)
+
+
+def _strip_json_code_fence(raw_text: str) -> str:
+    m = _JSON_FENCE_RE.match(raw_text)
+    return m.group(1).strip() if m else raw_text.strip()
 
 
 @dataclass(frozen=True)
@@ -44,22 +58,46 @@ class SharedLlmGatewayAdapter:
     CIRCUIT_FAILURE_THRESHOLD: int = 3
     CIRCUIT_COOLDOWN_SECONDS: float = 60.0
 
-    def __init__(self, timeout_s: float | None = None) -> None:
+    def __init__(
+        self,
+        timeout_s: float | None = None,
+        *,
+        max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
+        model_override: str | None = None,
+    ) -> None:
         if timeout_s is not None:
             self.timeout_s = float(timeout_s)
         else:
             self.timeout_s = float(os.environ.get("PLUMORA_LLM_TIMEOUT_S", "8.0"))
+        self.max_tokens = max_tokens
+        self.reasoning_effort = reasoning_effort
+        self.model_override = model_override.strip() if model_override else None
         self.max_daily_requests = int(os.environ.get("PLUMORA_LLM_DAILY_REQ_LIMIT", "500"))
         self.max_daily_tokens = int(os.environ.get("PLUMORA_LLM_DAILY_TOKEN_LIMIT", "250000"))
 
     @classmethod
     def reset_runtime_state(cls) -> None:
-        """Reset in-memory circuit breaker and quota counters (used by tests)."""
+        """Reset in-memory and Redis circuit breaker and quota counters (used by tests)."""
         cls._consecutive_failures = 0
         cls._circuit_open_until = 0.0
+        today = datetime.now(UTC).strftime("%Y-%m-%d")
         cls._quota_day = ""
         cls._daily_requests = 0
         cls._daily_tokens = 0
+        try:
+            client = _open_llm_redis()
+            try:
+                client.delete(
+                    f"plumora:llm:quota:req:{today}",
+                    f"plumora:llm:quota:tok:{today}",
+                    "plumora:llm:circuit_open_until",
+                    "plumora:llm:consecutive_failures",
+                )
+            finally:
+                client.close()
+        except (RedisError, OSError):
+            pass
 
     @classmethod
     def _roll_daily_quota(cls) -> None:
@@ -70,9 +108,49 @@ class SharedLlmGatewayAdapter:
             cls._daily_tokens = 0
 
     @classmethod
+    def _read_shared_quota(cls) -> tuple[int, int]:
+        cls._roll_daily_quota()
+        today = cls._quota_day
+        try:
+            client = _open_llm_redis()
+            try:
+                req_raw = client.get(f"plumora:llm:quota:req:{today}")
+                tok_raw = client.get(f"plumora:llm:quota:tok:{today}")
+                if req_raw is not None or tok_raw is not None:
+                    return max(cls._daily_requests, int(req_raw or 0)), max(cls._daily_tokens, int(tok_raw or 0))
+            finally:
+                client.close()
+        except (RedisError, OSError, ValueError):
+            pass
+        return cls._daily_requests, cls._daily_tokens
+
+    @classmethod
+    def _record_shared_usage(cls, tokens_total: int) -> None:
+        cls._roll_daily_quota()
+        today = cls._quota_day
+        cls._consecutive_failures = 0
+        cls._daily_requests += 1
+        cls._daily_tokens += max(0, tokens_total)
+        try:
+            client = _open_llm_redis()
+            try:
+                req_k = f"plumora:llm:quota:req:{today}"
+                tok_k = f"plumora:llm:quota:tok:{today}"
+                client.incrby(req_k, 1)
+                client.expire(req_k, 172800)
+                if tokens_total > 0:
+                    client.incrby(tok_k, int(tokens_total))
+                    client.expire(tok_k, 172800)
+                client.delete("plumora:llm:consecutive_failures", "plumora:llm:circuit_open_until")
+            finally:
+                client.close()
+        except (RedisError, OSError):
+            pass
+
+    @classmethod
     def get_runtime_health(cls) -> dict[str, Any]:
         """Return safe non-secret LLM Gateway status for Admin LLM Monitor."""
-        cls._roll_daily_quota()
+        used_req, used_tok = cls._read_shared_quota()
         api_url = os.environ.get("PLUMORA_LLM_API_URL", "").strip()
         api_key = os.environ.get("PLUMORA_LLM_API_KEY", "").strip()
         model = os.environ.get("PLUMORA_LLM_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
@@ -83,8 +161,8 @@ class SharedLlmGatewayAdapter:
             "timeout_s": float(os.environ.get("PLUMORA_LLM_TIMEOUT_S", "8.0")),
             "circuit_open": now < cls._circuit_open_until,
             "consecutive_failures": cls._consecutive_failures,
-            "daily_requests_used": cls._daily_requests,
-            "daily_tokens_used": cls._daily_tokens,
+            "daily_requests_used": used_req,
+            "daily_tokens_used": used_tok,
             "daily_request_limit": int(os.environ.get("PLUMORA_LLM_DAILY_REQ_LIMIT", "500")),
             "daily_token_limit": int(os.environ.get("PLUMORA_LLM_DAILY_TOKEN_LIMIT", "250000")),
         }
@@ -146,7 +224,9 @@ class SharedLlmGatewayAdapter:
 
         api_url = os.environ.get("PLUMORA_LLM_API_URL", "").strip()
         api_key = os.environ.get("PLUMORA_LLM_API_KEY", "").strip()
-        model = os.environ.get("PLUMORA_LLM_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+        model = (
+            self.model_override or os.environ.get("PLUMORA_LLM_MODEL", "gemini-3.8-flash")
+        ).strip() or "gemini-3.8-flash"
 
         if not api_url or not api_key:
             res = LlmGatewayCallResult(
@@ -188,9 +268,10 @@ class SharedLlmGatewayAdapter:
             self._record_usage_safe(db, caller_feature, res)
             return res
 
+        used_req, used_tok = cls._read_shared_quota()
         if (
-            cls._daily_requests >= self.max_daily_requests
-            or cls._daily_tokens >= self.max_daily_tokens
+            used_req >= self.max_daily_requests
+            or used_tok >= self.max_daily_tokens
         ):
             res = LlmGatewayCallResult(
                 ok=False,
@@ -204,7 +285,7 @@ class SharedLlmGatewayAdapter:
             self._record_usage_safe(db, caller_feature, res)
             return res
 
-        body = {
+        body: dict[str, Any] = {
             "model": model,
             "response_format": {"type": "json_object"},
             "messages": [
@@ -213,28 +294,42 @@ class SharedLlmGatewayAdapter:
             ],
             "temperature": temperature,
         }
-        req = urllib.request.Request(  # noqa: S310
-            api_url,
-            data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
+        if self.max_tokens is not None and self.max_tokens > 0:
+            body["max_tokens"] = int(self.max_tokens)
+        if self.reasoning_effort:
+            body["reasoning_effort"] = self.reasoning_effort
+
+        def _send_http(payload_dict: dict[str, Any]) -> dict[str, Any]:
+            req = urllib.request.Request(  # noqa: S310
+                api_url,
+                data=json.dumps(payload_dict).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310
+                return dict(json.loads(resp.read().decode("utf-8")))
+
         t0 = time.monotonic()
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310
-                raw = json.loads(resp.read().decode("utf-8"))
+            try:
+                raw = _send_http(body)
+            except urllib.error.HTTPError as http_exc:
+                if http_exc.code == 400 and "reasoning_effort" in body:
+                    logger.warning("LLM endpoint rejected reasoning_effort (HTTP 400); retrying without it.")
+                    retry_body = {k: v for k, v in body.items() if k != "reasoning_effort"}
+                    raw = _send_http(retry_body)
+                else:
+                    raise
             latency_ms = int((time.monotonic() - t0) * 1000)
-            content_str = raw["choices"][0]["message"]["content"]
+            content_str = _strip_json_code_fence(str(raw["choices"][0]["message"]["content"]))
             parsed = json.loads(content_str)
             usage = raw.get("usage") or {}
             tokens_total = int(usage.get("total_tokens", 0))
 
-            cls._consecutive_failures = 0
-            cls._daily_requests += 1
-            cls._daily_tokens += max(0, tokens_total)
+            cls._record_shared_usage(tokens_total)
 
             res = LlmGatewayCallResult(
                 ok=True,

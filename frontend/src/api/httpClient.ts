@@ -55,6 +55,13 @@ const VALIDATION_FIELD_LABELS: Record<string, string> = {
   sample_answer: 'Câu trả lời mẫu',
   title: 'Tiêu đề',
   reference_explanation: 'Đáp án mẫu chuẩn',
+  password: 'Mật khẩu',
+  username: 'Tên đăng nhập',
+  email: 'Địa chỉ Email',
+  display_name: 'Tên hiển thị',
+  written_explanation: 'Giải thích kỹ thuật',
+  review_explanation: 'Giải pháp xử lý',
+  notes: 'Ghi chú',
 }
 
 function formatValidationDetail(rawDetail: unknown): string | null {

@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
 from fastapi import HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.observability import emit_audit_event
 from app.modules.auth.models import UserModel
-from app.modules.auth.security import clear_user_token_revocation, revoke_user_tokens
+from app.modules.auth.repository import UserRepository
+from app.modules.auth.security import clear_user_token_revocation, hash_password, revoke_user_tokens
 from app.shared.events.internal_client import (
     invalidate_cohorts_cache,
     purge_user_cross_schema_data_internal,
@@ -20,14 +23,47 @@ from app.shared.events.internal_client import (
 )
 
 ALLOWED_ROLES = frozenset({"learner", "expert", "admin"})
-ALLOWED_COHORTS = frozenset({"pilot", "standard", "demo"})
+ALLOWED_STAFF_ROLES = frozenset({"expert", "admin"})
+ALLOWED_COHORTS = frozenset({"pilot", "standard", "demo", "qa_internal"})
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class AdminCreateStaffRequest(BaseModel):
+    """Create a staff (expert or admin) account cleanly (admin only)."""
+
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
+    display_name: str = Field(min_length=2, max_length=128)
+    email: str | None = Field(default=None, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    role: str = Field(default="expert", pattern="^(expert|admin)$")
+    cohort_type: str = Field(default="qa_internal", pattern="^(pilot|standard|demo|qa_internal)$")
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().lower()
+        if not cleaned:
+            return None
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Địa chỉ email không hợp lệ.")
+        return cleaned
+
+    @field_validator("display_name")
+    @classmethod
+    def _validate_display_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Tên hiển thị phải có ít nhất 2 ký tự.")
+        return cleaned
 
 
 class AdminPatchUserRequest(BaseModel):
     """Patch user role, cohort_type, or is_active status (admin only)."""
 
     role: str | None = Field(default=None, pattern="^(learner|expert|admin)$")
-    cohort_type: str | None = Field(default=None, pattern="^(pilot|standard|demo)$")
+    cohort_type: str | None = Field(default=None, pattern="^(pilot|standard|demo|qa_internal)$")
     is_active: bool | None = None
     reason: str = Field(default="Admin RBAC update", min_length=1, max_length=255)
 
@@ -81,6 +117,71 @@ def list_admin_users(
         "total": total,
         "users": [serialize_admin_user(u) for u in rows],
     }
+
+
+def create_admin_staff_user(
+    db: Session,
+    *,
+    actor_id: uuid.UUID,
+    payload: AdminCreateStaffRequest,
+) -> dict[str, Any]:
+    """Create a staff (expert/admin) user account in auth_svc.users with duplicate guards."""
+    if payload.role not in ALLOWED_STAFF_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "INVALID_STAFF_ROLE",
+                "message": "Chỉ hỗ trợ tạo nhanh tài khoản Staff (expert hoặc admin).",
+            },
+        )
+    repo = UserRepository(db)
+    if repo.get_by_username(payload.username) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "USERNAME_TAKEN",
+                "message": f"Tên đăng nhập '{payload.username}' đã tồn tại.",
+            },
+        )
+    if payload.email is not None and repo.get_by_email(payload.email) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "EMAIL_ALREADY_EXISTS",
+                "message": f"Email '{payload.email}' đã được đăng ký.",
+            },
+        )
+    user = repo.create(
+        username=payload.username,
+        display_name=payload.display_name,
+        password_hash=hash_password(payload.password),
+        email=payload.email,
+        email_verified=True,
+        auth_provider="local",
+        role=payload.role,
+        cohort_type=payload.cohort_type,
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "USER_CONFLICT",
+                "message": "Tên đăng nhập hoặc email đã tồn tại trong hệ thống.",
+            },
+        ) from exc
+    db.refresh(user)
+    emit_audit_event(
+        action="admin.create_user",
+        actor_id=str(actor_id),
+        role="admin",
+        resource=f"user:{user.id}",
+        outcome="success",
+        details={"username": user.username, "role": user.role, "cohort_type": user.cohort_type},
+    )
+    return {"user": serialize_admin_user(user)}
 
 
 def patch_admin_user(
@@ -140,20 +241,30 @@ def patch_admin_user(
                 clear_user_token_revocation(target.id)
         else:
             revoke_user_tokens(target.id)
+    cohort_synced = True
+    cohort_sync_warning: str | None = None
     if "cohort_type" in changes:
         invalidate_cohorts_cache()
-        sync_user_cohort_internal(target.id, target.cohort_type, db=db)
+        synced_rows = sync_user_cohort_internal(target.id, target.cohort_type, db=db)
+        if synced_rows is None:
+            cohort_synced = False
+            cohort_sync_warning = (
+                "Đã cập nhật nhóm học viên tại Auth, nhưng chưa đồng bộ được sang RL Experience Buffer "
+                "(recommendation-ai-service tạm gián đoạn)."
+            )
     emit_audit_event(
         action="admin.patch_user",
         actor_id=str(actor_id),
         role="admin",
         resource=f"user:{target.id}",
         outcome="success",
-        details={"changes": changes, "reason": payload.reason},
+        details={"changes": changes, "reason": payload.reason, "cohort_synced": cohort_synced},
     )
     return {
         "user": serialize_admin_user(target),
         "changes": changes,
+        "cohort_synced": cohort_synced,
+        "cohort_sync_warning": cohort_sync_warning,
     }
 
 

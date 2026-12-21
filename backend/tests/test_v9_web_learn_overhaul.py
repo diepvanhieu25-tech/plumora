@@ -744,7 +744,7 @@ def test_v9_completed_guard_retry_mechanism_zpd_telemetry_and_expert_pr_review()
             "lab_config": {
                 "artifact_filename": "jwt_check.py",
                 "pr_summary": "Check alg and exp.",
-                "artifact_lines": ["def verify(t):", "    alg = 'none'", "    return decode(t, alg)"],
+                "artifact_lines": ["def verify(t):", "    alg = 'none'", "    payload = decode(t, alg)", "    return payload"],
                 "buggy_lines": [2],
                 "root_cause_options": [
                     {"id": "alg_none", "label": "Hardcoded alg none"},

@@ -31,6 +31,7 @@ interface ExpertDomainsToolbarProps {
   onDiscardChanges: () => void
   onSaveGraph: () => void
   onOpenCreateDomain: () => void
+  onOpenManageDomain?: () => void
 }
 
 export function ExpertDomainsToolbar({
@@ -51,6 +52,7 @@ export function ExpertDomainsToolbar({
   onDiscardChanges,
   onSaveGraph,
   onOpenCreateDomain,
+  onOpenManageDomain,
 }: ExpertDomainsToolbarProps) {
   const tabListRef = useRef<HTMLDivElement | null>(null)
   const [pillRect, setPillRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
@@ -122,6 +124,18 @@ export function ExpertDomainsToolbar({
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Lĩnh vực</span>
           </button>
+
+          {onOpenManageDomain && (
+            <button
+              type="button"
+              onClick={onOpenManageDomain}
+              data-testid="expert-open-manage-domain-btn"
+              title="Sửa thông tin hoặc xóa lĩnh vực nháp"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>Sửa ngành</span>
+            </button>
+          )}
 
           <span
             title={`${sharedNodesCount} chủ đề Core / Shared đa lĩnh vực`}

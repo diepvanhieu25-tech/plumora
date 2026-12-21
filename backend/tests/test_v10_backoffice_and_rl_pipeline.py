@@ -48,7 +48,7 @@ def _register_learner(client: TestClient, prefix: str, cohort_type: str = "stand
     )
     assert res.status_code == 201
     uid = uuid.UUID(str(res.json()["user"]["id"]))
-    if cohort_type != "pilot":
+    if cohort_type != "standard":
         with SessionLocal() as db:
             u = db.get(UserModel, uid)
             assert u is not None

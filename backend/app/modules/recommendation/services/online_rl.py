@@ -298,7 +298,7 @@ def run_micro_batch_online_rl(
         db.scalar(
             select(func.count())
             .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
+            .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
         )
         or 0
     )

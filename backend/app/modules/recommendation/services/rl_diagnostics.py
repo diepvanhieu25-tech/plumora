@@ -84,9 +84,9 @@ def get_admin_rl_analytics_v5(
             )
         if row.guardrail_applied:
             guardrail_hits += 1
-        if row.policy_source != "gnn_ppo":
+        if row.policy_source not in ("gnn_ppo", "gnn_ppo_masked", "completed"):
             fallback_hits += 1
-        if row.state_source == "redis_hot":
+        if row.state_source in ("redis_cache", "redis_hot"):
             redis_hits += 1
         if row.unmasked_valid:
             unmasked_valid_hits += 1

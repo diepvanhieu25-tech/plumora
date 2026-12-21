@@ -227,10 +227,12 @@ def get_code_challenge_for_concept(
         get_last_passed_code_attempt,
         sanitize_lab_config_for_learner,
     )
+    from app.modules.assessment.services.lab_history import get_last_passed_code_result
 
     already_passed_db, last_code, passed_at, last_review = get_last_passed_code_attempt(
         db, user.id, concept_slug
     )
+    last_code_result = get_last_passed_code_result(db, user.id, concept_slug) if already_passed_db else None
     comp = db.get(UserNodeCompetencyModel, (user.id, concept_slug))
     current_depth = float(comp.depth_level_norm) if comp is not None else 0.0
     verified_tier = int(getattr(comp, "highest_verified_tier", 0) or 0) if comp is not None else 0
@@ -268,6 +270,7 @@ def get_code_challenge_for_concept(
         lock_reason=lock_reason,
         already_passed=already_passed_db or (comp is not None and comp.code_practice_score >= 1.0),
         last_passed_code=last_code,
+        last_passed_result=last_code_result,
         last_passed_review=last_review,
         passed_at=passed_at,
     )
@@ -477,8 +480,7 @@ def submit_code_sandbox(
                     catalog=catalog,
                 )
             stored_payload = resp_obj.model_dump(mode="json")
-            if passed_lab:
-                stored_payload["submitted_code"] = payload.source_code
+            stored_payload["submitted_code"] = payload.source_code
             db.add(
                 AttemptRecordModel(
                     id=attempt_id,

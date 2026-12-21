@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from collections import deque
 from typing import Any
 
@@ -9,9 +10,13 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.observability import emit_audit_event
 from app.db.models import DomainConceptMapModel, SeGoalBlueprintModel
 from app.modules.content.expert_schemas import ExpertGoalBlueprintRequest
-from app.shared.events.internal_client import bump_kg_cache_epoch
+from app.shared.events.internal_client import (
+    bump_kg_cache_epoch,
+    count_blueprint_learners_internal,
+)
 
 
 def compute_goal_subgraph_slugs(
@@ -179,3 +184,69 @@ def update_expert_goal_blueprint(
     db.refresh(bp)
     bump_kg_cache_epoch([bp.primary_domain_slug])
     return _serialize_blueprint(db, bp)
+
+
+def delete_expert_goal_blueprint(
+    db: Session,
+    slug: str,
+    actor_id: uuid.UUID | None = None,
+    actor_role: str = "expert",
+) -> dict[str, Any]:
+    """Delete an unreferenced draft SE Goal Blueprint cleanly with audit logging."""
+    bp = db.get(SeGoalBlueprintModel, slug)
+    if bp is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error_code": "BLUEPRINT_NOT_FOUND",
+                "message": f"Goal Blueprint '{slug}' not found.",
+            },
+        )
+    if bp.is_published:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "PUBLISHED_BLUEPRINT_LOCKED",
+                "message": (
+                    "Không thể xóa Goal Blueprint đang xuất bản. "
+                    "Hãy chuyển về trạng thái Nháp trước khi xóa."
+                ),
+            },
+        )
+    active_learners = count_blueprint_learners_internal(slug, db=db)
+    if active_learners is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error_code": "ASSESSMENT_SERVICE_UNAVAILABLE",
+                "message": (
+                    "Không thể kiểm tra học viên đang dùng Goal Blueprint "
+                    "vì dịch vụ Assessment tạm gián đoạn."
+                ),
+            },
+        )
+    if active_learners > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "BLUEPRINT_IN_USE_BY_LEARNERS",
+                "message": (
+                    f"Không thể xóa Goal Blueprint '{slug}' vì đang có "
+                    f"{active_learners} học viên theo học lộ trình này."
+                ),
+            },
+        )
+    primary_domain = bp.primary_domain_slug
+    db.delete(bp)
+    db.commit()
+    bump_kg_cache_epoch([primary_domain])
+    if actor_id is not None:
+        emit_audit_event(
+            action="expert.delete_goal_blueprint",
+            actor_id=str(actor_id),
+            role=actor_role,
+            resource=f"blueprint:{slug}",
+            outcome="success",
+            details={"slug": slug, "primary_domain_slug": primary_domain},
+        )
+    return {"deleted": True, "slug": slug}

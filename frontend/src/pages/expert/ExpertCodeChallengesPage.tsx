@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  apiExpertArchiveCodeChallenge,
   apiExpertDryRunCodeChallenge,
   apiExpertListCodeChallenges,
   apiExpertPublishCodeChallenge,
@@ -17,7 +18,9 @@ import {
   type TestCaseRow,
 } from '../../components/expert/ExpertChallengeTestCasesPanel'
 import { ExpertReviewLabConfigPanel } from '../../components/expert/ExpertReviewLabConfigPanel'
+import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
+import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import { useExpertDomainConcepts } from '../../hooks/useExpertDomainConcepts'
 import type {
   CodeLanguage,
@@ -37,6 +40,7 @@ export function ExpertCodeChallengesPage({
   onDataMutated,
   onNotify,
 }: ExpertCodeChallengesPageProps = {}) {
+  const studio = useOptionalBackOfficeStudio()
   const {
     domains,
     selectedDomain,
@@ -75,37 +79,110 @@ export function ExpertCodeChallengesPage({
     memoryKb: number
     starterFailed: boolean
   } | null>(null)
+  const [baselineSnapshot, setBaselineSnapshot] = useState('')
+  const [pendingGuardAction, setPendingGuardAction] = useState<(() => void) | null>(null)
+  const [confirmArchiveChallenge, setConfirmArchiveChallenge] = useState<ExpertCodeChallengeItem | null>(null)
+  const [archivingLab, setArchivingLab] = useState(false)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        language,
+        labType,
+        labConfig,
+        timeoutMs,
+        memoryLimitMb,
+        prompt,
+        setupSql,
+        starterCode,
+        solutionCode,
+        testCases,
+      }),
+    [title, language, labType, labConfig, timeoutMs, memoryLimitMb, prompt, setupSql, starterCode, solutionCode, testCases],
+  )
+  const isDirty = Boolean(baselineSnapshot) && currentSnapshot !== baselineSnapshot
+  const studioSetIsDirty = studio?.setIsDirty
+  const studioRequestGuard = studio?.requestGuardedAction
+
+  useEffect(() => {
+    studioSetIsDirty?.(isDirty)
+    return () => studioSetIsDirty?.(false)
+  }, [isDirty, studioSetIsDirty])
+
+  const guardLabAction = useCallback(
+    (action: () => void) => {
+      if (!isDirty) {
+        action()
+        return
+      }
+      if (studioRequestGuard) {
+        studioRequestGuard(action)
+        return
+      }
+      setPendingGuardAction(() => action)
+    },
+    [isDirty, studioRequestGuard],
+  )
 
   const hydrateFromChallenge = useCallback((ch: ExpertCodeChallengeItem) => {
-    setSelectedChallengeId(ch.id)
-    setTitle(ch.title)
-    setLanguage(ch.language)
-    setLabType(ch.lab_type ?? 'code_fix')
-    setLabConfig(ch.lab_config ? { ...ch.lab_config } : {})
-    setTimeoutMs(ch.timeout_ms)
-    setMemoryLimitMb(ch.memory_limit_mb)
-    setPrompt(ch.prompt)
-    setSetupSql(ch.setup_sql ?? '')
-    setStarterCode(ch.buggy_starter_code)
-    setSolutionCode(ch.solution_code)
-    setTestCases(
+    const nextTests =
       ch.test_cases.length > 0
         ? ch.test_cases.map((tc) => ({
             name: tc.name,
             call: tc.call,
-            expected:
-              typeof tc.expected === 'string' ? tc.expected : JSON.stringify(tc.expected),
+            expected: typeof tc.expected === 'string' ? tc.expected : JSON.stringify(tc.expected),
             is_hidden: Boolean(tc.is_hidden),
           }))
-        : [{ name: 'Test 1', call: 'solve(5)', expected: '10', is_hidden: false }],
-    )
+        : [{ name: 'Test 1', call: 'solve(5)', expected: '10', is_hidden: false }]
+    const nextLabType = ch.lab_type ?? 'code_fix'
+    const nextCfg = ch.lab_config ? { ...ch.lab_config } : {}
+    const nextSetupSql = ch.setup_sql ?? ''
+    setSelectedChallengeId(ch.id)
+    setTitle(ch.title)
+    setLanguage(ch.language)
+    setLabType(nextLabType)
+    setLabConfig(nextCfg)
+    setTimeoutMs(ch.timeout_ms)
+    setMemoryLimitMb(ch.memory_limit_mb)
+    setPrompt(ch.prompt)
+    setSetupSql(nextSetupSql)
+    setStarterCode(ch.buggy_starter_code)
+    setSolutionCode(ch.solution_code)
+    setTestCases(nextTests)
     setVerificationResults([])
     setVerificationMeta(null)
     setStatusMsg(null)
     setErrorMsg(null)
+    setBaselineSnapshot(
+      JSON.stringify({
+        title: ch.title,
+        language: ch.language,
+        labType: nextLabType,
+        labConfig: nextCfg,
+        timeoutMs: ch.timeout_ms,
+        memoryLimitMb: ch.memory_limit_mb,
+        prompt: ch.prompt,
+        setupSql: nextSetupSql,
+        starterCode: ch.buggy_starter_code,
+        solutionCode: ch.solution_code,
+        testCases: nextTests,
+      }),
+    )
   }, [])
 
   const resetToNewChallenge = useCallback((lang: CodeLanguage = 'python') => {
+    const nextStarter = defaultStarterForLanguage(lang)
+    const nextSolution = defaultSolutionForLanguage(lang)
+    const nextTests = [
+      {
+        name: 'Test 1',
+        call: lang === 'sql' ? 'query' : 'solve(5)',
+        expected: lang === 'sql' ? '[]' : '10',
+        is_hidden: false,
+      },
+    ]
     setSelectedChallengeId(null)
     setTitle('')
     setLanguage(lang)
@@ -115,20 +192,28 @@ export function ExpertCodeChallengesPage({
     setMemoryLimitMb(128)
     setPrompt('')
     setSetupSql('')
-    setStarterCode(defaultStarterForLanguage(lang))
-    setSolutionCode(defaultSolutionForLanguage(lang))
-    setTestCases([
-      {
-        name: 'Test 1',
-        call: lang === 'sql' ? 'query' : 'solve(5)',
-        expected: lang === 'sql' ? '[]' : '10',
-        is_hidden: false,
-      },
-    ])
+    setStarterCode(nextStarter)
+    setSolutionCode(nextSolution)
+    setTestCases(nextTests)
     setVerificationResults([])
     setVerificationMeta(null)
     setStatusMsg(null)
     setErrorMsg(null)
+    setBaselineSnapshot(
+      JSON.stringify({
+        title: '',
+        language: lang,
+        labType: 'code_fix',
+        labConfig: {},
+        timeoutMs: 3000,
+        memoryLimitMb: 128,
+        prompt: '',
+        setupSql: '',
+        starterCode: nextStarter,
+        solutionCode: nextSolution,
+        testCases: nextTests,
+      }),
+    )
   }, [])
 
   const loadChallenges = useCallback(
@@ -194,11 +279,11 @@ export function ExpertCodeChallengesPage({
       : labConfig
 
     return {
-      title: title.trim() || `Bài tập thực hành ${conceptSlug}`,
+      title: title.trim(),
       language,
       lab_type: labType,
       lab_config: cleanLabConfig,
-      prompt: prompt.trim() || 'Hoàn thiện mã nguồn vượt qua toàn bộ kiểm thử.',
+      prompt: prompt.trim(),
       buggy_starter_code: starterCode,
       solution_code: solutionCode,
       test_cases: testCases.map((tc) => ({
@@ -213,7 +298,19 @@ export function ExpertCodeChallengesPage({
     }
   }
 
+  function validateChallengeBeforeRun(): string | null {
+    if (title.trim().length < 3) return 'Tiêu đề bài tập Lab phải có ít nhất 3 ký tự.'
+    if (prompt.trim().length < 5) return 'Đề bài & yêu cầu nghiệm thu phải có ít nhất 5 ký tự.'
+    return null
+  }
+
   async function handleDryRun() {
+    const valErr = validateChallengeBeforeRun()
+    if (valErr) {
+      setErrorMsg(valErr)
+      onNotify?.(valErr, 'error')
+      return
+    }
     setErrorMsg(null)
     setStatusMsg(null)
     setVerificationResults([])
@@ -247,6 +344,12 @@ export function ExpertCodeChallengesPage({
   }
 
   async function handlePublish() {
+    const valErr = validateChallengeBeforeRun()
+    if (valErr) {
+      setErrorMsg(valErr)
+      onNotify?.(valErr, 'error')
+      return
+    }
     setErrorMsg(null)
     setStatusMsg(null)
     setVerificationResults([])
@@ -263,6 +366,7 @@ export function ExpertCodeChallengesPage({
       const msg = `Xuất bản Engineering Lab thành công (v${res.version}, ${res.validation_run.runtime_ms}ms).`
       setStatusMsg(msg)
       onNotify?.(msg, 'success')
+      setBaselineSnapshot(currentSnapshot)
       const refreshed = await apiExpertListCodeChallenges(conceptSlug)
       setExistingChallenges(refreshed.challenges)
       setSelectedChallengeId(res.item_id)
@@ -277,6 +381,24 @@ export function ExpertCodeChallengesPage({
     }
   }
 
+  async function handleConfirmArchiveLab(ch: ExpertCodeChallengeItem) {
+    setArchiveError(null)
+    setArchivingLab(true)
+    try {
+      await apiExpertArchiveCodeChallenge(conceptSlug, ch.id)
+      setConfirmArchiveChallenge(null)
+      const msg = `Đã lưu trữ bài Lab v${ch.version} cho '${conceptSlug}'.`
+      setStatusMsg(msg)
+      onNotify?.(msg, 'success')
+      await loadChallenges(conceptSlug, false)
+      onDataMutated?.()
+    } catch (err) {
+      setArchiveError(err instanceof Error ? err.message : 'Không thể lưu trữ bài Lab')
+    } finally {
+      setArchivingLab(false)
+    }
+  }
+
   const isReviewMode = labType === 'pr_review' || labType === 'incident_triage'
 
   return (
@@ -285,9 +407,9 @@ export function ExpertCodeChallengesPage({
         embedded={embedded}
         domains={domains}
         selectedDomain={selectedDomain}
-        onSelectDomain={setSelectedDomain}
+        onSelectDomain={(dom) => guardLabAction(() => setSelectedDomain(dom))}
         conceptSlug={conceptSlug}
-        onSelectConcept={setConceptSlug}
+        onSelectConcept={(slug) => guardLabAction(() => setConceptSlug(slug))}
         conceptQuery={conceptQuery}
         onConceptQueryChange={setConceptQuery}
         matchingConcepts={matchingConcepts}
@@ -317,8 +439,12 @@ export function ExpertCodeChallengesPage({
         onMemoryChange={setMemoryLimitMb}
         existingChallenges={existingChallenges}
         selectedChallengeId={selectedChallengeId}
-        onHydrateChallenge={hydrateFromChallenge}
-        onResetNew={() => resetToNewChallenge(language)}
+        onHydrateChallenge={(ch) => guardLabAction(() => hydrateFromChallenge(ch))}
+        onResetNew={() => guardLabAction(() => resetToNewChallenge(language))}
+        onRequestArchiveActive={(ch) => {
+          setArchiveError(null)
+          setConfirmArchiveChallenge(ch)
+        }}
         title={title}
         onTitleChange={setTitle}
         prompt={prompt}
@@ -377,6 +503,37 @@ export function ExpertCodeChallengesPage({
           )}
         </div>
       )}
+      <SafetyConfirmModal
+        isOpen={Boolean(confirmArchiveChallenge)}
+        variant="warning"
+        title={`Lưu trữ Engineering Lab v${confirmArchiveChallenge?.version ?? ''}?`}
+        description="Phiên bản đang hoạt động sẽ được chuyển vào kho lưu trữ (Archived). Hệ thống chặn thao tác này nếu đây là bài Lab duy nhất trên chủ đề đã xuất bản."
+        confirmLabel="Xác nhận lưu trữ"
+        errorMessage={archiveError}
+        isSubmitting={archivingLab}
+        onCancel={() => {
+          setArchiveError(null)
+          setConfirmArchiveChallenge(null)
+        }}
+        onConfirm={() => {
+          if (confirmArchiveChallenge) void handleConfirmArchiveLab(confirmArchiveChallenge)
+        }}
+      />
+
+      <SafetyConfirmModal
+        isOpen={pendingGuardAction !== null}
+        variant="warning"
+        title="Bạn có thay đổi bài Lab chưa được lưu"
+        description="Nếu chuyển phiên bản hoặc chủ đề khác, các thay đổi chưa lưu trong bài Lab sẽ bị hủy bỏ."
+        cancelLabel="Ở lại chỉnh sửa"
+        confirmLabel="Hủy thay đổi & Chuyển"
+        onCancel={() => setPendingGuardAction(null)}
+        onConfirm={() => {
+          const fn = pendingGuardAction
+          setPendingGuardAction(null)
+          fn?.()
+        }}
+      />
     </section>
   )
 }

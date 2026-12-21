@@ -12,6 +12,7 @@ import urllib.request
 import uuid
 from typing import Any
 
+from fastapi import HTTPException, status
 from sqlalchemy import desc, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -46,11 +47,15 @@ def _fetch_users_safe(db: Session) -> list[dict[str, Any]]:
         db.rollback()
 
     auth_url = os.environ.get("AUTH_SERVICE_URL", "").strip()
-    if not auth_url:
-        return []
-    url = f"{auth_url.rstrip('/')}/api/v1/auth/internal/users"
-    if not url.startswith(("http://", "https://")):
-        return []
+    url = f"{auth_url.rstrip('/')}/api/v1/auth/internal/users" if auth_url else ""
+    if not auth_url or not url.startswith(("http://", "https://")):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error_code": "UPSTREAM_AUTH_UNAVAILABLE",
+                "message": "Không thể kết nối user-auth-service để tải danh sách học viên Pilot.",
+            },
+        )
     req = urllib.request.Request(  # noqa: S310
         url,
         headers={"X-Service-Token": create_internal_service_token("recommendation-ai-service")},
@@ -60,8 +65,14 @@ def _fetch_users_safe(db: Session) -> list[dict[str, Any]]:
         with urllib.request.urlopen(req, timeout=3.0) as resp:  # noqa: S310
             data = json.loads(resp.read().decode("utf-8"))
             return list(data.get("users", []))
-    except (urllib.error.URLError, OSError, json.JSONDecodeError):
-        return []
+    except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error_code": "UPSTREAM_AUTH_UNAVAILABLE",
+                "message": "Không thể kết nối user-auth-service để tải danh sách học viên Pilot.",
+            },
+        ) from exc
 
 
 def _load_competencies_and_attempts_safe(
@@ -115,34 +126,46 @@ def _load_competencies_and_attempts_safe(
         for p in paths:
             if p.goal_blueprint_slug:
                 goals_by_user.setdefault(str(p.user_id), []).append(p.goal_blueprint_slug)
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
         db.rollback()
         assess_url = os.environ.get("ASSESSMENT_SERVICE_URL", "").strip()
-        if assess_url:
-            qs = (
-                f"?{urllib.parse.urlencode({'user_ids': ','.join(str(u) for u in parsed_uuids)})}"
-                if parsed_uuids
-                else ""
-            )
-            url = f"{assess_url.rstrip('/')}/api/v2/internal/pilot-metrics{qs}"
-            if url.startswith(("http://", "https://")):
-                req = urllib.request.Request(  # noqa: S310
-                    url,
-                    headers={
-                        "X-Service-Token": create_internal_service_token("recommendation-ai-service")
-                    },
-                    method="GET",
+        qs = (
+            f"?{urllib.parse.urlencode({'user_ids': ','.join(str(u) for u in parsed_uuids)})}"
+            if parsed_uuids
+            else ""
+        )
+        url = f"{assess_url.rstrip('/')}/api/v2/internal/pilot-metrics{qs}" if assess_url else ""
+        if not assess_url or not url.startswith(("http://", "https://")):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "error_code": "UPSTREAM_ASSESSMENT_UNAVAILABLE",
+                    "message": "Không thể kết nối assessment-grader-service để tổng hợp tiến độ học viên Pilot.",
+                },
+            ) from exc
+        req = urllib.request.Request(  # noqa: S310
+            url,
+            headers={
+                "X-Service-Token": create_internal_service_token("recommendation-ai-service")
+            },
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=3.0) as resp:  # noqa: S310
+                data = json.loads(resp.read().decode("utf-8"))
+                return (
+                    dict(data.get("comp_by_user", {})),
+                    dict(data.get("attempts_by_user", {})),
+                    dict(data.get("goals_by_user", {})),
                 )
-                try:
-                    with urllib.request.urlopen(req, timeout=3.0) as resp:  # noqa: S310
-                        data = json.loads(resp.read().decode("utf-8"))
-                        return (
-                            dict(data.get("comp_by_user", {})),
-                            dict(data.get("attempts_by_user", {})),
-                            dict(data.get("goals_by_user", {})),
-                        )
-                except (urllib.error.URLError, OSError, json.JSONDecodeError):
-                    pass
+        except (urllib.error.URLError, OSError, json.JSONDecodeError) as net_exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "error_code": "UPSTREAM_ASSESSMENT_UNAVAILABLE",
+                    "message": "Không thể kết nối assessment-grader-service để tổng hợp tiến độ học viên Pilot.",
+                },
+            ) from net_exc
     return comp_by_user, attempts_by_user, goals_by_user
 
 
@@ -230,6 +253,7 @@ def get_admin_pilot_summary(db: Session) -> dict[str, Any]:
     all_learners = list_admin_learners(db)["learners"]
     pilot_learners = [x for x in all_learners if x["cohort_type"] == "pilot"]
     demo_count = sum(1 for x in all_learners if x["cohort_type"] == "demo")
+    qa_internal_count = sum(1 for x in all_learners if x["cohort_type"] == "qa_internal")
     standard_count = sum(1 for x in all_learners if x["cohort_type"] == "standard")
 
     total_zpd = {"just_right": 0, "too_hard": 0, "too_easy": 0}
@@ -248,6 +272,7 @@ def get_admin_pilot_summary(db: Session) -> dict[str, Any]:
     return {
         "pilot_users_count": len(pilot_learners),
         "demo_users_excluded": demo_count,
+        "qa_internal_users_excluded": qa_internal_count,
         "standard_users_count": standard_count,
         "avg_pilot_mastery": avg_pilot_mastery,
         "total_pilot_attempts": total_pilot_attempts,

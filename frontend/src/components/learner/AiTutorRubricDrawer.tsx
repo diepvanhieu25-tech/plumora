@@ -96,7 +96,7 @@ export function AiTutorRubricDrawer({
             </span>
             <div className="min-w-0">
               <h2 className="text-base font-headline font-semibold text-on-surface">
-                Nhận xét Gia sư AI &amp; Bóc tách Tiêu chí
+                Gia sư AI · Chấm bài &amp; Gợi mở
               </h2>
               <p className="text-xs text-on-surface-variant mt-0.5 truncate">
                 Chủ đề: <strong className="text-primary">{conceptTitle}</strong>
@@ -267,7 +267,7 @@ export function AiTutorRubricDrawer({
                             className={`h-full rounded-full ${
                               passedCrit ? 'bg-primary' : 'bg-tertiary'
                             }`}
-                            style={{ width: `${Math.max(4, critPct)}%` }}
+                            style={{ width: critPct > 0 ? `${Math.max(4, critPct)}%` : '0%' }}
                           />
                         </div>
                       </div>

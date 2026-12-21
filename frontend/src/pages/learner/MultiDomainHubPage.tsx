@@ -58,10 +58,10 @@ export function MultiDomainHubPage({
         useInitial && initialDomainsData ? Promise.resolve(initialDomainsData) : apiGetDomains(signal),
         useInitial && initialBlueprints
           ? Promise.resolve({ blueprints: initialBlueprints })
-          : apiGetGoalBlueprints(signal).catch(() => ({ blueprints: [] })),
+          : apiGetGoalBlueprints(signal),
         useInitial && initialActivePathRes
           ? Promise.resolve(initialActivePathRes)
-          : apiGetActiveLearningPath(signal).catch(() => ({ has_active_goal: false, active_path: null })),
+          : apiGetActiveLearningPath(signal),
       ])
       return { domainsRes, blueprints: bpRes.blueprints, activePathRes }
     },

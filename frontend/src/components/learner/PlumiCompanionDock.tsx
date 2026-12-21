@@ -91,24 +91,24 @@ export function PlumiCompanionDock({
       cachedInitialRec &&
       cachedInitialRec.domain_slug === recDomainSlug
 
-    const recPromise = skipRecFetch
-      ? Promise.resolve(cachedInitialRec)
-      : apiGetV2Recommendation(recDomainSlug, controller.signal).catch(() => null)
+    const recPromise = !recDomainSlug
+      ? Promise.resolve(null)
+      : skipRecFetch
+        ? Promise.resolve(cachedInitialRec)
+        : apiGetV2Recommendation(recDomainSlug, controller.signal).catch(() => null)
     const advisorPromise = apiGetFitAdvisor(controller.signal).catch(() => null)
 
     void Promise.all([recPromise, advisorPromise]).then(([nextRec, nextAdv]) => {
       if (controller.signal.aborted) return
       if (nextAdv) setAdvisor(nextAdv)
-      if (nextRec) {
-        setRec(nextRec)
-        if (isTransition) {
-          const incomplete = (nextAdv?.blueprints ?? []).filter(
-            (b) => !b.is_completed && !b.is_active && b.path_mode !== 'se_adaptive',
-          )
-          const topNext = incomplete.find((b) => b.is_recommended_next) ?? incomplete[0] ?? null
-          const nudge = buildPlumiTransitionNudge(nextRec, progressVersion, topNext, nextAdv)
-          if (nudge) setTransitionNudge(nudge)
-        }
+      setRec(nextRec)
+      if (nextRec && isTransition) {
+        const incomplete = (nextAdv?.blueprints ?? []).filter(
+          (b) => !b.is_completed && !b.is_active && b.path_mode !== 'se_adaptive',
+        )
+        const topNext = incomplete.find((b) => b.is_recommended_next) ?? incomplete[0] ?? null
+        const nudge = buildPlumiTransitionNudge(nextRec, progressVersion, topNext, nextAdv)
+        if (nudge) setTransitionNudge(nudge)
       }
     })
 
@@ -141,12 +141,15 @@ export function PlumiCompanionDock({
 
   const { isFocus, mood, statusCaption, isFatigued, primaryActionType, navNudge, nextTrack } = scenario
   const action = rec?.recommended_action ?? null
-  const activeNudge = isFocus ? transitionNudge : transitionNudge ?? navNudge
+  const activeNudge = isFocus ? null : transitionNudge ?? navNudge
   const showNudge = Boolean(!open && activeNudge && !dismissedKeys[activeNudge.key])
 
   function handlePrimaryAction() {
     setOpen(false)
     if (primaryActionType === 'discovery') return onStartDiscovery()
+    if (primaryActionType === 'choose_goal') {
+      return onRequestSwitchGoal ? onRequestSwitchGoal() : onOpenHub()
+    }
     if (primaryActionType === 'placement') {
       return onStartPlacement ? onStartPlacement(domainSlug) : onOpenRoadmap(domainSlug)
     }

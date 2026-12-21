@@ -43,11 +43,16 @@ def test_normalize_criteria_results_handles_incomplete_llm_payload() -> None:
         }
     ]
     out = _normalize_criteria_results(raw_llm, criteria, 0.0, hide_missing_keywords=True)
-    assert len(out) == 1
+    # G3-06: omitted DB criteria are filled with score=0.0 so partial LLM output cannot inflate weighted score
+    assert len(out) == 2
     assert out[0]["weight"] == 0.5
     assert out[0]["matched_keywords"] == []
     assert out[0]["missing_keywords"] == []
     assert "TIME_WAIT" in str(out[0]["socratic_hint"])
+    assert out[1]["name"] == "HTTP Keep-Alive & Pool"
+    assert out[1]["weight"] == 0.5
+    assert out[1]["score"] == 0.0
+    assert out[1]["missing_keywords"] == []
 
 
 def test_email_registration_verification_and_oauth_staff_protection() -> None:

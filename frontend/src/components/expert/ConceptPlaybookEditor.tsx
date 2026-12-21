@@ -124,7 +124,17 @@ export function ConceptPlaybookEditor({
         </div>
       </div>
 
-      <div className="rounded-xl border border-outline-variant bg-surface-bright p-5">
+      <div className="rounded-xl border border-outline-variant bg-surface-bright p-5 space-y-3">
+        {(!selectedNode.diagram_dsl_json ||
+          !Array.isArray(selectedNode.diagram_dsl_json.nodes) ||
+          selectedNode.diagram_dsl_json.nodes.length === 0) && (
+          <div
+            data-testid="playbook-microcheck-no-diagram-hint"
+            className="rounded-lg border border-ai-sunlit-border/50 bg-ai-sunlit-bg px-3 py-2 text-xs text-ai-sunlit-text"
+          >
+            Chủ đề chưa có Sơ đồ DSL hợp lệ (bước 2). Hãy thiết kế &amp; lưu Sơ đồ Kiến trúc ở tab <strong>2. Sơ đồ DSL</strong> trước khi gắn câu hỏi Micro-Check, tránh tạo sơ đồ rỗng.
+          </div>
+        )}
         <PlaybookMicroChecksEditor
           microChecks={
             Array.isArray(selectedNode.diagram_dsl_json?.micro_checks)
@@ -132,11 +142,9 @@ export function ConceptPlaybookEditor({
               : []
           }
           onChangeMicroChecks={(nextChecks) => {
-            const currentDsl = selectedNode.diagram_dsl_json ?? {
-              title: `Sơ đồ: ${selectedNode.title}`,
-              nodes: [],
-              edges: [],
-              steps: [],
+            const currentDsl = selectedNode.diagram_dsl_json
+            if (!currentDsl || !Array.isArray(currentDsl.nodes) || currentDsl.nodes.length === 0) {
+              return
             }
             onUpdateNode(selectedNode.slug, {
               diagram_dsl_json: {

@@ -17,6 +17,7 @@ vi.mock('../api', async () => {
     ...actual,
     apiGetDomains: vi.fn(),
     apiExpertGetDomainGraph: vi.fn(),
+    apiExpertUpdateGraph: vi.fn(),
     apiExpertCopilotDraftConcept: vi.fn(),
     apiExpertGetDomainReadiness: vi.fn(),
     apiExpertListDomains: vi.fn(),
@@ -242,8 +243,8 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
   })
 
   it('ExpertDomainsPage splits into 3 SubTabBar tabs and lets AI Copilot create a node on an empty domain', async () => {
-    const expertApiMod = await import('../api/expertApi')
-    vi.mocked(expertApiMod.apiExpertCopilotDraftConcept).mockResolvedValue({
+    const apiMod = await import('../api')
+    vi.mocked(apiMod.apiExpertCopilotDraftConcept).mockResolvedValue({
       source: 'deterministic_fallback',
       status: 'fallback',
       model_name: 'deterministic',
@@ -266,6 +267,28 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
         engineering_lab: {},
       },
     })
+    vi.mocked(apiMod.apiExpertListDomains).mockResolvedValue({
+      domains: [
+        {
+          slug: 'backend',
+          title: 'Backend',
+          description: 'Backend',
+          is_published: false,
+          lifecycle_status: 'draft',
+          graph_version: 1,
+          content_version: 1,
+          node_count: 0,
+        },
+      ],
+    })
+    vi.mocked(apiMod.apiExpertUpdateGraph).mockResolvedValue({
+      domain_slug: 'backend',
+      graph_version: 2,
+      dag_valid: true,
+      total_nodes: 1,
+      shared_nodes_count: 0,
+      published_event_id: 'evt-1',
+    })
 
     render(<ExpertDomainsPage onNavigate={vi.fn()} />)
 
@@ -286,28 +309,44 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
     await waitFor(() => {
       expect(screen.getByTestId('copilot-apply-create-btn')).toBeInTheDocument()
     })
-    const drawer = screen.getByTestId('expert-copilot-drawer')
-    const bundleCheckbox = within(drawer).getByRole('checkbox')
-    fireEvent.click(bundleCheckbox)
+    fireEvent.click(screen.getByTestId('copilot-pillar-applyQuestions'))
+    fireEvent.click(screen.getByTestId('copilot-pillar-applyLab'))
+
+    // Mock updated graph after create_node server persistence
+    vi.mocked(apiMod.apiExpertGetDomainGraph).mockResolvedValue({
+      domain_slug: 'backend',
+      title: 'Backend',
+      description: 'Backend',
+      graph_version: 2,
+      nodes: [
+        {
+          node_idx: 0,
+          slug: 'idempotency-keys',
+          title: 'Idempotency Keys',
+          tier: 2,
+          is_shared: false,
+          lifecycle_status: 'draft',
+          prerequisites: [],
+          lesson_markdown: '## 1. Bản chất kỹ thuật của Idempotency Keys',
+          diagram_dsl_json: { title: 'Flow', nodes: [{ id: 'client', label: 'Client' }], edges: [], steps: [] },
+          question_counts_by_tier: {},
+          has_code_challenge: false,
+        },
+      ],
+      edges: [],
+    })
     fireEvent.click(screen.getByTestId('copilot-apply-create-btn'))
 
     await waitFor(() => {
       expect(screen.getByTestId('cms-studio-concept-select')).toHaveValue('idempotency-keys')
       expect(screen.getAllByText('idempotency-keys').length).toBeGreaterThanOrEqual(1)
     })
-    // Unsaved draft node disables Quick Save Playbook & Publish Concept to prevent 404/leakage
-    expect(screen.getByTestId('quick-save-playbook-btn')).toBeDisabled()
     expect(screen.getByTestId('publish-concept-btn')).toBeDisabled()
     expect(screen.getByTestId('concept-lifecycle-badge')).toHaveTextContent(/Nháp/i)
-
-    // Unsaved draft node blocks Questions & Code sub-tabs from mutating stale server concept
     fireEvent.click(screen.getByTestId('expert-subtab-questions'))
-    expect(screen.getByTestId('cms-questions-unsaved-placeholder')).toBeInTheDocument()
-    expect(screen.queryByTestId('scr16-expert-questions')).toBeNull()
-
-    fireEvent.click(screen.getByTestId('expert-subtab-code'))
-    expect(screen.getByTestId('cms-code-unsaved-placeholder')).toBeInTheDocument()
-    expect(screen.queryByTestId('scr17-expert-code')).toBeNull()
+    await waitFor(() => {
+      expect(screen.getByTestId('scr16-expert-questions')).toBeInTheDocument()
+    })
   })
 
   it('ConceptAuthoringStepper enforces all 5 pillars before enabling publish', () => {
@@ -480,6 +519,18 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
   })
 
   it('Quick Save Playbook persists both Playbook markdown and Diagram Micro Checks', async () => {
+    vi.mocked(api.apiExpertListDomains).mockResolvedValue({
+      domains: [{
+        slug: 'backend',
+        title: 'Backend',
+        description: 'API & DB',
+        is_published: false,
+        lifecycle_status: 'draft',
+        graph_version: 2,
+        content_version: 1,
+        node_count: 1,
+      }],
+    })
     vi.mocked(api.apiGetDomains).mockResolvedValue({
       domains: [{ slug: 'backend', title: 'Backend', description: 'API & DB' }],
     } as never)

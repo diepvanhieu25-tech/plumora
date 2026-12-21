@@ -43,11 +43,37 @@ export function ReviewLabFeedbackCard({
               {feedbackHeading}: {Math.round(reviewResult.total_score * 100)}%{' '}
               {reviewResult.passed ? '(ĐẠT)' : '(CHƯA ĐẠT — cần >= 75%)'}
             </p>
-            <p className="text-[11px] text-on-surface-variant font-mono">
-              Dòng lỗi: {Math.round(reviewResult.line_score * 100)}% · Nguyên nhân:{' '}
-              {Math.round(reviewResult.cause_score * 100)}% · Giải pháp:{' '}
-              {Math.round(reviewResult.rubric_score * 100)}%
-            </p>
+            <div
+              data-testid="review-score-bars"
+              className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-[260px]"
+            >
+              {[
+                { label: 'Khoanh vùng dòng (35%)', pct: Math.round(reviewResult.line_score * 100) },
+                { label: 'Nguyên nhân gốc (25%)', pct: Math.round(reviewResult.cause_score * 100) },
+                { label: 'Giải pháp kỹ thuật (40%)', pct: Math.round(reviewResult.rubric_score * 100) },
+              ].map((part) => (
+                <div key={part.label} className="rounded-lg bg-surface-bright/85 border border-outline-variant/60 px-2.5 py-1.5 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-on-surface-variant">{part.label}</span>
+                    <span className="font-mono font-bold text-on-surface tabular-nums">{part.pct}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-surface-container-highest overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${part.pct >= 75 ? 'bg-primary' : 'bg-tertiary'}`}
+                      style={{ width: part.pct > 0 ? `${Math.max(4, part.pct)}%` : '0%' }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-on-surface-variant">
+              <span>Chú giải dòng:</span>
+              <span className="text-primary font-semibold">Xanh = Đúng</span>
+              <span className="text-error font-semibold">Đỏ = Chọn thừa</span>
+              {reviewResult.passed && (
+                <span className="text-tertiary font-semibold">Vàng cam = Bỏ sót</span>
+              )}
+            </div>
           </div>
         </div>
         {reviewResult.passed && canOpenOutcome && onOpenOutcomeView && (

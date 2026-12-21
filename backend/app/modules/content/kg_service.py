@@ -330,7 +330,7 @@ def get_domain_roadmap_for_user(
     """Return full domain DAG roadmap with cross-domain competency & Ebbinghaus retention."""
     repo = ContentRepository(db)
     domain = repo.get_domain(domain_slug)
-    if domain is None:
+    if domain is None or not domain.is_published:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
@@ -373,7 +373,7 @@ def get_concept_playbook_detail(
 ) -> ConceptPlaybookDetailResponse:
     """Return single concept playbook and learner competency state strictly by (domain_slug, concept_slug)."""
     domain = db.get(DomainModel, domain_slug)
-    if domain is None:
+    if domain is None or not domain.is_published:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={

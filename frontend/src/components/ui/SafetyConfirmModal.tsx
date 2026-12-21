@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertCircle, AlertTriangle, ShieldAlert, X } from 'lucide-react'
 
 interface SafetyConfirmModalProps {
@@ -61,10 +62,15 @@ export function SafetyConfirmModal({
 
   const canConfirm = !requireReason || reason.trim().length >= minReasonLength
   const isDanger = variant === 'danger'
+  const activePortal =
+    typeof document !== 'undefined'
+      ? document.querySelector('[data-portal]')?.getAttribute('data-portal') ?? undefined
+      : undefined
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
+      data-portal={activePortal}
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="safety-confirm-title"
@@ -161,4 +167,6 @@ export function SafetyConfirmModal({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent
 }

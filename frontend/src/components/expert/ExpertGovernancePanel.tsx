@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Activity, Layers, ShieldCheck } from 'lucide-react'
 import {
   apiExpertCreateGoalBlueprint,
+  apiExpertDeleteGoalBlueprint,
   apiExpertGetDomainReadiness,
   apiExpertListGoalBlueprints,
   apiExpertPublishDomain,
@@ -136,6 +137,12 @@ export function ExpertGovernancePanel({
     await loadBlueprints()
   }
 
+  const handleDeleteBlueprint = async (slug: string) => {
+    await apiExpertDeleteGoalBlueprint(slug)
+    onFeedback(`Đã xóa Goal Blueprint '${slug}'.`)
+    await loadBlueprints()
+  }
+
   const activeGovView = mode ?? govView
 
   return (
@@ -227,6 +234,7 @@ export function ExpertGovernancePanel({
             allConcepts={allConcepts}
             currentDomainSlug={domainSlug}
             onSaveBlueprint={handleSaveBlueprint}
+            onDeleteBlueprint={handleDeleteBlueprint}
           />
         </div>
       )}

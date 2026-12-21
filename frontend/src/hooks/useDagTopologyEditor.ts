@@ -7,6 +7,7 @@ export interface EditableGraphNode {
   title: string
   tier: number
   is_shared: boolean
+  sdlc_cluster?: string
   lifecycle_status?: string
   lesson_markdown: string
   diagram_dsl_json?: Record<string, unknown> | null
@@ -294,6 +295,7 @@ export function mapGraphItemsToEditable(items: ExpertGraphNodeItem[]): EditableG
     title: n.title,
     tier: n.tier,
     is_shared: n.is_shared,
+    sdlc_cluster: n.sdlc_cluster,
     lifecycle_status: n.lifecycle_status ?? 'published',
     lesson_markdown: n.lesson_markdown || '',
     diagram_dsl_json: n.diagram_dsl_json ?? null,

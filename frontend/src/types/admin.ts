@@ -12,6 +12,15 @@ export interface ModelEvalMetrics {
   previous_active_model_id?: string
   last_activation_reason?: string
   last_rollback_reason?: string
+  retrain_reason?: {
+    domain_slug?: string | null
+    graph_version?: number | null
+    unmasked_validity_rate?: number | null
+    masked_violation_rate?: number | null
+    completion_rate?: number | null
+    reason?: string | null
+    flagged_at?: string | null
+  }
 }
 
 export interface ModelRegistryItem {
@@ -181,7 +190,7 @@ export interface AdminUserItem {
   auth_provider?: string
   display_name: string
   role: 'learner' | 'expert' | 'admin'
-  cohort_type: 'pilot' | 'standard' | 'demo'
+  cohort_type: 'pilot' | 'standard' | 'demo' | 'qa_internal'
   is_active: boolean
   last_login_at?: string | null
   created_at: string
@@ -224,6 +233,7 @@ export interface AdminPilotLearnerCase {
 export interface AdminPilotSummaryResponse {
   pilot_users_count: number
   demo_users_excluded: number
+  qa_internal_users_excluded?: number
   standard_users_count: number
   avg_pilot_mastery: number
   total_pilot_attempts: number

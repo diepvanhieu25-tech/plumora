@@ -98,7 +98,7 @@ export function CodeExecutionConsole({
             </span>
           )}
         </div>
-        {result && stagePhase === 'done' && (
+        {result && (stagePhase === 'done' || stagePhase === 'idle') && (
           <span className="font-mono text-xs font-medium text-on-surface-variant tabular-nums">
             <strong className="text-on-surface">
               <AnimatedCounter value={result.runtime_ms} duration={0.35} suffix="ms" />
@@ -140,7 +140,7 @@ export function CodeExecutionConsole({
                 : ''
             }`}
           >
-            {stagePhase === 'done' && (
+            {(stagePhase === 'done' || stagePhase === 'idle') && (
               <div
                 className={`p-3.5 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${
                   isAllPassed
@@ -197,82 +197,130 @@ export function CodeExecutionConsole({
 
             <div
               ref={testRowsRef}
-              className="divide-y divide-outline-variant border border-outline-variant rounded-lg overflow-hidden"
+              className="space-y-3"
             >
-              {visibleTests.map((tr, idx) => {
-                const inputCall = formatTestInputCall(tr.call, language)
-                return (
-                  <div
-                    key={`${tr.name}-${idx}`}
-                    data-test-result-row
-                    className="px-3 py-2.5 bg-surface-bright space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {tr.passed ? (
-                          <Check className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                        ) : (
-                          <XCircle className="w-4 h-4 text-error shrink-0" aria-hidden="true" />
-                        )}
-                        <span className="font-mono text-xs font-semibold text-on-surface truncate">
-                          {tr.name}
+              {(() => {
+                const publicTests = visibleTests.filter((t) => !t.is_hidden)
+                const hiddenTests = visibleTests.filter((t) => Boolean(t.is_hidden))
+                const pubPassed = publicTests.filter((t) => t.passed).length
+                const hidPassed = hiddenTests.filter((t) => t.passed).length
+
+                const renderTestRow = (tr: (typeof visibleTests)[number], idx: number) => {
+                  const inputCall = formatTestInputCall(tr.call, language)
+                  return (
+                    <div
+                      key={`${tr.name}-${idx}`}
+                      data-test-result-row
+                      className="px-3 py-2.5 bg-surface-bright space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {tr.passed ? (
+                            <Check className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-error shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="font-mono text-xs font-semibold text-on-surface truncate">
+                            {tr.name}
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono text-xs font-semibold shrink-0 ${
+                            tr.passed ? 'text-primary' : 'text-error'
+                          }`}
+                        >
+                          {tr.passed ? 'PASS' : 'FAIL'}
                         </span>
                       </div>
-                      <span
-                        className={`font-mono text-xs font-semibold shrink-0 ${
-                          tr.passed ? 'text-primary' : 'text-error'
-                        }`}
-                      >
-                        {tr.passed ? 'PASS' : 'FAIL'}
-                      </span>
-                    </div>
 
-                    {!tr.passed && (
-                      <div className="pl-6 space-y-1 font-mono text-[11px]">
-                        {inputCall && (
-                          <div className="text-on-surface-variant">
-                            <span className="text-outline">Đầu vào: </span>
-                            <code className="bg-surface-container-low px-1 py-0.5 rounded break-words">
-                              {inputCall}
-                            </code>
-                          </div>
-                        )}
-                        {tr.expected !== undefined && (
-                          <div className="text-secondary">
-                            <span className="text-outline">Kỳ vọng: </span>
-                            <code className="bg-surface-container-low px-1 py-0.5 rounded break-words">
-                              {formatTestValue(tr.expected)}
-                            </code>
-                          </div>
-                        )}
-                        {tr.actual !== undefined && (
-                          <div className="text-error">
-                            <span className="text-outline">Thực tế: </span>
-                            <code className="bg-error-container/40 px-1 py-0.5 rounded break-words">
-                              {formatTestValue(tr.actual)}
-                            </code>
-                          </div>
-                        )}
-                        {tr.stdout && (
-                          <pre className="p-2 rounded bg-obsidian text-obsidian-ink overflow-x-auto whitespace-pre-wrap">
-                            stdout: {tr.stdout}
-                          </pre>
-                        )}
-                        {tr.error && <p className="text-error break-words">Lỗi: {tr.error}</p>}
+                      {!tr.passed && !tr.is_hidden && (
+                        <div className="pl-6 space-y-1.5 font-mono text-[11px]">
+                          {inputCall && (
+                            <div className="text-on-surface-variant">
+                              <span className="text-outline">Đầu vào: </span>
+                              <code className="bg-surface-container-low px-1 py-0.5 rounded break-words">
+                                {inputCall}
+                              </code>
+                            </div>
+                          )}
+                          {(tr.expected !== undefined || tr.actual !== undefined) && (
+                            <div
+                              data-testid="test-diff-comparison"
+                              className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5"
+                            >
+                              {tr.expected !== undefined && (
+                                <div className="rounded border border-primary/25 bg-primary-container/20 px-2.5 py-1.5 text-secondary">
+                                  <span className="block text-[10px] font-semibold text-outline mb-0.5">
+                                    Kỳ vọng:
+                                  </span>
+                                  <code className="break-words">{formatTestValue(tr.expected)}</code>
+                                </div>
+                              )}
+                              {tr.actual !== undefined && (
+                                <div className="rounded border border-error/25 bg-error-container/30 px-2.5 py-1.5 text-error">
+                                  <span className="block text-[10px] font-semibold text-outline mb-0.5">
+                                    Thực tế:
+                                  </span>
+                                  <code className="break-words">{formatTestValue(tr.actual)}</code>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {tr.stdout && (
+                            <pre className="p-2 rounded bg-obsidian text-obsidian-ink overflow-x-auto whitespace-pre-wrap">
+                              stdout: {tr.stdout}
+                            </pre>
+                          )}
+                          {tr.error && <p className="text-error break-words">Lỗi: {tr.error}</p>}
+                        </div>
+                      )}
+
+                      {tr.passed && tr.stdout && (
+                        <pre className="ml-6 p-2 rounded bg-surface-container-low font-mono text-[11px] text-on-surface-variant overflow-x-auto whitespace-pre-wrap">
+                          stdout: {tr.stdout}
+                        </pre>
+                      )}
+                    </div>
+                  )
+                }
+
+                return (
+                  <>
+                    {publicTests.length > 0 && (
+                      <div
+                        data-testid="console-public-tests-group"
+                        className="divide-y divide-outline-variant border border-outline-variant rounded-lg overflow-hidden"
+                      >
+                        <div className="px-3 py-1.5 bg-surface-container-low text-[11px] font-mono font-semibold text-on-surface-variant flex items-center justify-between">
+                          <span>Kiểm thử công khai</span>
+                          <span>
+                            {pubPassed}/{publicTests.length} đạt
+                          </span>
+                        </div>
+                        {publicTests.map(renderTestRow)}
                       </div>
                     )}
 
-                    {tr.passed && tr.stdout && (
-                      <pre className="ml-6 p-2 rounded bg-surface-container-low font-mono text-[11px] text-on-surface-variant overflow-x-auto whitespace-pre-wrap">
-                        stdout: {tr.stdout}
-                      </pre>
+                    {runMode === 'submit' && hiddenTests.length > 0 && (
+                      <div
+                        data-testid="console-hidden-tests-group"
+                        className="divide-y divide-outline-variant border border-outline-variant rounded-lg overflow-hidden"
+                      >
+                        <div className="px-3 py-1.5 bg-surface-container-low text-[11px] font-mono font-semibold text-on-surface-variant flex flex-wrap items-center justify-between gap-2">
+                          <span>Kiểm thử biên ẩn (bảo mật input/output)</span>
+                          <span>
+                            {hidPassed}/{hiddenTests.length} đạt
+                          </span>
+                        </div>
+                        {hiddenTests.map(renderTestRow)}
+                      </div>
                     )}
-                  </div>
+                  </>
                 )
-              })}
+              })()}
 
               {stagePhase === 'revealing' && visibleCount < result.test_results.length && (
-                <div className="px-3 py-2.5 bg-surface-container-low/60 flex items-center gap-2 text-xs font-mono text-on-surface-variant">
+                <div className="px-3 py-2.5 rounded-lg border border-outline-variant bg-surface-container-low/60 flex items-center gap-2 text-xs font-mono text-on-surface-variant">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" aria-hidden="true" />
                   <span>
                     Đang chạy kiểm thử #{visibleCount + 1}/{result.test_results.length}...

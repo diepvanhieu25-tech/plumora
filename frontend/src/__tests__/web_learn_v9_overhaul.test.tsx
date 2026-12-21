@@ -15,7 +15,12 @@ import { MultiDomainHubPage } from '../pages/learner/MultiDomainHubPage'
 import { MultiDomainRoadmapPage } from '../pages/learner/MultiDomainRoadmapPage'
 import { ExpertCodeChallengesPage } from '../pages/expert/ExpertCodeChallengesPage'
 import { LearnerAppShell } from '../shells/LearnerAppShell'
-import type { CodeChallengeOut, DepthStepItem, DomainListItem } from '../types'
+import type {
+  CodeChallengeOut,
+  DepthStepItem,
+  DomainListItem,
+  UserLearningPathResponse,
+} from '../types'
 
 afterEach(() => {
   cleanup()
@@ -534,17 +539,35 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
       ],
     })
     vi.spyOn(api, 'apiGetLearningPath').mockResolvedValue(null as never)
+    vi.spyOn(api, 'apiGetGoalBlueprints').mockResolvedValue({ blueprints: [] })
     vi.spyOn(api, 'apiGetActiveLearningPath').mockResolvedValue({ has_active_goal: false, active_path: null })
     vi.spyOn(api, 'apiGetGoalBlueprints').mockResolvedValue({ blueprints: [] })
     vi.spyOn(api, 'apiGetDomains').mockResolvedValue({ domains: [unplacedDomain] })
 
     const onHeroPlacement = vi.fn()
+    const unplacedActivePath: UserLearningPathResponse = {
+      domain_slug: 'backend',
+      goal_blueprint_slug: 'backend-system-design',
+      goal_type: 'target_concept',
+      path_mode: 'focused_domain',
+      target_concept_slugs: ['net-internet'],
+      goal_subgraph_slugs: ['net-internet'],
+      weekly_minutes: 180,
+      active_graph_version: 1,
+      status: 'active',
+      goal_nodes_total: 12,
+      goal_nodes_deep_or_more: 0,
+      goal_nodes_mastered: 0,
+      progress_pct: 0,
+    }
     const { rerender } = render(
       <ActiveMissionHero
         domains={[unplacedDomain]}
         totalProficient={0}
         totalNodes={33}
         needsReview={0}
+        activePath={unplacedActivePath}
+        discoveryCompleted
         onSelectDomainRoadmap={vi.fn()}
         onStartPlacement={onHeroPlacement}
       />,
@@ -560,6 +583,8 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
         totalProficient={0}
         totalNodes={33}
         needsReview={0}
+        activePath={unplacedActivePath}
+        discoveryCompleted
         onSelectDomainRoadmap={vi.fn()}
         onStartPlacement={onHeroPlacement}
       />,
@@ -772,7 +797,10 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
     fireEvent.click(screen.getByTestId('submit-depth-answer-btn'))
 
     await waitFor(() => {
-      expect(screen.getByTestId('retry-attempt-banner')).toBeInTheDocument()
+      const hasInline =
+        screen.queryByTestId('inline-retry-tutor-feedback') ??
+        screen.queryByTestId('retry-attempt-banner')
+      expect(hasInline).not.toBeNull()
     })
     expect(screen.getByTestId('depth-attempt-badge')).toHaveTextContent('Lần thử 2/2')
     // Draft preserved cleanly!
@@ -980,6 +1008,7 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
         },
       ],
     })
+    vi.spyOn(api, 'apiGetGoalBlueprints').mockResolvedValue({ blueprints: [] })
     vi.spyOn(api, 'apiGetActiveLearningPath').mockResolvedValue({
       has_active_goal: true,
       active_path: {

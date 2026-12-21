@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Activity, AlertTriangle, CheckCircle2, X } from 'lucide-react'
 import type { ExpertShadowCheckResponse } from '../../types/expert'
 
@@ -30,8 +31,12 @@ export function ShadowTopologyCheckModal({
 
   if (!open) return null
 
-  return (
+  const modalContent = (
     <div
+      data-portal="backoffice"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="shadow-check-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/45 p-4"
       onClick={onClose}
       data-testid="expert-shadow-check-modal"
@@ -44,7 +49,7 @@ export function ShadowTopologyCheckModal({
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-secondary" />
             <div>
-              <h3 className="text-base font-semibold text-on-surface">
+              <h3 id="shadow-check-modal-title" className="text-base font-semibold text-on-surface">
                 Kiểm thử bóng đồ thị RL (Shadow Topology Check)
               </h3>
               <p className="text-xs text-outline">
@@ -146,4 +151,6 @@ export function ShadowTopologyCheckModal({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent
 }

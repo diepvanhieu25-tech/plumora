@@ -47,6 +47,12 @@ export const COHORT_OPTIONS: ReadonlyArray<PillSelectOption> = [
     dotColor: 'var(--color-tertiary)',
     pillClass: 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/50',
   },
+  {
+    value: 'qa_internal',
+    label: 'QA nội bộ',
+    dotColor: 'var(--color-error)',
+    pillClass: 'bg-error-container text-error border border-error/25',
+  },
 ]
 
 export function getUserInitials(name: string, username: string): string {

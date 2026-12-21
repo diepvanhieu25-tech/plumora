@@ -47,10 +47,10 @@ export async function loadRoadmapBundle(
   const [roadmap, rec, learningPath, activeGoalRes, bpRes, domRes] = await Promise.all([
     apiGetDomainRoadmap(domainSlug, signal),
     apiGetV2Recommendation(domainSlug, signal),
-    apiGetLearningPath(domainSlug, signal).catch(() => null),
-    apiGetActiveLearningPath(signal).catch(() => ({ has_active_goal: false, active_path: null })),
-    apiGetGoalBlueprints(signal).catch(() => ({ blueprints: [] })),
-    apiGetDomains(signal).catch(() => ({ domains: [] })),
+    apiGetLearningPath(domainSlug, signal),
+    apiGetActiveLearningPath(signal),
+    apiGetGoalBlueprints(signal),
+    apiGetDomains(signal),
   ])
   const activeGoal = activeGoalRes.active_path
   const isSeGoal = Boolean(

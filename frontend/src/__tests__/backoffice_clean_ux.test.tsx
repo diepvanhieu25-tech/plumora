@@ -318,23 +318,17 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
   })
 
   it('ExpertDomainsPage unifies 5 CMS tabs including Questions and Code Lab', async () => {
-    vi.spyOn(api, 'apiGetDomains').mockResolvedValue({
+    vi.spyOn(api, 'apiExpertListDomains').mockResolvedValue({
       domains: [
         {
           slug: 'backend',
           title: 'Backend',
           description: 'Backend',
+          is_published: true,
+          lifecycle_status: 'published',
           graph_version: 1,
-          total_nodes: 1,
-          shared_nodes_count: 0,
-          user_summary: {
-            mastery_count: 0,
-            deep_count: 0,
-            applied_count: 0,
-            surface_count: 0,
-            needs_review_count: 0,
-            placement_completed: false,
-          },
+          content_version: 1,
+          node_count: 1,
         },
       ],
     })

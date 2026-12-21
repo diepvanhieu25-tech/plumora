@@ -29,6 +29,7 @@ interface ExpertChallengeMetadataBarProps {
   selectedChallengeId: string | null
   onHydrateChallenge: (ch: ExpertCodeChallengeItem) => void
   onResetNew: () => void
+  onRequestArchiveActive?: (ch: ExpertCodeChallengeItem) => void
   title: string
   onTitleChange: (val: string) => void
   prompt: string
@@ -60,6 +61,7 @@ export function ExpertChallengeMetadataBar({
   selectedChallengeId,
   onHydrateChallenge,
   onResetNew,
+  onRequestArchiveActive,
   title,
   onTitleChange,
   prompt,
@@ -247,18 +249,30 @@ export function ExpertChallengeMetadataBar({
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-outline">Phiên bản đang áp dụng:</span>
               {activeChallenge && (
-                <button
-                  type="button"
-                  onClick={() => onHydrateChallenge(activeChallenge)}
-                  className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] cursor-pointer transition-colors ${
-                    selectedChallengeId === activeChallenge.id
-                      ? 'bg-primary-container border-primary text-on-primary-container font-bold'
-                      : 'bg-background border-outline-variant text-on-surface'
-                  }`}
-                >
-                  v{activeChallenge.version} · {activeChallenge.lab_type ?? 'code_fix'} ·{' '}
-                  {activeChallenge.language} (Active)
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onHydrateChallenge(activeChallenge)}
+                    className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] cursor-pointer transition-colors ${
+                      selectedChallengeId === activeChallenge.id
+                        ? 'bg-primary-container border-primary text-on-primary-container font-bold'
+                        : 'bg-background border-outline-variant text-on-surface'
+                    }`}
+                  >
+                    v{activeChallenge.version} · {activeChallenge.lab_type ?? 'code_fix'} ·{' '}
+                    {activeChallenge.language} (Active)
+                  </button>
+                  {activeChallenge.is_active && onRequestArchiveActive && (
+                    <button
+                      type="button"
+                      data-testid="archive-active-lab-btn"
+                      onClick={() => onRequestArchiveActive(activeChallenge)}
+                      className="px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-bright hover:border-error/40 hover:text-error text-[11px] font-semibold text-on-surface-variant cursor-pointer transition-colors"
+                    >
+                      Lưu trữ Lab
+                    </button>
+                  )}
+                </>
               )}
             </div>
             {archivedChallenges.length > 0 && (

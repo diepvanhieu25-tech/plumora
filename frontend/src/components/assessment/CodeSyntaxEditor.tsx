@@ -11,6 +11,7 @@ interface CodeSyntaxEditorProps {
   onTryRun?: () => void
   onRun: () => void
   isLocked?: boolean
+  readOnly?: boolean
   running?: boolean
   trying?: boolean
   errorLine?: number | null
@@ -36,6 +37,7 @@ export function CodeSyntaxEditor({
   onTryRun,
   onRun,
   isLocked = false,
+  readOnly = false,
   running = false,
   trying = false,
   errorLine = null,
@@ -70,18 +72,22 @@ export function CodeSyntaxEditor({
     }
   }
 
+  const editorBlocked = isLocked || readOnly
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault()
+      if (readOnly) return
       if (e.shiftKey) {
-        if (!isLocked) onRun()
+        if (!editorBlocked) onRun()
       } else if (onTryRun) {
         onTryRun()
-      } else if (!isLocked) {
+      } else if (!editorBlocked) {
         onRun()
       }
       return
     }
+    if (readOnly) return
     if (e.key === 'Tab') {
       e.preventDefault()
       const el = e.currentTarget
@@ -132,42 +138,53 @@ export function CodeSyntaxEditor({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-obsidian border border-obsidian-border hover:border-obsidian-muted text-obsidian-ink text-xs font-medium cursor-pointer transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Khôi phục mã gốc</span>
-          </button>
-          {onTryRun && (
-            <button
-              type="button"
-              disabled={isLocked || !value.trim() || running || trying}
-              onClick={onTryRun}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-obsidian border border-obsidian-border hover:border-obsidian-accent text-obsidian-ink disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
-              data-testid="run-tests-btn"
+          {readOnly ? (
+            <span
+              data-testid="code-editor-readonly-badge"
+              className="inline-flex items-center px-2.5 py-1 rounded-md bg-primary/15 border border-primary/35 text-xs font-semibold text-obsidian-accent"
             >
-              <Play className="w-3.5 h-3.5 text-obsidian-accent" aria-hidden="true" />
-              <span>{trying ? 'Đang chạy thử...' : 'Chạy thử'}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={isLocked || !value.trim() || running || trying}
-            onClick={onRun}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
-            data-testid="run-code-sandbox-btn"
-          >
-            <Play className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>
-              {isLocked
-                ? 'Cần đạt >= 75% để mở khóa'
-                : running
-                  ? 'Đang nộp...'
-                  : 'Nộp bài'}
+              Chế độ chỉ đọc — Bài đã đạt 100%
             </span>
-          </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onReset}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-obsidian border border-obsidian-border hover:border-obsidian-muted text-obsidian-ink text-xs font-medium cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Khôi phục mã gốc</span>
+              </button>
+              {onTryRun && (
+                <button
+                  type="button"
+                  disabled={editorBlocked || !value.trim() || running || trying}
+                  onClick={onTryRun}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-obsidian border border-obsidian-border hover:border-obsidian-accent text-obsidian-ink disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
+                  data-testid="run-tests-btn"
+                >
+                  <Play className="w-3.5 h-3.5 text-obsidian-accent" aria-hidden="true" />
+                  <span>{trying ? 'Đang chạy thử...' : 'Chạy thử'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={editorBlocked || !value.trim() || running || trying}
+                onClick={onRun}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
+                data-testid="run-code-sandbox-btn"
+              >
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isLocked
+                    ? 'Cần đạt >= 75% để mở khóa'
+                    : running
+                      ? 'Đang nộp...'
+                      : 'Nộp bài'}
+                </span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -243,8 +260,10 @@ export function CodeSyntaxEditor({
             ref={textareaRef}
             id="sandbox-editor"
             aria-label="Trình soạn thảo mã nguồn"
+            readOnly={readOnly}
             value={value}
             onChange={(e) => {
+              if (readOnly) return
               onChange(e.target.value)
               syncActiveLine(e.target)
             }}

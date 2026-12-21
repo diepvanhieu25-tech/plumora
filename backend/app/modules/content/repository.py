@@ -52,16 +52,18 @@ class ContentRepository:
         self,
         concept_slug: str,
         domain_slug: str | None = None,
+        *,
+        published_only: bool = True,
     ) -> DomainConceptMapModel | None:
+        stmt = select(DomainConceptMapModel).where(DomainConceptMapModel.concept_slug == concept_slug)
         if domain_slug:
-            node = self.db.get(DomainConceptMapModel, (domain_slug, concept_slug))
-            if node is not None:
-                return node
-        return self.db.scalars(
-            select(DomainConceptMapModel)
-            .where(DomainConceptMapModel.concept_slug == concept_slug)
-            .order_by(DomainConceptMapModel.domain_slug)
-        ).first()
+            stmt = stmt.where(DomainConceptMapModel.domain_slug == domain_slug)
+        if published_only:
+            stmt = stmt.join(DomainModel, DomainModel.slug == DomainConceptMapModel.domain_slug).where(
+                DomainModel.is_published.is_(True),
+                DomainConceptMapModel.lifecycle_status == "published",
+            )
+        return self.db.scalars(stmt.order_by(DomainConceptMapModel.domain_slug)).first()
 
     def list_questions_for_slugs(self, slugs: list[str]) -> list[DepthQuestionModel]:
         if not slugs:

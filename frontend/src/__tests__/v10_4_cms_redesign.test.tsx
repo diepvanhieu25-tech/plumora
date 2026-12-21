@@ -13,6 +13,7 @@ vi.mock('../api', async () => {
   return {
     ...actual,
     apiGetDomains: vi.fn(),
+    apiExpertListDomains: vi.fn(),
     apiExpertGetDomainGraph: vi.fn(),
     apiExpertGetDomainReadiness: vi.fn(),
     apiExpertListGoalBlueprints: vi.fn(),
@@ -95,6 +96,20 @@ describe('Plumora v10.4 Neutral Graphite Palette & 2-Space CMS Redesign (D-69)',
   })
 
   it('separates Domain Workspace (3 tabs + Domain Switcher) cleanly from Concept Focus Studio (224px Checklist Rail)', async () => {
+    vi.mocked(api.apiExpertListDomains).mockResolvedValue({
+      domains: [
+        {
+          slug: 'backend',
+          title: 'Backend Engineering',
+          description: 'BE',
+          is_published: true,
+          lifecycle_status: 'published',
+          graph_version: 2,
+          content_version: 1,
+          node_count: 1,
+        },
+      ],
+    })
     vi.mocked(api.apiGetDomains).mockResolvedValue({
       domains: [
         {

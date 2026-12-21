@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { ArrowRight, CheckCircle2, Clock, Compass, Target } from 'lucide-react'
+import { ArrowRight, Compass } from 'lucide-react'
 import { apiPutLearningPath } from '../../api'
 import type { SeGoalBlueprint } from '../../types'
+import { getClusterDisplayName } from '../../utils/learningUiFormatters'
+import { BlueprintCard } from './BlueprintCard'
 
 interface ColdStartGoalWizardProps {
   blueprints: SeGoalBlueprint[]
@@ -61,7 +63,7 @@ export function ColdStartGoalWizard({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-medium">
             <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Khởi tạo lộ trình kỹ sư phần mềm (Cold-Start Goal)</span>
+            <span>Khởi tạo lộ trình kỹ sư phần mềm</span>
           </div>
           <h2 className="text-base sm:text-lg font-headline font-semibold text-on-surface">
             Chọn mục tiêu nghề nghiệp SE · Lọc đồ thị kiến thức
@@ -89,48 +91,16 @@ export function ColdStartGoalWizard({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-        {blueprints.map((bp) => {
-          const isSelected = bp.slug === activeBp.slug
-          return (
-            <button
-              key={bp.slug}
-              type="button"
-              onClick={() => setSelectedSlug(bp.slug)}
-              data-testid={`goal-blueprint-${bp.slug}`}
-              className={`text-left p-3.5 rounded-xl border transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-2.5 ${
-                isSelected
-                  ? 'bg-primary-container/35 border-2 border-primary'
-                  : 'bg-surface-container-low border-outline-variant hover:border-primary/40'
-              }`}
-            >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-1.5">
-                  <Target
-                    className={`w-4 h-4 shrink-0 ${isSelected ? 'text-primary' : 'text-outline'}`}
-                    aria-hidden="true"
-                  />
-                  {isSelected && (
-                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                  )}
-                </div>
-                <p className="text-xs font-headline font-bold text-on-surface leading-snug">
-                  {bp.title}
-                </p>
-                <p className="text-[11px] text-on-surface-variant line-clamp-2 leading-relaxed">
-                  {bp.description}
-                </p>
-              </div>
-              <div className="flex items-center justify-between text-[10px] font-mono text-on-surface-variant pt-1.5 border-t border-outline-variant/30">
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3" aria-hidden="true" />
-                  {Math.round(bp.default_weekly_minutes / 60)}h/tuần
-                </span>
-                <span>{bp.goal_nodes.length} đích</span>
-              </div>
-            </button>
-          )
-        })}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {blueprints.map((bp) => (
+          <BlueprintCard
+            key={bp.slug}
+            variant="compact"
+            blueprint={bp}
+            selected={bp.slug === activeBp.slug}
+            onSelect={() => setSelectedSlug(bp.slug)}
+          />
+        ))}
       </div>
 
       {error && <p className="text-xs text-error font-medium">{error}</p>}
@@ -140,8 +110,8 @@ export function ColdStartGoalWizard({
           Cụm khởi điểm đề xuất:{' '}
           <strong className="text-on-surface">
             {activeBp.path_mode === 'se_adaptive' || activeBp.slug === 'fresher-se-core'
-              ? 'SE Toàn diện · 5 cụm (Adaptive)'
-              : activeBp.primary_domain_slug}
+              ? 'SE Toàn diện · 5 cụm'
+              : getClusterDisplayName(activeBp.primary_domain_slug)}
           </strong>{' '}
           • Mục tiêu:{' '}
           <strong className="text-primary">{activeBp.title}</strong>

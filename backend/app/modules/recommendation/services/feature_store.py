@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any
 
@@ -28,6 +28,7 @@ from app.shared.contracts.dtos import (
 )
 from app.shared.contracts.ports import CompetencyReaderPort
 from app.shared.contracts.se_adaptive_catalog import compute_user_cluster_telemetry
+from app.shared.ebbinghaus import compute_elapsed_days, compute_retention
 
 logger = logging.getLogger(__name__)
 ACTIVE_MODEL_REDIS_KEY = "plumora:model_registry:active"
@@ -186,25 +187,38 @@ def _serialize_comp_map_for_cache(
 
 def _deserialize_comp_map_from_cache(
     raw_map: dict[str, Any],
+    *,
+    now: datetime | None = None,
 ) -> dict[str, UserNodeCompetencyDTO]:
+    eval_now = now if now is not None else datetime.now(UTC)
     out: dict[str, UserNodeCompetencyDTO] = {}
     for slug, it in raw_map.items():
         lp_raw = it.get("last_practiced_at")
         pb_raw = it.get("playbook_completed_at")
         sn_raw = it.get("review_snoozed_until")
+        depth_norm = float(it["depth_level_norm"])
+        stability_s = float(it["stability_s"])
+        last_practiced = datetime.fromisoformat(str(lp_raw)) if lp_raw else None
+        # Recompute Ebbinghaus R(t) and effective_mastery dynamically from elapsed time on read
+        if last_practiced is not None and depth_norm > 0.0:
+            delta_days = compute_elapsed_days(last_practiced, now=eval_now)
+            ret_now = compute_retention(delta_days, stability_s)
+            eff_mastery = round(depth_norm * ret_now, 4)
+        else:
+            eff_mastery = float(it.get("effective_mastery", depth_norm))
         out[str(slug)] = UserNodeCompetencyDTO(
             concept_slug=str(it["concept_slug"]),
-            depth_level_norm=float(it["depth_level_norm"]),
+            depth_level_norm=depth_norm,
             peak_depth_level_norm=float(it["peak_depth_level_norm"]),
-            effective_mastery=float(it.get("effective_mastery", it["depth_level_norm"])),
+            effective_mastery=eff_mastery,
             uncertainty=float(it.get("uncertainty", 0.5)),
             fail_streak=int(it.get("fail_streak", 0)),
             hint_usage_rate=float(it.get("hint_usage_rate", 0.0)),
             avg_latency_ms=int(it.get("avg_latency_ms", 0)),
             depth_label=str(it["depth_label"]),
             confidence=float(it["confidence"]),
-            stability_s=float(it["stability_s"]),
-            last_practiced_at=datetime.fromisoformat(str(lp_raw)) if lp_raw else None,
+            stability_s=stability_s,
+            last_practiced_at=last_practiced,
             playbook_completed_at=datetime.fromisoformat(str(pb_raw)) if pb_raw else None,
             code_practice_score=float(it.get("code_practice_score", 0.0)),
             placement_cleared=bool(it.get("placement_cleared", False)),
@@ -264,7 +278,7 @@ def _read_through_state_and_goals_v2(
                 )
                 fatigue = float(data.get("session_fatigue_signal", 0.0))
                 return (
-                    _deserialize_comp_map_from_cache(data["competencies"]),
+                    _deserialize_comp_map_from_cache(data["competencies"], now=datetime.now(UTC)),
                     goal_list,
                     "redis_cache",
                     c_rates,

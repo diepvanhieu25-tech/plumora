@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertCircle, Bot, FolderPlus, Plus, X } from 'lucide-react'
 import { slugifyVietnamese } from '../../utils/slugify'
 
@@ -65,8 +66,9 @@ export function CreateDomainModal({ isOpen, onClose, onCreate }: CreateDomainMod
     }
   }
 
-  return (
+  const domainModal = (
     <div
+      data-portal="backoffice"
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
@@ -190,6 +192,8 @@ export function CreateDomainModal({ isOpen, onClose, onCreate }: CreateDomainMod
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(domainModal, document.body) : domainModal
 }
 
 interface CreateConceptModalProps {
@@ -260,8 +264,9 @@ export function CreateConceptModal({
     }
   }
 
-  return (
+  const conceptModal = (
     <div
+      data-portal="backoffice"
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
@@ -412,4 +417,6 @@ export function CreateConceptModal({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(conceptModal, document.body) : conceptModal
 }

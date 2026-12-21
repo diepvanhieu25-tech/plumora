@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, Clock } from 'lucide-react'
 import { apiGetCodeChallenge, apiRunCodeSandbox, apiSubmitCodeSandbox } from '../../api'
 import { CodeExecutionConsole } from '../../components/assessment/CodeExecutionConsole'
-import { formatTestInputCall, formatTestValue } from '../../utils/labFormatting'
 import { CodeSyntaxEditor } from '../../components/assessment/CodeSyntaxEditor'
 import { EngineeringLabWorkspace } from '../../components/assessment/EngineeringLabWorkspace'
 import { InteractiveReviewLabPanel } from '../../components/assessment/InteractiveReviewLabPanel'
 import { LabOutcomeView } from '../../components/assessment/LabOutcomeView'
+import { LabPublicTestsList } from '../../components/assessment/LabPublicTestsList'
+import { LabSubmissionHistoryTab } from '../../components/assessment/LabSubmissionHistoryTab'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { ConceptModeBanner } from '../../components/learner/ConceptModeBanner'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
@@ -18,6 +19,7 @@ import { useStagedTestRunner } from '../../hooks/useStagedTestRunner'
 import type {
   CodeSandboxRunResponse,
   CodeSandboxSubmitResponse,
+  LastPassedCodeResultOut,
   ToastType,
   UnlockedConceptRef,
   UpdatedCompetencyOut,
@@ -68,17 +70,20 @@ export function CodeSandboxPage({
     challenge?.buggy_starter_code ?? '',
   )
 
-  const [result, setResult] = useState<CodeSandboxSubmitResponse | CodeSandboxRunResponse | null>(null)
+  const [result, setResult] = useState<
+    CodeSandboxSubmitResponse | CodeSandboxRunResponse | LastPassedCodeResultOut | null
+  >(null)
   const [runMode, setRunMode] = useState<'try' | 'submit'>('submit')
   const [trying, setTrying] = useState(false)
   const [running, setRunning] = useState(false)
   const [runCount, setRunCount] = useState(0)
   const [runError, setRunError] = useState<string | null>(null)
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false)
-  const [leftTab, setLeftTab] = useState<'spec' | 'tests'>('spec')
+  const [leftTab, setLeftTab] = useState<'spec' | 'tests' | 'history'>('spec')
   const [preferCodeMode, setPreferCodeMode] = useState(false)
   const [reviewResetKey, setReviewResetKey] = useState(0)
   const [isLabPracticeMode, setIsLabPracticeMode] = useState(false)
+  const [historyRefreshTick, setHistoryRefreshTick] = useState(0)
   const [completionState, setCompletionState] = useState<LabCompletionState | null>(null)
   const [showOutcomeView, setShowOutcomeView] = useState(false)
   const { stagePhase, revealedCount, runStagedReveal, resetStaged } = useStagedTestRunner()
@@ -107,6 +112,15 @@ export function CodeSandboxPage({
     if (!challenge) return
     if (
       challenge.already_passed &&
+      !isLabPracticeMode &&
+      challenge.last_passed_result &&
+      !result
+    ) {
+      setResult(challenge.last_passed_result)
+      setRunMode('submit')
+    }
+    if (
+      challenge.already_passed &&
       challenge.last_passed_code &&
       !isLabPracticeMode &&
       preloadedPassedRef.current !== challenge.challenge_id
@@ -118,7 +132,7 @@ export function CodeSandboxPage({
     if (!code) {
       setCode(challenge.buggy_starter_code)
     }
-  }, [challenge, code, isLabPracticeMode, setCode])
+  }, [challenge, code, isLabPracticeMode, result, setCode])
 
   useStaggerGrid(
     testRowsRef,
@@ -189,6 +203,7 @@ export function CodeSandboxPage({
       setResult(res)
       setRunMode('submit')
       setRunCount((c) => c + 1)
+      setHistoryRefreshTick((t) => t + 1)
       await runStagedReveal(res.test_results.length)
 
       if (res.code_score >= 1.0) {
@@ -390,52 +405,40 @@ export function CodeSandboxPage({
                       Test Cases ({challenge.public_test_cases.length})
                     </button>
                   )}
+                  <button
+                    type="button"
+                    data-testid="lab-tab-history"
+                    onClick={() => setLeftTab('history')}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
+                      leftTab === 'history'
+                        ? 'bg-surface-bright text-on-surface border-brand'
+                        : 'text-on-surface-variant border-transparent hover:text-on-surface'
+                    }`}
+                  >
+                    Lịch sử nộp bài
+                  </button>
                 </div>
 
-                {leftTab === 'spec' || useInteractiveReview ? (
+                {leftTab === 'history' ? (
+                  <LabSubmissionHistoryTab
+                    conceptSlug={conceptSlug}
+                    refreshTick={historyRefreshTick}
+                    canLoadIntoEditor={!useInteractiveReview && !(Boolean(challenge.already_passed) && !isLabPracticeMode)}
+                    onLoadCode={(loadedCode) => {
+                      if (loadedCode) setCode(loadedCode)
+                    }}
+                  />
+                ) : leftTab === 'spec' || useInteractiveReview ? (
                   <EngineeringLabWorkspace
                     challenge={challenge}
                     embedded
                     hideModeContext={useInteractiveReview}
                   />
                 ) : (
-                  <div className="p-5 space-y-3 flex-1 bg-surface-bright">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-mono font-semibold text-on-surface-variant">
-                        Bộ kiểm thử công khai ({challenge.public_test_cases.length})
-                      </h2>
-                      <span className="text-xs text-outline font-medium">
-                        + Kiểm thử biên tự động
-                      </span>
-                    </div>
-
-                    <div className="divide-y divide-outline-variant border-t border-outline-variant">
-                      {challenge.public_test_cases.map((tc, idx) => (
-                        <div key={`${tc.name}-${idx}`} className="py-3 flex items-start gap-2.5">
-                          <span className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 mt-0.5 tabular-nums">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          <div className="text-xs min-w-0 flex-1 space-y-1.5">
-                            <p className="font-semibold text-on-surface">{tc.name}</p>
-                            <div className="font-mono text-[11px] text-on-surface-variant space-y-1">
-                              <div>
-                                <span className="text-outline">Đầu vào: </span>
-                                <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-on-surface font-medium border border-outline-variant break-words">
-                                  {formatTestInputCall(tc.call, challenge.language) ?? tc.call}
-                                </code>
-                              </div>
-                              <div>
-                                <span className="text-outline">Kỳ vọng: </span>
-                                <code className="bg-surface-container-low px-1.5 py-0.5 rounded text-primary font-medium border border-outline-variant break-words">
-                                  {formatTestValue(tc.expected)}
-                                </code>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <LabPublicTestsList
+                    language={challenge.language}
+                    publicTestCases={challenge.public_test_cases}
+                  />
                 )}
               </aside>
 
@@ -456,6 +459,7 @@ export function CodeSandboxPage({
                     onNotify={onNotify}
                     onSwitchToCodeMode={allowCodeFallback ? () => setPreferCodeMode(true) : undefined}
                     onSubmitted={(res) => {
+                      setHistoryRefreshTick((t) => t + 1)
                       if (res.passed) {
                         onProgressMutated?.()
                         setCompletionState({
@@ -498,6 +502,7 @@ export function CodeSandboxPage({
                       onTryRun={() => void handleTryRunSandbox()}
                       onRun={() => void handleRunSandbox()}
                       isLocked={Boolean(challenge.is_locked)}
+                      readOnly={Boolean(challenge.already_passed) && !isLabPracticeMode}
                       running={running}
                       trying={trying}
                       errorLine={firstErrorLine}

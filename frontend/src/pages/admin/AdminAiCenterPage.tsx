@@ -157,6 +157,32 @@ export function AdminAiCenterPage({
         </div>
       </div>
 
+      {activeModel?.retrain_recommended && (
+        <div
+          role="status"
+          data-testid="retrain-recommended-detail-banner"
+          className="p-4 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/60 text-xs text-ai-sunlit-text space-y-1.5"
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Vì sao cảnh báo &ldquo;Đề xuất Retrain&rdquo; đang bật trên {activeModel.version_tag}?</span>
+          </div>
+          <p className="text-on-surface-variant leading-relaxed">
+            {activeModel.eval_metrics?.retrain_reason?.domain_slug
+              ? `Shadow Topology Check tại chuyên ngành "${activeModel.eval_metrics.retrain_reason.domain_slug}" chưa đạt ngưỡng an toàn` +
+                (typeof activeModel.eval_metrics.retrain_reason.unmasked_validity_rate === 'number'
+                  ? ` (hợp lệ thô ${(activeModel.eval_metrics.retrain_reason.unmasked_validity_rate * 100).toFixed(1)}%`
+                  : '') +
+                (typeof activeModel.eval_metrics.retrain_reason.completion_rate === 'number'
+                  ? `, hoàn thành ${(activeModel.eval_metrics.retrain_reason.completion_rate * 100).toFixed(1)}%).`
+                  : ').')
+              : 'Cảnh báo được bật từ lần Kiểm thử bóng đồ thị (Shadow Topology Check) trước đây hoặc sau thay đổi cấu trúc DAG.'}{' '}
+            <strong>Cách xử lý:</strong> Chuyên gia mở Studio chạy lại <em>Shadow Topology Check</em> đạt chuẩn{' '}
+            <code>PASSED_ZERO_SHOT</code> để tự động gỡ cờ, hoặc Quản trị viên kích hoạt phiên bản mô hình mới đạt Cổng Kiểm định An toàn.
+          </p>
+        </div>
+      )}
+
       {err && (
         <div
           role="alert"

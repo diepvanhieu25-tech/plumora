@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, Shield, ShieldCheck, Trash2, UserCheck, Users, UserX } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, Trash2, UserPlus, UserX } from 'lucide-react'
 import { apiAdminDeleteUser, apiAdminListUsers, apiAdminPatchUser } from '../../api/adminApi'
+import { AdminCreateStaffModal } from '../../components/admin/AdminCreateStaffModal'
 import { UserProvenanceBadge } from '../../components/admin/UsersRbacCohortLegend'
+import { UsersRbacKpiStrip } from '../../components/admin/UsersRbacKpiStrip'
 import { InfoTooltip } from '../../components/ui/InfoTooltip'
 import {
   COHORT_OPTIONS,
@@ -35,6 +37,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [page, setPage] = useState(1)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [createStaffOpen, setCreateStaffOpen] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<{
     user: AdminUserItem
@@ -124,11 +127,6 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
   const currentPage = Math.min(page, totalPages)
   const pagedUsers = sortedUsers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
-  const pilotCount = users.filter((u) => u.cohort_type === 'pilot').length
-  const demoCount = users.filter((u) => u.cohort_type === 'demo').length
-  const staffCount = users.filter((u) => u.role !== 'learner').length
-  const activeCount = users.filter((u) => u.is_active).length
-
   const executePatch = async (
     u: AdminUserItem,
     patch: { role?: string; cohort_type?: string; is_active?: boolean },
@@ -137,9 +135,10 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
     setBusyId(u.id)
     setModalError(null)
     try {
-      await apiAdminPatchUser(u.id, { ...patch, reason })
+      const res = await apiAdminPatchUser(u.id, { ...patch, reason })
       invalidateCache('admin-users:')
       onNotify(`Đã cập nhật tài khoản ${u.username}.`, 'success')
+      if (res.cohort_sync_warning) onNotify(res.cohort_sync_warning, 'info')
       setPendingAction(null)
       await loadUsers(false)
     } catch (err) {
@@ -179,6 +178,15 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
             {totalCount}
           </span>
           <span>tài khoản</span>
+          <button
+            type="button"
+            onClick={() => setCreateStaffOpen(true)}
+            data-testid="admin-open-create-staff-btn"
+            className="ml-2 inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary px-3 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Tạo tài khoản Staff</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:shrink-0">
@@ -219,9 +227,10 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
               <option value="pilot">Pilot (Thực nghiệm)</option>
               <option value="standard">Standard</option>
               <option value="demo">Demo (Test · Loại khỏi RL)</option>
+              <option value="qa_internal">QA nội bộ (Loại khỏi RL &amp; Pilot)</option>
             </select>
             <InfoTooltip
-              text="Pilot: đóng góp mẫu cho Online RL. Standard: học viên phổ thông & nhân sự nội bộ. Demo: tài khoản test nội bộ, tự động loại khỏi dữ liệu Online RL & thống kê Pilot."
+              text="Pilot: đóng góp mẫu cho Online RL & báo cáo Pilot. Standard: học viên phổ thông. Demo & QA nội bộ: tài khoản test, tự động loại khỏi dữ liệu Online RL & thống kê Pilot."
               align="right"
             />
           </div>
@@ -229,62 +238,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
       </div>
 
       {/* MSU Green Spotlight KPI + 3 Harmonic Brand KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="pl-bo-spotlight p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs text-on-brand-muted">
-            <span className="font-medium">Tổng tài khoản</span>
-            <span className="w-8 h-8 rounded-lg bg-brand-soft border border-brand-border text-accent flex items-center justify-center shrink-0">
-              <Users className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-          </div>
-          <div className="text-2xl font-semibold font-mono text-on-brand tabular-nums">
-            {totalCount}
-          </div>
-        </div>
-
-        <div className="pl-surface-card p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs text-on-surface-variant">
-            <span className="font-medium">Thành viên Pilot</span>
-            <span className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
-              <UserCheck className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <div className="text-2xl font-semibold font-mono text-primary tabular-nums">
-              {pilotCount}
-            </div>
-            {demoCount > 0 && (
-              <span className="text-[11px] font-mono text-tertiary font-medium">
-                {demoCount} Demo (loại khỏi RL)
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="pl-surface-card p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs text-on-surface-variant">
-            <span className="font-medium">Chuyên gia &amp; Quản trị</span>
-            <span className="w-8 h-8 rounded-lg bg-surface-container-low text-brand flex items-center justify-center shrink-0">
-              <Shield className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-          </div>
-          <div className="text-2xl font-semibold font-mono text-brand tabular-nums">
-            {staffCount}
-          </div>
-        </div>
-
-        <div className="pl-surface-card p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs text-on-surface-variant">
-            <span className="font-medium">Tài khoản Mở (Active)</span>
-            <span className="w-8 h-8 rounded-lg bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/50 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-          </div>
-          <div className="text-2xl font-semibold font-mono text-on-surface tabular-nums">
-            {activeCount}
-          </div>
-        </div>
-      </div>
+      <UsersRbacKpiStrip totalCount={totalCount} users={users} />
 
       {/* Floating Row-Card Users RBAC Table */}
       <div className="pl-surface-card p-6 space-y-3">
@@ -390,7 +344,17 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
                         options={COHORT_OPTIONS}
                         disabled={busyId === u.id}
                         ariaLabel={`Nhóm học viên của @${u.username}`}
-                        onChange={(nextCohort) => void executePatch(u, { cohort_type: nextCohort })}
+                        onChange={(nextCohort) => {
+                          setModalError(null)
+                          setPendingAction({
+                            user: u,
+                            actionType: 'patch',
+                            patch: { cohort_type: nextCohort },
+                            title: `Đổi nhóm học viên của @${u.username}?`,
+                            description: `Chuyển Cohort từ "${u.cohort_type}" sang "${nextCohort}". Thao tác này ảnh hưởng trực tiếp tới báo cáo Pilot và bộ lọc dữ liệu Online RL.`,
+                            variant: 'warning',
+                          })
+                        }}
                       />
                     </td>
                     <td>
@@ -522,6 +486,16 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
         onCancel={() => {
           setModalError(null)
           setPendingAction(null)
+        }}
+      />
+
+      <AdminCreateStaffModal
+        isOpen={createStaffOpen}
+        onClose={() => setCreateStaffOpen(false)}
+        onCreated={async (createdUsername, createdRole) => {
+          invalidateCache('admin-users:')
+          onNotify(`Đã tạo tài khoản ${createdRole.toUpperCase()} @${createdUsername}.`, 'success')
+          await loadUsers(false)
         }}
       />
     </div>

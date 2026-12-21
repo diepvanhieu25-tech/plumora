@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
-import { AlertTriangle, Compass, Plus, Save } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Compass, Plus, Save, Trash2 } from 'lucide-react'
+import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import type { ExpertGoalBlueprintItem, ExpertGoalBlueprintPayload } from '../../types/expert'
+import { SafetyConfirmModal } from '../ui/SafetyConfirmModal'
 
 export interface CrossDomainConceptOption {
   slug: string
@@ -15,6 +17,7 @@ interface GoalBlueprintEditorProps {
   allConcepts?: CrossDomainConceptOption[]
   currentDomainSlug: string
   onSaveBlueprint: (payload: ExpertGoalBlueprintPayload, isEdit: boolean) => Promise<void>
+  onDeleteBlueprint?: (slug: string) => Promise<void>
 }
 
 export function GoalBlueprintEditor({
@@ -24,7 +27,9 @@ export function GoalBlueprintEditor({
   allConcepts,
   currentDomainSlug,
   onSaveBlueprint,
+  onDeleteBlueprint,
 }: GoalBlueprintEditorProps) {
+  const studio = useOptionalBackOfficeStudio()
   const [editingSlug, setEditingSlug] = useState<string | null>(null)
   const [slug, setSlug] = useState('')
   const [title, setTitle] = useState('')
@@ -37,7 +42,68 @@ export function GoalBlueprintEditor({
   const [selectedGoals, setSelectedGoals] = useState<string[]>([])
   const [conceptDomainFilter, setConceptDomainFilter] = useState<string>('all')
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const defaultSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        editingSlug: null,
+        slug: '',
+        title: '',
+        targetRole: 'Software Engineer',
+        primaryDomainSlug: currentDomainSlug,
+        pathMode: 'focused_domain',
+        isPublished: true,
+        description: '',
+        weeklyMinutes: 180,
+        selectedGoals: [],
+      }),
+    [currentDomainSlug],
+  )
+  const [baselineSnapshot, setBaselineSnapshot] = useState(defaultSnapshot)
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        editingSlug,
+        slug,
+        title,
+        targetRole,
+        primaryDomainSlug,
+        pathMode,
+        isPublished,
+        description,
+        weeklyMinutes,
+        selectedGoals,
+      }),
+    [editingSlug, slug, title, targetRole, primaryDomainSlug, pathMode, isPublished, description, weeklyMinutes, selectedGoals],
+  )
+  const isDirty = currentSnapshot !== baselineSnapshot
+  const studioSetIsDirty = studio?.setIsDirty
+  const studioRequestGuard = studio?.requestGuardedAction
+
+  useEffect(() => {
+    studioSetIsDirty?.(isDirty)
+    return () => studioSetIsDirty?.(false)
+  }, [isDirty, studioSetIsDirty])
+
+  const guardAction = useCallback(
+    (action: () => void) => {
+      if (!isDirty) {
+        action()
+        return
+      }
+      if (studioRequestGuard) {
+        studioRequestGuard(action)
+        return
+      }
+      setPendingSwitch(() => action)
+    },
+    [isDirty, studioRequestGuard],
+  )
 
   const domainOptions = useMemo(() => {
     if (allDomains && allDomains.length > 0) return allDomains
@@ -66,33 +132,66 @@ export function GoalBlueprintEditor({
     )
   }, [mergedConcepts, conceptDomainFilter, selectedGoals])
 
-  const startCreate = () => {
+  const applyResetState = () => {
+    const nextGoals = availableConcepts.slice(0, 1).map((c) => c.slug)
     setEditingSlug(null)
     setSlug('')
     setTitle('')
-    setTargetRole('Backend Engineer')
+    setTargetRole('Software Engineer')
     setPrimaryDomainSlug(currentDomainSlug)
     setPathMode('focused_domain')
     setIsPublished(true)
     setDescription('')
     setWeeklyMinutes(180)
-    setSelectedGoals(availableConcepts.slice(0, 1).map((c) => c.slug))
+    setSelectedGoals(nextGoals)
     setFormError(null)
+    setBaselineSnapshot(
+      JSON.stringify({
+        editingSlug: null,
+        slug: '',
+        title: '',
+        targetRole: 'Software Engineer',
+        primaryDomainSlug: currentDomainSlug,
+        pathMode: 'focused_domain',
+        isPublished: true,
+        description: '',
+        weeklyMinutes: 180,
+        selectedGoals: nextGoals,
+      }),
+    )
   }
 
-  const startEdit = (bp: ExpertGoalBlueprintItem) => {
-    setEditingSlug(bp.slug)
-    setSlug(bp.slug)
-    setTitle(bp.title)
-    setTargetRole(bp.target_role)
-    setPrimaryDomainSlug(bp.primary_domain_slug)
-    setPathMode(bp.path_mode ?? (bp.slug === 'fresher-se-core' ? 'se_adaptive' : 'focused_domain'))
-    setIsPublished(bp.is_published)
-    setDescription(bp.description)
-    setWeeklyMinutes(bp.default_weekly_minutes)
-    setSelectedGoals(bp.goal_nodes)
-    setFormError(null)
-  }
+  const startCreate = () => guardAction(applyResetState)
+
+  const startEdit = (bp: ExpertGoalBlueprintItem) =>
+    guardAction(() => {
+      const nextMode = bp.path_mode ?? (bp.slug === 'fresher-se-core' ? 'se_adaptive' : 'focused_domain')
+      setEditingSlug(bp.slug)
+      setSlug(bp.slug)
+      setTitle(bp.title)
+      setTargetRole(bp.target_role)
+      setPrimaryDomainSlug(bp.primary_domain_slug)
+      setPathMode(nextMode)
+      setIsPublished(bp.is_published)
+      setDescription(bp.description)
+      setWeeklyMinutes(bp.default_weekly_minutes)
+      setSelectedGoals(bp.goal_nodes)
+      setFormError(null)
+      setBaselineSnapshot(
+        JSON.stringify({
+          editingSlug: bp.slug,
+          slug: bp.slug,
+          title: bp.title,
+          targetRole: bp.target_role,
+          primaryDomainSlug: bp.primary_domain_slug,
+          pathMode: nextMode,
+          isPublished: bp.is_published,
+          description: bp.description,
+          weeklyMinutes: bp.default_weekly_minutes,
+          selectedGoals: bp.goal_nodes,
+        }),
+      )
+    })
 
   const toggleGoal = (cSlug: string) => {
     setSelectedGoals((prev) =>
@@ -120,16 +219,32 @@ export function GoalBlueprintEditor({
           primary_domain_slug: primaryDomainSlug || currentDomainSlug,
           path_mode: pathMode,
           goal_nodes: selectedGoals,
-          default_weekly_minutes: weeklyMinutes,
+          default_weekly_minutes: Math.min(1200, Math.max(30, weeklyMinutes)),
           is_published: isPublished,
         },
         editingSlug !== null,
       )
-      startCreate()
+      applyResetState()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Không thể lưu Goal Blueprint.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!editingSlug || !onDeleteBlueprint) return
+    setDeleting(true)
+    setFormError(null)
+    try {
+      await onDeleteBlueprint(editingSlug)
+      setConfirmDeleteOpen(false)
+      applyResetState()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Không thể xóa Goal Blueprint.')
+      setConfirmDeleteOpen(false)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -182,21 +297,14 @@ export function GoalBlueprintEditor({
               </div>
               <div className="mt-1 text-xs text-on-surface-variant">
                 <span className="font-mono text-primary mr-1.5">
-                  [
-                  {bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core'
-                    ? 'SE Toàn diện · 5 cụm (Adaptive)'
-                    : bp.primary_domain_slug}
-                  ]
+                  [{bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core' ? 'SE Toàn diện · 5 cụm (Adaptive)' : bp.primary_domain_slug}]
                 </span>
                 {bp.target_role} · {bp.default_weekly_minutes} phút/tuần
               </div>
               {bp.goal_subgraph_slugs && bp.goal_subgraph_slugs.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1" data-testid={`blueprint-subgraph-${bp.slug}`}>
                   {bp.goal_subgraph_slugs.slice(0, 6).map((nodeSlug) => (
-                    <span
-                      key={nodeSlug}
-                      className="rounded bg-surface-container-low px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant"
-                    >
+                    <span key={nodeSlug} className="rounded bg-surface-container-low px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant">
                       {nodeSlug}
                     </span>
                   ))}
@@ -209,10 +317,7 @@ export function GoalBlueprintEditor({
               )}
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {bp.goal_nodes.slice(0, 4).map((g) => (
-                  <span
-                    key={g}
-                    className="rounded bg-surface-bright px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant border border-outline-variant"
-                  >
+                  <span key={g} className="rounded bg-surface-bright px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant border border-outline-variant">
                     {g}
                   </span>
                 ))}
@@ -296,7 +401,7 @@ export function GoalBlueprintEditor({
               <input
                 type="number"
                 min={30}
-                max={2400}
+                max={1200}
                 value={weeklyMinutes}
                 onChange={(e) => setWeeklyMinutes(Number(e.target.value) || 180)}
                 className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
@@ -383,7 +488,21 @@ export function GoalBlueprintEditor({
             </div>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {editingSlug && onDeleteBlueprint ? (
+              <button
+                type="button"
+                disabled={saving || deleting}
+                data-testid="delete-blueprint-btn"
+                onClick={() => setConfirmDeleteOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-error/35 bg-surface-bright hover:bg-error-container text-error px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Xóa Blueprint</span>
+              </button>
+            ) : (
+              <span />
+            )}
             <button
               type="submit"
               disabled={saving || selectedGoals.length === 0}
@@ -396,6 +515,32 @@ export function GoalBlueprintEditor({
           </div>
         </form>
       </div>
+
+      <SafetyConfirmModal
+        isOpen={confirmDeleteOpen}
+        variant="danger"
+        title={`Xóa khuôn mẫu mục tiêu '${editingSlug ?? ''}'?`}
+        description="Học viên sẽ không thể chọn khuôn mẫu mục tiêu này ở bước Discovery hoặc thay đổi lộ trình mới."
+        confirmLabel="Xác nhận xóa Blueprint"
+        isSubmitting={deleting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
+
+      <SafetyConfirmModal
+        isOpen={pendingSwitch !== null}
+        variant="warning"
+        title="Bạn có thay đổi Blueprint chưa lưu"
+        description="Nếu chuyển sang Blueprint khác, các thay đổi hiện tại sẽ bị hủy bỏ."
+        cancelLabel="Ở lại chỉnh sửa"
+        confirmLabel="Hủy thay đổi & Chuyển"
+        onCancel={() => setPendingSwitch(null)}
+        onConfirm={() => {
+          const fn = pendingSwitch
+          setPendingSwitch(null)
+          fn?.()
+        }}
+      />
     </section>
   )
 }

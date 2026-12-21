@@ -234,6 +234,17 @@ def create_expert_code_challenge(
     payload: ExpertCodeChallengeRequest,
 ) -> dict[str, Any]:
     """Validate, deactivate old versions, and save a new active Engineering Lab / Code Challenge."""
+    exists = db.scalars(
+        select(DomainConceptMapModel.concept_slug).where(
+            DomainConceptMapModel.concept_slug == concept_slug,
+            DomainConceptMapModel.lifecycle_status != "archived",
+        )
+    ).first()
+    if exists is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "CONCEPT_NOT_FOUND", "message": f"Concept '{concept_slug}' not found."},
+        )
     cfg = dict(payload.lab_config or {})
     is_review = payload.lab_type in ("pr_review", "incident_triage")
     allow_fallback = bool(cfg.get("allow_code_sandbox_fallback", False))
@@ -347,10 +358,16 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
     def _load_remote_cohort() -> None:
         remote_data = fetch_cohort_analytics_data_internal(slugs)
         if remote_data is None:
-            return
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "error_code": "UPSTREAM_ASSESSMENT_UNAVAILABLE",
+                    "message": "Không thể kết nối assessment-grader-service để tải dữ liệu phân tích lớp học.",
+                },
+            )
         for c_item in remote_data.get("competencies", []):
             uid_str = str(c_item.get("user_id", ""))
-            if cohorts_map.get(uid_str) == "demo":
+            if cohorts_map.get(uid_str) in ("demo", "qa_internal"):
                 continue
             comp_items.append(c_item)
         for b in remote_data.get("bottlenecks", []):
@@ -379,7 +396,9 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
                 .where(UserNodeCompetencyModel.concept_slug.in_(slugs))
                 .limit(5000)
             ).all()
-            filtered_comps = [c for c in comp_rows if cohorts_map.get(str(c.user_id)) != "demo"]
+            filtered_comps = [
+                c for c in comp_rows if cohorts_map.get(str(c.user_id)) not in ("demo", "qa_internal")
+            ]
             resolved_by_uc = {
                 (c.user_id, c.concept_slug): (
                     float(c.depth_level_norm) >= 1.0
@@ -411,7 +430,7 @@ def get_expert_cohort_analytics(db: Session, domain_slug: str | None = None) -> 
                 for c in filtered_comps
             ]
             for s_row in bn_sessions:
-                if cohorts_map.get(str(s_row.user_id)) == "demo":
+                if cohorts_map.get(str(s_row.user_id)) in ("demo", "qa_internal"):
                     continue
                 if not s_row.concept_slug or resolved_by_uc.get((s_row.user_id, str(s_row.concept_slug)), False):
                     continue

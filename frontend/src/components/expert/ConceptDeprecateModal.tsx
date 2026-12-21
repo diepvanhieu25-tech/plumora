@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, Archive, Link2, Loader2, Trash2, X } from 'lucide-react'
 import { apiExpertDeprecateConcept, apiExpertGetDeleteImpact } from '../../api/expertApi'
 import type {
@@ -45,19 +46,25 @@ export function ConceptDeprecateModal({
 
   const targetNode = allNodes.find((n) => n.slug === conceptSlug) ?? null
   const isPublished = targetNode?.lifecycle_status === 'published'
+  const allNodesRef = useRef(allNodes)
+  allNodesRef.current = allNodes
+  const targetNodeRef = useRef(targetNode)
+  targetNodeRef.current = targetNode
 
   useEffect(() => {
     if (!isOpen || !conceptSlug) return
+    const currentNodes = allNodesRef.current
+    const currentTarget = targetNodeRef.current
     setImpact(null)
     setImpactError(null)
     setSubmitError(null)
     setReason('Ngưng dùng chủ đề cũ và nối lại cạnh tiên quyết kế thừa')
 
-    const draftChildren = allNodes
+    const draftChildren = currentNodes
       .filter((n) => n.prerequisites.includes(conceptSlug))
       .map((n) => n.slug)
     const fallbackRewire: Record<string, string[]> = {}
-    const parentPrereqs = targetNode?.prerequisites.filter((p) => p !== conceptSlug) ?? []
+    const parentPrereqs = currentTarget?.prerequisites.filter((p) => p !== conceptSlug) ?? []
     for (const childSlug of draftChildren) {
       fallbackRewire[childSlug] = [...parentPrereqs]
     }
@@ -67,7 +74,7 @@ export function ConceptDeprecateModal({
       setImpact({
         domain_slug: domainSlug,
         concept_slug: conceptSlug,
-        title: targetNode?.title ?? conceptSlug,
+        title: currentTarget?.title ?? conceptSlug,
         lifecycle_status: 'draft',
         dependent_child_slugs: draftChildren,
         referencing_blueprint_slugs: [],
@@ -102,7 +109,7 @@ export function ConceptDeprecateModal({
     return () => {
       cancelled = true
     }
-  }, [isOpen, conceptSlug, domainSlug, isPersistedOnServer, allNodes, targetNode])
+  }, [isOpen, conceptSlug, domainSlug, isPersistedOnServer])
 
   useEffect(() => {
     if (!isOpen) return
@@ -151,8 +158,9 @@ export function ConceptDeprecateModal({
     }
   }
 
-  return (
+  const modalContent = (
     <div
+      data-portal="backoffice"
       className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
@@ -354,4 +362,6 @@ export function ConceptDeprecateModal({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent
 }

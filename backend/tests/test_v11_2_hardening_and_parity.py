@@ -133,6 +133,7 @@ def test_v11_2_cms_readiness_summary_and_backoffice_notifications_emit_gaps() ->
 
             with SessionLocal() as db:
                 local_gaps = fetch_cms_readiness_gaps_internal(db)
+                assert local_gaps is not None
                 assert any(g["domain_slug"] == draft_slug for g in local_gaps)
                 listed = sync_and_list_backoffice_notifications(db, role="admin")
                 cms_items = [n for n in listed["notifications"] if n["domain_slug"] == draft_slug]

@@ -16,6 +16,7 @@ vi.mock('../api', async () => {
   return {
     ...actual,
     apiGetDomains: vi.fn(),
+    apiExpertListDomains: vi.fn(),
     apiExpertGetDomainGraph: vi.fn(),
     apiExpertListQuestions: vi.fn(),
     apiExpertRubricDryRun: vi.fn(),
@@ -149,7 +150,7 @@ describe('Plumora v10.0 SLICE-2A Back-Office CMS Fixes', () => {
     })
     expect(vi.mocked(api.apiExpertGetDomainGraph).mock.calls.length).toBe(callsBeforeConceptSwitch)
 
-    // Switch back and test T3 -> T4 (empty tier resets prompt & shows T4 threshold >= 65% on dry-run)
+    // Switch back and test T3 -> T4 (empty tier resets prompt & respects server 75% threshold on dry-run)
     fireEvent.click(screen.getByTestId('scr16-tier-btn-4'))
     await waitFor(() => {
       expect(
@@ -157,7 +158,7 @@ describe('Plumora v10.0 SLICE-2A Back-Office CMS Fixes', () => {
           .value,
       ).toBe('')
     })
-    // Run rubric dry-run on T4 -> 65% PASSES (>= 65%) even though raw boolean is false
+    // Run rubric dry-run on T4 -> 65% with server passed: false renders CHƯA ĐẠT (< 75%)
     const sampleBox = screen.getByPlaceholderText(/Nhập thử câu trả lời mẫu của học viên/i)
     fireEvent.change(sampleBox, { target: { value: 'dns ttl' } })
     const kwInputs = screen.getAllByPlaceholderText(/Từ khóa bắt buộc/i)
@@ -167,7 +168,7 @@ describe('Plumora v10.0 SLICE-2A Back-Office CMS Fixes', () => {
     await waitFor(() => {
       const resultBox = screen.getByTestId('live-rubric-dry-run-result')
       expect(resultBox.textContent).toContain('65%')
-      expect(resultBox.textContent).toContain('ĐẠT NGƯỠNG (>= 65%)')
+      expect(resultBox.textContent).toContain('CHƯA ĐẠT (< 75%)')
     })
   })
 
@@ -229,6 +230,20 @@ describe('Plumora v10.0 SLICE-2A Back-Office CMS Fixes', () => {
 
     // Draft deletion Undo flow inside ExpertDomainsPage
     cleanup()
+    vi.mocked(api.apiExpertListDomains).mockResolvedValue({
+      domains: [
+        {
+          slug: 'backend',
+          title: 'Backend',
+          description: 'BE',
+          is_published: false,
+          lifecycle_status: 'draft',
+          graph_version: 2,
+          content_version: 1,
+          node_count: 1,
+        },
+      ],
+    })
     vi.mocked(api.apiGetDomains).mockResolvedValue({
       domains: [
         {

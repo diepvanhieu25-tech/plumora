@@ -42,6 +42,8 @@ function renderInlineCode(text: string): ReactNode {
   })
 }
 
+const PASS_THRESHOLD_PCT = 75
+
 export function RubricDryRunPanel({
   depthTier,
   sampleAnswer,
@@ -52,9 +54,8 @@ export function RubricDryRunPanel({
   onRun,
   onClearResult,
 }: RubricDryRunPanelProps) {
-  const tierThresholdPct = depthTier >= 5 ? 75 : depthTier === 4 ? 65 : 60
   const scorePct = dryRunResult ? Math.round(dryRunResult.rubric_score * 100) : 0
-  const passedByTier = scorePct >= tierThresholdPct
+  const passed = Boolean(dryRunResult?.passed)
 
   return (
     <div
@@ -67,7 +68,7 @@ export function RubricDryRunPanel({
             Kiểm thử Bộ chấm Rubric Trực tiếp (Live Rubric Dry-Run)
           </h3>
           <p className="text-[11px] text-on-surface-variant">
-            Kiểm tra nhanh điểm số và mức độ khớp từ khóa trên câu trả lời mẫu theo ngưỡng Tầng {depthTier} (&ge;{tierThresholdPct}%).
+            Kiểm tra nhanh điểm số và mức độ khớp từ khóa trên câu trả lời mẫu theo ngưỡng chuẩn &ge;{PASS_THRESHOLD_PCT}% (Tầng {depthTier}).
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -126,33 +127,33 @@ export function RubricDryRunPanel({
                 <span className="text-xs font-semibold text-on-surface-variant">Điểm chấm thử</span>
                 <span
                   className={`text-2xl font-bold font-mono tabular-nums ${
-                    passedByTier ? 'text-primary' : 'text-error'
+                    passed ? 'text-primary' : 'text-error'
                   }`}
                 >
                   {scorePct}%
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                    passedByTier
+                    passed
                       ? 'bg-primary-container text-primary'
                       : 'bg-error-container text-error'
                   }`}
                 >
-                  {passedByTier ? (
+                  {passed ? (
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                   ) : (
                     <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                   <span>
-                    {passedByTier
-                      ? `ĐẠT NGƯỠNG (>= ${tierThresholdPct}%)`
-                      : `CHƯA ĐẠT (< ${tierThresholdPct}%)`}
+                    {passed
+                      ? `ĐẠT NGƯỠNG (>= ${PASS_THRESHOLD_PCT}%)`
+                      : `CHƯA ĐẠT (< ${PASS_THRESHOLD_PCT}%)`}
                   </span>
                 </span>
               </div>
 
               <span className="px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/80 text-[11px] font-medium text-on-surface-variant">
-                {formatGraderSource(dryRunResult.grader_source)} · Ngưỡng Tầng {depthTier}: {tierThresholdPct}%
+                {formatGraderSource(dryRunResult.grader_source)} · Ngưỡng đạt chung: {PASS_THRESHOLD_PCT}%
               </span>
             </div>
 
@@ -160,15 +161,15 @@ export function RubricDryRunPanel({
             <div className="relative h-2 w-full rounded-full bg-surface-container overflow-hidden">
               <div
                 className={`h-full rounded-full transition-[width] duration-300 ${
-                  passedByTier ? 'bg-primary' : 'bg-error'
+                  passed ? 'bg-primary' : 'bg-error'
                 }`}
-                style={{ width: `${Math.max(4, Math.min(100, scorePct))}%` }}
+                style={{ width: scorePct <= 0 ? '0%' : `${Math.max(4, Math.min(100, scorePct))}%` }}
               />
               <div
                 aria-hidden="true"
-                title={`Ngưỡng đạt Tầng ${depthTier}: ${tierThresholdPct}%`}
+                title={`Ngưỡng đạt Rubric: ${PASS_THRESHOLD_PCT}%`}
                 className="absolute top-0 bottom-0 w-0.5 bg-on-surface/50"
-                style={{ left: `${tierThresholdPct}%` }}
+                style={{ left: `${PASS_THRESHOLD_PCT}%` }}
               />
             </div>
           </div>
