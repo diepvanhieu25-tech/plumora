@@ -231,6 +231,12 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
                 <span className="px-2.5 py-0.5 rounded-full bg-primary-container font-mono text-[11px] font-semibold text-primary">
                   {sortedCases.length} thành viên
                 </span>
+                <span
+                  data-testid="pilot-cohort-exclusion-badge"
+                  className="px-2.5 py-0.5 rounded-full bg-surface-container-low font-mono text-[11px] text-on-surface-variant"
+                >
+                  Đã loại trừ {summary.demo_users_excluded} Demo · {summary.qa_internal_users_excluded ?? 0} QA nội bộ · {summary.standard_users_count} Standard khỏi KPI &amp; CSV Pilot
+                </span>
               </div>
             </div>
 

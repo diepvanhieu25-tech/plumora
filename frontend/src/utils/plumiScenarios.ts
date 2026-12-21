@@ -7,6 +7,7 @@ import type {
   V2RecommendedAction,
 } from '../types'
 import type { MascotMood } from '../components/ui/PlumoraMascot'
+import { resolveLearnerNextMission } from './learnerMissionResolver'
 import { getDomainDisplayName } from './learningUiFormatters'
 
 function getTotalClusterAttempts(
@@ -36,6 +37,7 @@ function hasMeasuredClusterTelemetry(
 
 export type PlumiScenarioId =
   | 'discovery'
+  | 'no_goal'
   | 'focus_in_progress'
   | 'locked_other_goal'
   | 'completed'
@@ -70,6 +72,7 @@ export interface PlumiScenarioInput {
 
 export type PlumiPrimaryActionType =
   | 'discovery'
+  | 'choose_goal'
   | 'placement'
   | 'navigate_rec'
   | 'open_roadmap'
@@ -167,7 +170,7 @@ function getFocusGuidance(activeView: ActiveView, rec: V2RecommendationResponse 
   if (activeView === 'onboarding_discover') {
     return {
       headline: 'Chẩn đoán mục tiêu nghề nghiệp',
-      guidance: 'Chọn mục tiêu và trả lời 4 câu hỏi nhanh để khởi tạo lộ trình phù hợp nhất.',
+      guidance: 'Chọn định hướng và trả lời 10 câu hỏi nhanh (khoảng 3 phút) để khởi tạo lộ trình phù hợp nhất.',
     }
   }
   return {
@@ -266,6 +269,16 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
       'Một số chủ đề gần đây đang có độ khó cao. Plumi gợi ý cân nhắc hướng phù hợp hơn với thế mạnh hiện tại.')
     : null
 
+  const mission = resolveLearnerNextMission({
+    activePath,
+    rec,
+    discoveryCompleted,
+    bootstrapSettled,
+    placementCompleted,
+    learnedCount,
+    hasMeasuredTelemetry: hasMeasuredClusterTelemetry(rec),
+  })
+
   const goalSummary = isSeAdaptive
     ? `SE Toàn diện · ${
         rec?.se_phase === 'specialization'
@@ -274,7 +287,9 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
       }`
     : activePath
       ? `${getDomainDisplayName(activePath.domain_slug)} · ${activePath.goal_nodes_mastered}/${activePath.goal_nodes_total} chủ đề`
-      : getDomainDisplayName(domainSlug)
+      : domainSlug
+        ? getDomainDisplayName(domainSlug)
+        : 'Chưa chọn mục tiêu'
 
   const base = { goalSummary, isSeAdaptive }
 
@@ -286,13 +301,6 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
     action.target_domain_slug !== domainSlug
       ? action
       : null
-
-  const needsDiscovery =
-    bootstrapSettled &&
-    !discoveryCompleted &&
-    !activePath &&
-    rec?.status !== 'completed' &&
-    !hasMeasuredClusterTelemetry(rec)
 
   // 1. Focus Mode (#8a: quiet nudge & 3-stage bar during active work — never preempted by async bootstrap)
   if (isFocus) {
@@ -312,20 +320,39 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
   }
 
   // 2. Discovery
-  if (needsDiscovery) {
+  if (mission.stage === 'discovery') {
     return makeScenario(base, {
       scenarioId: 'discovery',
       mood: 'guiding',
       statusCaption: 'Khởi tạo lộ trình',
       headline: 'Chẩn đoán sở thích & mục tiêu nghề nghiệp',
       guidanceText:
-        'Làm nhanh 4 câu hỏi (~1 phút) để Plumi xác định đúng chuyên ngành khởi đầu và sắp xếp lộ trình cá nhân hóa.',
-      primaryCtaLabel: 'Bắt đầu Chẩn đoán (4 câu)',
+        'Làm nhanh 10 câu hỏi (khoảng 3 phút) để Plumi xác định đúng chuyên ngành khởi đầu và sắp xếp lộ trình cá nhân hóa.',
+      primaryCtaLabel: 'Bắt đầu Chẩn đoán (10 câu)',
       primaryActionType: 'discovery',
       navNudge: {
         key: 'discovery',
         badge: 'Bước 1 · Khởi tạo lộ trình',
-        text: 'Làm nhanh 4 câu để Plumi chọn đúng nhánh khởi đầu',
+        text: 'Làm nhanh 10 câu để Plumi chọn đúng nhánh khởi đầu',
+      },
+    })
+  }
+
+  // 2b. No Active Goal (user skipped discovery or has not chosen a track yet — never default to backend)
+  if (mission.stage === 'no_goal' && activeView === 'domains') {
+    return makeScenario(base, {
+      scenarioId: 'no_goal',
+      mood: 'guiding',
+      statusCaption: 'Chưa chọn mục tiêu',
+      headline: 'Chọn mục tiêu để Plumi khởi tạo lộ trình',
+      guidanceText:
+        'Hãy chọn một mục tiêu chuyên ngành hoặc lộ trình SE Toàn diện để hệ thống định hướng từng chủ đề tối ưu cho bạn.',
+      primaryCtaLabel: 'Chọn mục tiêu học tập',
+      primaryActionType: 'choose_goal',
+      navNudge: {
+        key: 'no-goal',
+        badge: 'Chưa chọn mục tiêu',
+        text: 'Chọn mục tiêu nghề nghiệp hoặc làm lại chẩn đoán 10 câu',
       },
     })
   }
@@ -372,8 +399,8 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
     })
   }
 
-  // 5. Pre-Placement (#2)
-  if (activePath && !placementCompleted && learnedCount === 0 && !isSeAdaptive) {
+  // 5. Pre-Placement (#2 — never for se_adaptive)
+  if (activePath && !isSeAdaptive && !placementCompleted && learnedCount === 0) {
     return makeScenario(base, {
       scenarioId: 'pre_placement',
       mood: 'guiding',

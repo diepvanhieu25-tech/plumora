@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
@@ -21,14 +20,18 @@ import {
   type DiscoveryStatusResponse,
   type DiscoverySubmitResponse,
 } from '../../api'
+import { BlueprintCard } from '../../components/learner/BlueprintCard'
+import { DiscoveryReadonlyPanel } from '../../components/learner/DiscoveryReadonlyPanel'
 import { SeCompetencyRadarChart } from '../../components/learner/SeCompetencyRadarChart'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
+import { getClusterDisplayName } from '../../utils/learningUiFormatters'
 
 interface OnboardingDiscoveryPageProps {
   onSkipToHub: () => void
   onSelectBlueprintForPlacement: (domainSlug: string, blueprintSlug: string) => void
   onOpenRoadmap: (domainSlug: string) => void
+  onRequestSwitchGoal?: (preferredDomainSlug?: string) => void
   onDiscoveryCompleted?: () => void
 }
 
@@ -57,12 +60,13 @@ export function OnboardingDiscoveryPage({
   onSkipToHub,
   onSelectBlueprintForPlacement,
   onOpenRoadmap,
+  onRequestSwitchGoal,
   onDiscoveryCompleted,
 }: OnboardingDiscoveryPageProps) {
   const [stage, setStage] = useState<'survey' | 'quiz' | 'results' | 'readonly'>('survey')
   const [savedProfile, setSavedProfile] = useState<DiscoveryStatusResponse['profile']>(null)
   const [completedAt, setCompletedAt] = useState<string | null>(null)
-  const [interests, setInterests] = useState<string[]>(['backend'])
+  const [interests, setInterests] = useState<string[]>([])
   const [experience, setExperience] = useState<'beginner' | 'fresher' | 'junior_plus'>('beginner')
   const [weeklyMinutes, setWeeklyMinutes] = useState<number>(240)
 
@@ -94,11 +98,12 @@ export function OnboardingDiscoveryPage({
 
   function toggleInterest(id: string) {
     setInterests((prev) => {
-      if (id === 'unsure_core') return ['unsure_core']
+      if (id === 'unsure_core') {
+        return prev.includes('unsure_core') ? [] : ['unsure_core']
+      }
       const withoutUnsure = prev.filter((x) => x !== 'unsure_core')
       if (withoutUnsure.includes(id)) {
-        const next = withoutUnsure.filter((x) => x !== id)
-        return next.length > 0 ? next : ['unsure_core']
+        return withoutUnsure.filter((x) => x !== id)
       }
       return [...withoutUnsure.slice(-1), id]
     })
@@ -220,57 +225,49 @@ export function OnboardingDiscoveryPage({
         )}
       </div>
 
+      {stage !== 'readonly' && (
+        <div
+          data-testid="discovery-step-progress"
+          className="grid grid-cols-3 gap-2 rounded-xl border border-outline-variant bg-surface-bright p-2.5 text-xs"
+        >
+          {(
+            [
+              { id: 'survey', label: '1. Khảo sát mục tiêu' },
+              { id: 'quiz', label: '2. 10 câu chẩn đoán nhanh' },
+              { id: 'results', label: '3. Gợi ý lộ trình phù hợp' },
+            ] as const
+          ).map((step, idx) => {
+            const stageOrder = stage === 'survey' ? 0 : stage === 'quiz' ? 1 : 2
+            const active = idx === stageOrder
+            const done = idx < stageOrder
+            return (
+              <div
+                key={step.id}
+                className={`px-3 py-2 rounded-lg text-center font-semibold transition-colors ${
+                  active
+                    ? 'bg-primary text-on-primary'
+                    : done
+                      ? 'bg-primary-container text-on-primary-container'
+                      : 'bg-surface-container-low text-on-surface-variant'
+                }`}
+              >
+                {step.label}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {error && <StatusAlertBanner variant="error" message={error} />}
 
       {stage === 'readonly' && savedProfile && (
-        <div key="disc-readonly" className="space-y-5" data-testid="discovery-readonly-profile">
-          <div className="rounded-xl border border-primary-fixed bg-primary-container/70 p-4 text-xs text-on-primary-container flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <p className="font-semibold text-sm">
-                Hồ sơ Năng lực Đầu vào (Chỉ đọc — Đã hoàn thành Chẩn đoán)
-              </p>
-              <p>
-                Bài chẩn đoán đầu vào chỉ thực hiện 1 lần để giữ mốc xuất phát nhất quán
-                {completedAt ? ` (hoàn tất ${new Date(completedAt).toLocaleDateString('vi-VN')})` : ''}.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onSkipToHub}
-              className="rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-4 py-2 text-xs font-semibold cursor-pointer"
-            >
-              Về Trung tâm Học tập
-            </button>
-          </div>
-
-          <div className="bg-surface-bright rounded-xl border border-outline-variant p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-7">
-              <SeCompetencyRadarChart radar={savedProfile.cluster_scores} />
-            </div>
-            <div className="lg:col-span-5 space-y-3 text-xs text-on-surface-variant">
-              <h2 className="text-base font-semibold text-on-surface">Tổng quan Năng lực 5 Cụm SE</h2>
-              <p>
-                Quỹ thời gian cam kết: <strong className="text-on-surface">{savedProfile.weekly_minutes} phút/tuần</strong> · Đã
-                trả lời <strong className="text-on-surface">{savedProfile.answered_count}</strong> câu chẩn đoán gốc.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {savedProfile.recommended_blueprints.map((bp) => (
-                  <button
-                    key={bp.slug}
-                    type="button"
-                    onClick={() => onOpenRoadmap(bp.primary_domain_slug)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-semibold text-on-surface hover:border-secondary cursor-pointer transition-colors"
-                  >
-                    <span>
-                      {bp.title} ({bp.fit_score}%)
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-secondary" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <DiscoveryReadonlyPanel
+          profile={savedProfile}
+          completedAt={completedAt}
+          onSkipToHub={onSkipToHub}
+          onOpenRoadmap={onOpenRoadmap}
+          onRequestSwitchGoal={onRequestSwitchGoal}
+        />
       )}
 
       {/* STAGE 1: SURVEY */}
@@ -352,13 +349,18 @@ export function OnboardingDiscoveryPage({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-surface-container flex justify-end">
+          <div className="pt-3 border-t border-surface-container flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-on-surface-variant">
+              {interests.length === 0
+                ? 'Chọn ít nhất 1 định hướng quan tâm ở mục 1 để bắt đầu bài chẩn đoán.'
+                : `Đã chọn ${interests.length} định hướng ưu tiên.`}
+            </span>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || interests.length === 0}
               onClick={() => void handleStartQuiz()}
               data-testid="start-discovery-quiz-btn"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {busy ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -377,7 +379,7 @@ export function OnboardingDiscoveryPage({
         <div key={`disc-quiz-${currentQ.question_id}`} className="pl-step-enter bg-surface-bright rounded-xl border border-outline-variant p-6 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-semibold text-primary bg-primary-container px-3 py-1 rounded-md">
-              Câu {qIdx + 1} / {questions.length} · Cụm {currentQ.cluster_slug}
+              Câu {qIdx + 1} / {questions.length} · Cụm {getClusterDisplayName(currentQ.cluster_slug)}
             </span>
             <span className="text-xs font-mono text-on-surface-variant tabular-nums">
               Đã trả lời: {answeredCount}/{questions.length}
@@ -463,81 +465,80 @@ export function OnboardingDiscoveryPage({
               </h2>
               <p className="text-xs text-on-surface-variant leading-relaxed">
                 Hệ thống tính điểm minh bạch dựa trên 4 yếu tố: <strong>Định hướng (40%)</strong>,{' '}
-                <strong>Vùng Phát triển Gần ZPD (35%)</strong>,{' '}
-                <strong>Sẵn sàng Tiên quyết trên DAG (15%)</strong> và{' '}
-                <strong>Quỹ thời gian (10%)</strong>. Chọn 1 lộ trình để chuyển sang{' '}
-                <strong>Bước 2: Kiểm tra Định vị Ban đầu</strong> (không hỏi lại các câu bạn vừa làm).
+                <strong>Mức độ vừa sức (35%)</strong>,{' '}
+                <strong>Kiến thức nền sẵn sàng (15%)</strong> và{' '}
+                <strong>Quỹ thời gian (10%)</strong>. Chọn 1 lộ trình phù hợp để bắt đầu ngay.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4">
-            {result.recommended_blueprints.map((bp, idx) => (
-              <article
-                key={bp.slug}
-                className={`bg-white rounded-xl p-5 border space-y-3 ${
-                  idx === 0 ? 'border-2 border-primary' : 'border-outline-variant'
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-primary text-on-primary text-[11px] font-bold">
-                        #{idx + 1} • Phù hợp {bp.fit_score}%
-                      </span>
-                      <span className="text-xs font-mono text-on-surface-variant">
-                        {bp.subgraph_size} chủ đề • ~{bp.estimated_weeks} tuần
-                      </span>
-                    </div>
-                    <h3 className="text-base font-headline font-semibold text-on-surface">
-                      {bp.title}
-                    </h3>
-                    <p className="text-xs text-on-surface-variant">{bp.description}</p>
-                  </div>
-                </div>
-
-                <ul className="space-y-1 text-xs text-on-surface">
-                  {bp.reasons.map((r, rIdx) => (
-                    <li key={rIdx} className="flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                      <span>{r}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                {bp.guardrail_note && (
-                  <div className="p-2.5 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-xs text-ai-sunlit-text flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-tertiary shrink-0 mt-0.5" />
-                    <span>{bp.guardrail_note}</span>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-surface-container">
-                  <button
-                    type="button"
-                    disabled={applyingSlug !== null}
-                    onClick={() => void handleChooseBlueprint(bp, 'placement')}
-                    data-testid={`discovery-choose-placement-${bp.slug}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
-                  >
-                    <span>
-                      {applyingSlug === bp.slug
-                        ? 'Đang thiết lập...'
-                        : 'Chọn lộ trình & Định vị Đầu vào (Bước 2)'}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={applyingSlug !== null}
-                    onClick={() => void handleChooseBlueprint(bp, 'roadmap')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container text-xs font-medium cursor-pointer disabled:opacity-50"
-                  >
-                    <span>Bỏ qua Định vị, vào thẳng Lộ trình</span>
-                  </button>
-                </div>
-              </article>
-            ))}
+            {result.recommended_blueprints.map((bp, idx) => {
+              const isSeBp = bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core'
+              return (
+                <BlueprintCard
+                  key={bp.slug}
+                  variant="detailed"
+                  blueprint={{
+                    slug: bp.slug,
+                    title: bp.title,
+                    description: bp.description,
+                    target_role: isSeBp ? 'Software Engineer' : getClusterDisplayName(bp.primary_domain_slug),
+                    primary_domain_slug: bp.primary_domain_slug,
+                    path_mode: bp.path_mode,
+                    goal_nodes: bp.goal_nodes,
+                    default_weekly_minutes: weeklyMinutes,
+                  }}
+                  rankIndex={idx}
+                  fitScorePct={bp.fit_score}
+                  subgraphSize={bp.subgraph_size}
+                  estimatedWeeks={bp.estimated_weeks}
+                  reasons={bp.reasons}
+                  guardrailNote={bp.guardrail_note}
+                  actionsSlot={
+                    isSeBp ? (
+                      <button
+                        type="button"
+                        disabled={applyingSlug !== null}
+                        onClick={() => void handleChooseBlueprint(bp, 'roadmap')}
+                        data-testid={`discovery-choose-placement-${bp.slug}`}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                      >
+                        <span>
+                          {applyingSlug === bp.slug ? 'Đang thiết lập...' : 'Bắt đầu Lộ trình SE Toàn diện'}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={applyingSlug !== null}
+                          onClick={() => void handleChooseBlueprint(bp, 'placement')}
+                          data-testid={`discovery-choose-placement-${bp.slug}`}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                        >
+                          <span>
+                            {applyingSlug === bp.slug
+                              ? 'Đang thiết lập...'
+                              : 'Chọn lộ trình & Định vị Đầu vào (Bước 2)'}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={applyingSlug !== null}
+                          onClick={() => void handleChooseBlueprint(bp, 'roadmap')}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container text-xs font-medium cursor-pointer disabled:opacity-50"
+                        >
+                          <span>Bỏ qua Định vị, vào thẳng Lộ trình</span>
+                        </button>
+                      </>
+                    )
+                  }
+                />
+              )
+            })}
           </div>
         </div>
       )}

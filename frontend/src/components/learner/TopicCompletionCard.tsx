@@ -41,7 +41,7 @@ export function TopicCompletionCard({
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-bright border border-primary-fixed px-2.5 py-0.5 text-xs font-semibold text-on-primary-container">
               <CheckCircle2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              Hoàn thành chủ đề · Dual-Pillar Mastery {masteryPct}%
+              Hoàn thành chủ đề · Làm chủ {masteryPct}%
             </span>
             <h3 className="mt-1.5 text-xl font-semibold text-on-surface">{conceptTitle}</h3>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-on-surface-variant">

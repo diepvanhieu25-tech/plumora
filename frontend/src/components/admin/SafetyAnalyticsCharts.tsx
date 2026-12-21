@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -149,11 +150,9 @@ export function SafetyAnalyticsCharts({
     activeMetric: metric,
   }))
 
-  const maxKl = Math.max(0.001, ...lollipopData.map((d) => d.kl))
-  const klDomainMax =
-    maxKl < klMax * 0.45
-      ? Math.max(maxKl * 1.55, 0.004)
-      : Math.max(klMax * 1.25, maxKl * 1.2)
+  const allZeroKl = lollipopData.length > 0 && lollipopData.every((d) => d.kl === 0)
+  const maxKl = Math.max(0.0, ...lollipopData.map((d) => d.kl))
+  const klDomainMax = Math.max(klMax * 1.25, maxKl * 1.2)
 
   const minReward = Math.min(0.95, ...lollipopData.map((d) => d.rewardRatio))
   const maxReward = Math.max(1.02, ...lollipopData.map((d) => d.rewardRatio))
@@ -207,8 +206,8 @@ export function SafetyAnalyticsCharts({
               <p className="text-[11px] text-outline flex flex-wrap items-center gap-2">
                 <span>
                   {metric === 'kl'
-                    ? `Zoom tự động theo giá trị thực (Max ${maxKl.toFixed(4)})`
-                    : 'Mốc gốc (Base = 1.000): bản nền huấn luyện chuẩn hóa về 1.000; Online-RL so sánh trực tiếp trên 200 kịch bản'}
+                    ? 'Độ lệch càng gần 0 càng ổn định so với chính sách gốc; vượt ngưỡng 0.020 sẽ bị chặn.'
+                    : 'Mốc gốc (Base = 1.000): bản nền huấn luyện chuẩn hóa về 1.000; Online-RL so sánh trực tiếp trên 200 kịch bản.'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-primary-container text-primary font-mono text-[10px] font-semibold">
                   {metric === 'kl' ? `Ngưỡng an toàn <= ${klMax.toFixed(3)}` : 'Ngưỡng đạt >= 0.980'}
@@ -247,6 +246,17 @@ export function SafetyAnalyticsCharts({
           </div>
         </div>
 
+        {metric === 'kl' && allZeroKl && (
+          <div
+            data-testid="kl-all-base-note"
+            className="rounded-xl bg-primary-container/45 border border-primary/25 px-3 py-2 text-[11px] text-on-surface-variant"
+          >
+            Chưa có phiên bản Online-RL tinh chỉnh — các bản nền đều có độ lệch KL ={' '}
+            <strong className="font-mono text-primary">0.0000</strong> (an toàn tuyệt đối trong vùng xanh &le;{' '}
+            {klMax.toFixed(3)}).
+          </div>
+        )}
+
         {lollipopData.length === 0 ? (
           <div className="rounded-xl bg-surface-container-low p-6 text-center text-xs text-outline">
             Chưa có phiên bản AI nào để vẽ biểu đồ.
@@ -278,20 +288,24 @@ export function SafetyAnalyticsCharts({
                   tickFormatter={(v) => Number(v).toFixed(metric === 'kl' ? 4 : 2)}
                   width={52}
                 />
-                {metric === 'kl' && maxKl >= klMax * 0.45 && (
-                  <ReferenceLine
-                    y={klMax}
-                    stroke={CHART_COLORS.amber}
-                    strokeDasharray="4 4"
-                    strokeWidth={1.5}
-                    label={{
-                      value: `Ngưỡng ${klMax.toFixed(2)}`,
-                      position: 'insideTopRight',
-                      fill: CHART_COLORS.amber,
-                      fontSize: 10,
-                      fontFamily: 'JetBrains Mono',
-                    }}
-                  />
+                {metric === 'kl' && (
+                  <>
+                    <ReferenceArea y1={0} y2={klMax} fill="var(--color-primary-container)" fillOpacity={0.22} />
+                    <ReferenceArea y1={klMax} y2={klDomainMax} fill="var(--color-error-container)" fillOpacity={0.22} />
+                    <ReferenceLine
+                      y={klMax}
+                      stroke={CHART_COLORS.amber}
+                      strokeDasharray="4 4"
+                      strokeWidth={1.5}
+                      label={{
+                        value: `Ngưỡng ${klMax.toFixed(3)}`,
+                        position: 'insideTopRight',
+                        fill: CHART_COLORS.amber,
+                        fontSize: 10,
+                        fontFamily: 'JetBrains Mono',
+                      }}
+                    />
+                  </>
                 )}
                 {metric === 'reward' && (
                   <ReferenceLine

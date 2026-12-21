@@ -100,8 +100,8 @@ export function PlaybookQuickCheckPanel({
               data-testid={`micro-check-${mc.id}`}
               className="rounded-xl border border-outline-variant bg-surface-container-low/50 p-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                <p className="text-sm font-semibold text-on-surface min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between min-w-0">
+                <p className="text-sm font-semibold text-on-surface w-full sm:w-auto sm:flex-1 min-w-0 break-words [overflow-wrap:anywhere]">
                   Câu {idx + 1}: <InlineMarkdownText text={promptText} />
                 </p>
                 {isPlaybookCompleted && mc.review_section && (

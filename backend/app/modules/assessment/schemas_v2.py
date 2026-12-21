@@ -142,7 +142,7 @@ class AssessmentSubmitRequest(BaseModel):
     submission_id: uuid.UUID
     question_id: uuid.UUID
     selected_option: str | None = None
-    written_explanation: str | None = None
+    written_explanation: str | None = Field(default=None, max_length=2500)
     latency_ms: int = Field(default=0, ge=0, le=3_600_000)
     hint_count: int = Field(default=0, ge=0, le=50)
 
@@ -213,6 +213,50 @@ class LastPassedReviewOut(BaseModel):
     cause_feedback: dict[str, list[str]] = Field(default_factory=dict)
 
 
+class LastPassedCodeResultOut(BaseModel):
+    """Latest passing code_sandbox execution result restored in Console for read-only review."""
+
+    attempt_id: str
+    passed_tests: int
+    total_tests: int
+    code_score: float
+    runtime_ms: int
+    memory_kb: int
+    test_results: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class LabHistoryItemOut(BaseModel):
+    """Single historical official Engineering Lab submission (passed or failed)."""
+
+    attempt_id: str
+    attempt_type: str
+    passed: bool
+    score: float
+    created_at: str
+    runtime_ms: int | None = None
+    memory_kb: int | None = None
+    passed_tests: int | None = None
+    total_tests: int | None = None
+    submitted_code: str | None = None
+    test_results: list[dict[str, Any]] = Field(default_factory=list)
+    submitted_lines: list[int] = Field(default_factory=list)
+    submitted_causes: list[str] = Field(default_factory=list)
+    submitted_explanation: str | None = None
+    line_score: float | None = None
+    cause_score: float | None = None
+    rubric_score: float | None = None
+    tutor_feedback: TutorFeedbackOut | None = None
+    line_feedback: dict[str, list[Any]] = Field(default_factory=dict)
+    cause_feedback: dict[str, list[Any]] = Field(default_factory=dict)
+
+
+class LabHistoryResponse(BaseModel):
+    """Response for GET /api/v2/concepts/{slug}/lab-history."""
+
+    concept_slug: str
+    attempts: list[LabHistoryItemOut] = Field(default_factory=list)
+
+
 class CodeChallengeOut(BaseModel):
     """Public Code Challenge / Engineering Lab payload."""
 
@@ -235,6 +279,7 @@ class CodeChallengeOut(BaseModel):
     lock_reason: str | None = None
     already_passed: bool = False
     last_passed_code: str | None = None
+    last_passed_result: LastPassedCodeResultOut | None = None
     last_passed_review: LastPassedReviewOut | None = None
     passed_at: str | None = None
 
@@ -294,7 +339,7 @@ class EngineeringLabReviewSubmitRequest(BaseModel):
     challenge_id: uuid.UUID
     selected_lines: list[int] = Field(default_factory=list, max_length=40)
     selected_causes: list[str] = Field(default_factory=list, max_length=10)
-    review_explanation: str = Field(min_length=1, max_length=8000)
+    review_explanation: str = Field(min_length=1, max_length=2500)
     latency_ms: int = Field(default=0, ge=0, le=3_600_000)
 
 

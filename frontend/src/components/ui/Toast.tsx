@@ -153,7 +153,7 @@ export function Toast({ toast = null, toasts, onClose }: ToastProps) {
   if (list.length === 0) return null
 
   return (
-    <div className="fixed top-4 right-4 left-4 sm:left-auto sm:w-[390px] z-[70] pointer-events-none flex flex-col gap-2.5">
+    <div className="fixed top-20 right-4 left-4 sm:left-auto sm:w-[390px] z-[70] pointer-events-none flex flex-col gap-2.5">
       {list.slice(0, 3).map((item, idx) => (
         <SingleToastItem
           key={item.id ?? `${item.type}-${idx}-${item.message}`}

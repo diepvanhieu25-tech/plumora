@@ -9,6 +9,18 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy.orm import Session
+
+from app.modules.assessment.rubric_cache import (
+    compute_rubric_cache_key,
+    get_cached_rubric_grade,
+    normalize_criteria_results,
+    set_cached_rubric_grade,
+    should_use_deterministic_pregate,
+)
+
+_normalize_criteria_results = normalize_criteria_results
+
 _NEGATION_PREFIXES: tuple[str, ...] = (
     "không cần",
     "khong can",
@@ -241,27 +253,20 @@ class LlmRubricGraderAdapter(RubricGraderPort):
         reference_explanation: str,
         *,
         hide_missing_keywords: bool = False,
+        db: Session | None = None,
     ) -> tuple[float, str, list[dict[str, Any]], str]:
         from app.shared.llm_gateway import SharedLlmGatewayAdapter
 
         socratic_rule = (
-            "SOCRATIC MODE ACTIVE: Do NOT reveal exact missing keywords or the reference answer in "
-            "tutor_summary or missing_keywords. Ask 1-2 concise Vietnamese Socratic guiding questions."
+            "SOCRATIC MODE: do not reveal exact keywords or reference answer; give 1-2 short Vietnamese guiding questions."
             if hide_missing_keywords
-            else "Provide clear Vietnamese constructive feedback referencing the missing criteria."
+            else "Give concise Vietnamese feedback referencing missing aspects."
         )
         system_prompt = (
-            "You are a fair Software Engineering educational rubric grader. Evaluate the student's "
-            "explanation semantically against each weighted criterion using reference_explanation as ground truth. "
-            "Award 1.0 to a criterion when the student accurately covers its core technical mechanism or fix "
-            "(including concise, direct explanations consistent with reference_explanation), 0.5 when partially "
-            "covered, and 0.0 only when missing or technically incorrect. Only penalize as keyword stuffing when "
-            "the answer is merely a raw disconnected list of keywords or copies Socratic hints/questions verbatim "
-            "without stating the cause or solution. "
+            "Fair SE rubric grader. Compare written_explanation vs reference_explanation for each indexed criterion i. "
+            "Score s in {1.0 (accurate core mechanism), 0.5 (partial), 0.0 (missing/wrong/keyword-stuffing)}. "
             f"{socratic_rule} "
-            "Return JSON with keys: rubric_score (float 0..1), tutor_summary (string), "
-            "criteria_results (list of objects with keys: name, weight, score, matched_keywords, "
-            "missing_keywords, socratic_hint)."
+            'Return compact JSON ONLY: {"summary": string, "criteria": [{"i": int, "s": float, "h": string}]}.'
         )
         user_payload = {
             "prompt": prompt,
@@ -269,34 +274,48 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             "hide_missing_keywords": hide_missing_keywords,
             "criteria": [
                 {
+                    "i": idx,
                     "name": c.name,
-                    "weight": c.weight,
-                    "required_keywords": c.required_keywords,
-                    "socratic_hint": c.socratic_hint,
+                    "kw": c.required_keywords,
+                    "hint": c.socratic_hint,
                 }
-                for c in criteria
+                for idx, c in enumerate(criteria)
             ],
             "reference_explanation": reference_explanation,
         }
-        gw = SharedLlmGatewayAdapter(timeout_s=self.timeout_s)
+        eff_timeout = float(os.environ.get("PLUMORA_LLM_GRADER_TIMEOUT_S", str(self.timeout_s)))
+        max_tok = int(os.environ.get("PLUMORA_LLM_GRADER_MAX_TOKENS", "700"))
+        effort = os.environ.get("PLUMORA_LLM_GRADER_REASONING_EFFORT", "minimal").strip() or None
+        model_ov = os.environ.get("PLUMORA_LLM_GRADER_MODEL", "").strip() or None
+        gw = SharedLlmGatewayAdapter(
+            timeout_s=eff_timeout,
+            max_tokens=max_tok,
+            reasoning_effort=effort,
+            model_override=model_ov,
+        )
         res = gw.call_json(
             caller_feature="semantic_rubric_grader",
             system_prompt=system_prompt,
             user_payload=user_payload,
+            db=db,
             temperature=0.1,
         )
         if not res.ok or res.payload is None:
             raise ConnectionError(res.error or "External LLM API unavailable; falling back.")
 
         graded = res.payload
-        raw_score = float(graded["rubric_score"])
-        if not (0.0 <= raw_score <= 1.0):
-            raise ValueError(f"LLM rubric_score out of bounds: {raw_score}")
-        tutor_summary = str(graded.get("tutor_summary", "")).strip()
+        tutor_summary = str(graded.get("summary") or graded.get("tutor_summary") or "").strip()
         if not tutor_summary:
-            raise ValueError("LLM response missing tutor_summary")
-        raw_crit_results = graded.get("criteria_results")
-        crit_results = _normalize_criteria_results(
+            raise ValueError("LLM response missing tutor summary")
+        raw_crit_results = graded.get("criteria") if "criteria" in graded else graded.get("criteria_results")
+        if "rubric_score" in graded and graded["rubric_score"] is not None:
+            raw_score = float(graded["rubric_score"])
+            if not (0.0 <= raw_score <= 1.0):
+                raise ValueError(f"LLM rubric_score out of bounds: {raw_score}")
+        else:
+            raw_score = 0.0
+
+        crit_results = normalize_criteria_results(
             raw_crit_results,
             criteria,
             raw_score,
@@ -338,79 +357,6 @@ class LlmRubricGraderAdapter(RubricGraderPort):
         return recomputed_score, tutor_summary, crit_results, "llm_rubric"
 
 
-def _as_str_list(val: Any) -> list[str]:
-    if not isinstance(val, list):
-        return []
-    return [str(x).strip() for x in val if str(x).strip()]
-
-
-def _normalize_criteria_results(
-    raw_results: Any,
-    criteria: list[RubricCriterion],
-    fallback_score: float,
-    *,
-    hide_missing_keywords: bool,
-) -> list[dict[str, Any]]:
-    """Guarantee every criteria_results entry has complete typed fields so UI never crashes."""
-    default_weight = round(1.0 / max(1, len(criteria)), 4)
-    by_name = {c.name.strip().lower(): c for c in criteria}
-
-    if not isinstance(raw_results, list) or len(raw_results) == 0:
-        return [
-            {
-                "name": c.name,
-                "weight": c.weight,
-                "score": round(min(1.0, max(0.0, fallback_score)), 4),
-                "matched_keywords": [],
-                "missing_keywords": [] if hide_missing_keywords else list(c.required_keywords),
-                "socratic_hint": c.socratic_hint,
-            }
-            for c in criteria
-        ]
-
-    normalized: list[dict[str, Any]] = []
-    for idx, raw in enumerate(raw_results):
-        if not isinstance(raw, dict):
-            continue
-        fallback_c = criteria[idx] if idx < len(criteria) else None
-        name = str(raw.get("name") or (fallback_c.name if fallback_c else f"Tiêu chí {idx + 1}")).strip()
-        matched_c = by_name.get(name.lower()) or fallback_c
-
-        try:
-            weight = float(raw["weight"]) if raw.get("weight") is not None else (
-                matched_c.weight if matched_c is not None else default_weight
-            )
-        except (TypeError, ValueError):
-            weight = matched_c.weight if matched_c is not None else default_weight
-
-        try:
-            score = float(raw.get("score", fallback_score))
-        except (TypeError, ValueError):
-            score = fallback_score
-        score = round(min(1.0, max(0.0, score)), 4)
-
-        matched_kw = _as_str_list(raw.get("matched_keywords"))
-        missing_kw = [] if hide_missing_keywords else _as_str_list(raw.get("missing_keywords"))
-
-        raw_hint = raw.get("socratic_hint") or raw.get("feedback")
-        hint_str = str(raw_hint).strip() if raw_hint else (
-            matched_c.socratic_hint if matched_c and score < 1.0 else None
-        )
-
-        item: dict[str, Any] = {
-            "name": name,
-            "weight": weight,
-            "score": score,
-            "matched_keywords": matched_kw,
-            "missing_keywords": missing_kw,
-        }
-        if hint_str:
-            item["socratic_hint"] = hint_str
-        normalized.append(item)
-
-    return normalized
-
-
 class CircuitBreakerRubricService:
     """Wraps primary LLM Rubric Adapter with Circuit Breaker -> DeterministicRubricGrader fallback."""
 
@@ -436,7 +382,59 @@ class CircuitBreakerRubricService:
         reference_explanation: str,
         *,
         hide_missing_keywords: bool = False,
+        db: Session | None = None,
     ) -> RubricGradeResult:
+        llm_configured = bool(
+            os.environ.get("PLUMORA_LLM_API_URL", "").strip()
+            and os.environ.get("PLUMORA_LLM_API_KEY", "").strip()
+        )
+        use_cost_guard = (
+            llm_configured
+            and isinstance(self.primary, LlmRubricGraderAdapter)
+            and os.environ.get("PLUMORA_LLM_PREGATE_ENABLED", "true").lower() != "false"
+        )
+        cache_key = ""
+        if use_cost_guard:
+            model_tag = (
+                os.environ.get("PLUMORA_LLM_GRADER_MODEL", "").strip()
+                or os.environ.get("PLUMORA_LLM_MODEL", "").strip()
+            )
+            cache_key = compute_rubric_cache_key(
+                prompt,
+                criteria,
+                written_explanation,
+                hide_missing_keywords,
+                reference_explanation=reference_explanation,
+                model_tag=model_tag,
+            )
+            cached = get_cached_rubric_grade(cache_key)
+            if cached is not None:
+                c_score, c_sum, c_crit, c_src = cached
+                return RubricGradeResult(
+                    rubric_score=c_score,
+                    grader_source=c_src,
+                    tutor_summary=c_sum,
+                    criteria_results=c_crit,
+                )
+            det_fn = (
+                self.fallback.grade(
+                    prompt,
+                    written_explanation,
+                    criteria,
+                    reference_explanation,
+                    hide_missing_keywords=hide_missing_keywords,
+                )
+                if isinstance(self.fallback, DeterministicRubricGrader)
+                else self.fallback.grade(prompt, written_explanation, criteria, reference_explanation)
+            )
+            if should_use_deterministic_pregate(written_explanation, det_fn[0], det_fn[2]):
+                return RubricGradeResult(
+                    rubric_score=det_fn[0],
+                    grader_source=det_fn[3],
+                    tutor_summary=det_fn[1],
+                    criteria_results=det_fn[2],
+                )
+
         now = time.monotonic()
         circuit_open = (
             self._opened_at is not None and (now - self._opened_at) < self.reset_timeout_s
@@ -450,6 +448,7 @@ class CircuitBreakerRubricService:
                         criteria,
                         reference_explanation,
                         hide_missing_keywords=hide_missing_keywords,
+                        db=db,
                     )
                 else:
                     score, summary, crit_res, source = self.primary.grade(
@@ -460,6 +459,14 @@ class CircuitBreakerRubricService:
                     )
                 self._failures = 0
                 self._opened_at = None
+                if use_cost_guard and cache_key and source == "llm_rubric":
+                    set_cached_rubric_grade(
+                        cache_key,
+                        rubric_score=score,
+                        tutor_summary=summary,
+                        criteria_results=crit_res,
+                        grader_source=source,
+                    )
                 return RubricGradeResult(
                     rubric_score=score,
                     grader_source=source,

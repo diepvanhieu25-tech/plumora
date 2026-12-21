@@ -42,12 +42,12 @@ def test_v11_3_all_active_rubrics_pass_expert_dry_run() -> None:
 
         assert len(rows) >= 165
         long_checked = 0
+        total_checked = 0
         for q, rub in rows:
             crit_list = list(rub.criteria_json or [])
-            has_long = any(len(str(c.get("name", ""))) > 128 for c in crit_list)
-            if not has_long:
-                continue
-            long_checked += 1
+            if any(len(str(c.get("name", ""))) > 128 for c in crit_list):
+                long_checked += 1
+            total_checked += 1
             res = client.post(
                 "/api/v2/expert/rubric/dry-run",
                 headers=hdrs,
@@ -71,6 +71,14 @@ def test_v11_3_all_active_rubrics_pass_expert_dry_run() -> None:
             assert res.status_code == 200, (
                 f"Dry-run failed on {q.concept_slug} T{q.depth_tier}: {res.status_code} {res.text}"
             )
+            body = res.json()
+            assert body["passed"] is True, (
+                f"Expected passed=True on {q.concept_slug} T{q.depth_tier} with reference_explanation, got {body}"
+            )
+            assert float(body["rubric_score"]) >= 0.75, (
+                f"Expected rubric_score >= 0.75 on {q.concept_slug} T{q.depth_tier}, got {body['rubric_score']}"
+            )
+        assert total_checked >= 165
         assert long_checked >= 9, f"Expected >= 9 rubrics with criterion name > 128 chars, found {long_checked}"
 
 

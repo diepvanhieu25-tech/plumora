@@ -35,7 +35,9 @@ from app.modules.auth.security import (
     verify_password,
 )
 from app.modules.auth.services import (
+    AdminCreateStaffRequest,
     AdminPatchUserRequest,
+    create_admin_staff_user,
     delete_admin_user,
     list_admin_users,
     patch_admin_user,
@@ -59,8 +61,9 @@ AdminUser = Annotated[UserModel, Depends(require_roles("admin"))]
 
 
 @router.get("/providers")
+@router.get("/oauth/providers")
 def get_providers() -> dict[str, bool]:
-    """Report active OAuth & SMTP providers configured on the server (D-50)."""
+    """Report active OAuth & SMTP providers configured on the server (D-50, D-77)."""
     return get_auth_providers_status()
 
 
@@ -462,6 +465,16 @@ def get_admin_users(
 ) -> dict[str, Any]:
     """List accounts in auth_svc.users (admin only)."""
     return list_admin_users(db, role=role, cohort_type=cohort_type, q=q)
+
+
+@admin_users_router.post("", status_code=201)
+def create_admin_user(
+    admin: AdminUser,
+    payload: AdminCreateStaffRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Create a staff (expert or admin) account cleanly with audit logging (admin only)."""
+    return create_admin_staff_user(db, actor_id=admin.id, payload=payload)
 
 
 @admin_users_router.patch("/{user_id}")

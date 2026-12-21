@@ -10,6 +10,7 @@ const ALL_SOURCE_RAW = import.meta.glob<string>(
     '../hooks/**/*.{ts,tsx}',
     '../api/**/*.{ts,tsx}',
     '../core/**/*.{ts,tsx}',
+    '../types/**/*.{ts,tsx}',
     '../utils/**/*.{ts,tsx}',
     '../router.ts',
   ],

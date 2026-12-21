@@ -60,8 +60,27 @@ def _serialize_notif(n: BackOfficeNotificationModel) -> dict[str, Any]:
     }
 
 
-def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
-    """Collect active system/CMS/RL alerts with deterministic dedupe_key & deep-link targets."""
+def _format_retrain_message(active_model: ModelRegistryModel) -> str:
+    metrics = active_model.eval_metrics_json if isinstance(active_model.eval_metrics_json, dict) else {}
+    reason = metrics.get("retrain_reason") if isinstance(metrics.get("retrain_reason"), dict) else None
+    if reason:
+        dom = reason.get("domain_slug") or "nhiều chuyên ngành"
+        val_rate = reason.get("unmasked_validity_rate")
+        comp_rate = reason.get("completion_rate")
+        detail = (
+            f"chuyên ngành '{dom}'"
+            + (f" · hợp lệ thô {round(float(val_rate) * 100, 1)}%" if val_rate is not None else "")
+            + (f" · hoàn thành {round(float(comp_rate) * 100, 1)}%" if comp_rate is not None else "")
+        )
+        return f"Mô hình {active_model.version_tag} đang bị gắn cờ cần kiểm định/tinh chỉnh lại ({detail})."
+    return (
+        f"Mô hình {active_model.version_tag} đang đánh dấu cần tinh chỉnh "
+        "(chỉ số Shadow Check trước đây chưa đạt chuẩn hoặc có thay đổi DAG)."
+    )
+
+
+def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], bool]:
+    """Collect active system/CMS/RL alerts with deterministic dedupe_key & CMS sync health."""
     candidates: list[dict[str, Any]] = []
 
     # 1. Active RL alerts
@@ -75,9 +94,7 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
                 "category": "rl_ops",
                 "severity": "warning",
                 "title": "Đề xuất tinh chỉnh / huấn luyện lại mô hình RL",
-                "message": (
-                    f"Mô hình {active_model.version_tag} đang đánh dấu cần tinh chỉnh (drift hoặc cập nhật DAG mới)."
-                ),
+                "message": _format_retrain_message(active_model),
                 "target_role": "admin",
                 "target_view": "admin_ai_center",
                 "target_tab": "training",
@@ -116,7 +133,7 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
 
     non_demo_buf = db.scalars(
         select(RlExperienceBufferModel)
-        .where(RlExperienceBufferModel.cohort_type != "demo")
+        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
         .order_by(desc(RlExperienceBufferModel.created_at))
         .limit(200)
     ).all()
@@ -141,8 +158,10 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
             }
         )
 
-    # 2. CMS readiness gaps (bounded to 12 actionable concepts)
-    for gap in fetch_cms_readiness_gaps_internal(db)[:12]:
+    # 2. CMS readiness gaps (bounded to 12 actionable concepts; guard None on upstream error)
+    cms_gaps = fetch_cms_readiness_gaps_internal(db)
+    cms_sync_ok = cms_gaps is not None
+    for gap in (cms_gaps or [])[:12]:
         d_slug = str(gap["domain_slug"])
         c_slug = str(gap["concept_slug"])
         missing = [str(m) for m in gap["missing_items"]]
@@ -162,7 +181,7 @@ def _build_live_alert_candidates(db: Session) -> list[dict[str, Any]]:
                 "action_url": f"/backoffice/studio/domains/{d_slug}",
             }
         )
-    return candidates
+    return candidates, cms_sync_ok
 
 
 def sync_and_list_backoffice_notifications(
@@ -174,7 +193,7 @@ def sync_and_list_backoffice_notifications(
 ) -> dict[str, Any]:
     """Synchronize server-derived alert states via dedupe_key and list active Back-Office notices."""
     now = datetime.now(UTC)
-    candidates = _build_live_alert_candidates(db)
+    candidates, cms_sync_ok = _build_live_alert_candidates(db)
     active_keys = {c["dedupe_key"] for c in candidates}
 
     existing_rows = db.scalars(
@@ -183,6 +202,8 @@ def sync_and_list_backoffice_notifications(
     by_key = {str(r.dedupe_key): r for r in existing_rows if r.dedupe_key}
 
     for key, row in by_key.items():
+        if not cms_sync_ok and (key.startswith("cms:") or row.category == "cms_readiness"):
+            continue
         if key not in active_keys and row.resolved_at is None:
             row.resolved_at = now
             row.updated_at = now

@@ -58,10 +58,12 @@ export function CounterfactualDualInspector({
       ? availableDomains
       : ['backend', 'frontend', 'devops', 'data_engineering', 'testing_qa']
   const [domainSlug, setDomainSlug] = useState(domains[0] ?? 'backend')
+  const [domainSlugB, setDomainSlugB] = useState('')
   const [learners, setLearners] = useState<AdminPilotLearnerCase[]>([])
   const [learnerA, setLearnerA] = useState('')
   const [learnerB, setLearnerB] = useState('')
   const [offsetDays, setOffsetDays] = useState(0)
+  const [offsetDaysB, setOffsetDaysB] = useState(30)
   const [resultA, setResultA] = useState<PolicyInspectResponse | null>(null)
   const [resultB, setResultB] = useState<PolicyInspectResponse | null>(null)
   const [sanity, setSanity] = useState<PolicySanityChecksResponse | null>(null)
@@ -74,32 +76,38 @@ export function CounterfactualDualInspector({
       .then((res) => {
         setLearners(res.learners)
         if (res.learners[0]) setLearnerA(res.learners[0].id)
-        if (res.learners[1]) setLearnerB(res.learners[1].id)
       })
       .catch(() => undefined)
   }, [])
 
-  const runComparison = async () => {
+  const runComparisonWith = async (opts?: {
+    domA?: string
+    domB?: string
+    uA?: string
+    uB?: string
+    offA?: number
+    offB?: number
+  }) => {
+    const targetDomA = opts?.domA ?? domainSlug
+    const targetDomB = (opts?.domB ?? domainSlugB) || targetDomA
+    const targetUserA = opts?.uA ?? learnerA
+    const targetUserB = opts?.uB ?? learnerB
+    const targetOffA = opts?.offA ?? offsetDays
+    const targetOffB = opts?.offB ?? (targetUserB ? targetOffA : Math.max(offsetDaysB, targetOffA + 30))
     setRunning(true)
     setError(null)
     try {
       const [resA, resB] = await Promise.all([
         apiAdminInspectPolicy({
-          domain_slug: domainSlug,
-          user_id: learnerA || undefined,
-          simulated_time_offset_days: offsetDays,
+          domain_slug: targetDomA,
+          user_id: targetUserA || undefined,
+          simulated_time_offset_days: targetOffA,
         }),
-        learnerB
-          ? apiAdminInspectPolicy({
-              domain_slug: domainSlug,
-              user_id: learnerB,
-              simulated_time_offset_days: offsetDays,
-            })
-          : apiAdminInspectPolicy({
-              domain_slug: domainSlug,
-              user_id: learnerA || undefined,
-              simulated_time_offset_days: Math.max(30, offsetDays + 30),
-            }),
+        apiAdminInspectPolicy({
+          domain_slug: targetDomB,
+          user_id: (targetUserB || targetUserA) || undefined,
+          simulated_time_offset_days: targetOffB,
+        }),
       ])
       setResultA(resA)
       setResultB(resB)
@@ -111,6 +119,38 @@ export function CounterfactualDualInspector({
     } finally {
       setRunning(false)
     }
+  }
+
+  const runComparison = () => void runComparisonWith()
+
+  const applyPreset = (preset: 'forgetting' | 'learners' | 'goal') => {
+    if (preset === 'forgetting') {
+      const u = learnerA || learners[0]?.id || ''
+      setLearnerB('')
+      setDomainSlugB('')
+      setOffsetDays(0)
+      setOffsetDaysB(30)
+      void runComparisonWith({ domA: domainSlug, domB: domainSlug, uA: u, uB: '', offA: 0, offB: 30 })
+      return
+    }
+    if (preset === 'learners') {
+      const sorted = [...learners].sort((a, b) => a.avg_mastery - b.avg_mastery)
+      const novice = sorted[0]?.id || learnerA
+      const advanced = sorted[sorted.length - 1]?.id || ''
+      setLearnerA(novice)
+      setLearnerB(advanced && advanced !== novice ? advanced : '')
+      setDomainSlugB('')
+      setOffsetDays(0)
+      setOffsetDaysB(0)
+      void runComparisonWith({ domA: domainSlug, domB: domainSlug, uA: novice, uB: advanced, offA: 0, offB: 0 })
+      return
+    }
+    const altDomain = domains.find((d) => d !== domainSlug) || (domainSlug === 'backend' ? 'frontend' : 'backend')
+    setLearnerB('')
+    setDomainSlugB(altDomain)
+    setOffsetDays(0)
+    setOffsetDaysB(0)
+    void runComparisonWith({ domA: domainSlug, domB: altDomain, uA: learnerA, uB: '', offA: 0, offB: 0 })
   }
 
   const handleSanityChecks = async () => {
@@ -173,7 +213,38 @@ export function CounterfactualDualInspector({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-semibold text-outline">Mẫu kiểm chứng nhanh:</span>
+        <button
+          type="button"
+          disabled={running}
+          onClick={() => applyPreset('forgetting')}
+          data-testid="whatif-preset-forgetting"
+          className="px-2.5 py-1 rounded-full border border-outline-variant bg-surface-container-low hover:bg-primary-container hover:text-primary text-[11px] font-medium cursor-pointer"
+        >
+          Quên sau +30 ngày
+        </button>
+        <button
+          type="button"
+          disabled={running || learners.length < 2}
+          onClick={() => applyPreset('learners')}
+          data-testid="whatif-preset-learners"
+          className="px-2.5 py-1 rounded-full border border-outline-variant bg-surface-container-low hover:bg-primary-container hover:text-primary text-[11px] font-medium disabled:opacity-45 cursor-pointer"
+        >
+          Học viên mới vs Đã học
+        </button>
+        <button
+          type="button"
+          disabled={running}
+          onClick={() => applyPreset('goal')}
+          data-testid="whatif-preset-goal"
+          className="px-2.5 py-1 rounded-full border border-outline-variant bg-surface-container-low hover:bg-primary-container hover:text-primary text-[11px] font-medium cursor-pointer"
+        >
+          Đổi mục tiêu chuyên ngành
+        </button>
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
         <label className="text-xs font-medium text-on-surface-variant">
           Chuyên ngành
           <select
@@ -207,7 +278,10 @@ export function CounterfactualDualInspector({
           Học viên B (hoặc giả lập +30 ngày)
           <select
             value={learnerB}
-            onChange={(e) => setLearnerB(e.target.value)}
+            onChange={(e) => {
+              setDomainSlugB('')
+              setLearnerB(e.target.value)
+            }}
             className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs text-on-surface"
           >
             <option value="">Cùng Học viên A sau +30 ngày</option>
@@ -274,11 +348,43 @@ export function CounterfactualDualInspector({
         </div>
       )}
 
+      {resultA && resultB && (() => {
+        const vA = Number(resultA.value_estimate_v ?? 0)
+        const vB = Number(resultB.value_estimate_v ?? 0)
+        const deltaV = vB - vA
+        const pct = vA !== 0 ? (deltaV / Math.abs(vA)) * 100 : 0
+        const modeA = MODE_VN[resultA.selected_action.learning_mode] ?? resultA.selected_action.learning_mode
+        const modeB = MODE_VN[resultB.selected_action.learning_mode] ?? resultB.selected_action.learning_mode
+        const actionChanged =
+          resultA.selected_action.concept_slug !== resultB.selected_action.concept_slug ||
+          resultA.selected_action.learning_mode !== resultB.selected_action.learning_mode
+        return (
+          <div
+            data-testid="whatif-delta-summary"
+            className="mt-4 rounded-xl border border-primary/25 bg-primary-container/40 px-4 py-3 text-xs text-on-primary-container flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              <strong>Chênh lệch kỳ vọng V(s):</strong>{' '}
+              <span className="font-mono font-semibold">
+                {deltaV >= 0 ? '+' : ''}
+                {deltaV.toFixed(2)} ({pct >= 0 ? '+' : ''}
+                {pct.toFixed(1)}%)
+              </span>
+            </span>
+            <span>
+              {actionChanged
+                ? `Hành động dịch chuyển: ${resultA.selected_action.concept_slug} (${modeA}) -> ${resultB.selected_action.concept_slug} (${modeB})`
+                : `Giữ nguyên hành động tối ưu: ${resultA.selected_action.concept_slug} (${modeA})`}
+            </span>
+          </div>
+        )
+      })()}
+
       {(resultA || resultB) && (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
           {[
             { label: 'Kịch bản A', data: resultA },
-            { label: learnerB ? 'Kịch bản B' : 'Kịch bản B (Sau +30 ngày)', data: resultB },
+            { label: domainSlugB ? `Kịch bản B (${domainSlugB})` : learnerB ? 'Kịch bản B' : `Kịch bản B (Sau +${offsetDaysB} ngày)`, data: resultB },
           ].map(({ label, data }) =>
             data ? (
               <div key={label} className="rounded-xl border border-outline-variant bg-background p-4 text-xs">

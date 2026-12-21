@@ -85,6 +85,7 @@ export function DepthProbePage({
   const [priorCriteriaStatus, setPriorCriteriaStatus] = useState<Record<string, PriorCriterionStatus> | null>(null)
   const [remediationPlan, setRemediationPlan] = useState<RemediationPlanOut | null>(null)
   const [retryBannerText, setRetryBannerText] = useState<string | null>(null)
+  const [inlineRetryFeedback, setInlineRetryFeedback] = useState<TutorFeedbackOut | null>(null)
   const [hintCount, setHintCount] = useState<number>(0)
   const stepStartedAtRef = useRef<number>(Date.now())
   const [completedTiers, setCompletedTiers] = useState<Array<{ tier: number; score: number }>>([])
@@ -92,6 +93,7 @@ export function DepthProbePage({
     passed: boolean
     score: number
     nextStep: DepthStepItem | null
+    explanation?: string | null
   } | null>(null)
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -108,7 +110,7 @@ export function DepthProbePage({
     setLoading(true); setError(null); setMcqFeedback(null); setCompletedTiers([]); setSessionStatus('active')
     setTutorFeedback(null); setIsDrawerOpen(false); if (!forceRestart) setUpdatedComp(null); setIsPracticeRetake(false)
     setLastAttemptId(null); setLastSubmittedTier(1); setAlreadyCompletedMode(false); setAttemptsUsed(0)
-    setMaxAttempts(3); setStepsCompletedInSession(0); setPriorCriteriaStatus(null); setRemediationPlan(null); setRetryBannerText(null)
+    setMaxAttempts(3); setStepsCompletedInSession(0); setPriorCriteriaStatus(null); setRemediationPlan(null); setRetryBannerText(null); setInlineRetryFeedback(null)
     try {
       const [res, pbRes] = await Promise.all([
         apiStartAssessmentV2(domainSlug, conceptSlug, sessionMode, forceRestart),
@@ -248,20 +250,22 @@ export function DepthProbePage({
               'Bạn có thể chỉnh sửa và nộp lại câu trả lời theo gợi mở Socratic — các tiêu chí đã đạt vẫn được giữ lại.')
           : null,
       )
+      setInlineRetryFeedback(isSameQuestionRetry ? (res.tutor_feedback ?? null) : null)
 
-      if (res.tutor_feedback) {
-        setTutorFeedback(res.tutor_feedback)
-        setStepItem(res.next_step_item ?? null)
-        setSelectedOption('')
-        if (!isTerminalStep) {
-          setIsDrawerOpen(true)
-        }
-      } else if (wasMcq) {
+      if (wasMcq) {
         setMcqFeedback({
           passed: res.step_passed,
           score: res.step_score,
           nextStep: res.next_step_item ?? null,
+          explanation: res.tutor_feedback?.summary ?? null,
         })
+      } else if (res.tutor_feedback) {
+        setTutorFeedback(res.tutor_feedback)
+        setStepItem(res.next_step_item ?? null)
+        setSelectedOption('')
+        if (!isTerminalStep && !isSameQuestionRetry) {
+          setIsDrawerOpen(true)
+        }
       } else {
         setStepItem(res.next_step_item ?? null)
         setSelectedOption('')
@@ -329,6 +333,7 @@ export function DepthProbePage({
         attemptsUsed={attemptsUsed}
         maxAttempts={maxAttempts}
         retryBannerText={retryBannerText}
+        inlineTutorFeedback={inlineRetryFeedback}
         priorCriteriaStatus={priorCriteriaStatus}
         showInlineRubric={false}
         showAbandonButton={false}

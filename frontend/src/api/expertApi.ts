@@ -12,6 +12,7 @@ import type {
   ExpertDomainGraphResponse,
   ExpertDomainReadinessResponse,
   ExpertDomainSummaryItem,
+  ExpertDomainUpdatePayload,
   ExpertGoalBlueprintItem,
   ExpertGoalBlueprintPayload,
   ExpertGraphUpdateResponse,
@@ -33,6 +34,27 @@ export async function apiExpertCreateDomain(
     '/api/v2/expert/domains',
     { method: 'POST', body: JSON.stringify(payload) },
     'Không thể tạo lĩnh vực',
+  )
+}
+
+export async function apiExpertUpdateDomain(
+  domainSlug: string,
+  payload: ExpertDomainUpdatePayload,
+): Promise<ExpertDomainSummaryItem> {
+  return requestJson<ExpertDomainSummaryItem>(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Không thể cập nhật thông tin lĩnh vực',
+  )
+}
+
+export async function apiExpertDeleteDraftDomain(
+  domainSlug: string,
+): Promise<{ deleted: boolean; slug: string }> {
+  return requestJson<{ deleted: boolean; slug: string }>(
+    `/api/v2/expert/domains/${encodeURIComponent(domainSlug)}`,
+    { method: 'DELETE' },
+    'Không thể xóa lĩnh vực nháp',
   )
 }
 
@@ -127,6 +149,17 @@ export async function apiExpertPublishCodeChallenge(
     `/api/v2/expert/concepts/${encodeURIComponent(conceptSlug)}/code-challenges`,
     { method: 'PUT', body: JSON.stringify(payload) },
     'Lỗi kiểm chứng & xuất bản bài tập Code Sandbox',
+  )
+}
+
+export async function apiExpertArchiveCodeChallenge(
+  conceptSlug: string,
+  challengeId: string,
+): Promise<{ archived: boolean; item_id: string; concept_slug: string }> {
+  return requestJson<{ archived: boolean; item_id: string; concept_slug: string }>(
+    `/api/v2/expert/concepts/${encodeURIComponent(conceptSlug)}/code-challenges/${encodeURIComponent(challengeId)}`,
+    { method: 'DELETE' },
+    'Không thể lưu trữ bài tập Engineering Lab',
   )
 }
 
@@ -267,11 +300,24 @@ export async function apiExpertUpdateGoalBlueprint(
   )
 }
 
+export async function apiExpertDeleteGoalBlueprint(
+  slug: string,
+): Promise<{ deleted: boolean; slug: string }> {
+  return requestJson<{ deleted: boolean; slug: string }>(
+    `/api/v2/expert/goal-blueprints/${encodeURIComponent(slug)}`,
+    { method: 'DELETE' },
+    'Không thể xóa khuôn mẫu mục tiêu SE',
+  )
+}
+
 export async function apiExpertCopilotDraftConcept(payload: {
   domain_slug: string
   sdlc_cluster: string
+  concept_slug?: string
   title: string
   tier: number
+  lab_type?: 'code_fix' | 'pr_review' | 'incident_triage'
+  language?: 'python' | 'javascript' | 'sql'
   notes?: string
 }): Promise<ExpertCopilotDraftResponse> {
   return requestJson(

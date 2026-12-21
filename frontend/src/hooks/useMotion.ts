@@ -105,7 +105,12 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
       })
 
       const revealEls = root.querySelectorAll<HTMLElement>('[data-anim="reveal"]')
+      const viewportH = window.innerHeight || 900
       revealEls.forEach((el) => {
+        if (el.getBoundingClientRect().top <= viewportH * 0.96) {
+          g.set(el, { opacity: 1, y: 0, clearProps: 'transform,opacity' })
+          return
+        }
         g.fromTo(
           el,
           { opacity: 0, y: 20 },
@@ -117,8 +122,9 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
             clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: el,
-              start: 'top 90%',
+              start: 'top 95%',
               once: true,
+              invalidateOnRefresh: true,
             },
           },
         )
@@ -128,6 +134,10 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
       staggerGroups.forEach((group) => {
         const children = Array.from(group.children) as HTMLElement[]
         if (children.length === 0) return
+        if (group.getBoundingClientRect().top <= viewportH * 0.96) {
+          g.set(children, { opacity: 1, y: 0, clearProps: 'transform,opacity' })
+          return
+        }
         g.fromTo(
           children,
           { opacity: 0, y: 18 },
@@ -140,16 +150,45 @@ export function useLandingChoreography(rootRef: RefObject<HTMLElement | null>) {
             clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: group,
-              start: 'top 88%',
+              start: 'top 95%',
               once: true,
+              invalidateOnRefresh: true,
             },
           },
         )
       })
 
+      const refreshTriggers = () => ScrollTrigger.refresh()
+      window.addEventListener('load', refreshTriggers, { once: true })
+      let io: IntersectionObserver | null = null
+      if (typeof IntersectionObserver !== 'undefined') {
+        io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue
+              const target = entry.target as HTMLElement
+              target.style.opacity = '1'
+              target.style.transform = 'none'
+              Array.from(target.children).forEach((child) => {
+                ;(child as HTMLElement).style.opacity = '1'
+                ;(child as HTMLElement).style.transform = 'none'
+              })
+              io?.unobserve(target)
+            }
+          },
+          { threshold: 0.02 },
+        )
+        revealEls.forEach((el) => io?.observe(el))
+        staggerGroups.forEach((el) => io?.observe(el))
+      }
+
       rafId = window.requestAnimationFrame(() => {
         ScrollTrigger.refresh()
       })
+      return () => {
+        io?.disconnect()
+        window.removeEventListener('load', refreshTriggers)
+      }
     })
 
     return () => {

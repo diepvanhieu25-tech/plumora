@@ -145,10 +145,30 @@ export async function apiAdminListUsers(params?: {
   return requestJson(`/api/v2/admin/users${suffix}`, {}, 'Không thể tải danh sách tài khoản')
 }
 
+export async function apiAdminCreateStaffUser(payload: {
+  username: string
+  display_name: string
+  email?: string
+  password: string
+  role: 'expert' | 'admin'
+  cohort_type?: 'pilot' | 'standard' | 'demo' | 'qa_internal'
+}): Promise<{ user: AdminUserItem }> {
+  return requestJson<{ user: AdminUserItem }>(
+    '/api/v2/admin/users',
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Không thể tạo tài khoản nhân sự (Staff)',
+  )
+}
+
 export async function apiAdminPatchUser(
   userId: string,
   payload: { role?: string; cohort_type?: string; is_active?: boolean; reason?: string },
-): Promise<{ user: AdminUserItem; changes: Record<string, unknown> }> {
+): Promise<{
+  user: AdminUserItem
+  changes: Record<string, unknown>
+  cohort_synced?: boolean
+  cohort_sync_warning?: string | null
+}> {
   return requestJson(
     `/api/v2/admin/users/${encodeURIComponent(userId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },

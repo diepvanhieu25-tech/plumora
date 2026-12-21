@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.modules.content.expert_schemas import ExpertCopilotDraftRequest
+from app.modules.content.services.copilot_validator import validate_copilot_llm_bundle
 from app.shared.llm_gateway import SharedLlmGatewayAdapter
 
 
 def _slugify(value: str) -> str:
-    cleaned = re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
-    return cleaned[:48] or "new_se_concept"
+    cleaned = re.sub(r"[^a-z0-9]+", "-", value.strip().lower()).strip("-")
+    return cleaned[:48] or "new-se-concept"
 
 
 def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, Any]:
@@ -111,12 +113,12 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
             "task_type": "mcq",
             "prompt": f"Mục tiêu kỹ thuật cốt lõi khi thiết kế {title} trong hệ thống thực tế là gì?",
             "options": {
-                "A": "Đảm bảo tính đúng đắn, quan sát được và chịu lỗi có kiểm soát",
-                "B": "Bỏ qua kiểm thử để đẩy nhanh tốc độ triển khai",
+                "A": "Bỏ qua kiểm thử để đẩy nhanh tốc độ triển khai",
+                "B": "Đảm bảo tính đúng đắn, quan sát được và chịu lỗi có kiểm soát",
                 "C": "Gộp mọi thành phần vào một hàm duy nhất",
                 "D": "Chỉ tối ưu cho dữ liệu mẫu nhỏ trên máy cá nhân",
             },
-            "correct_option_key": "A",
+            "correct_option_key": "B",
             "rubric": None,
         },
         {
@@ -124,12 +126,12 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
             "task_type": "mcq",
             "prompt": f"Trong kiến trúc vận hành thực tế, thành phần nào quyết định trực tiếp tính ổn định của {title}?",
             "options": {
-                "A": "Timeout cứng, kiểm tra điều kiện biên và ghi nhận telemetry",
-                "B": "Tăng số vòng retry vô hạn không có backoff",
-                "C": "Tắt hoàn toàn log lỗi để giảm I/O",
+                "A": "Tăng số vòng retry vô hạn không có backoff",
+                "B": "Tắt hoàn toàn log lỗi để giảm I/O",
+                "C": "Timeout cứng, kiểm tra điều kiện biên và ghi nhận telemetry",
                 "D": "Lưu trạng thái quan trọng thuần trên biến cục bộ không kiểm soát",
             },
-            "correct_option_key": "A",
+            "correct_option_key": "C",
             "rubric": None,
         },
         {
@@ -222,39 +224,84 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
         },
     ]
 
-    engineering_lab = {
-        "title": f"Code Fix & Bảo vệ biên: {title}",
-        "language": "python",
-        "lab_type": "code_fix",
-        "prompt": (
-            f"Một PR triển khai tiện ích cho {title} quên kiểm tra đầu vào rỗng và giới hạn timeout. "
-            "Hãy sửa hàm `validate_and_normalize(items, timeout_ms)` để xử lý an toàn."
-        ),
-        "buggy_starter_code": (
-            "def validate_and_normalize(items, timeout_ms):\n"
-            "    return [x.strip().lower() for x in items]\n"
-        ),
-        "solution_code": (
-            "def validate_and_normalize(items, timeout_ms):\n"
-            "    if timeout_ms <= 0 or timeout_ms > 3000:\n"
-            "        return []\n"
-            "    return [x.strip().lower() for x in items if isinstance(x, str) and x.strip()]\n"
-        ),
-        "test_cases": [
-            {
-                "name": "normalize_valid_items",
-                "call": "validate_and_normalize([' API ', '', '  DB'], 1000)",
-                "expected": ["api", "db"],
-                "is_hidden": False,
+    lab_type = payload.lab_type
+    lang = payload.language
+    if lab_type in ("pr_review", "incident_triage"):
+        is_incident = lab_type == "incident_triage"
+        engineering_lab: dict[str, Any] = {
+            "title": f"{'Xử lý sự cố' if is_incident else 'Review PR'}: {title}",
+            "language": lang,
+            "lab_type": lab_type,
+            "prompt": (
+                f"Phân tích {'log sự cố production' if is_incident else 'Pull Request thay đổi'} liên quan tới {title}, "
+                "chỉ ra dòng gây lỗi, nguyên nhân gốc và giải pháp khắc phục."
+            ),
+            "buggy_starter_code": "",
+            "solution_code": "",
+            "test_cases": [],
+            "lab_config": {
+                "pr_branch": f"fix/{slug}-guard",
+                "pr_author": "se-engineer",
+                "incident_severity": "SEV-2" if is_incident else "",
+                "service_name": f"{slug}-svc" if is_incident else "",
+                "alert_metric": "p95_latency_ms > 2500" if is_incident else "",
+                "artifact_lines": [
+                    f"1 | # Module: {title}",
+                    "2 | def handle_request(payload):",
+                    "3 |     result = call_downstream(payload, timeout=None)  # BUG: unbounded wait",
+                    "4 |     return result.json()",
+                    "5 | # END",
+                ],
+                "buggy_lines": [3],
+                "root_cause_options": [
+                    {"id": "missing_timeout", "label": "Thiếu timeout cứng khi gọi phụ thuộc"},
+                    {"id": "wrong_port", "label": "Sai cổng mạng cấu hình mặc định"},
+                ],
+                "correct_causes": ["missing_timeout"],
+                "rubric_criteria": [
+                    {
+                        "name": "Bổ sung timeout và xử lý lỗi biên",
+                        "weight": 1.0,
+                        "required_keywords": ["timeout", "retry", "fallback"],
+                        "socratic_hint": "Cần đặt giới hạn thời gian và phương án dự phòng như thế nào?",
+                    }
+                ],
             },
-            {
-                "name": "reject_invalid_timeout",
-                "call": "validate_and_normalize(['API'], 0)",
-                "expected": [],
-                "is_hidden": True,
-            },
-        ],
-    }
+        }
+    else:
+        engineering_lab = {
+            "title": f"Code Fix & Bảo vệ biên: {title}",
+            "language": lang,
+            "lab_type": "code_fix",
+            "prompt": (
+                f"Một PR triển khai tiện ích cho {title} quên kiểm tra đầu vào rỗng và giới hạn timeout. "
+                "Hãy sửa hàm `validate_and_normalize(items, timeout_ms)` để xử lý an toàn."
+            ),
+            "buggy_starter_code": (
+                "def validate_and_normalize(items, timeout_ms):\n"
+                "    return [x.strip().lower() for x in items]\n"
+            ),
+            "solution_code": (
+                "def validate_and_normalize(items, timeout_ms):\n"
+                "    if timeout_ms <= 0 or timeout_ms > 3000:\n"
+                "        return []\n"
+                "    return [x.strip().lower() for x in items if isinstance(x, str) and x.strip()]\n"
+            ),
+            "test_cases": [
+                {
+                    "name": "normalize_valid_items",
+                    "call": "validate_and_normalize([' API ', '', '  DB'], 1000)",
+                    "expected": ["api", "db"],
+                    "is_hidden": False,
+                },
+                {
+                    "name": "reject_invalid_timeout",
+                    "call": "validate_and_normalize(['API'], 0)",
+                    "expected": [],
+                    "is_hidden": True,
+                },
+            ],
+        }
 
     return {
         "concept_slug": slug,
@@ -273,24 +320,43 @@ def draft_concept_with_copilot(
     db: Session,
     payload: ExpertCopilotDraftRequest,
 ) -> dict[str, Any]:
-    """Generate a structured Draft concept bundle via SharedLlmGateway with safe deterministic fallback."""
-    gateway = SharedLlmGatewayAdapter()
+    """Generate a structured Draft concept bundle via SharedLlmGateway with strict validation & fallback."""
+    timeout_s = float(os.environ.get("PLUMORA_LLM_COPILOT_TIMEOUT_S", "45.0"))
+    max_tok = int(os.environ.get("PLUMORA_LLM_COPILOT_MAX_TOKENS", "8192"))
+    effort = os.environ.get("PLUMORA_LLM_COPILOT_REASONING_EFFORT", "low").strip() or None
+    model_ov = os.environ.get("PLUMORA_LLM_COPILOT_MODEL", "").strip() or None
+    gateway = SharedLlmGatewayAdapter(
+        timeout_s=timeout_s,
+        max_tokens=max_tok,
+        reasoning_effort=effort,
+        model_override=model_ov,
+    )
     fallback_draft = _build_deterministic_draft(payload)
 
+    lab_schema_hint = (
+        f"engineering_lab (object with title, language='{payload.language}', lab_type='{payload.lab_type}', prompt, "
+        + (
+            "buggy_starter_code, solution_code, test_cases)"
+            if payload.lab_type == "code_fix"
+            else "lab_config {artifact_lines (>=4 non-empty lines), buggy_lines (1-based ints), "
+            "root_cause_options (>=2 {id,label}), correct_causes (subset ids), rubric_criteria (weights sum 1.0)})"
+        )
+    )
     system_prompt = (
         "You are a Senior Software Engineering Curriculum Architect. "
         "Return ONLY valid JSON with keys: lesson_markdown (string, 5 sections in Vietnamese), "
-        "diagram_dsl_json (object with title, nodes, edges, steps [{step, active_nodes, caption}], "
+        "diagram_dsl_json (object with title, nodes (>=2), edges (>=1), steps [{step, active_nodes, caption}], "
         "failure_scenario {trigger_label, failed_node, impact, mitigation}, micro_checks (array of 2 MCQs with id, prompt, options A-D, correct_key, explanation)), "
         "questions (array of 5 items covering depth_tier 1..5: T1-T2 MCQ, T3 troubleshooting, T4 constraint_shifting, T5 teach_back, each T3-T5 with rubric weights summing to 1.0), "
-        "engineering_lab (object with title, language, lab_type in [code_fix, pr_review, incident_triage], prompt, buggy_starter_code, solution_code, test_cases). "
-        "Never include markdown fences."
+        f"{lab_schema_hint}. Keep lesson_markdown concise (350-450 words) and strings compact so full valid JSON fits cleanly. Never include markdown fences."
     )
     user_payload = {
         "domain_slug": payload.domain_slug,
         "sdlc_cluster": payload.sdlc_cluster,
         "title": payload.title,
         "tier": payload.tier,
+        "lab_type": payload.lab_type,
+        "language": payload.language,
         "notes": payload.notes or "Focus on production reliability and trade-offs.",
     }
 
@@ -302,18 +368,22 @@ def draft_concept_with_copilot(
     )
 
     source = "deterministic_fallback"
+    fallback_reason: str | None = resp.error
     draft = dict(fallback_draft)
     if resp.ok and isinstance(resp.payload, dict):
-        parsed = resp.payload
-        if isinstance(parsed.get("lesson_markdown"), str):
-            draft["lesson_markdown"] = parsed["lesson_markdown"]
-        if isinstance(parsed.get("diagram_dsl_json"), dict):
-            draft["diagram_dsl_json"] = parsed["diagram_dsl_json"]
-        if isinstance(parsed.get("questions"), list) and parsed["questions"]:
-            draft["questions"] = parsed["questions"]
-        if isinstance(parsed.get("engineering_lab"), dict):
-            draft["engineering_lab"] = parsed["engineering_lab"]
-        source = "llm"
+        validated, schema_err = validate_copilot_llm_bundle(
+            resp.payload,
+            expected_lab_type=payload.lab_type,
+        )
+        if validated is not None:
+            draft["lesson_markdown"] = validated["lesson_markdown"]
+            draft["diagram_dsl_json"] = validated["diagram_dsl_json"]
+            draft["questions"] = validated["questions"]
+            draft["engineering_lab"] = validated["engineering_lab"]
+            source = "llm"
+            fallback_reason = None
+        else:
+            fallback_reason = schema_err or "LLM returned invalid draft schema"
 
     return {
         "source": source,
@@ -321,5 +391,6 @@ def draft_concept_with_copilot(
         "model_name": resp.model_name,
         "latency_ms": resp.latency_ms,
         "requires_expert_review": True,
+        "fallback_reason": fallback_reason,
         "draft": draft,
     }

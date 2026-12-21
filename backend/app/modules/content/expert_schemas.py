@@ -15,6 +15,29 @@ class ExpertCreateDomainRequest(BaseModel):
     title: str = Field(min_length=2, max_length=128)
     description: str = ""
 
+    @field_validator("title")
+    @classmethod
+    def _validate_title_non_blank(cls, v: str) -> str:
+        cleaned = v.strip()
+        if len(cleaned) < 2:
+            raise ValueError("title must contain at least 2 non-whitespace characters")
+        return cleaned
+
+
+class ExpertUpdateDomainRequest(BaseModel):
+    """Update domain title and description."""
+
+    title: str = Field(min_length=2, max_length=128)
+    description: str = ""
+
+    @field_validator("title")
+    @classmethod
+    def _validate_title_non_blank(cls, v: str) -> str:
+        cleaned = v.strip()
+        if len(cleaned) < 2:
+            raise ValueError("title must contain at least 2 non-whitespace characters")
+        return cleaned
+
 
 class ExpertGraphNodeIn(BaseModel):
     """Node definition inside PUT /api/v2/expert/domains/{slug}/graph."""
@@ -40,7 +63,8 @@ class ExpertUpdateGraphRequest(BaseModel):
     """Update full domain DAG nodes and prerequisite edges."""
 
     nodes: list[ExpertGraphNodeIn] = Field(min_length=1)
-    edges: list[ExpertGraphEdgeIn] = []
+    edges: list[ExpertGraphEdgeIn]
+    allow_clear_edges: bool = False
 
 
 class ExpertRubricCriterionIn(BaseModel):
@@ -130,8 +154,11 @@ class ExpertCodeChallengeRequest(BaseModel):
 
         if is_review_lab:
             lines = cfg.get("artifact_lines")
-            if not isinstance(lines, list) or not [ln for ln in lines if isinstance(ln, str) and ln.strip()]:
-                raise ValueError("PR Review / Incident Triage lab requires non-empty lab_config.artifact_lines.")
+            if not isinstance(lines, list):
+                raise ValueError("PR Review / Incident Triage lab requires at least 4 non-empty lab_config.artifact_lines.")
+            non_blank_lines = [ln for ln in lines if isinstance(ln, str) and ln.strip()]
+            if len(non_blank_lines) < 4:
+                raise ValueError("PR Review / Incident Triage lab requires at least 4 non-empty lab_config.artifact_lines.")
             bug_lines = cfg.get("buggy_lines")
             if not isinstance(bug_lines, list) or not bug_lines or not all(
                 isinstance(n, int) and 1 <= n <= len(lines) for n in bug_lines
@@ -203,8 +230,16 @@ class ExpertGoalBlueprintRequest(BaseModel):
     primary_domain_slug: str = Field(default="backend", min_length=2, max_length=64)
     path_mode: str = Field(default="focused_domain", pattern=r"^(focused_domain|se_adaptive)$")
     goal_nodes: list[str] = Field(min_length=1)
-    default_weekly_minutes: int = Field(default=180, ge=30, le=2400)
+    default_weekly_minutes: int = Field(default=180, ge=30, le=1200)
     is_published: bool = True
+
+    @field_validator("title")
+    @classmethod
+    def _validate_bp_title_non_blank(cls, v: str) -> str:
+        cleaned = v.strip()
+        if len(cleaned) < 3:
+            raise ValueError("title must contain at least 3 non-whitespace characters")
+        return cleaned
 
 
 class ExpertDeprecateConceptRequest(BaseModel):
@@ -225,10 +260,12 @@ class ExpertCopilotDraftRequest(BaseModel):
 
     domain_slug: str = Field(default="backend", min_length=2, max_length=64)
     sdlc_cluster: str = Field(default="backend", min_length=2, max_length=32)
-    concept_slug: str | None = None
+    concept_slug: str | None = Field(default=None, max_length=64)
     title: str = Field(min_length=3, max_length=128)
     tier: int = Field(default=2, ge=1, le=4)
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=1000)
+    lab_type: str = Field(default="code_fix", pattern="^(code_fix|pr_review|incident_triage)$")
+    language: str = Field(default="python", pattern="^(python|javascript|sql)$")
 
 
 class ExpertDiagramPatchRequest(BaseModel):

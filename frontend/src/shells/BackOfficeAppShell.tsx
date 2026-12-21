@@ -399,7 +399,7 @@ function BackOfficeShellInner({
         isOpen={studio.pendingNavigationPrompt.open}
         variant="danger"
         title="Bạn có thay đổi chưa được lưu"
-        description="Nếu rời khỏi trang hiện tại, các chỉnh sửa chưa lưu trên đồ thị sẽ bị hủy bỏ."
+        description="Nếu rời khỏi trang hoặc chuyển mục hiện tại, các chỉnh sửa chưa lưu sẽ bị hủy bỏ."
         cancelLabel="Ở lại chỉnh sửa"
         confirmLabel="Hủy thay đổi & Chuyển trang"
         onCancel={studio.pendingNavigationPrompt.cancel}

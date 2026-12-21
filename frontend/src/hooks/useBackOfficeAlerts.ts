@@ -101,37 +101,49 @@ export function useBackOfficeAlerts({ auditTrigger }: { auditTrigger: number }) 
     { intervalMs: 30_000 },
   )
 
+  const notificationsRef = useRef(notifications)
+  notificationsRef.current = notifications
+
   const markRead = useCallback(async (notificationId: string) => {
+    const wasUnread = notificationsRef.current.some((n) => n.id === notificationId && !n.read_at)
     try {
       const updated = await apiMarkBackOfficeNotificationRead(notificationId)
       if (!mountedRef.current) return
       setNotifications((prev) =>
         prev.map((item) => (item.id === notificationId ? updated : item)),
       )
-      setUnreadCount((prev) => Math.max(0, prev - 1))
+      if (wasUnread) {
+        setUnreadCount((prev) => Math.max(0, prev - 1))
+      }
     } catch {
       // Best-effort mark read
     }
   }, [])
 
   const markAllRead = useCallback(async () => {
-    await apiMarkAllBackOfficeNotificationsRead()
-    if (!mountedRef.current) return
-    const nowIso = new Date().toISOString()
-    setNotifications((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? nowIso })))
-    setUnreadCount(0)
+    try {
+      await apiMarkAllBackOfficeNotificationsRead()
+      if (!mountedRef.current) return
+      const nowIso = new Date().toISOString()
+      setNotifications((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? nowIso })))
+      setUnreadCount(0)
+    } catch {
+      // Best-effort mark all read
+    }
   }, [])
 
   const dismissNotification = useCallback(async (notificationId: string) => {
-    await apiDismissBackOfficeNotification(notificationId)
-    if (!mountedRef.current) return
-    setNotifications((prev) => {
-      const target = prev.find((i) => i.id === notificationId)
-      if (target && !target.read_at) {
+    const wasUnread = notificationsRef.current.some((i) => i.id === notificationId && !i.read_at)
+    try {
+      await apiDismissBackOfficeNotification(notificationId)
+      if (!mountedRef.current) return
+      setNotifications((prev) => prev.filter((item) => item.id !== notificationId))
+      if (wasUnread) {
         setUnreadCount((c) => Math.max(0, c - 1))
       }
-      return prev.filter((item) => item.id !== notificationId)
-    })
+    } catch {
+      // Best-effort dismiss notification
+    }
   }, [])
 
   const pushSessionEvent = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {

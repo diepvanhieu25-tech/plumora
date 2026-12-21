@@ -63,6 +63,7 @@ export function MultiDomainKgNodeCard({
   const depthPct = Math.round(node.depth_level_norm * 100)
   const retentionPct = Math.round(node.retention_ebbinghaus * 100)
   const primaryStep = getPrimaryStep(node)
+  const canReviewOutOfGoal = isGoalLocked && node.depth_level_norm >= 0.75
   const prereqItems =
     node.prerequisite_titles && node.prerequisite_titles.length > 0
       ? node.prerequisite_titles
@@ -202,7 +203,7 @@ export function MultiDomainKgNodeCard({
           {onOpenPlaybook && (
             <button
               type="button"
-              disabled={!node.is_eligible || isGoalLocked}
+              disabled={!node.is_eligible || (isGoalLocked && !canReviewOutOfGoal)}
               onClick={() => onOpenPlaybook(node)}
               data-testid={primaryStep === 'playbook' ? undefined : `open-playbook-${node.slug}`}
               aria-label="Bước 1: Lý thuyết"
@@ -267,8 +268,31 @@ export function MultiDomainKgNodeCard({
           )}
         </div>
 
-        {/* Single Action: Solid Emerald ONLY for Recommended Node; Calm Outline for Regular Nodes */}
-        {isGoalLocked ? (
+        {/* Single Action: Solid Emerald ONLY for Recommended Node; Out-of-goal review allowed when >= 75% */}
+        {isGoalLocked && canReviewOutOfGoal ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onOpenPlaybook && (
+              <button
+                type="button"
+                onClick={() => onOpenPlaybook(node)}
+                data-testid={`out-of-goal-playbook-${node.slug}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-on-surface hover:border-brand text-xs font-medium cursor-pointer transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Xem lại Playbook</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onStartReview(node.slug)}
+              data-testid={`out-of-goal-review-${node.slug}`}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-on-surface-variant hover:border-tertiary hover:text-tertiary text-xs font-medium cursor-pointer transition-colors"
+            >
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Ôn nhanh</span>
+            </button>
+          </div>
+        ) : isGoalLocked ? (
           <button
             type="button"
             onClick={onRequestSwitchGoal}

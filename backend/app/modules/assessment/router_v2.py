@@ -33,6 +33,7 @@ from app.modules.assessment.schemas_v2 import (
     EngineeringLabReviewSubmitRequest,
     EngineeringLabReviewSubmitResponse,
     FitAdvisorResponse,
+    LabHistoryResponse,
     LearningPathUpsertRequest,
     PlacementAnswerRequest,
     PlacementAnswerResponse,
@@ -222,6 +223,19 @@ def post_engineering_lab_review_submit(
     return submit_engineering_lab_review(db, user, slug, payload, domain_slug=domain_slug)
 
 
+@router.get("/concepts/{slug}/lab-history", response_model=LabHistoryResponse)
+def get_concept_lab_history(
+    slug: str,
+    user: CurrentUser,
+    db: DbSession,
+    limit: int = Query(default=20, ge=1, le=20),
+) -> LabHistoryResponse:
+    """List recent Engineering Lab submissions (passed and failed) for current learner."""
+    from app.modules.assessment.services.lab_history import list_concept_lab_history
+
+    return list_concept_lab_history(db, user.id, slug, limit=limit)
+
+
 @router.get("/learning-paths/active")
 def get_active_learning_path(user: CurrentUser, db: DbSession) -> dict[str, Any]:
     """Return the learner's single most recently committed SE goal path across domains."""
@@ -303,6 +317,19 @@ def post_attempt_zpd_feedback(
 def get_user_competencies_internal(user_id: uuid.UUID, db: DbSession) -> dict[str, Any]:
     """Internal endpoint returning user competencies, monotonic state_version, placements & goal targets."""
     return build_internal_competencies_payload(db, user_id)
+
+
+@router.get("/internal/blueprints/{slug}/learner-count", dependencies=[Depends(require_internal_service)])
+def get_blueprint_learner_count_internal(slug: str, db: DbSession) -> dict[str, Any]:
+    """Internal endpoint counting distinct learners referencing a Goal Blueprint slug."""
+    from sqlalchemy import func
+
+    cnt = db.scalar(
+        select(func.count(func.distinct(UserLearningPathModel.user_id))).where(
+            UserLearningPathModel.goal_blueprint_slug == slug
+        )
+    )
+    return {"blueprint_slug": slug, "active_learner_count": int(cnt or 0)}
 
 
 @router.post("/internal/analytics/cohort", dependencies=[Depends(require_internal_service)])

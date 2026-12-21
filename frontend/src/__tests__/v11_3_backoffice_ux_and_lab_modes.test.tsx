@@ -256,7 +256,7 @@ describe('Plumora v11.3 Back-Office UX, Validation Detail & Lab Mode Differentia
     expect(onOpenStudio).toHaveBeenCalledWith('web-http')
     expect(onSelectNode).toHaveBeenCalledTimes(1)
 
-    expect(COHORT_OPTIONS.map((o) => o.value)).toEqual(['pilot', 'standard', 'demo'])
+    expect(COHORT_OPTIONS.map((o) => o.value)).toEqual(['pilot', 'standard', 'demo', 'qa_internal'])
 
     render(
       <AiOverviewTab

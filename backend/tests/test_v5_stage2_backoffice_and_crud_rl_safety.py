@@ -237,7 +237,7 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
                 rm_before = learner_client.get(f"/api/v2/domains/{slug}/roadmap", headers=learner_headers)
                 assert rm_before.status_code == 200
                 assert c_extra not in {n["slug"] for n in rm_before.json()["nodes"]}
-                pb_hidden = learner_client.get(f"/api/v2/domains/{slug}/concepts/{c_extra}/playbook", headers=learner_headers)
+                pb_hidden = learner_client.get(f"/api/v2/domains/{slug}/concepts/{c_extra}", headers=learner_headers)
                 assert pb_hidden.status_code == 404
 
                 # Cannot publish c_extra until all 5 pillars exist
@@ -246,11 +246,14 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
                 pub_extra = client.patch(f"/api/v2/expert/domains/{slug}/concepts/{c_extra}/publish", headers=headers)
                 assert pub_extra.status_code == 200
                 assert pub_extra.json()["lifecycle_status"] == "published"
+                pb_visible = learner_client.get(f"/api/v2/domains/{slug}/concepts/{c_extra}", headers=learner_headers)
+                assert pb_visible.status_code == 200
                 rm_after = learner_client.get(f"/api/v2/domains/{slug}/roadmap", headers=learner_headers)
                 assert c_extra in {n["slug"] for n in rm_after.json()["nodes"]}
                 unpub_extra = client.patch(f"/api/v2/expert/domains/{slug}/concepts/{c_extra}/unpublish", headers=headers)
                 assert unpub_extra.status_code == 200
                 assert unpub_extra.json()["lifecycle_status"] == "draft"
+                assert learner_client.get(f"/api/v2/domains/{slug}/concepts/{c_extra}", headers=learner_headers).status_code == 404
                 assert c_extra not in {n["slug"] for n in learner_client.get(f"/api/v2/domains/{slug}/roadmap", headers=learner_headers).json()["nodes"]}
 
             # 5. Soft-delete (deprecate) root without re-wiring child -> 422 EDGE_REWIRING_REQUIRED

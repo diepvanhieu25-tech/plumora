@@ -16,8 +16,14 @@ from app.modules.content.services.domain_graph import (
     patch_expert_concept_playbook,
     update_expert_domain_graph,
 )
+from app.modules.content.services.expert_lifecycle import (
+    archive_expert_code_challenge,
+    delete_expert_draft_domain,
+    update_expert_domain,
+)
 from app.modules.content.services.goal_blueprints import (
     create_expert_goal_blueprint,
+    delete_expert_goal_blueprint,
     list_expert_goal_blueprints,
     update_expert_goal_blueprint,
 )
@@ -38,10 +44,13 @@ from app.modules.content.services.readiness_gate import (
 )
 
 __all__ = [
+    "archive_expert_code_challenge",
     "create_expert_code_challenge",
     "create_expert_domain",
     "create_expert_goal_blueprint",
     "create_expert_question",
+    "delete_expert_draft_domain",
+    "delete_expert_goal_blueprint",
     "delete_expert_question",
     "deprecate_expert_concept",
     "draft_concept_with_copilot",
@@ -61,6 +70,7 @@ __all__ = [
     "publish_expert_domain",
     "run_shadow_topology_check",
     "unpublish_expert_concept",
+    "update_expert_domain",
     "update_expert_domain_graph",
     "update_expert_goal_blueprint",
     "update_expert_question",

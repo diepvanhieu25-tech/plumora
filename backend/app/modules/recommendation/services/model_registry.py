@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.config import REPO_ROOT
 from app.core.observability import emit_audit_event
 from app.db.models import (
+    BackOfficeNotificationModel,
     ModelRegistryModel,
 )
 from app.modules.recommendation.admin_schemas import (
@@ -351,12 +352,24 @@ def activate_candidate_model(
     db.flush()
 
     cand.is_active = True
+    cand.retrain_recommended = False
     cand.activated_at = datetime.now(UTC)
-    cand.eval_metrics_json = {
+    next_metrics = {
         **dict(cand.eval_metrics_json or {}),
         **({"previous_active_model_id": prev_id} if prev_id else {}),
         "last_activation_reason": reason,
     }
+    next_metrics.pop("retrain_reason", None)
+    cand.eval_metrics_json = next_metrics
+    now_dt = datetime.now(UTC)
+    db.execute(
+        update(BackOfficeNotificationModel)
+        .where(
+            BackOfficeNotificationModel.dedupe_key == "rl:retrain_recommended",
+            BackOfficeNotificationModel.resolved_at.is_(None),
+        )
+        .values(resolved_at=now_dt, updated_at=now_dt)
+    )
     db.commit()
     invalidate_active_model_cache()
     publish_active_model_pointer(str(cand.checkpoint_path), str(cand.checkpoint_sha256))

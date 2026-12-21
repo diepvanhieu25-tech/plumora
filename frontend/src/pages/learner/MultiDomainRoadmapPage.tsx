@@ -221,23 +221,38 @@ export function MultiDomainRoadmapPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setGoalPanelOpen((v) => !v)}
-            data-testid="toggle-goal-replan-btn"
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-              goalPanelOpen || learningPath?.goal_type === 'target_concept'
-                ? 'bg-primary-container text-on-primary-container border-primary/35'
-                : 'bg-surface-bright border-outline-variant text-on-surface hover:border-primary'
-            }`}
-          >
-            <Target className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            <span>
-              {learningPath?.goal_type === 'target_concept'
-                ? `Mục tiêu (${learningPath.goal_subgraph_slugs.length} bài)`
-                : 'Đặt Mục tiêu'}
-            </span>
-          </button>
+          {isLockedByOtherGoal ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSwitchTargetDomain(domainSlug)
+                setSwitchModalOpen(true)
+              }}
+              data-testid="switch-to-viewed-goal-btn"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand text-xs font-semibold text-on-surface cursor-pointer transition-colors"
+            >
+              <Target className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+              <span>Đổi sang nhánh này</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setGoalPanelOpen((v) => !v)}
+              data-testid="toggle-goal-replan-btn"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                goalPanelOpen || learningPath?.goal_type === 'target_concept'
+                  ? 'bg-primary-container text-on-primary-container border-primary/35'
+                  : 'bg-surface-bright border-outline-variant text-on-surface hover:border-primary'
+              }`}
+            >
+              <Target className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+              <span>
+                {learningPath?.goal_type === 'target_concept'
+                  ? `Mục tiêu (${learningPath.goal_subgraph_slugs.length} bài)`
+                  : 'Đặt Mục tiêu'}
+              </span>
+            </button>
+          )}
 
           <div className="inline-flex rounded-lg bg-surface-container-low p-0.5 border border-outline-variant">
             <button
@@ -438,10 +453,21 @@ export function MultiDomainRoadmapPage({
               plannedOrderMap={plannedOrderMap}
               goalSubgraphSlugs={learningPath?.goal_subgraph_slugs}
               isGoalLocked={isLockedByOtherGoal}
-              onOpenPlaybook={(n) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onOpenPlaybook(domainSlug, n))}
+              onOpenPlaybook={(n) =>
+                isLockedByOtherGoal && n.depth_level_norm < 0.75
+                  ? setSwitchModalOpen(true)
+                  : onOpenPlaybook(domainSlug, n)
+              }
               onStartDepthProbe={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartDepthProbe(domainSlug, slug))}
               onStartCodeSandbox={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartCodeSandbox(domainSlug, slug))}
-              onStartReview={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartReview(domainSlug, slug))}
+              onStartReview={(slug) => {
+                const targetNode = roadmap.nodes.find((item) => item.slug === slug)
+                if (isLockedByOtherGoal && (targetNode?.depth_level_norm ?? 0) < 0.75) {
+                  setSwitchModalOpen(true)
+                } else {
+                  onStartReview(domainSlug, slug)
+                }
+              }}
             />
           )}
 
@@ -477,10 +503,18 @@ export function MultiDomainRoadmapPage({
                           isInGoal={Boolean(goalSlugs.includes(node.slug))}
                           showGoalBadge={showGoalBadge}
                           isGoalLocked={isLockedByOtherGoal}
-                          onOpenPlaybook={(n) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onOpenPlaybook(domainSlug, n))}
+                          onOpenPlaybook={(n) =>
+                            isLockedByOtherGoal && n.depth_level_norm < 0.75
+                              ? setSwitchModalOpen(true)
+                              : onOpenPlaybook(domainSlug, n)
+                          }
                           onStartDepthProbe={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartDepthProbe(domainSlug, slug))}
                           onStartCodeSandbox={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartCodeSandbox(domainSlug, slug))}
-                          onStartReview={(slug) => (isLockedByOtherGoal ? setSwitchModalOpen(true) : onStartReview(domainSlug, slug))}
+                          onStartReview={(slug) =>
+                            isLockedByOtherGoal && node.depth_level_norm < 0.75
+                              ? setSwitchModalOpen(true)
+                              : onStartReview(domainSlug, slug)
+                          }
                           onFocusPrerequisite={handleFocusNode}
                           onRequestSwitchGoal={() => setSwitchModalOpen(true)}
                         />

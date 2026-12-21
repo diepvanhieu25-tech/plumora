@@ -43,6 +43,11 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const [usernameInput, setUsernameInput] = useState('')
   const [displayNameInput, setDisplayNameInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
+  const [pilotCodeInput, setPilotCodeInput] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    const params = new URLSearchParams(window.location.search)
+    return (params.get('pilot') || params.get('pilot_code') || '').trim()
+  })
   const [authError, setAuthError] = useState<string | null>(route.oauthError ?? null)
   const [verificationPending, setVerificationPending] =
     useState<VerificationPendingInfo | null>(null)
@@ -176,21 +181,18 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         setUser(authRes.user)
         pushPath(defaultPathForRole(role))
       } else {
-        const pilotCodeParam =
-          typeof window !== 'undefined'
-            ? new URLSearchParams(window.location.search).get('pilot_code') || undefined
-            : undefined
         const regRes = await apiRegister(
           usernameInput.trim(),
           displayNameInput.trim() || usernameInput.trim(),
           passwordInput,
-          pilotCodeParam,
+          pilotCodeInput.trim() || undefined,
         )
         if (regRes.verification_required) {
           setVerificationPending({
             email: usernameInput.trim(),
             emailMasked: regRes.email_masked ?? usernameInput.trim(),
             cooldownS: regRes.resend_cooldown_s ?? 60,
+            deliveryProvider: regRes.delivery_provider ?? null,
           })
         } else {
           const role = regRes.user.role ?? 'learner'
@@ -212,6 +214,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     setUsernameInput('')
     setDisplayNameInput('')
     setPasswordInput('')
+    setPilotCodeInput('')
     setAuthError(null)
     setVerificationPending(null)
     setToasts([])
@@ -298,6 +301,8 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           setDisplayNameInput={setDisplayNameInput}
           passwordInput={passwordInput}
           setPasswordInput={setPasswordInput}
+          pilotCodeInput={pilotCodeInput}
+          onPilotCodeChange={setPilotCodeInput}
           authError={authError}
           isLoading={isLoading}
           verificationPending={verificationPending}

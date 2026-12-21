@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, CheckCircle2, Code2, Cpu, Eye, EyeOff, LayoutGrid, Save } from 'lucide-react'
+import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import type { DiagramDsl } from '../../types/learnerV2'
 import { ArchitectureMotionPlayer } from '../learner/ArchitectureMotionPlayer'
+import { SafetyConfirmModal } from '../ui/SafetyConfirmModal'
 import { DiagramDslVisualForm } from './DiagramDslVisualForm'
 
 interface DiagramDslEditorProps {
@@ -141,18 +143,30 @@ export function DiagramDslEditor({
   onSaveDiagram,
   onApplyDraftLocally,
 }: DiagramDslEditorProps) {
+  const studio = useOptionalBackOfficeStudio()
   const [rawJson, setRawJson] = useState('')
+  const [baselineJson, setBaselineJson] = useState('')
   const [parseError, setParseError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [showPreview, setShowPreview] = useState(true)
   const [editorMode, setEditorMode] = useState<'visual' | 'raw'>('visual')
+  const [pendingConceptSwitch, setPendingConceptSwitch] = useState<string | null>(null)
+
+  const isDirty = Boolean(baselineJson) && rawJson !== baselineJson
+  const studioSetIsDirty = studio?.setIsDirty
+  const studioRequestGuard = studio?.requestGuardedAction
 
   useEffect(() => {
-    setRawJson(
-      initialDsl
-        ? JSON.stringify(initialDsl, null, 2)
-        : JSON.stringify(buildCanonicalFallbackDsl(conceptSlug), null, 2),
-    )
+    studioSetIsDirty?.(isDirty)
+    return () => studioSetIsDirty?.(false)
+  }, [isDirty, studioSetIsDirty])
+
+  useEffect(() => {
+    const formatted = initialDsl
+      ? JSON.stringify(initialDsl, null, 2)
+      : JSON.stringify(buildCanonicalFallbackDsl(conceptSlug), null, 2)
+    setRawJson(formatted)
+    setBaselineJson(formatted)
     setParseError(null)
   }, [conceptSlug, initialDsl])
 
@@ -181,6 +195,7 @@ export function DiagramDslEditor({
       }
       setSaving(true)
       await onSaveDiagram(conceptSlug, parsed)
+      setBaselineJson(rawJson)
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Cú pháp JSON không hợp lệ.')
     } finally {
@@ -197,7 +212,16 @@ export function DiagramDslEditor({
             <select
               aria-label="Chọn khái niệm sửa Sơ đồ DSL"
               value={conceptSlug}
-              onChange={(e) => onSelectConcept(e.target.value)}
+              onChange={(e) => {
+                const nextSlug = e.target.value
+                if (!isDirty) {
+                  onSelectConcept(nextSlug)
+                } else if (studioRequestGuard) {
+                  studioRequestGuard(() => onSelectConcept(nextSlug))
+                } else {
+                  setPendingConceptSwitch(nextSlug)
+                }
+              }}
               className="rounded-lg border border-outline-variant bg-background px-3 py-1.5 text-xs font-bold text-primary focus:border-primary focus:outline-none cursor-pointer"
             >
               {conceptOptions.map((n) => (
@@ -339,6 +363,21 @@ export function DiagramDslEditor({
           )}
         </div>
       </div>
+
+      <SafetyConfirmModal
+        isOpen={pendingConceptSwitch !== null}
+        variant="warning"
+        title="Bạn có thay đổi Sơ đồ DSL chưa lưu"
+        description="Nếu chuyển sang chủ đề khác, các thay đổi Sơ đồ DSL hiện tại sẽ bị hủy bỏ."
+        cancelLabel="Ở lại chỉnh sửa"
+        confirmLabel="Hủy thay đổi & Chuyển"
+        onCancel={() => setPendingConceptSwitch(null)}
+        onConfirm={() => {
+          const target = pendingConceptSwitch
+          setPendingConceptSwitch(null)
+          if (target) onSelectConcept?.(target)
+        }}
+      />
     </div>
   )
 }

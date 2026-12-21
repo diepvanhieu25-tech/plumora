@@ -89,14 +89,18 @@ export function PlumiPopoverContent({
           : 'bottom-24 sm:bottom-28 max-h-[min(610px,calc(100dvh-192px))]'
       }`}
     >
-      {/* 1. Fixed Header */}
+      {/* 1. Fixed Header (distinct identity: Plumi Route Orchestrator vs AI Grader Tutor) */}
       <div className="px-4 py-3 bg-brand text-on-brand flex items-center justify-between gap-2 border-b border-brand-border shrink-0">
         <div className="min-w-0">
           <p className="text-xs font-semibold flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
             <span>Plumi · Điều phối lộ trình</span>
           </p>
-          <p className="text-[11px] text-on-brand-muted">{statusCaption}</p>
+          <p className="text-[11px] text-on-brand-muted truncate">
+            {isFocus
+              ? `${statusCaption} · Gia sư AI chấm bài nằm trong khung bài làm`
+              : statusCaption}
+          </p>
         </div>
         <button
           type="button"
@@ -342,8 +346,8 @@ export function PlumiPopoverContent({
         )}
       </div>
 
-      {/* 3. Pinned Actions Footer (always visible without scrolling) */}
-      <div className="shrink-0 px-4 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 space-y-1.5">
+      {/* 3. Pinned Actions Footer (always visible without clipping body top lines) */}
+      <div className="shrink-0 max-h-[38%] overflow-y-auto px-4 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 space-y-1.5">
           <button
             type="button"
             data-testid="plumi-primary-cta-btn"

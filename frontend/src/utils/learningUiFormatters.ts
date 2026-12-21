@@ -5,10 +5,42 @@ const DOMAIN_DISPLAY_NAMES: Record<string, string> = {
   backend: 'Backend Engineering',
   frontend: 'Frontend Engineering',
   devops: 'DevOps & Cloud',
-  data_engineering: 'Data Engineering',
-  testing_qa: 'Testing & QA',
+  data_engineering: 'Kỹ thuật Dữ liệu',
+  testing_qa: 'Kiểm thử & QA',
   se_adaptive: 'SE Toàn diện (Adaptive)',
   core: 'Nền tảng SE Cốt lõi',
+}
+
+export const CLUSTER_LABELS: Record<string, string> = {
+  core: 'Nền tảng SE',
+  backend: 'Backend',
+  frontend: 'Frontend',
+  devops: 'DevOps & Cloud',
+  data_engineering: 'Kỹ thuật Dữ liệu',
+  testing_qa: 'Kiểm thử & QA',
+  se_adaptive: 'SE Toàn diện (5 cụm)',
+}
+
+export function getClusterDisplayName(slug?: string | null): string {
+  if (!slug) return 'Nền tảng SE'
+  return CLUSTER_LABELS[slug] ?? DOMAIN_DISPLAY_NAMES[slug] ?? slug
+}
+
+export function formatBlueprintScopeSummary(bp: {
+  slug: string
+  path_mode?: string
+  goal_nodes?: string[]
+  subgraph_size?: number
+}): string {
+  const milestones = bp.goal_nodes?.length ?? 0
+  if (bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core') {
+    const topicCount = bp.subgraph_size ?? 24
+    return `${milestones} cột mốc cốt lõi · ${topicCount} chủ đề lộ trình`
+  }
+  if (bp.subgraph_size && bp.subgraph_size > 0) {
+    return `${bp.subgraph_size} chủ đề lộ trình`
+  }
+  return `${milestones} chủ đề đích`
 }
 
 export function getDomainDisplayName(slug?: string | null): string {

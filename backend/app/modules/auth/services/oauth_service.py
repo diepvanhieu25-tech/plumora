@@ -339,14 +339,16 @@ def resolve_or_create_oauth_learner(
     # 3. Brand new learner account
     username = generate_unique_username(db, email or display_name)
     raw_cohort = str(profile.get("cohort_type") or resolve_signup_cohort(None, settings)).strip().lower()
-    resolved_cohort = raw_cohort if raw_cohort in ("pilot", "standard", "demo") else "pilot"
+    resolved_cohort = (
+        raw_cohort if raw_cohort in ("pilot", "standard", "demo", "qa_internal") else "standard"
+    )
     new_user = repo.create(
         username=username,
         display_name=display_name,
         password_hash=None,
         role="learner",
         email=email,
-        email_verified=True,
+        email_verified=email_verified,
         auth_provider=provider,
         avatar_url=avatar_url,
         cohort_type=resolved_cohort,

@@ -19,6 +19,7 @@ export interface VerificationPendingInfo {
   email: string
   emailMasked: string
   cooldownS: number
+  deliveryProvider?: string | null
 }
 
 interface LearnerAuthPageProps {
@@ -30,6 +31,8 @@ interface LearnerAuthPageProps {
   setDisplayNameInput: (val: string) => void
   passwordInput: string
   setPasswordInput: (val: string) => void
+  pilotCodeInput?: string
+  onPilotCodeChange?: (val: string) => void
   authError: string | null
   isLoading: boolean
   verificationPending?: VerificationPendingInfo | null
@@ -47,6 +50,8 @@ export function LearnerAuthPage({
   setDisplayNameInput,
   passwordInput,
   setPasswordInput,
+  pilotCodeInput = '',
+  onPilotCodeChange,
   authError,
   isLoading,
   verificationPending = null,
@@ -105,11 +110,16 @@ export function LearnerAuthPage({
   }
 
   const anyOAuthEnabled = providers.google_enabled || providers.github_enabled
-  const pilotCode =
+  const queryPilotCode =
     typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('pilot_code')?.trim() || ''
+      ? (
+          new URLSearchParams(window.location.search).get('pilot') ||
+          new URLSearchParams(window.location.search).get('pilot_code') ||
+          ''
+        ).trim()
       : ''
-  const pilotQuery = pilotCode ? `?pilot_code=${encodeURIComponent(pilotCode)}` : ''
+  const effectivePilotCode = pilotCodeInput.trim() || queryPilotCode
+  const pilotQuery = effectivePilotCode ? `?pilot_code=${encodeURIComponent(effectivePilotCode)}` : ''
 
   return (
     <main
@@ -164,9 +174,18 @@ export function LearnerAuthPage({
                   </p>
                 </div>
               </div>
-              <p className="text-sm text-pub-ink-muted leading-relaxed">
-                Vui lòng mở email từ <strong>Plumora Learning</strong> (kiểm tra thêm thư mục Spam nếu chưa thấy) và bấm vào liên kết trong vòng <strong>30 phút</strong> để kích hoạt tài khoản.
-              </p>
+              {verificationPending.deliveryProvider === 'console_fallback' ? (
+                <StatusAlertBanner
+                  variant="warning"
+                  title="Chế độ xác thực nội bộ (chưa bật SMTP)"
+                  message="Môi trường này chưa cấu hình máy chủ gửi email (SMTP), nên liên kết kích hoạt chỉ được ghi vào server log. Vui lòng liên hệ quản trị viên để lấy liên kết hoặc quay lại đăng ký bằng Tên đăng nhập (không chứa @) để vào học ngay."
+                  data-testid="console-fallback-notice"
+                />
+              ) : (
+                <p className="text-sm text-pub-ink-muted leading-relaxed">
+                  Vui lòng mở email từ <strong>Plumora Learning</strong> (kiểm tra thêm thư mục Spam nếu chưa thấy) và bấm vào liên kết trong vòng <strong>30 phút</strong> để kích hoạt tài khoản.
+                </p>
+              )}
               {resendFeedback && (
                 <p className="text-xs font-semibold text-pub-zucchini">{resendFeedback}</p>
               )}
@@ -245,82 +264,56 @@ export function LearnerAuthPage({
                 />
               )}
 
-              {/* OAuth-First Prominent Full-Width Stacked Options */}
-              <div className="mt-6 flex flex-col gap-3">
-                <a
-                  href={
-                    providers.google_enabled
-                      ? `/api/v1/auth/oauth/google/start${pilotQuery}`
-                      : undefined
-                  }
-                  onClick={(e) => {
-                    if (!providers.google_enabled) e.preventDefault()
-                  }}
-                  aria-disabled={!providers.google_enabled}
-                  title={
-                    providers.google_enabled
-                      ? 'Tiếp tục với tài khoản Google'
-                      : 'Google OAuth chưa được bật trên môi trường này'
-                  }
-                  data-testid="oauth-google-btn"
-                  className={`w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 ${
-                    providers.google_enabled
-                      ? 'bg-surface-bright border-pub-cricket hover:border-pub-zucchini hover:bg-pub-paper text-pub-woods shadow-2xs cursor-pointer'
-                      : 'bg-pub-paper/75 border-pub-cricket/70 text-pub-ink-muted/75 cursor-not-allowed'
-                  }`}
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    {GOOGLE_LOGO_PATHS.map((p) => (
-                      <path key={p.fill} fill={p.fill} d={p.d} />
-                    ))}
-                  </svg>
-                  <span>Tiếp tục với Google</span>
-                </a>
+              {anyOAuthEnabled && (
+                <>
+                  {/* OAuth-First Prominent Full-Width Stacked Options (shown only when configured) */}
+                  <div className="mt-6 flex flex-col gap-3">
+                    {providers.google_enabled && (
+                      <a
+                        href={`/api/v1/auth/oauth/google/start${pilotQuery}`}
+                        title="Tiếp tục với tài khoản Google"
+                        data-testid="oauth-google-btn"
+                        className="w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 bg-surface-bright border-pub-cricket hover:border-pub-zucchini hover:bg-pub-paper text-pub-woods shadow-2xs cursor-pointer"
+                      >
+                        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                          {GOOGLE_LOGO_PATHS.map((p) => (
+                            <path key={p.fill} fill={p.fill} d={p.d} />
+                          ))}
+                        </svg>
+                        <span>Tiếp tục với Google</span>
+                      </a>
+                    )}
 
-                <a
-                  href={
-                    providers.github_enabled
-                      ? `/api/v1/auth/oauth/github/start${pilotQuery}`
-                      : undefined
-                  }
-                  onClick={(e) => {
-                    if (!providers.github_enabled) e.preventDefault()
-                  }}
-                  aria-disabled={!providers.github_enabled}
-                  title={
-                    providers.github_enabled
-                      ? 'Tiếp tục với tài khoản GitHub'
-                      : 'GitHub OAuth chưa được bật trên môi trường này'
-                  }
-                  data-testid="oauth-github-btn"
-                  className={`w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 ${
-                    providers.github_enabled
-                      ? 'bg-surface-bright border-pub-cricket hover:border-pub-zucchini hover:bg-pub-paper text-pub-woods shadow-2xs cursor-pointer'
-                      : 'bg-pub-paper/75 border-pub-cricket/70 text-pub-ink-muted/75 cursor-not-allowed'
-                  }`}
-                >
-                  <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.06.79 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
-                  </svg>
-                  <span>Tiếp tục với GitHub</span>
-                </a>
-              </div>
+                    {providers.github_enabled && (
+                      <a
+                        href={`/api/v1/auth/oauth/github/start${pilotQuery}`}
+                        title="Tiếp tục với tài khoản GitHub"
+                        data-testid="oauth-github-btn"
+                        className="w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 bg-surface-bright border-pub-cricket hover:border-pub-zucchini hover:bg-pub-paper text-pub-woods shadow-2xs cursor-pointer"
+                      >
+                        <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.06.79 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                        </svg>
+                        <span>Tiếp tục với GitHub</span>
+                      </a>
+                    )}
+                  </div>
 
-              <div className="my-5 flex items-center gap-3 text-xs text-pub-ink-muted">
-                <span className="h-px flex-1 bg-pub-cricket/80" />
-                <span>
-                  {anyOAuthEnabled ? 'hoặc dùng Email & Mật khẩu' : 'hoặc đăng nhập bằng tài khoản'}
-                </span>
-                <span className="h-px flex-1 bg-pub-cricket/80" />
-              </div>
+                  <div className="my-5 flex items-center gap-3 text-xs text-pub-ink-muted">
+                    <span className="h-px flex-1 bg-pub-cricket/80" />
+                    <span>hoặc dùng Email &amp; Mật khẩu</span>
+                    <span className="h-px flex-1 bg-pub-cricket/80" />
+                  </div>
+                </>
+              )}
 
-              <form onSubmit={onSubmit} className="space-y-4">
+              <form onSubmit={onSubmit} className={`${anyOAuthEnabled ? '' : 'mt-6 '}space-y-4`}>
                 <div>
                   <label
                     htmlFor="learner-username"
                     className="block text-xs font-semibold text-pub-woods mb-1.5"
                   >
-                    {authMode === 'register' ? 'Địa chỉ Email' : 'Email hoặc Tên đăng nhập'}
+                    Email hoặc Tên đăng nhập
                   </label>
                   <div className="relative">
                     <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
@@ -335,7 +328,7 @@ export function LearnerAuthPage({
                       onChange={(e) => setUsernameInput(e.target.value)}
                       placeholder={
                         authMode === 'register'
-                          ? 'ten.ban@gmail.com'
+                          ? 'ten.ban@gmail.com hoặc tên đăng nhập'
                           : 'Nhập email hoặc tên đăng nhập'
                       }
                       className="block w-full rounded-lg border border-pub-cricket bg-pub-paper/55 pl-10 pr-3.5 py-2.5 text-sm text-pub-woods placeholder:text-pub-irish/80 focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
@@ -343,6 +336,11 @@ export function LearnerAuthPage({
                       data-testid="input-username"
                     />
                   </div>
+                  {authMode === 'register' && (
+                    <p className="mt-1 text-[11px] text-pub-ink-muted">
+                      Nhập Email (có @) để nhận liên kết xác thực, hoặc Tên đăng nhập để tạo tài khoản học ngay.
+                    </p>
+                  )}
                 </div>
 
                 {authMode === 'register' && (
@@ -405,6 +403,27 @@ export function LearnerAuthPage({
                     </button>
                   </div>
                 </div>
+
+                {authMode === 'register' && (
+                  <div>
+                    <label
+                      htmlFor="learner-pilot-code"
+                      className="block text-xs font-semibold text-pub-woods mb-1.5"
+                    >
+                      Mã mời Thực nghiệm (Pilot) — tùy chọn
+                    </label>
+                    <input
+                      id="learner-pilot-code"
+                      name="pilot_code"
+                      type="text"
+                      value={pilotCodeInput}
+                      onChange={(e) => onPilotCodeChange?.(e.target.value)}
+                      placeholder="Nhập mã mời nếu tham gia khảo sát Pilot"
+                      className="block w-full rounded-lg border border-pub-cricket bg-pub-paper/55 px-3.5 py-2 text-xs text-pub-woods placeholder:text-pub-irish/80 focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
+                      data-testid="input-pilot-code"
+                    />
+                  </div>
+                )}
 
                 <button
                   type="submit"

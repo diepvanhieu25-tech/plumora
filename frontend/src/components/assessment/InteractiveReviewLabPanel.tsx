@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  CheckCircle2,
+  Circle,
   Code2,
   FileCode2,
   Loader2,
@@ -336,7 +338,28 @@ export function InteractiveReviewLabPanel({
                     ' '
                   )}
                 </span>
-                {isSelected && (
+                {isMatched ? (
+                  <span
+                    data-testid={`review-line-badge-${lineNo}`}
+                    className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary text-on-primary"
+                  >
+                    Đúng
+                  </span>
+                ) : isExtra ? (
+                  <span
+                    data-testid={`review-line-badge-${lineNo}`}
+                    className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-error text-on-error"
+                  >
+                    Chọn thừa
+                  </span>
+                ) : isMissed ? (
+                  <span
+                    data-testid={`review-line-badge-${lineNo}`}
+                    className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-tertiary text-on-tertiary"
+                  >
+                    Bỏ sót
+                  </span>
+                ) : isSelected ? (
                   <span
                     className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                       isIncidentMode
@@ -346,7 +369,7 @@ export function InteractiveReviewLabPanel({
                   >
                     {isIncidentMode ? 'Dấu vết lỗi' : 'Review'}
                   </span>
-                )}
+                ) : null}
               </button>
             )
           })}
@@ -431,14 +454,17 @@ export function InteractiveReviewLabPanel({
           data-testid="review-step-checklist"
           className="flex flex-wrap items-center gap-3 text-[11px] pt-1"
         >
-          <span className={selectedLines.length > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant'}>
-            {selectedLines.length > 0 ? '✓' : '○'} Bước 1: Dòng ({selectedLines.length})
+          <span className={`inline-flex items-center gap-1 ${selectedLines.length > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant'}`}>
+            {selectedLines.length > 0 ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <Circle className="w-3 h-3 shrink-0" aria-hidden="true" />}
+            <span>Bước 1: Dòng ({selectedLines.length})</span>
           </span>
-          <span className={selectedCauses.length > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant'}>
-            {selectedCauses.length > 0 ? '✓' : '○'} Bước 2: Nguyên nhân ({selectedCauses.length})
+          <span className={`inline-flex items-center gap-1 ${selectedCauses.length > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant'}`}>
+            {selectedCauses.length > 0 ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <Circle className="w-3 h-3 shrink-0" aria-hidden="true" />}
+            <span>Bước 2: Nguyên nhân ({selectedCauses.length})</span>
           </span>
-          <span className={expCheck.valid ? 'text-primary font-semibold' : 'text-on-surface-variant'}>
-            {expCheck.valid ? '✓' : '○'} Bước 3: Giải pháp (&ge; 25 ký tự)
+          <span className={`inline-flex items-center gap-1 ${expCheck.valid ? 'text-primary font-semibold' : 'text-on-surface-variant'}`}>
+            {expCheck.valid ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <Circle className="w-3 h-3 shrink-0" aria-hidden="true" />}
+            <span>Bước 3: Giải pháp (&ge; 25 ký tự)</span>
           </span>
         </div>
 

@@ -6,10 +6,12 @@ import { ConceptAuthoringStepper } from '../../components/expert/ConceptAuthorin
 import { ConceptDeprecateModal } from '../../components/expert/ConceptDeprecateModal'
 import { ConceptPlaybookEditor } from '../../components/expert/ConceptPlaybookEditor'
 import { DiagramDslEditor } from '../../components/expert/DiagramDslEditor'
+import { DomainManageModal } from '../../components/expert/DomainManageModal'
 import { ExpertDagCanvas } from '../../components/expert/ExpertDagCanvas'
 import { ExpertDomainsToolbar } from '../../components/expert/ExpertDomainsToolbar'
 import { ExpertGovernancePanel } from '../../components/expert/ExpertGovernancePanel'
 import { ExpertNodeInspectorPanel } from '../../components/expert/ExpertNodeInspectorPanel'
+import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import type { EditableGraphNode } from '../../hooks/useDagTopologyEditor'
 import { type StudioSubTab, useExpertCmsWorkspace } from '../../hooks/useExpertCmsWorkspace'
@@ -32,8 +34,10 @@ export function ExpertDomainsPage({
 }: ExpertDomainsPageProps) {
   const [copilotOpen, setCopilotOpen] = useState(false)
   const [createDomainOpen, setCreateDomainOpen] = useState(false)
+  const [manageDomainOpen, setManageDomainOpen] = useState(false)
   const [createConceptOpen, setCreateConceptOpen] = useState(false)
   const [confirmRemoveSlug, setConfirmRemoveSlug] = useState<string | null>(null)
+  const [confirmUnpublishSlug, setConfirmUnpublishSlug] = useState<string | null>(null)
   const [undoDeleteSnapshot, setUndoDeleteSnapshot] = useState<{
     slug: string
     nodes: EditableGraphNode[]
@@ -65,8 +69,13 @@ export function ExpertDomainsPage({
     cms.activeSubTab === 'diagram' ||
     cms.activeSubTab === 'questions' ||
     cms.activeSubTab === 'code'
-  const selectedDomainTitle =
-    cms.domains.find((d) => d.slug === cms.selectedDomain)?.title ?? cms.selectedDomain
+  const selectedDomainObj = cms.domains.find((d) => d.slug === cms.selectedDomain) ?? null
+  const selectedDomainTitle = selectedDomainObj?.title ?? cms.selectedDomain
+  const selectedDomainPublished = cms.readiness?.is_published ?? !selectedDomainTitle.includes('[Draft]')
+  const guardAction = (fn: () => void) => {
+    if (cms.studio) cms.studio.requestGuardedAction(fn)
+    else fn()
+  }
   const readinessSummary = cms.readiness
     ? `${cms.readiness.ready_nodes_count}/${cms.readiness.total_active_nodes}`
     : undefined
@@ -163,11 +172,12 @@ export function ExpertDomainsPage({
           isDirty={isDirty}
           cycleAnalysis={cycleAnalysis}
           onSelectDomain={cms.handleSelectDomain}
-          onSelectSubTab={(tab) => cms.setActiveSubTab(tab)}
+          onSelectSubTab={(tab) => guardAction(() => cms.setActiveSubTab(tab))}
           onOpenCopilot={() => setCopilotOpen(true)}
           onDiscardChanges={discardChanges}
           onSaveGraph={() => void cms.handleSaveGraph()}
           onOpenCreateDomain={() => setCreateDomainOpen(true)}
+          onOpenManageDomain={() => setManageDomainOpen(true)}
         />
       )}
 
@@ -235,10 +245,10 @@ export function ExpertDomainsPage({
             isPersistedOnServer={Boolean(selectedNode && serverSlugs.has(selectedNode.slug))}
             readinessRow={cms.selectedReadinessRow}
             publishingConcept={cms.publishingConcept}
-            onSelectStep={(tab) => cms.setActiveSubTab(tab)}
-            onSelectConcept={cms.handleSelectNode}
+            onSelectStep={(tab) => guardAction(() => cms.setActiveSubTab(tab))}
+            onSelectConcept={(slug) => guardAction(() => cms.handleSelectNode(slug))}
             onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
-            onUnpublishConcept={(slug) => void cms.handleUnpublishConcept(slug)}
+            onUnpublishConcept={(slug) => setConfirmUnpublishSlug(slug)}
             onSaveGraph={() => void cms.handleSaveGraph()}
           >
             <div key={`${cms.activeSubTab}:${selectedNode?.slug ?? 'none'}`} className="bo-subtab-enter">
@@ -278,7 +288,7 @@ export function ExpertDomainsPage({
             onOpenPlaybookTab={() => cms.setActiveSubTab('playbook')}
             onOpenDiagramTab={() => cms.setActiveSubTab('diagram')}
             onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
-            onUnpublishConcept={(slug) => void cms.handleUnpublishConcept(slug)}
+            onUnpublishConcept={(slug) => setConfirmUnpublishSlug(slug)}
             onUpdateNode={updateNode}
             onTogglePrereq={togglePrereq}
             onRequestRemoveNode={setConfirmRemoveSlug}
@@ -325,6 +335,30 @@ export function ExpertDomainsPage({
         onCreate={cms.handleCreateDomain}
       />
 
+      <DomainManageModal
+        isOpen={manageDomainOpen}
+        domain={selectedDomainObj}
+        isPublished={selectedDomainPublished}
+        onClose={() => setManageDomainOpen(false)}
+        onUpdate={cms.handleUpdateDomain}
+        onDeleteDraft={cms.handleDeleteDraftDomain}
+      />
+
+      <SafetyConfirmModal
+        isOpen={Boolean(confirmUnpublishSlug)}
+        variant="warning"
+        title={`Chuyển chủ đề '${confirmUnpublishSlug ?? ''}' về trạng thái Nháp?`}
+        description="Chủ đề sẽ bị ẩn khỏi trang Học tập (Learn) ngay lập tức cho đến khi bạn kiểm duyệt và xuất bản lại."
+        confirmLabel="Xác nhận chuyển về Nháp"
+        isSubmitting={cms.publishingConcept}
+        onCancel={() => setConfirmUnpublishSlug(null)}
+        onConfirm={() => {
+          const slug = confirmUnpublishSlug
+          setConfirmUnpublishSlug(null)
+          if (slug) void cms.handleUnpublishConcept(slug)
+        }}
+      />
+
       <CreateConceptModal
         isOpen={createConceptOpen}
         domainSlug={cms.selectedDomain}
@@ -337,9 +371,18 @@ export function ExpertDomainsPage({
       <AiAuthoringCopilotDrawer
         open={copilotOpen}
         domainSlug={cms.selectedDomain}
+        selectedNode={
+          selectedNode
+            ? {
+                slug: selectedNode.slug,
+                title: selectedNode.title,
+                lifecycle_status: selectedNode.lifecycle_status,
+              }
+            : null
+        }
         selectedConceptSlug={selectedNode?.slug ?? null}
         onClose={() => setCopilotOpen(false)}
-        onApplyDraft={(draft, mode, options) => void cms.handleApplyCopilotDraft(draft, mode, options)}
+        onApplyDraft={(draft, mode, options) => cms.handleApplyCopilotDraft(draft, mode, options)}
       />
 
       <ConceptDeprecateModal

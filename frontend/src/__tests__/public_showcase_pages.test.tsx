@@ -127,12 +127,28 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(screen.queryByTestId('pub-footer-backoffice-btn')).toBeNull()
   })
 
-  it('places Google and GitHub OAuth full-width stacked buttons above Email/Password form on /login', () => {
+  it('places Google and GitHub OAuth full-width stacked buttons above Email/Password form on /login', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: RequestInfo | URL) => {
+        const href = String(url)
+        if (href.includes('/api/v1/auth/providers')) {
+          return new Response(
+            JSON.stringify({ google_enabled: true, github_enabled: true, smtp_enabled: true }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({ authenticated: false, user: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }),
+    )
     window.history.pushState({}, '', '/login')
     render(<App />)
 
-    const googleBtn = screen.getByTestId('oauth-google-btn')
-    const githubBtn = screen.getByTestId('oauth-github-btn')
+    const googleBtn = await screen.findByTestId('oauth-google-btn')
+    const githubBtn = await screen.findByTestId('oauth-github-btn')
     const usernameInput = screen.getByTestId('input-username')
 
     expect(googleBtn.className).toContain('w-full')

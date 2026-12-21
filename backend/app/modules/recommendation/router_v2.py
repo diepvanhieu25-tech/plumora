@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import redis
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 
 from app.core.config import settings
+from app.db.models import BackOfficeNotificationModel
 from app.db.redis_pool import get_redis_client
 from app.dependencies import CurrentUser, DbSession, require_internal_service
 from app.modules.assessment.schemas_v2 import V2RecommendationRequest, V2RecommendationResponse
@@ -35,17 +37,91 @@ def post_v2_recommendations(
     return recommend_gnn_ppo_v2(db, user.id, payload.domain_slug)
 
 
-@router.post("/internal/retrain-recommended", dependencies=[Depends(require_internal_service)])
-def post_mark_retrain_recommended_internal(db: DbSession) -> dict[str, Any]:
-    """Internal endpoint for content-kg-service Shadow Check to flag active model for offline retrain."""
+class RetrainFlagRequest(BaseModel):
+    """Internal request to set or auto-clear active model retrain_recommended flag."""
+
+    retrain_recommended: bool = True
+    domain_slug: str | None = None
+    graph_version: int | None = None
+    unmasked_validity_rate: float | None = None
+    masked_violation_rate: float | None = None
+    completion_rate: float | None = None
+    reason: str | None = None
+    force: bool = False
+
+
+@router.get("/internal/active-model", dependencies=[Depends(require_internal_service)])
+def get_active_model_internal(db: DbSession) -> dict[str, Any]:
+    """Return active RL checkpoint pointer & version tag for cross-service Shadow Check."""
+    from app.modules.recommendation.services.model_registry import _ensure_prod_model_seeded
+
+    _ensure_prod_model_seeded(db)
     active_model = db.scalars(
         select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True)).limit(1)
     ).first()
-    if active_model is not None:
+    if active_model is None:
+        return {"active": False, "version_tag": None, "checkpoint_path": None, "checkpoint_sha256": None}
+    return {
+        "active": True,
+        "version_tag": active_model.version_tag,
+        "checkpoint_path": active_model.checkpoint_path,
+        "checkpoint_sha256": active_model.checkpoint_sha256,
+        "retrain_recommended": bool(active_model.retrain_recommended),
+    }
+
+
+@router.post("/internal/retrain-recommended", dependencies=[Depends(require_internal_service)])
+def post_mark_retrain_recommended_internal(
+    db: DbSession,
+    payload: RetrainFlagRequest | None = None,
+) -> dict[str, Any]:
+    """Set or clear active model retrain_recommended flag from Shadow Topology Check."""
+    req = payload or RetrainFlagRequest()
+    active_model = db.scalars(
+        select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True)).limit(1)
+    ).first()
+    if active_model is None:
+        return {"flagged": False, "cleared": False, "version_tag": None}
+    metrics = dict(active_model.eval_metrics_json or {})
+    now_iso = datetime.now(UTC).isoformat()
+    if req.retrain_recommended:
         active_model.retrain_recommended = True
+        metrics["retrain_reason"] = {
+            "domain_slug": req.domain_slug,
+            "graph_version": req.graph_version,
+            "unmasked_validity_rate": req.unmasked_validity_rate,
+            "masked_violation_rate": req.masked_violation_rate,
+            "completion_rate": req.completion_rate,
+            "reason": req.reason or "Shadow Topology Check chưa đạt ngưỡng an toàn",
+            "flagged_at": now_iso,
+        }
+        active_model.eval_metrics_json = metrics
         db.commit()
-        return {"flagged": True, "version_tag": active_model.version_tag}
-    return {"flagged": False, "version_tag": None}
+        return {"flagged": True, "cleared": False, "version_tag": active_model.version_tag}
+
+    reason_obj = metrics.get("retrain_reason") if isinstance(metrics.get("retrain_reason"), dict) else None
+    recorded_domain = reason_obj.get("domain_slug") if reason_obj else None
+    can_clear = req.force or not recorded_domain or not req.domain_slug or recorded_domain == req.domain_slug
+    if not can_clear:
+        return {"flagged": True, "cleared": False, "version_tag": active_model.version_tag}
+
+    active_model.retrain_recommended = False
+    metrics.pop("retrain_reason", None)
+    metrics["last_retrain_cleared_at"] = now_iso
+    if req.domain_slug:
+        metrics["last_retrain_cleared_domain"] = req.domain_slug
+    active_model.eval_metrics_json = metrics
+    now_dt = datetime.now(UTC)
+    db.execute(
+        update(BackOfficeNotificationModel)
+        .where(
+            BackOfficeNotificationModel.dedupe_key == "rl:retrain_recommended",
+            BackOfficeNotificationModel.resolved_at.is_(None),
+        )
+        .values(resolved_at=now_dt, updated_at=now_dt)
+    )
+    db.commit()
+    return {"flagged": False, "cleared": True, "version_tag": active_model.version_tag}
 
 
 @router.post("/internal/users/{user_id}/purge", dependencies=[Depends(require_internal_service)])
@@ -74,7 +150,7 @@ def post_purge_recommendation_user_internal(user_id: uuid.UUID, db: DbSession) -
 class SyncCohortRequest(BaseModel):
     """Internal request to backfill rl_experience_buffer.cohort_type."""
 
-    cohort_type: str = Field(pattern="^(pilot|standard|demo)$")
+    cohort_type: str = Field(pattern="^(pilot|standard|demo|qa_internal)$")
 
 
 @router.post("/internal/users/{user_id}/sync-cohort", dependencies=[Depends(require_internal_service)])

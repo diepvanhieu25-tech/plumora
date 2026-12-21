@@ -18,7 +18,7 @@ const OPTIONS: Array<{
   hint: string
 }> = [
   { value: 'too_easy', label: 'Quá dễ', hint: 'Cần nâng độ khó nhanh hơn' },
-  { value: 'just_right', label: 'Vừa sức (ZPD)', hint: 'Phù hợp vùng phát triển gần nhất' },
+  { value: 'just_right', label: 'Vừa sức', hint: 'Phù hợp với mức độ hiện tại của bạn' },
   { value: 'too_hard', label: 'Quá khó', hint: 'Cần thêm ví dụ & gợi ý nền' },
 ]
 

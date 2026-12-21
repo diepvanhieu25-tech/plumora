@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     DepthQuestionModel,
+    DomainConceptMapModel,
     GradingRubricModel,
 )
 from app.modules.assessment.rubric_grader import (
@@ -96,12 +97,27 @@ def _validate_rubric_weight_sum(payload: ExpertCreateQuestionRequest) -> None:
             )
 
 
+def _ensure_concept_exists(db: Session, concept_slug: str) -> None:
+    exists = db.scalars(
+        select(DomainConceptMapModel.concept_slug).where(
+            DomainConceptMapModel.concept_slug == concept_slug,
+            DomainConceptMapModel.lifecycle_status != "archived",
+        )
+    ).first()
+    if exists is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "CONCEPT_NOT_FOUND", "message": f"Concept '{concept_slug}' not found."},
+        )
+
+
 def create_expert_question(
     db: Session,
     concept_slug: str,
     payload: ExpertCreateQuestionRequest,
 ) -> dict[str, Any]:
     """Create a 5-depth question and validate Rubric weight sum == 1.0."""
+    _ensure_concept_exists(db, concept_slug)
     _validate_rubric_weight_sum(payload)
 
     max_ver = int(
@@ -154,6 +170,45 @@ def create_expert_question(
     }
 
 
+def _guard_last_published_question(db: Session, q: DepthQuestionModel) -> None:
+    """Block removing or moving the last active question in a tier of a published concept."""
+    is_pub_concept = (
+        db.scalars(
+            select(DomainConceptMapModel.concept_slug).where(
+                DomainConceptMapModel.concept_slug == q.concept_slug,
+                DomainConceptMapModel.lifecycle_status == "published",
+            )
+        ).first()
+        is not None
+    )
+    if not is_pub_concept:
+        return
+    other_active = int(
+        db.scalar(
+            select(func.count())
+            .select_from(DepthQuestionModel)
+            .where(
+                DepthQuestionModel.concept_slug == q.concept_slug,
+                DepthQuestionModel.depth_tier == q.depth_tier,
+                DepthQuestionModel.is_active.is_(True),
+                DepthQuestionModel.id != q.id,
+            )
+        )
+        or 0
+    )
+    if other_active == 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "LAST_PUBLISHED_QUESTION_BLOCKED",
+                "message": (
+                    f"Không thể xóa hoặc di chuyển câu hỏi cuối cùng của Tầng {q.depth_tier} trên chủ đề "
+                    f"đang xuất bản '{q.concept_slug}'. Hãy thêm câu thay thế trước hoặc chuyển chủ đề về Nháp."
+                ),
+            },
+        )
+
+
 def update_expert_question(
     db: Session,
     question_id: uuid.UUID,
@@ -167,6 +222,8 @@ def update_expert_question(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "QUESTION_NOT_FOUND", "message": "Question not found."},
         )
+    if q.is_active and (not payload.is_active or payload.depth_tier != q.depth_tier):
+        _guard_last_published_question(db, q)
     q.depth_tier = payload.depth_tier
     q.task_type = payload.task_type
     q.prompt = payload.prompt
@@ -219,6 +276,8 @@ def delete_expert_question(db: Session, question_id: uuid.UUID) -> dict[str, Any
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "QUESTION_NOT_FOUND", "message": "Question not found."},
         )
+    if q.is_active:
+        _guard_last_published_question(db, q)
     q.is_active = False
     affected = _emit_content_mutation_in_tx(
         db,

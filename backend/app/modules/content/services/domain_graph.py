@@ -32,6 +32,10 @@ from app.modules.content.expert_schemas import (
     ExpertGraphUpdateResponse,
     ExpertUpdateGraphRequest,
 )
+from app.modules.content.services.graph_guards import (
+    validate_graph_edges_in_node_set,
+    validate_graph_update_guards,
+)
 from app.shared.events.internal_client import (
     bump_kg_cache_epoch,
     fetch_cohort_analytics_data_internal,
@@ -163,7 +167,9 @@ def get_expert_domain_graph(db: Session, domain_slug: str) -> dict[str, Any]:
         .where(DomainConceptMapModel.domain_slug == domain_slug)
         .order_by(DomainConceptMapModel.node_idx)
     ).all()
-    slugs = [n.concept_slug for n in nodes]
+    active_nodes = [n for n in nodes if n.lifecycle_status != "archived"]
+    archived_rows = [n for n in nodes if n.lifecycle_status == "archived"]
+    slugs = [n.concept_slug for n in active_nodes]
     qs = (
         db.scalars(
             select(DepthQuestionModel).where(
@@ -197,7 +203,7 @@ def get_expert_domain_graph(db: Session, domain_slug: str) -> dict[str, Any]:
 
     edges: list[dict[str, str]] = []
     node_items: list[dict[str, Any]] = []
-    for n in nodes:
+    for n in active_nodes:
         prereqs = list(n.prerequisites_json or [])
         for p in prereqs:
             edges.append({"concept_slug": n.concept_slug, "prereq_slug": p})
@@ -229,6 +235,10 @@ def get_expert_domain_graph(db: Session, domain_slug: str) -> dict[str, Any]:
         "content_version": dom.content_version,
         "nodes": node_items,
         "edges": edges,
+        "archived_nodes": [
+            {"node_idx": n.node_idx, "slug": n.concept_slug, "title": n.title, "tier": n.tier}
+            for n in archived_rows
+        ],
     }
 
 
@@ -248,6 +258,7 @@ def update_expert_domain_graph(
 
     node_slugs = [n.slug for n in payload.nodes]
     edges = [(e.concept_slug, e.prereq_slug) for e in payload.edges]
+    validate_graph_edges_in_node_set(node_slugs, edges)
     try:
         validate_dag_acyclic(node_slugs, edges)
     except DagCycleError as exc:
@@ -265,34 +276,18 @@ def update_expert_domain_graph(
         if e.concept_slug in prereq_map and e.prereq_slug not in prereq_map[e.concept_slug]:
             prereq_map[e.concept_slug].append(e.prereq_slug)
 
-    existing_rows = db.scalars(
-        select(DomainConceptMapModel).where(DomainConceptMapModel.domain_slug == domain_slug)
-    ).all()
-    incoming_slugs = {n.slug for n in payload.nodes}
-    deleted_published = [
-        r.concept_slug
-        for r in existing_rows
-        if r.lifecycle_status == "published" and r.concept_slug not in incoming_slugs
-    ]
-    if deleted_published:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error_code": "PUBLISHED_CONCEPT_DELETE_BLOCKED",
-                "message": (
-                    f"Không thể xóa trực tiếp chủ đề đã xuất bản ({', '.join(deleted_published)}). "
-                    "Hãy dùng quy trình Ngừng kích hoạt & Nối lại cạnh tiên quyết."
-                ),
-                "blocked_slugs": deleted_published,
-            },
-        )
+    existing_rows = list(
+        db.scalars(
+            select(DomainConceptMapModel).where(DomainConceptMapModel.domain_slug == domain_slug)
+        ).all()
+    )
+    validate_graph_update_guards(dom, existing_rows, payload)
     existing_lessons = {r.concept_slug: r.lesson_markdown for r in existing_rows}
     existing_diagrams = {r.concept_slug: r.diagram_dsl_json for r in existing_rows}
     existing_weights = {r.concept_slug: dict(r.implicit_review_weights_json or {}) for r in existing_rows}
     existing_clusters = {r.concept_slug: r.sdlc_cluster for r in existing_rows}
     existing_status = {r.concept_slug: r.lifecycle_status for r in existing_rows}
     existing_idx_map = {r.concept_slug: r.node_idx for r in existing_rows}
-    active_existing = [r for r in existing_rows if r.lifecycle_status != "archived"]
     used_indices: set[int] = {
         r.node_idx for r in existing_rows if r.lifecycle_status == "archived"
     }
@@ -304,7 +299,6 @@ def update_expert_domain_graph(
             DomainConceptMapModel.lifecycle_status != "archived",
         )
     )
-    _ = active_existing
     for n in payload.nodes:
         if n.slug in existing_idx_map and existing_idx_map[n.slug] not in used_indices:
             stable_idx = existing_idx_map[n.slug]

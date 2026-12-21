@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     oauth_google_client_secret: str = ""
     oauth_github_client_id: str = ""
     oauth_github_client_secret: str = ""
-    default_learner_cohort: str = "pilot"
+    default_learner_cohort: str = "standard"
     pilot_invite_code: str = ""
 
     @property
@@ -94,6 +94,8 @@ def resolve_jwt_secret(app_settings: Settings | None = None) -> str:
             raise RuntimeError("JWT_SECRET_KEY must be set in production environment.")
         if len(secret) < 32:
             raise RuntimeError("JWT_SECRET_KEY in production must be at least 32 characters long.")
+        if secret.startswith("plumora_local_dev_secret_key"):
+            raise RuntimeError("Default development JWT_SECRET_KEY is forbidden in production.")
         return secret
 
     if secret:
@@ -101,6 +103,17 @@ def resolve_jwt_secret(app_settings: Settings | None = None) -> str:
 
     logger.warning("Generating ephemeral secret for development/testing. Instance-isolated!")
     return secrets.token_hex(32)
+
+
+def validate_production_secrets(app_settings: Settings | None = None) -> None:
+    """Fail fast at startup if production uses default development DB passwords or JWT secrets."""
+    resolved_settings = app_settings if app_settings is not None else Settings()
+    if resolved_settings.app_env.lower() != "production":
+        return
+    resolve_jwt_secret(resolved_settings)
+    forbidden_db_tokens = ("plumora_dev_pass_local_only", "plumora_dev_pass_change_me")
+    if any(tok in resolved_settings.database_url for tok in forbidden_db_tokens):
+        raise RuntimeError("Default development database password is forbidden in production.")
 
 
 settings = Settings()

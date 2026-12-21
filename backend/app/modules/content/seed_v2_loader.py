@@ -357,7 +357,11 @@ def seed_phase3_v2_data(db: Session) -> None:
                     is_published=bool(bp.get("is_published", True)),
                 )
             )
-        elif bp_slug == "fresher-se-core" and "k8s-orchestration" not in (existing_bp.goal_nodes_json or []):
+        elif bp_slug == "fresher-se-core" and (
+            "k8s-orchestration" not in (existing_bp.goal_nodes_json or [])
+            or "Adaptive 33" in (existing_bp.title or "")
+            or "AI/RL" in (existing_bp.description or "")
+        ):
             existing_bp.title = str(bp["title"])
             existing_bp.description = str(bp.get("description", ""))
             existing_bp.target_role = str(bp.get("target_role", "Software Engineer"))

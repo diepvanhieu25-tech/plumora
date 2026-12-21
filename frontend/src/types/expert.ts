@@ -69,6 +69,12 @@ export interface ExpertDomainGraphResponse {
   content_version?: number
   nodes: ExpertGraphNodeItem[]
   edges: ExpertGraphEdge[]
+  archived_nodes?: Array<{ node_idx: number; slug: string; title: string; tier: number }>
+}
+
+export interface ExpertDomainUpdatePayload {
+  title: string
+  description: string
 }
 
 export interface ExpertDomainSummaryItem {
@@ -186,6 +192,7 @@ export interface ExpertCopilotDraftResponse {
   model_name: string
   latency_ms: number
   requires_expert_review: boolean
+  fallback_reason?: string | null
   draft: {
     concept_slug: string
     title: string
@@ -205,6 +212,7 @@ export interface ExpertUpdateGraphPayload {
     title: string
     tier: number
     is_shared: boolean
+    sdlc_cluster?: string
     lesson_markdown?: string
     diagram_dsl_json?: Record<string, unknown> | null
   }>

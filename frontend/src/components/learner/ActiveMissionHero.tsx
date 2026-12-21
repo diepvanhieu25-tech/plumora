@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, Brain, Compass, History, Target } from 'lucide-react'
 import { apiGetV2Recommendation } from '../../api'
+import { resolveLearnerNextMission } from '../../utils/learnerMissionResolver'
 import { DomainMasteryCelebrationCard } from './DomainMasteryCelebrationCard'
 import type {
   DomainListItem,
@@ -61,43 +62,31 @@ export function ActiveMissionHero({
   goalsOpen = false,
   goalCount = 0,
 }: ActiveMissionHeroProps) {
-  const primaryDomain = useMemo(() => {
-    if (domains.length === 0) return null
-    if (activePath?.domain_slug) {
-      const committed = domains.find((d) => d.slug === activePath.domain_slug)
-      if (committed) return committed
-    }
-    return (
-      domains.find((d) => d.user_summary.needs_review_count > 0) ??
-      domains.find(
-        (d) =>
-          d.user_summary.surface_count +
-            d.user_summary.applied_count +
-            d.user_summary.deep_count +
-            d.user_summary.mastery_count >
-          0,
-      ) ??
-      domains[0]
-    )
-  }, [domains, activePath?.domain_slug])
-
   const [rec, setRec] = useState<V2RecommendationResponse | null>(initialRec)
   const [recLoading, setRecLoading] = useState(false)
 
-  const isSeAdaptive =
-    activePath?.path_mode === 'se_adaptive' ||
-    activePath?.goal_blueprint_slug === 'fresher-se-core'
+  const mission = resolveLearnerNextMission({
+    activePath,
+    domains,
+    rec,
+    discoveryCompleted,
+    totalProficient,
+  })
+  const primaryDomain = mission.primaryDomain
+  const recDomainSlug = mission.recDomainSlug
 
   useEffect(() => {
-    if (!primaryDomain && !isSeAdaptive) return
-    const targetSlug = isSeAdaptive ? 'se_adaptive' : (primaryDomain?.slug ?? 'backend')
-    if (initialRec && initialRec.domain_slug === targetSlug) {
+    if (!recDomainSlug) {
+      setRec(null)
+      return
+    }
+    if (initialRec && initialRec.domain_slug === recDomainSlug) {
       setRec(initialRec)
       return
     }
     let active = true
     setRecLoading(true)
-    apiGetV2Recommendation(targetSlug)
+    apiGetV2Recommendation(recDomainSlug)
       .then((recRes) => {
         if (active && recRes) setRec(recRes)
       })
@@ -108,7 +97,7 @@ export function ActiveMissionHero({
     return () => {
       active = false
     }
-  }, [primaryDomain, isSeAdaptive, initialRec])
+  }, [recDomainSlug, initialRec])
 
   const hasRetentionData = avgRetention !== null && avgRetention !== undefined
   const retentionPct = hasRetentionData ? Math.round(avgRetention * 100) : null
@@ -119,20 +108,6 @@ export function ActiveMissionHero({
 
   const recAction = rec?.recommended_action
   const modeInfo = recAction ? MODE_META[recAction.learning_mode] ?? MODE_META.Learn_New : null
-  const primarySummary = primaryDomain?.user_summary
-  const primaryLearnedCount = primarySummary
-    ? primarySummary.surface_count +
-      primarySummary.applied_count +
-      primarySummary.deep_count +
-      primarySummary.mastery_count
-    : 0
-  const canStartPlacement = Boolean(
-    primaryDomain &&
-      onStartPlacement &&
-      primarySummary &&
-      !primarySummary.placement_completed &&
-      primaryLearnedCount === 0,
-  )
 
   function handlePrimaryStep() {
     const destDomain = recAction?.target_domain_slug || primaryDomain?.slug
@@ -144,15 +119,15 @@ export function ActiveMissionHero({
     onSelectDomainRoadmap(destDomain)
   }
 
-  const hasStartedLearning =
-    primaryLearnedCount > 0 || totalProficient > 0 || (activePath?.goal_nodes_mastered ?? 0) > 0
-  const heroStage: 'discovery' | 'placement' | 'active' =
-    !discoveryCompleted && !hasStartedLearning && !activePath && onStartDiscovery
+  const heroStage: 'discovery' | 'no_goal' | 'placement' | 'active' =
+    mission.stage === 'discovery'
       ? 'discovery'
-      : canStartPlacement && !hasStartedLearning && primaryDomain && onStartPlacement
-        ? 'placement'
-        : 'active'
-  const isCompletedState = rec?.status === 'completed'
+      : mission.stage === 'no_goal'
+        ? 'no_goal'
+        : mission.stage === 'pre_placement' && primaryDomain && onStartPlacement
+          ? 'placement'
+          : 'active'
+  const isCompletedState = mission.stage === 'completed'
 
   return (
     <section
@@ -244,6 +219,11 @@ export function ActiveMissionHero({
                     <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />
                     <span>Bước 1/2 · Khởi tạo lộ trình cá nhân hóa</span>
                   </p>
+                ) : heroStage === 'no_goal' ? (
+                  <p className="flex items-center gap-2 text-xs font-medium text-accent">
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />
+                    <span>Bước 1 · Thiết lập mục tiêu học tập</span>
+                  </p>
                 ) : heroStage === 'placement' ? (
                   <p className="flex items-center gap-2 text-xs font-medium text-accent">
                     <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />
@@ -264,16 +244,20 @@ export function ActiveMissionHero({
                 <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-on-brand leading-snug break-words">
                   {heroStage === 'discovery'
                     ? 'Chẩn đoán sở thích & mục tiêu nghề nghiệp'
-                    : heroStage === 'placement'
-                      ? 'Kiểm tra Định vị Đầu vào (tối đa 6 câu)'
-                      : (recAction?.title ?? 'Chọn mục tiêu để bắt đầu lộ trình thích ứng')}
+                    : heroStage === 'no_goal'
+                      ? 'Chưa chọn mục tiêu học tập'
+                      : heroStage === 'placement'
+                        ? 'Kiểm tra Định vị Đầu vào (tối đa 6 câu)'
+                        : (recAction?.title ?? 'Chọn mục tiêu để bắt đầu lộ trình thích ứng')}
                 </h1>
                 <p className="text-sm text-on-brand-muted leading-relaxed max-w-2xl">
                   {heroStage === 'discovery'
-                    ? 'Trả lời nhanh 4 câu hỏi (~1 phút) để chọn đúng chuyên ngành khởi đầu và thứ tự học phù hợp.'
-                    : heroStage === 'placement'
-                      ? 'Đo nhanh các khái niệm đã nắm vững để bỏ qua phần cơ bản và khởi tạo đúng điểm xuất phát.'
-                      : 'Hoàn thành bước này để mở khóa chủ đề tiếp theo. Nhấn Plumi ở góc phải để xem lý do điều phối và kế hoạch 3 bước.'}
+                    ? 'Trả lời nhanh 10 câu hỏi (khoảng 3 phút) để chọn đúng chuyên ngành khởi đầu và thứ tự học phù hợp.'
+                    : heroStage === 'no_goal'
+                      ? 'Chọn một mục tiêu nghề nghiệp phù hợp bên dưới hoặc làm bài chẩn đoán 10 câu để Plumora xây dựng lộ trình dành riêng cho bạn.'
+                      : heroStage === 'placement'
+                        ? 'Đo nhanh các khái niệm đã nắm vững để bỏ qua phần cơ bản và khởi tạo đúng điểm xuất phát.'
+                        : 'Hoàn thành bước này để mở khóa chủ đề tiếp theo. Nhấn Plumi ở góc phải để xem lý do điều phối và kế hoạch 3 bước.'}
                 </p>
               </div>
             )}
@@ -291,6 +275,30 @@ export function ActiveMissionHero({
                 <Compass className="w-4 h-4" aria-hidden="true" />
                 <span>Bước 1: Chẩn đoán Lộ trình</span>
               </button>
+            ) : heroStage === 'no_goal' ? (
+              <>
+                {(onToggleGoals || onOpenGoalChange) && (
+                  <button
+                    type="button"
+                    onClick={() => (onToggleGoals ? onToggleGoals() : onOpenGoalChange?.())}
+                    data-testid="hero-choose-goal-btn"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    <Target className="w-4 h-4" aria-hidden="true" />
+                    <span>Chọn Mục tiêu Lộ trình</span>
+                  </button>
+                )}
+                {onStartDiscovery && (
+                  <button
+                    type="button"
+                    onClick={onStartDiscovery}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-brand-soft/60 hover:bg-brand-soft border border-brand-border text-on-brand text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                  >
+                    <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Làm Chẩn đoán (10 câu)</span>
+                  </button>
+                )}
+              </>
             ) : heroStage === 'placement' && primaryDomain && onStartPlacement ? (
               <>
                 <button

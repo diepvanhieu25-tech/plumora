@@ -8,7 +8,7 @@ import {
   Target,
   XCircle,
 } from 'lucide-react'
-import type { DepthStepItem, PriorCriterionStatus } from '../../types'
+import type { DepthStepItem, PriorCriterionStatus, TutorFeedbackOut } from '../../types'
 import { validateExplanation } from '../../utils/explanationValidation'
 import { InlineMarkdownText, MarkdownRenderer } from '../ui/MarkdownRenderer'
 
@@ -44,12 +44,14 @@ export interface DepthProbeQuestionCardProps {
     passed: boolean
     score: number
     nextStep: DepthStepItem | null
+    explanation?: string | null
   } | null
   canSubmit: boolean
   submitting: boolean
   attemptsUsed?: number
   maxAttempts?: number
   retryBannerText?: string | null
+  inlineTutorFeedback?: TutorFeedbackOut | null
   priorCriteriaStatus?: Record<string, PriorCriterionStatus> | null
   showInlineRubric?: boolean
   showAbandonButton?: boolean
@@ -72,6 +74,7 @@ export function DepthProbeQuestionCard({
   attemptsUsed = 0,
   maxAttempts = 3,
   retryBannerText = null,
+  inlineTutorFeedback = null,
   priorCriteriaStatus = null,
   showInlineRubric = true,
   showAbandonButton = true,
@@ -208,6 +211,14 @@ export function DepthProbeQuestionCard({
                       ? `Bước kế tiếp: Tầng ${mcqFeedback.nextStep.depth_tier}.`
                       : 'Phiên đánh giá đã hoàn tất.'}
                   </p>
+                  {!mcqFeedback.passed && mcqFeedback.explanation && (
+                    <p
+                      data-testid="mcq-wrong-explanation"
+                      className="mt-1.5 rounded-md border border-ai-sunlit-border/50 bg-ai-sunlit-bg/65 px-2.5 py-1.5 text-xs text-on-surface"
+                    >
+                      <strong>Giải thích:</strong> {mcqFeedback.explanation}
+                    </p>
+                  )}
                 </div>
               </div>
               <button
@@ -227,17 +238,31 @@ export function DepthProbeQuestionCard({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {retryBannerText && (
+          {(inlineTutorFeedback || retryBannerText) && (
             <div
               role="status"
-              data-testid="retry-attempt-banner"
-              className="rounded-lg border border-outline-variant border-l-[3px] border-l-tertiary bg-ai-sunlit-bg/75 px-4 py-3 text-xs space-y-1"
+              data-testid={inlineTutorFeedback ? 'inline-retry-tutor-feedback' : 'retry-attempt-banner'}
+              className="rounded-lg border border-outline-variant border-l-[3px] border-l-tertiary bg-ai-sunlit-bg/75 px-4 py-3 text-xs space-y-2"
             >
               <p className="font-semibold text-ai-sunlit-text">
-                Chưa đạt ở lượt {Math.min(attemptsUsed, maxAttempts)}/{maxAttempts} — Còn{' '}
-                {Math.max(1, maxAttempts - attemptsUsed)} lượt thử lại (tiêu chí đã đạt vẫn được bảo lưu)
+                Gia sư AI (Chưa đạt ở lượt {Math.min(attemptsUsed, maxAttempts)}/{maxAttempts} — Còn{' '}
+                {Math.max(1, maxAttempts - attemptsUsed)} lượt thử lại; tiêu chí đã đạt được bảo lưu)
               </p>
-              <p className="text-on-surface-variant leading-relaxed">{retryBannerText}</p>
+              <p className="text-on-surface leading-relaxed">
+                {inlineTutorFeedback?.summary ?? retryBannerText}
+              </p>
+              {inlineTutorFeedback && inlineTutorFeedback.criteria_results.some((c) => c.score < 0.75 && (c.socratic_hint || c.feedback)) && (
+                <ul className="space-y-1 pt-1 border-t border-ai-sunlit-border/40 text-on-surface-variant">
+                  {inlineTutorFeedback.criteria_results
+                    .filter((c) => c.score < 0.75 && (c.socratic_hint || c.feedback))
+                    .map((c, idx) => (
+                      <li key={`${c.name}-${idx}`}>
+                        <strong className="text-on-surface">{c.name}:</strong>{' '}
+                        {c.socratic_hint ?? c.feedback}
+                      </li>
+                    ))}
+                </ul>
+              )}
             </div>
           )}
           {showInlineRubric && stepItem.rubric_summary && stepItem.rubric_summary.length > 0 && (

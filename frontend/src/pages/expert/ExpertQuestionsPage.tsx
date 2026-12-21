@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
 import {
   apiExpertCreateQuestion,
   apiExpertDeleteQuestion,
@@ -11,6 +10,12 @@ import {
   ExpertRubricEditorPanel,
   type RubricRow,
 } from '../../components/expert/ExpertRubricEditorPanel'
+import {
+  DEPTH_TIER_META,
+  defaultRubricRows,
+  serializeQuestionSnapshot,
+} from '../../components/expert/questionEditorMeta'
+import { ExpertQuestionsTopBar } from '../../components/expert/ExpertTierCoverageStrip'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useExpertDomainConcepts } from '../../hooks/useExpertDomainConcepts'
@@ -23,39 +28,6 @@ export interface ExpertQuestionsPageProps {
   embedded?: boolean
   onDataMutated?: () => void
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
-}
-
-const DEPTH_TIER_META: Array<{
-  tier: number
-  short: string
-  desc: string
-  defaultTask: ExpertTaskType
-}> = [
-  { tier: 1, short: 'Tầng 1: What', desc: 'Khái niệm & Mô hình', defaultTask: 'mcq' },
-  { tier: 2, short: 'Tầng 2: How', desc: 'Cơ chế Vận hành', defaultTask: 'mcq' },
-  { tier: 3, short: 'Tầng 3: Pitfalls', desc: 'Sự cố & Code Review', defaultTask: 'troubleshooting' },
-  {
-    tier: 4,
-    short: 'Tầng 4: Trade-offs',
-    desc: 'Thay đổi Ràng buộc',
-    defaultTask: 'constraint_shifting',
-  },
-  { tier: 5, short: 'Tầng 5: Internals', desc: 'Nội tại & Teach-back', defaultTask: 'teach_back' },
-]
-
-const TASK_TYPE_OPTIONS: Array<{ value: ExpertTaskType; label: string }> = [
-  { value: 'mcq', label: 'Trắc nghiệm 4 phương án (Tầng 1–2)' },
-  { value: 'troubleshooting', label: 'Xử lý sự cố (Troubleshooting)' },
-  { value: 'code_review', label: 'Đánh giá mã nguồn (Code Review)' },
-  { value: 'constraint_shifting', label: 'Thay đổi ràng buộc (Constraint Shifting)' },
-  { value: 'teach_back', label: 'Giải thích ngược (Teach-back)' },
-]
-
-function defaultRubricRows(): RubricRow[] {
-  return [
-    { name: 'Xác định đúng nguyên nhân / cơ chế cốt lõi', weight: 0.5, keywords: '', socratic_hint: '' },
-    { name: 'Đề xuất giải pháp & phân tích đánh đổi', weight: 0.5, keywords: '', socratic_hint: '' },
-  ]
 }
 
 export function ExpertQuestionsPage({
@@ -102,56 +74,119 @@ export function ExpertQuestionsPage({
   const [submitting, setSubmitting] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [baselineSnapshot, setBaselineSnapshot] = useState('')
+  const [pendingSwitchAction, setPendingSwitchAction] = useState<(() => void) | null>(null)
+
+  const currentSnapshot = useMemo(
+    () =>
+      serializeQuestionSnapshot({
+        depthTier,
+        taskType,
+        prompt,
+        mcqOptions,
+        correctOptionKey,
+        criteria,
+        refExp,
+      }),
+    [depthTier, taskType, prompt, mcqOptions, correctOptionKey, criteria, refExp],
+  )
+  const isDirty = Boolean(baselineSnapshot) && currentSnapshot !== baselineSnapshot
+  const studioSetIsDirty = studio?.setIsDirty
+  const studioRequestGuard = studio?.requestGuardedAction
+
+  useEffect(() => {
+    studioSetIsDirty?.(isDirty)
+    return () => studioSetIsDirty?.(false)
+  }, [isDirty, studioSetIsDirty])
+
+  const guardQuestionAction = useCallback(
+    (action: () => void) => {
+      if (!isDirty) {
+        action()
+        return
+      }
+      if (studioRequestGuard) {
+        studioRequestGuard(action)
+        return
+      }
+      setPendingSwitchAction(() => action)
+    },
+    [isDirty, studioRequestGuard],
+  )
 
   const resetToNewQuestion = useCallback(
     (tier: number) => {
       const meta = DEPTH_TIER_META.find((m) => m.tier === tier) ?? DEPTH_TIER_META[2]
+      const emptyCriteria = defaultRubricRows()
+      const emptyMcq = { A: '', B: '', C: '', D: '' }
       setEditingId(null)
       setDepthTier(tier)
       studioSetDepthTier?.(tier)
       setTaskType(meta.defaultTask)
       setPrompt('')
-      setMcqOptions({ A: '', B: '', C: '', D: '' })
+      setMcqOptions(emptyMcq)
       setCorrectOptionKey('A')
-      setCriteria(defaultRubricRows())
+      setCriteria(emptyCriteria)
       setRefExp('')
       setStatusMsg(null)
       setErrorMsg(null)
+      setBaselineSnapshot(
+        serializeQuestionSnapshot({
+          depthTier: tier,
+          taskType: meta.defaultTask,
+          prompt: '',
+          mcqOptions: emptyMcq,
+          correctOptionKey: 'A',
+          criteria: emptyCriteria,
+          refExp: '',
+        }),
+      )
     },
     [studioSetDepthTier],
   )
 
   const loadQuestionIntoEditor = useCallback(
     (q: ExpertQuestionItem) => {
+      const nextMcq = {
+        A: q.options?.A ?? '',
+        B: q.options?.B ?? '',
+        C: q.options?.C ?? '',
+        D: q.options?.D ?? '',
+      }
+      const key = (q.correct_option_key?.toUpperCase() ?? 'A') as 'A' | 'B' | 'C' | 'D'
+      const nextCorrectKey = ['A', 'B', 'C', 'D'].includes(key) ? key : 'A'
+      const nextCriteria =
+        q.rubric && q.rubric.criteria.length > 0
+          ? q.rubric.criteria.map((c) => ({
+              name: c.name,
+              weight: c.weight,
+              keywords: (c.required_keywords || []).join(', '),
+              socratic_hint: c.socratic_hint ?? '',
+            }))
+          : defaultRubricRows()
+      const nextRefExp = q.rubric ? q.rubric.reference_explanation : ''
       setEditingId(q.id)
       setDepthTier(q.depth_tier)
       studioSetDepthTier?.(q.depth_tier)
       setTaskType(q.task_type)
       setPrompt(q.prompt)
-      setMcqOptions({
-        A: q.options?.A ?? '',
-        B: q.options?.B ?? '',
-        C: q.options?.C ?? '',
-        D: q.options?.D ?? '',
-      })
-      const key = (q.correct_option_key?.toUpperCase() ?? 'A') as 'A' | 'B' | 'C' | 'D'
-      setCorrectOptionKey(['A', 'B', 'C', 'D'].includes(key) ? key : 'A')
-      if (q.rubric && q.rubric.criteria.length > 0) {
-        setCriteria(
-          q.rubric.criteria.map((c) => ({
-            name: c.name,
-            weight: c.weight,
-            keywords: (c.required_keywords || []).join(', '),
-            socratic_hint: c.socratic_hint ?? '',
-          })),
-        )
-        setRefExp(q.rubric.reference_explanation)
-      } else {
-        setCriteria(defaultRubricRows())
-        setRefExp('')
-      }
+      setMcqOptions(nextMcq)
+      setCorrectOptionKey(nextCorrectKey)
+      setCriteria(nextCriteria)
+      setRefExp(nextRefExp)
       setStatusMsg(null)
       setErrorMsg(null)
+      setBaselineSnapshot(
+        serializeQuestionSnapshot({
+          depthTier: q.depth_tier,
+          taskType: q.task_type,
+          prompt: q.prompt,
+          mcqOptions: nextMcq,
+          correctOptionKey: nextCorrectKey,
+          criteria: nextCriteria,
+          refExp: nextRefExp,
+        }),
+      )
     },
     [studioSetDepthTier],
   )
@@ -252,13 +287,21 @@ export function ExpertQuestionsPage({
           .filter(Boolean),
         socratic_hint: c.socratic_hint.trim() || null,
       })),
-      reference_explanation: refExp.trim() || 'Giải thích tham chiếu chuẩn theo tiêu chí Rubric.',
+      reference_explanation: refExp.trim(),
     }
   }
 
   async function handleSave() {
     setErrorMsg(null)
     setStatusMsg(null)
+    if (prompt.trim().length < 5) {
+      setErrorMsg('Nội dung câu hỏi phải có ít nhất 5 ký tự.')
+      return
+    }
+    if (taskType !== 'mcq' && !refExp.trim()) {
+      setErrorMsg('Vui lòng nhập đáp án tham chiếu chuẩn (reference_explanation) cho câu tự luận.')
+      return
+    }
     setSubmitting(true)
     try {
       const payload = {
@@ -290,7 +333,8 @@ export function ExpertQuestionsPage({
         onNotify?.(msg, 'success')
         setEditingId(res.item_id)
       }
-      await loadQuestions(conceptSlug)
+      setBaselineSnapshot(currentSnapshot)
+      await loadQuestions(conceptSlug, false, false)
       onDataMutated?.()
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không thể lưu câu hỏi'
@@ -330,141 +374,27 @@ export function ExpertQuestionsPage({
       data-testid="scr16-expert-questions"
     >
       {/* Flat Top Selection Bar */}
-      <div className="pb-4 border-b border-outline-variant space-y-4">
-        {!embedded && (
-          <div>
-            <h1 className="text-xl font-bold text-on-surface tracking-tight">
-              Ngân hàng Câu hỏi 5 Tầng &amp; Kiểm thử Rubric
-            </h1>
-            <p className="text-xs text-on-surface-variant mt-0.5">
-              Quản lý toàn bộ câu hỏi hiện có của khái niệm, chỉnh sửa tiêu chí chấm và chạy thử bộ chấm trực tiếp.
-            </p>
-          </div>
-        )}
-
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${embedded ? 'lg:grid-cols-1' : 'lg:grid-cols-3'} gap-3`}>
-          {!embedded && (
-            <>
-              <div className="bg-background p-3 rounded-xl border border-outline-variant">
-                <label
-                  htmlFor="scr16-select-domain"
-                  className="block text-xs font-medium text-outline mb-1"
-                >
-                  Lĩnh vực
-                </label>
-                <select
-                  id="scr16-select-domain"
-                  value={selectedDomain}
-                  onChange={(e) => setSelectedDomain(e.target.value)}
-                  className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
-                >
-                  {domains.map((d) => (
-                    <option key={d.slug} value={d.slug}>
-                      {d.title} ({d.total_nodes} nodes)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="bg-background p-3 rounded-xl border border-outline-variant space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="scr16-select-concept"
-                    className="text-xs font-medium text-outline"
-                  >
-                    Khái niệm mục tiêu
-                  </label>
-                  <div className="relative w-32">
-                    <Search className="w-3 h-3 text-outline absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                    <input
-                      type="search"
-                      value={conceptQuery}
-                      onChange={(e) => setConceptQuery(e.target.value)}
-                      data-testid="expert-questions-concept-search"
-                      placeholder="Tìm chủ đề..."
-                      aria-label="Tìm nhanh chủ đề"
-                      className="w-full pl-6 pr-1.5 py-0.5 rounded border border-outline-variant bg-surface-bright text-[11px] focus:border-primary focus:outline-none"
-                    />
-                  </div>
-                </div>
-                <select
-                  id="scr16-select-concept"
-                  value={conceptSlug}
-                  onChange={(e) => {
-                    setConceptSlug(e.target.value)
-                    setEditingId(null)
-                  }}
-                  className="w-full text-xs font-bold font-mono text-on-surface bg-transparent focus:outline-none cursor-pointer"
-                >
-                  {matchingConcepts.map((c) => (
-                    <option key={c.slug} value={c.slug}>
-                      [T{c.tier}] {c.title} ({c.slug})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-
-          <div className="bg-background p-3 rounded-xl border border-outline-variant">
-            <label
-              htmlFor="scr16-select-tasktype"
-              className="block text-xs font-medium text-outline mb-1"
-            >
-              Dạng bài đánh giá
-            </label>
-            <select
-              id="scr16-select-tasktype"
-              value={taskType}
-              onChange={(e) => setTaskType(e.target.value as ExpertTaskType)}
-              className="w-full text-xs font-bold text-on-surface bg-transparent focus:outline-none cursor-pointer"
-            >
-              {TASK_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* 5-Depth Coverage Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {DEPTH_TIER_META.map((item) => {
-            const count = tierCounts[item.tier] ?? 0
-            const active = depthTier === item.tier
-            return (
-              <button
-                key={item.tier}
-                type="button"
-                data-testid={`scr16-tier-btn-${item.tier}`}
-                onClick={() => handleSelectTier(item.tier)}
-                className={`p-2.5 rounded-xl border text-left bo-btn-press cursor-pointer ${
-                  active
-                    ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
-                    : 'bg-surface-bright border-outline-variant hover:bg-background'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[11px] font-bold text-on-surface min-w-0 truncate" title={item.short}>
-                    {item.short}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap shrink-0 ${
-                      count === 0
-                        ? 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/50'
-                        : 'bg-primary-container text-on-primary-container'
-                    }`}
-                  >
-                    {count === 0 ? 'Thiếu' : `${count} câu`}
-                  </span>
-                </div>
-                <p className="text-[10px] text-outline truncate mt-0.5">{item.desc}</p>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <ExpertQuestionsTopBar
+        embedded={embedded}
+        domains={domains}
+        selectedDomain={selectedDomain}
+        onSelectDomain={(nextDom) => guardQuestionAction(() => setSelectedDomain(nextDom))}
+        conceptSlug={conceptSlug}
+        onSelectConcept={(nextConcept) =>
+          guardQuestionAction(() => {
+            setConceptSlug(nextConcept)
+            setEditingId(null)
+          })
+        }
+        conceptQuery={conceptQuery}
+        onConceptQueryChange={setConceptQuery}
+        matchingConcepts={matchingConcepts}
+        taskType={taskType}
+        onTaskTypeChange={setTaskType}
+        depthTier={depthTier}
+        tierCounts={tierCounts}
+        onSelectTier={(tier) => guardQuestionAction(() => handleSelectTier(tier))}
+      />
 
       {/* Master-Detail Layout */}
       <div
@@ -477,8 +407,8 @@ export function ExpertQuestionsPage({
           questions={filteredTierQuestions}
           loading={loadingQuestions}
           editingId={editingId}
-          onCreateNew={() => resetToNewQuestion(depthTier)}
-          onSelectQuestion={loadQuestionIntoEditor}
+          onCreateNew={() => guardQuestionAction(() => resetToNewQuestion(depthTier))}
+          onSelectQuestion={(q) => guardQuestionAction(() => loadQuestionIntoEditor(q))}
           onRequestDelete={(id) => {
             setDeleteError(null)
             setConfirmDeleteId(id)
@@ -529,6 +459,21 @@ export function ExpertQuestionsPage({
         }}
         onConfirm={() => {
           if (confirmDeleteId) void handleConfirmDelete(confirmDeleteId)
+        }}
+      />
+
+      <SafetyConfirmModal
+        isOpen={pendingSwitchAction !== null}
+        variant="warning"
+        title="Bạn có thay đổi câu hỏi chưa được lưu"
+        description="Nếu chuyển tầng hoặc chủ đề khác, các chỉnh sửa chưa lưu trên câu hỏi hiện tại sẽ bị hủy bỏ."
+        cancelLabel="Ở lại chỉnh sửa"
+        confirmLabel="Hủy thay đổi & Chuyển"
+        onCancel={() => setPendingSwitchAction(null)}
+        onConfirm={() => {
+          const fn = pendingSwitchAction
+          setPendingSwitchAction(null)
+          fn?.()
         }}
       />
     </section>

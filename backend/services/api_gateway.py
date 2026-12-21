@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import os
 import posixpath
 import re
@@ -69,15 +70,77 @@ app.add_middleware(
 
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _MEM_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_DOMAIN_ASSESS_RE = re.compile(
+    r"^/api/v2/domains/[^/]+/(?:placement(?:/.*)?|learning-path(?:/.*)?|concepts/[^/]+/playbook/complete)$"
+)
+_LLM_SUBMIT_RE = re.compile(
+    r"^/api/v2/(?:assessments/[^/]+/submit|concepts/[^/]+/engineering-lab/review-submit)$"
+)
+_DEFAULT_TRUSTED_PROXY_CIDRS = "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+
+def _is_trusted_proxy(ip_str: str) -> bool:
+    try:
+        ip_obj = ipaddress.ip_address(ip_str.strip())
+    except ValueError:
+        return False
+    raw_cidrs = os.environ.get("TRUSTED_PROXY_IPS", _DEFAULT_TRUSTED_PROXY_CIDRS)
+    for token in raw_cidrs.split(","):
+        cidr = token.strip()
+        if not cidr:
+            continue
+        try:
+            if "/" in cidr:
+                if ip_obj in ipaddress.ip_network(cidr, strict=False):
+                    return True
+            elif ip_obj == ipaddress.ip_address(cidr):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def _extract_client_ip(request: Request) -> str:
+    peer_ip = request.client.host if request.client else "unknown"
     xff = request.headers.get("x-forwarded-for")
-    if xff:
-        first_ip = xff.split(",", 1)[0].strip()
-        if first_ip:
-            return first_ip
-    return request.client.host if request.client else "unknown"
+    if xff and peer_ip != "unknown" and _is_trusted_proxy(peer_ip):
+        hops = [h.strip() for h in xff.split(",") if h.strip()]
+        for hop in reversed(hops):
+            if not _is_trusted_proxy(hop):
+                return hop
+        if hops:
+            return hops[0]
+    return peer_ip
+
+
+def _match_rate_limit_rule(path: str) -> tuple[str, int, str] | None:
+    if path in ("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/verify-email"):
+        return (
+            "auth",
+            int(os.environ.get("GATEWAY_AUTH_RATE_LIMIT_PER_MIN", "20")),
+            "Too many authentication requests. Please retry later.",
+        )
+    if path.startswith("/api/v2/concepts/") and (
+        path.endswith("/code-sandbox/submit") or path.endswith("/code-sandbox/run")
+    ):
+        return (
+            "sandbox",
+            int(os.environ.get("GATEWAY_SANDBOX_RATE_LIMIT_PER_MIN", "30")),
+            "Too many Code Sandbox submissions. Please retry later.",
+        )
+    if _LLM_SUBMIT_RE.fullmatch(path):
+        return (
+            "llm_submit",
+            int(os.environ.get("GATEWAY_LLM_SUBMIT_RATE_LIMIT_PER_MIN", "25")),
+            "Too many assessment/review submissions. Please retry later.",
+        )
+    if path.endswith("/copilot/draft-concept"):
+        return (
+            "copilot",
+            int(os.environ.get("GATEWAY_COPILOT_RATE_LIMIT_PER_MIN", "6")),
+            "Too many AI Copilot draft requests. Please retry later.",
+        )
+    return None
 
 
 def _check_sliding_window_rate_limit(bucket_key: str, limit: int, window_s: int = 60) -> tuple[bool, int]:
@@ -147,50 +210,27 @@ async def security_headers_middleware(
     rid_tok = REQUEST_ID_CTX.set(request_id)
     try:
         if request.method == "POST":
-            path = request.url.path
-            client_ip = _extract_client_ip(request)
-            if path in ("/api/v1/auth/login", "/api/v1/auth/register"):
-                auth_limit = int(os.environ.get("GATEWAY_AUTH_RATE_LIMIT_PER_MIN", "20"))
+            rule = _match_rate_limit_rule(request.url.path)
+            if rule is not None:
+                bucket_prefix, limit_val, err_msg = rule
+                client_ip = _extract_client_ip(request)
                 allowed, retry_after = await asyncio.to_thread(
                     _check_sliding_window_rate_limit,
-                    f"plumora:rl:auth:{client_ip}",
-                    auth_limit,
+                    f"plumora:rl:{bucket_prefix}:{client_ip}",
+                    limit_val,
                     60,
                 )
                 if not allowed:
-                    resp_429 = JSONResponse(
+                    return JSONResponse(
                         status_code=429,
                         content={
                             "detail": {
                                 "error_code": "RATE_LIMITED",
-                                "message": "Too many authentication requests. Please retry later.",
+                                "message": err_msg,
                             }
                         },
                         headers={"Retry-After": str(retry_after), "X-Request-ID": request_id},
                     )
-                    return resp_429
-            elif path.startswith("/api/v2/concepts/") and (
-                path.endswith("/code-sandbox/submit") or path.endswith("/code-sandbox/run")
-            ):
-                sb_limit = int(os.environ.get("GATEWAY_SANDBOX_RATE_LIMIT_PER_MIN", "30"))
-                allowed, retry_after = await asyncio.to_thread(
-                    _check_sliding_window_rate_limit,
-                    f"plumora:rl:sandbox:{client_ip}",
-                    sb_limit,
-                    60,
-                )
-                if not allowed:
-                    resp_429 = JSONResponse(
-                        status_code=429,
-                        content={
-                            "detail": {
-                                "error_code": "RATE_LIMITED",
-                                "message": "Too many Code Sandbox submissions. Please retry later.",
-                            }
-                        },
-                        headers={"Retry-After": str(retry_after), "X-Request-ID": request_id},
-                    )
-                    return resp_429
 
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
@@ -206,10 +246,7 @@ def _resolve_upstream(path: str) -> str | None:
     if path.startswith("/api/v1/"):
         return None
     if path.startswith(("/api/v2/expert", "/api/v2/goal-blueprints")) or (
-        path.startswith("/api/v2/domains")
-        and "/placement" not in path
-        and "/playbook/complete" not in path
-        and "/learning-path" not in path
+        path.startswith("/api/v2/domains") and not _DOMAIN_ASSESS_RE.fullmatch(path)
     ):
         return CONTENT_URL
     if path.startswith(("/api/v2/recommendations", "/api/v2/admin", "/api/v2/backoffice")):
@@ -350,12 +387,14 @@ async def proxy_api(request: Request, rest: str) -> Response:
         if k.decode("latin-1").lower() not in {"host", "content-length", "x-request-id"}
     ]
     req_headers.append((b"x-request-id", str(getattr(request.state, "request_id", "")).encode("latin-1")))
+    upstream_timeout = 55.0 if full_path.endswith("/copilot/draft-concept") else 30.0
     try:
         resp = await _GATEWAY_CLIENT.request(
             method=request.method,
             url=target_url,
             headers=req_headers,
             content=body,
+            timeout=upstream_timeout,
         )
     except httpx.TimeoutException:
         return JSONResponse(

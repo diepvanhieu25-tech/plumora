@@ -12,6 +12,17 @@ describe('REM-04 Auth Bootstrap Anti-FOUC on F5 & Orphan Cleanup', () => {
     })
     const getMeSpy = vi.spyOn(api, 'apiGetMe').mockReturnValue(mePromise)
     const domainsSpy = vi.spyOn(api, 'apiGetDomains').mockResolvedValue({ domains: [] })
+    const discSpy = vi.spyOn(api, 'apiGetDiscoveryStatus').mockResolvedValue({
+      completed: true,
+      skipped: false,
+      should_prompt_discovery: false,
+      profile: null,
+    })
+    const activePathSpy = vi.spyOn(api, 'apiGetActiveLearningPath').mockResolvedValue({
+      has_active_goal: false,
+      active_path: null,
+    })
+    const blueprintsSpy = vi.spyOn(api, 'apiGetGoalBlueprints').mockResolvedValue({ blueprints: [] })
 
     window.history.pushState({}, '', '/domains')
     const { unmount } = render(<App />)
@@ -36,6 +47,9 @@ describe('REM-04 Auth Bootstrap Anti-FOUC on F5 & Orphan Cleanup', () => {
     unmount()
     getMeSpy.mockRestore()
     domainsSpy.mockRestore()
+    discSpy.mockRestore()
+    activePathSpy.mockRestore()
+    blueprintsSpy.mockRestore()
     window.history.pushState({}, '', '/login')
   })
 

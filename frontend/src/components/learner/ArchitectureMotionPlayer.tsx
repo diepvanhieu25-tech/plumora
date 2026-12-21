@@ -135,7 +135,7 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
           <svg
             data-testid={isModal ? 'architecture-svg-canvas-modal' : 'architecture-svg-canvas'}
             viewBox={`0 0 ${layout.width} ${layout.height}`}
-            className={`w-full h-auto block ${isModal ? 'min-w-[680px]' : 'min-w-[540px]'}`}
+            className={`w-full h-auto block ${isModal ? 'min-w-[680px]' : 'min-w-0'}`}
             role="img"
             aria-label={`Sơ đồ kiến trúc ${dsl.title}`}
           >

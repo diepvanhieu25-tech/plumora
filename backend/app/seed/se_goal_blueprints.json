@@ -2,8 +2,8 @@
   "blueprints": [
     {
       "slug": "fresher-se-core",
-      "title": "Software Engineer Toàn Diện (Adaptive 33 Chủ đề)",
-      "description": "Khởi đầu từ 6 chủ đề Core Foundation Spine dùng chung (Mạng, OS, HTTP, CSDL, Docker, REST API), sau đó AI/RL tự động định hướng đào sâu theo năng lực qua 5 cụm chuyên ngành Kỹ sư Phần mềm.",
+      "title": "Lộ trình Kỹ sư Phần mềm Toàn diện",
+      "description": "Khởi đầu từ 6 chủ đề nền tảng dùng chung (Mạng, OS, HTTP, CSDL, Docker, REST API), sau đó hệ thống thích ứng Plumora tự động định hướng đào sâu theo năng lực qua 5 chuyên ngành Kỹ sư Phần mềm.",
       "target_role": "Software Engineer (Fresher -> Full-Cycle)",
       "primary_domain_slug": "backend",
       "path_mode": "se_adaptive",

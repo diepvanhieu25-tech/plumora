@@ -14,11 +14,15 @@ import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import { getCached, setCached } from '../../utils/backofficeCache'
+import type { StudioSubTab } from '../../hooks/useExpertCmsWorkspace'
 import type { BackOfficeView, CohortAnalyticsResponse } from '../../types/expert'
 import type { DomainListItem } from '../../types/learnerV2'
 
 export interface CohortAnalyticsPageProps {
-  onNavigate?: (view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) => void
+  onNavigate?: (
+    view: BackOfficeView,
+    params?: { domainSlug?: string; conceptSlug?: string; cmsSubTab?: StudioSubTab },
+  ) => void
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
@@ -109,12 +113,16 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
     return analytics.concepts.reduce((sum, c) => sum + c.deep_count + c.mastery_count, 0)
   }, [analytics])
 
-  function jumpToConceptStudio(conceptSlug: string, targetView: BackOfficeView) {
+  function jumpToConceptStudio(
+    conceptSlug: string,
+    targetView: BackOfficeView,
+    cmsSubTab?: StudioSubTab,
+  ) {
     if (studio) {
       studio.setSelectedDomainSlug(selectedDomain)
       studio.setSelectedConceptSlug(conceptSlug)
     }
-    onNavigate?.(targetView, { domainSlug: selectedDomain, conceptSlug })
+    onNavigate?.(targetView, { domainSlug: selectedDomain, conceptSlug, cmsSubTab })
   }
 
   return (
@@ -271,7 +279,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => jumpToConceptStudio(b.concept_slug, 'expert_domains')}
+                          onClick={() => jumpToConceptStudio(b.concept_slug, 'expert_domains', 'playbook')}
                           className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-bright border border-outline-variant hover:border-primary text-[11px] font-semibold text-on-surface cursor-pointer"
                         >
                           <span>Sửa Bài giảng</span>
@@ -297,7 +305,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
               totalDomainConcepts={analytics.concepts.length}
               conceptQuery={conceptQuery}
               onConceptQueryChange={setConceptQuery}
-              onJumpToConceptStudio={(slug) => jumpToConceptStudio(slug, 'expert_domains')}
+              onJumpToConceptStudio={(slug) => jumpToConceptStudio(slug, 'expert_domains', 'playbook')}
             />
 
             {analytics.failure_hotspots && analytics.failure_hotspots.length > 0 && (

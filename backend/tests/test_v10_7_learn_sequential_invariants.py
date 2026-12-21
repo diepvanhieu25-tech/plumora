@@ -26,6 +26,7 @@ from app.modules.assessment.services.completion_helpers import apply_lab_complet
 from app.modules.auth.security import (
     clear_user_token_revocation,
     create_access_token,
+    resolve_signup_cohort,
 )
 from app.modules.auth.service import DEMO_PASSWORD
 from app.modules.auth.services.oauth_service import (
@@ -324,9 +325,10 @@ def test_v10_7_pilot_cohort_backfill_learn_new_outbox_and_ghost_jwt_revocation(
 
         with SessionLocal() as db:
             u = db.get(UserModel, uid)
-            assert u is not None and u.cohort_type == "pilot"
+            assert u is not None and u.cohort_type == "standard"
+            assert resolve_signup_cohort("MY-PILOT-CODE", Settings(pilot_invite_code="MY-PILOT-CODE")) == "pilot"
 
-            # Verify OAuth authorize URL + resolve_or_create_oauth_learner sets cohort_type='pilot'
+            # Verify OAuth authorize URL + resolve_or_create_oauth_learner sets cohort_type='pilot' when provided
             cfg = Settings(oauth_google_client_id="gid", oauth_google_client_secret="gsec")
             url = build_oauth_authorize_url("google", app_settings=cfg)
             assert "accounts.google.com" in url
@@ -337,12 +339,11 @@ def test_v10_7_pilot_cohort_backfill_learn_new_outbox_and_ghost_jwt_revocation(
                     "provider_user_id": f"gsub_{uuid.uuid4().hex[:8]}",
                     "email": f"oauth_{uuid.uuid4().hex[:6]}@example.com",
                     "email_verified": True,
-                    "display_name": "OAuth Pilot",
-                    "cohort_type": "pilot",
+                    "display_name": "OAuth Standard",
                 },
             )
             assert is_new is True
-            assert oauth_user.cohort_type == "pilot"
+            assert oauth_user.cohort_type == "standard"
 
         # Complete playbook -> Learn_New outbox event has cohort_type, graph_version, adj_snapshot
         complete_playbook_passing(client, "backend", "net-internet", headers=headers)
@@ -360,11 +361,14 @@ def test_v10_7_pilot_cohort_backfill_learn_new_outbox_and_ghost_jwt_revocation(
                 None,
             )
             assert learn_ev is not None
-            assert learn_ev.payload_json.get("cohort_type") == "pilot"
+            assert learn_ev.payload_json.get("cohort_type") == "standard"
             assert "graph_version" in learn_ev.payload_json
             assert "adj_snapshot" in learn_ev.payload_json
 
-            # Seed RL buffer row & test Admin cohort change backfill
+            # Seed pilot user & RL buffer row, then test Admin cohort change backfill -> standard
+            u_row = db.get(UserModel, uid)
+            assert u_row is not None
+            u_row.cohort_type = "pilot"
             db.add(
                 RlExperienceBufferModel(
                     event_id=uuid.uuid4(),

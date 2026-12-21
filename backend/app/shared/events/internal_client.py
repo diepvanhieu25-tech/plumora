@@ -168,6 +168,33 @@ def fetch_user_competencies_payload_internal(user_id: uuid.UUID) -> dict[str, An
     return _get_json(f"{base}/api/v2/internal/users/{user_id}/competencies")
 
 
+def count_blueprint_learners_internal(slug: str, db: Any = None) -> int | None:
+    """Count distinct learners referencing a Goal Blueprint slug (None on upstream failure)."""
+    base = assessment_service_url()
+    if base:
+        data = _get_json(f"{base}/api/v2/internal/blueprints/{slug}/learner-count")
+        if isinstance(data, dict) and "active_learner_count" in data:
+            return int(data["active_learner_count"])
+        return None
+    if db is not None:
+        from sqlalchemy import func, select
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from app.modules.assessment.models import UserLearningPathModel
+
+        try:
+            with db.begin_nested():
+                cnt = db.scalar(
+                    select(func.count(func.distinct(UserLearningPathModel.user_id))).where(
+                        UserLearningPathModel.goal_blueprint_slug == slug
+                    )
+                )
+                return int(cnt or 0)
+        except SQLAlchemyError:
+            return None
+    return 0
+
+
 def fetch_cohort_analytics_data_internal(concept_slugs: list[str]) -> dict[str, Any] | None:
     """Fetch competency and bottleneck session rows for Cohort Analytics from assessment-grader-service."""
     base = assessment_service_url()
@@ -267,13 +294,14 @@ def fetch_zpd_attempts_internal(
     return None
 
 
-def fetch_cms_readiness_gaps_internal(db: Any = None) -> list[dict[str, Any]]:
-    """Fetch CMS incomplete-concept gaps across domains via Content internal API or local DB."""
+def fetch_cms_readiness_gaps_internal(db: Any = None) -> list[dict[str, Any]] | None:
+    """Fetch CMS incomplete-concept gaps across domains via Content internal API or local DB (None on failure)."""
     base = content_service_url()
     if base:
         data = _get_json(f"{base}/api/v2/internal/readiness-summary")
         if isinstance(data, dict) and isinstance(data.get("gaps"), list):
             return [dict(x) for x in data["gaps"]]
+        return None
     if db is not None:
         from sqlalchemy.exc import SQLAlchemyError
 
@@ -300,7 +328,7 @@ def fetch_cms_readiness_gaps_internal(db: Any = None) -> list[dict[str, Any]]:
                             )
                 return gaps
         except SQLAlchemyError:
-            return []
+            return None
     return []
 
 
@@ -372,15 +400,15 @@ def sync_user_cohort_internal(
     user_id: uuid.UUID,
     cohort_type: str,
     db: Any = None,
-) -> int:
-    """Backfill rl_experience_buffer.cohort_type when Admin updates a user's cohort."""
+) -> int | None:
+    """Backfill rl_experience_buffer.cohort_type when Admin updates a user's cohort (None on failure)."""
     rec_base = recommendation_service_url()
     if rec_base:
         data = _post_json(
             f"{rec_base}/api/v2/internal/users/{user_id}/sync-cohort",
             {"cohort_type": cohort_type},
         )
-        return int(data.get("updated_rows", 0)) if data else 0
+        return int(data.get("updated_rows", 0)) if isinstance(data, dict) else None
     if db is not None:
         from sqlalchemy import update
         from sqlalchemy.exc import SQLAlchemyError
@@ -397,6 +425,7 @@ def sync_user_cohort_internal(
             return int(getattr(res, "rowcount", 0) or 0)
         except SQLAlchemyError:
             db.rollback()
+            return None
     return 0
 
 
