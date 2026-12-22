@@ -106,14 +106,14 @@ export function PublicShowcaseShell({
   return (
     <div
       data-portal="public"
-      className="min-h-screen bg-pub-paper text-pub-woods font-sans antialiased flex flex-col overflow-x-clip w-full"
+      className="min-h-screen bg-pub-paper text-on-surface font-sans antialiased flex flex-col overflow-x-clip w-full"
     >
       {/* Modern Elevated Editorial Navigation Header */}
       <header
         className={`sticky top-0 z-40 w-full transition-[background-color,box-shadow,border-color] duration-200 ${
           isScrolled
-            ? 'bg-pub-paper/88 backdrop-blur-xl border-b border-pub-cricket/80 shadow-xs'
-            : 'bg-pub-paper/95 backdrop-blur-md border-b border-pub-cricket/50'
+            ? 'bg-pub-paper/90 backdrop-blur-xl border-b border-outline-variant shadow-xs'
+            : 'bg-pub-paper/95 backdrop-blur-md border-b border-outline-variant/80'
         }`}
       >
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-6">
@@ -129,7 +129,7 @@ export function PublicShowcaseShell({
               alt="Logo Plumora"
               className="w-9 h-9 object-contain shrink-0"
             />
-            <span className="text-[19px] font-bold tracking-[-0.02em] leading-none text-pub-woods">
+            <span className="text-[19px] font-bold tracking-[-0.02em] leading-none text-on-surface">
               Plumora
             </span>
           </button>
@@ -149,8 +149,8 @@ export function PublicShowcaseShell({
                   onClick={() => handleNavClick(item.path)}
                   className={`px-4 py-1.5 rounded-full text-sm transition-[background-color,color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-zucchini ${
                     isActive
-                      ? 'bg-pub-eggs/85 text-pub-woods font-semibold'
-                      : 'text-pub-ink-muted font-medium hover:text-pub-woods hover:bg-pub-stone/70'
+                      ? 'bg-pub-eggs text-pub-woods font-semibold'
+                      : 'text-pub-ink-muted font-medium hover:text-on-surface hover:bg-pub-stone'
                   }`}
                 >
                   {item.label}
@@ -181,7 +181,7 @@ export function PublicShowcaseShell({
                   type="button"
                   data-testid="pub-nav-login-btn"
                   onClick={() => handleNavClick('/login')}
-                  className="px-4 py-2 rounded-full text-sm font-medium text-pub-woods hover:bg-pub-stone/90 transition-colors duration-150 cursor-pointer"
+                  className="px-4 py-2 rounded-full text-sm font-medium text-on-surface hover:bg-pub-stone transition-colors duration-150 cursor-pointer"
                 >
                   Đăng nhập
                 </button>
@@ -209,7 +209,7 @@ export function PublicShowcaseShell({
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-pub-cricket bg-surface-bright text-pub-woods hover:bg-pub-stone transition-colors cursor-pointer"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-outline-variant bg-surface-bright text-on-surface hover:bg-pub-stone transition-colors cursor-pointer"
           >
             {mobileMenuOpen ? (
               <X className="w-4 h-4" aria-hidden="true" />
@@ -222,9 +222,9 @@ export function PublicShowcaseShell({
         {mobileMenuOpen && (
           <div
             data-testid="pub-mobile-menu"
-            className="md:hidden border-t border-pub-cricket/70 bg-pub-paper px-4 py-4 space-y-3 shadow-lg"
+            className="md:hidden border-t border-outline-variant bg-pub-paper px-4 py-4 space-y-3 shadow-lg"
           >
-            <nav aria-label="Điều hướng di động" className="flex flex-col divide-y divide-pub-cricket/50">
+            <nav aria-label="Điều hướng di động" className="flex flex-col divide-y divide-outline-variant/80">
               {NAV_ITEMS.map((item) => {
                 const isActive = activePage === item.id
                 return (
@@ -235,7 +235,7 @@ export function PublicShowcaseShell({
                     onClick={() => handleNavClick(item.path)}
                     className={`w-full text-left px-3 py-3 min-h-[44px] rounded-lg text-sm transition-colors ${
                       isActive
-                        ? 'text-pub-woods font-semibold bg-pub-eggs/55'
+                        ? 'text-pub-woods font-semibold bg-pub-eggs'
                         : 'text-pub-ink-muted font-medium'
                     }`}
                   >
@@ -245,7 +245,7 @@ export function PublicShowcaseShell({
               })}
             </nav>
 
-            <div className="pt-3 border-t border-pub-cricket/70 flex flex-col gap-2">
+            <div className="pt-3 border-t border-outline-variant flex flex-col gap-2">
               {user ? (
                 <button
                   type="button"
@@ -260,7 +260,7 @@ export function PublicShowcaseShell({
                   <button
                     type="button"
                     onClick={() => handleNavClick('/login')}
-                    className="w-full px-4 py-2.5 min-h-[44px] rounded-full border border-pub-cricket bg-surface-bright text-pub-woods text-sm font-medium"
+                    className="w-full px-4 py-2.5 min-h-[44px] rounded-full border border-outline-variant bg-surface-bright text-on-surface text-sm font-medium"
                   >
                     Đăng nhập
                   </button>
@@ -376,7 +376,7 @@ export function PublicShowcaseShell({
         aria-label="Cuộn lên đầu trang"
         title="Lên đầu trang"
         onClick={handleBackToTop}
-        className={`fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full bg-pub-woods hover:bg-pub-zucchini text-pub-cricket shadow-md inline-flex items-center justify-center transition-[opacity,transform,background-color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-cricket ${
+        className={`fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full bg-pub-woods hover:bg-pub-zucchini text-pub-cricket hover:text-pub-paper shadow-md inline-flex items-center justify-center transition-[opacity,transform,background-color,color] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pub-cricket ${
           showBackToTop
             ? 'opacity-100 translate-y-0'
             : 'opacity-0 translate-y-2 pointer-events-none'

@@ -116,11 +116,11 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
       </section>
 
       {/* 4 Sequential Stages Showcase */}
-      <section className="bg-surface-bright border-b border-pub-cricket/60 py-16">
+      <section className="bg-surface-bright border-b border-outline-variant py-16">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div data-anim="reveal" className="max-w-2xl space-y-2">
             <p className="text-xs font-semibold text-pub-genever">Quy trình 4 chặng liền mạch</p>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-pub-woods">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-on-surface">
               Mỗi chủ đề đều đi qua đủ độ sâu để bạn tự tin dùng được thật
             </h2>
           </div>
@@ -159,7 +159,7 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
                     }`}
                   >
                     <div className="text-sm font-semibold">{sit.label}</div>
-                    <div className="text-xs text-pub-watercolour mt-1">{sit.learnerSignal}</div>
+                    <div className="text-xs text-pub-eggs mt-1">{sit.learnerSignal}</div>
                   </button>
                 )
               })}
@@ -196,14 +196,14 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
       </section>
 
       {/* Ebbinghaus Spaced Repetition Curve */}
-      <section className="bg-pub-paper border-b border-pub-cricket/60 py-16">
+      <section className="bg-pub-paper border-b border-outline-variant py-16">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div data-anim="reveal" className="lg:col-span-5 space-y-4">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-pub-genever">
               <Compass className="w-4 h-4" aria-hidden="true" />
               <span>Khoa học ghi nhớ ngắt quãng</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-pub-woods leading-tight">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-on-surface leading-tight">
               Nhắc ôn đúng lúc theo đường cong suy giảm trí nhớ Ebbinghaus
             </h2>
             <p className="text-sm sm:text-base text-pub-ink-muted leading-relaxed">
@@ -217,10 +217,10 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
       </section>
 
       {/* Warm Green Eggs Closing Strip */}
-      <section className="bg-pub-eggs/65 py-14">
+      <section className="bg-pub-stone border-t border-outline-variant py-14">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
           <div className="space-y-1.5">
-            <h2 className="text-xl sm:text-2xl font-semibold text-pub-woods">
+            <h2 className="text-xl sm:text-2xl font-semibold text-on-surface">
               Sẵn sàng xem bản đồ lộ trình dành riêng cho từng hướng nghề?
             </h2>
             <p className="text-sm text-pub-ink-muted">
@@ -231,7 +231,7 @@ export function PublicHowItWorksPage({ onNavigatePath }: PublicHowItWorksPagePro
             <button
               type="button"
               onClick={() => onNavigatePath('/curriculum')}
-              className="px-5 py-2.5 min-h-[44px] rounded-full bg-surface-bright hover:bg-pub-paper text-pub-woods border border-pub-cricket transition-colors text-sm font-medium cursor-pointer"
+              className="px-5 py-2.5 min-h-[44px] rounded-full bg-surface-bright hover:bg-pub-eggs/50 text-on-surface border border-outline-variant transition-colors text-sm font-medium cursor-pointer"
             >
               Xem lộ trình học
             </button>

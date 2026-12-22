@@ -25,7 +25,7 @@ import type {
   UnlockedConceptRef,
   UpdatedCompetencyOut,
 } from '../../types'
-import { getDomainDisplayName } from '../../utils/learningUiFormatters'
+import { formatAssessmentStartError, getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { generateSubmissionId } from '../../utils/submission'
 
 interface DepthProbePageProps {
@@ -103,11 +103,12 @@ export function DepthProbePage({
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [needsPlaybookGate, setNeedsPlaybookGate] = useState(false)
 
   const mountedRef = useRef(true)
 
   const initSession = useCallback(async (forceRestart = false) => {
-    setLoading(true); setError(null); setMcqFeedback(null); setCompletedTiers([]); setSessionStatus('active')
+    setLoading(true); setError(null); setNeedsPlaybookGate(false); setMcqFeedback(null); setCompletedTiers([]); setSessionStatus('active')
     setTutorFeedback(null); setIsDrawerOpen(false); if (!forceRestart) setUpdatedComp(null); setIsPracticeRetake(false)
     setLastAttemptId(null); setLastSubmittedTier(1); setAlreadyCompletedMode(false); setAttemptsUsed(0)
     setMaxAttempts(3); setStepsCompletedInSession(0); setPriorCriteriaStatus(null); setRemediationPlan(null); setRetryBannerText(null); setInlineRetryFeedback(null)
@@ -148,7 +149,9 @@ export function DepthProbePage({
       }
     } catch (err) {
       if (!mountedRef.current) return
-      setError(err instanceof Error ? err.message : 'Không thể khởi tạo phiên đánh giá')
+      const mapped = formatAssessmentStartError(err)
+      setNeedsPlaybookGate(mapped.needsPlaybook)
+      setError(mapped.message)
     } finally {
       if (mountedRef.current) setLoading(false)
     }
@@ -199,25 +202,17 @@ export function DepthProbePage({
 
       setSessionStatus(res.session_status)
       setUpdatedComp(res.updated_competency)
-      if (res.unlocked_concepts && res.unlocked_concepts.length > 0) {
-        setUnlockedConcepts(res.unlocked_concepts)
-      }
-      if (res.concept_completed_now) {
-        setConceptCompletedNow(true)
-      }
+      if (res.unlocked_concepts?.length) setUnlockedConcepts(res.unlocked_concepts)
+      if (res.concept_completed_now) setConceptCompletedNow(true)
       const isTerminalStep = !res.next_step_item
-      if (isTerminalStep || res.concept_completed_now) {
-        onProgressMutated?.()
-      }
+      if (isTerminalStep || res.concept_completed_now) onProgressMutated?.()
       setGraderSource(res.grader_source)
       setLastScore(res.step_score)
       setLastAttemptId(res.attempt_id)
       setLastSubmittedTier(submittedTier)
       setAttemptsUsed(res.attempts_used_at_tier ?? 0)
       setMaxAttempts(res.max_attempts_at_tier ?? 3)
-      setStepsCompletedInSession(
-        res.steps_completed_in_session ?? stepsCompletedInSession + 1,
-      )
+      setStepsCompletedInSession(res.steps_completed_in_session ?? stepsCompletedInSession + 1)
       setRemediationPlan(res.remediation_plan ?? null)
       setHintCount(0)
       stepStartedAtRef.current = Date.now()
@@ -225,18 +220,12 @@ export function DepthProbePage({
       setPendingSubmissionId(generateSubmissionId())
 
       const isSameQuestionRetry =
-        res.session_status === 'active' &&
-        !res.step_passed &&
-        res.next_step_item?.question_id === stepItem.question_id
+        res.session_status === 'active' && !res.step_passed && res.next_step_item?.question_id === stepItem.question_id
 
       if (isSameQuestionRetry && res.tutor_feedback?.criteria_results) {
         const nextCriteriaMap: Record<string, PriorCriterionStatus> = {}
         for (const cr of res.tutor_feedback.criteria_results) {
-          nextCriteriaMap[cr.name] = {
-            score: cr.score,
-            weight: cr.weight ?? 0,
-            preserved_from_prior: cr.preserved_from_prior,
-          }
+          nextCriteriaMap[cr.name] = { score: cr.score, weight: cr.weight ?? 0, preserved_from_prior: cr.preserved_from_prior }
         }
         setPriorCriteriaStatus(nextCriteriaMap)
       } else {
@@ -246,26 +235,18 @@ export function DepthProbePage({
       if (!wasMcq && !isSameQuestionRetry) clearEssayDraft()
       setRetryBannerText(
         isSameQuestionRetry
-          ? (res.tutor_feedback?.summary ??
-              'Bạn có thể chỉnh sửa và nộp lại câu trả lời theo gợi mở Socratic — các tiêu chí đã đạt vẫn được giữ lại.')
+          ? (res.tutor_feedback?.summary ?? 'Bạn có thể chỉnh sửa và nộp lại câu trả lời theo gợi mở Socratic — các tiêu chí đã đạt vẫn được giữ lại.')
           : null,
       )
       setInlineRetryFeedback(isSameQuestionRetry ? (res.tutor_feedback ?? null) : null)
 
       if (wasMcq) {
-        setMcqFeedback({
-          passed: res.step_passed,
-          score: res.step_score,
-          nextStep: res.next_step_item ?? null,
-          explanation: res.tutor_feedback?.summary ?? null,
-        })
+        setMcqFeedback({ passed: res.step_passed, score: res.step_score, nextStep: res.next_step_item ?? null, explanation: res.tutor_feedback?.summary ?? null })
       } else if (res.tutor_feedback) {
         setTutorFeedback(res.tutor_feedback)
         setStepItem(res.next_step_item ?? null)
         setSelectedOption('')
-        if (!isTerminalStep && !isSameQuestionRetry) {
-          setIsDrawerOpen(true)
-        }
+        if (!isTerminalStep && !isSameQuestionRetry) setIsDrawerOpen(true)
       } else {
         setStepItem(res.next_step_item ?? null)
         setSelectedOption('')
@@ -356,8 +337,8 @@ export function DepthProbePage({
         domainTitle={getDomainDisplayName(domainSlug)}
         conceptLabel={conceptTitle}
         currentStep="depth_probe"
-        playbookCompleted
-        depthNorm={updatedComp?.depth_level_norm ?? 0.25}
+        playbookCompleted={!needsPlaybookGate}
+        depthNorm={needsPlaybookGate ? 0 : (updatedComp?.depth_level_norm ?? 0.25)}
         highestVerifiedTier={updatedComp?.highest_verified_tier ?? 0}
         hasCodeChallenge={hasCodeChallenge}
         showStepper={!isSpacedReview}
@@ -372,7 +353,7 @@ export function DepthProbePage({
                 type="button"
                 disabled={submitting}
                 onClick={() => setShowAbandonModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-medium transition-colors cursor-pointer disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-medium transition-colors cursor-pointer disabled:opacity-45"
                 data-testid="abandon-assessment-btn"
               >
                 <LogOut className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
@@ -385,7 +366,7 @@ export function DepthProbePage({
                 setHintCount((c) => c + 1)
                 setIsPlaybookOpen(true)
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:opacity-90 text-xs font-semibold cursor-pointer transition-opacity"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-container text-on-primary-container hover:opacity-90 text-xs font-semibold cursor-pointer transition-opacity"
               data-testid="open-playbook-quick-drawer-btn"
             >
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
@@ -414,13 +395,9 @@ export function DepthProbePage({
       )}
 
       {/* 2. 5-DEPTH STEPPER BAR */}
-      <DepthProbeStepperBar
-        isSpacedReview={isSpacedReview}
-        sessionStatus={sessionStatus}
-        stepItem={stepItem}
-        completedTiers={completedTiers}
-        updatedComp={updatedComp}
-      />
+      {!needsPlaybookGate && (
+        <DepthProbeStepperBar isSpacedReview={isSpacedReview} sessionStatus={sessionStatus} stepItem={stepItem} completedTiers={completedTiers} updatedComp={updatedComp} />
+      )}
 
       {/* 3. MAIN ASSESSMENT WORKSPACE: 5/7 Split-Pane for Essay, Centered Focus Studio for MCQ & Outcome */}
       {!loading && stepItem && !isMcq ? (
@@ -435,12 +412,18 @@ export function DepthProbePage({
           />
 
           <div className="lg:col-span-7">
-            <div className="bg-surface-bright rounded-xl p-6 border border-outline-variant space-y-5">
+            <div className="bg-surface-bright rounded-2xl p-6 border border-outline-variant space-y-5">
               {error && (
                 <StatusAlertBanner
-                  variant="error"
+                  variant={needsPlaybookGate ? 'warning' : 'error'}
                   message={error}
-                  onRetry={!stepItem && !updatedComp ? () => void initSession() : undefined}
+                  actionSlot={needsPlaybookGate && onOpenConceptPlaybook ? (
+                    <button type="button" data-testid="depth-probe-go-playbook-btn" onClick={() => onOpenConceptPlaybook(conceptSlug)} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand hover:bg-brand-deep text-on-brand text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors">
+                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Mở Bài học Lý thuyết</span>
+                    </button>
+                  ) : undefined}
+                  onRetry={!needsPlaybookGate && !stepItem && !updatedComp ? () => void initSession() : undefined}
                 />
               )}
               {questionCard}
@@ -482,7 +465,7 @@ export function DepthProbePage({
               />
             </div>
           ) : (
-            <div className="bg-surface-bright rounded-xl p-6 border border-outline-variant space-y-5">
+            <div className="bg-surface-bright rounded-2xl p-6 border border-outline-variant space-y-5">
               {loading && (
                 <div className="space-y-4">
                   <div className="h-6 w-1/3 rounded-lg bg-surface-container animate-pulse" />
@@ -493,9 +476,15 @@ export function DepthProbePage({
 
               {error && (
                 <StatusAlertBanner
-                  variant="error"
+                  variant={needsPlaybookGate ? 'warning' : 'error'}
                   message={error}
-                  onRetry={!stepItem && !updatedComp ? () => void initSession() : undefined}
+                  actionSlot={needsPlaybookGate && onOpenConceptPlaybook ? (
+                    <button type="button" data-testid="depth-probe-go-playbook-btn" onClick={() => onOpenConceptPlaybook(conceptSlug)} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand hover:bg-brand-deep text-on-brand text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors">
+                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Mở Bài học Lý thuyết</span>
+                    </button>
+                  ) : undefined}
+                  onRetry={!needsPlaybookGate && !stepItem && !updatedComp ? () => void initSession() : undefined}
                 />
               )}
 

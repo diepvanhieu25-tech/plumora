@@ -126,10 +126,10 @@ export function LearnerAuthPage({
       data-portal="learner"
       aria-label="Đăng nhập không gian học tập Plumora"
       data-testid="learner-auth-page"
-      className="min-h-screen w-full bg-pub-paper text-pub-woods grid grid-cols-1 lg:grid-cols-12"
+      className="min-h-screen w-full bg-pub-paper text-on-surface grid grid-cols-1 lg:grid-cols-12"
     >
       {/* Left Column: Clean Full-Height Form Area */}
-      <div className="lg:col-span-6 bg-surface-bright flex flex-col justify-between px-6 py-8 sm:px-12 sm:py-10 lg:px-16 lg:py-12 border-b lg:border-b-0 lg:border-r border-pub-cricket/70">
+      <div className="lg:col-span-6 bg-surface-bright flex flex-col justify-between px-6 py-8 sm:px-12 sm:py-10 lg:px-16 lg:py-12 border-b lg:border-b-0 lg:border-r border-outline-variant">
         <div className="w-full max-w-md mx-auto">
           <div className="flex items-center justify-between gap-4 mb-8">
             <div className="flex items-center gap-2.5">
@@ -138,7 +138,7 @@ export function LearnerAuthPage({
                 alt="Logo Plumora"
                 className="w-9 h-9 object-contain shrink-0"
               />
-              <span className="text-base font-semibold tracking-tight text-pub-woods">
+              <span className="text-base font-semibold tracking-tight text-on-surface">
                 Plumora Learning
               </span>
             </div>
@@ -148,7 +148,7 @@ export function LearnerAuthPage({
                 type="button"
                 onClick={onBackHome}
                 data-testid="auth-back-home-btn"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-pub-genever hover:text-pub-woods transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-pub-genever hover:text-on-surface transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Trang chủ</span>
@@ -158,7 +158,7 @@ export function LearnerAuthPage({
 
           {verificationPending ? (
             <div
-              className="rounded-xl border border-pub-cricket bg-pub-eggs/45 p-6 space-y-4"
+              className="rounded-xl border border-outline-variant bg-pub-stone p-6 space-y-4"
               data-testid="email-verification-pending-card"
             >
               <div className="flex items-center gap-3">
@@ -166,7 +166,7 @@ export function LearnerAuthPage({
                   <MailCheck className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-semibold text-pub-woods">
+                  <h1 className="text-xl font-semibold text-on-surface">
                     Kiểm tra hộp thư Email của bạn
                   </h1>
                   <p className="text-xs text-pub-ink-muted">
@@ -208,7 +208,7 @@ export function LearnerAuthPage({
                     onClearVerificationPending?.()
                     setAuthMode('login')
                   }}
-                  className="py-2.5 px-4 rounded-lg bg-surface-bright border border-pub-cricket text-xs font-semibold text-pub-woods hover:bg-pub-paper transition-colors cursor-pointer"
+                  className="py-2.5 px-4 rounded-lg bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface hover:bg-pub-stone transition-colors cursor-pointer"
                 >
                   Quay về Đăng nhập
                 </button>
@@ -217,7 +217,7 @@ export function LearnerAuthPage({
           ) : (
             <>
               <div className="space-y-1.5">
-                <h1 className="text-2xl sm:text-3xl font-semibold text-pub-woods tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">
                   {authMode === 'login' ? 'Đăng nhập vào lộ trình học' : 'Tạo tài khoản học viên'}
                 </h1>
                 <p className="text-sm text-pub-ink-muted leading-relaxed">
@@ -228,15 +228,15 @@ export function LearnerAuthPage({
               </div>
 
               {/* Clean Underline Mode Tabs */}
-              <div className="mt-6 border-b border-pub-cricket/75 flex items-center gap-6">
+              <div className="mt-6 border-b border-outline-variant flex items-center gap-6">
                 <button
                   type="button"
                   onClick={() => setAuthMode('login')}
                   data-testid="tab-login-btn"
                   className={`pb-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
                     authMode === 'login'
-                      ? 'border-pub-zucchini text-pub-woods font-semibold'
-                      : 'border-transparent text-pub-ink-muted hover:text-pub-woods font-medium'
+                      ? 'border-pub-zucchini text-on-surface font-semibold'
+                      : 'border-transparent text-pub-ink-muted hover:text-on-surface font-medium'
                   }`}
                 >
                   Đăng nhập
@@ -247,8 +247,8 @@ export function LearnerAuthPage({
                   data-testid="tab-register-btn"
                   className={`pb-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
                     authMode === 'register'
-                      ? 'border-pub-zucchini text-pub-woods font-semibold'
-                      : 'border-transparent text-pub-ink-muted hover:text-pub-woods font-medium'
+                      ? 'border-pub-zucchini text-on-surface font-semibold'
+                      : 'border-transparent text-pub-ink-muted hover:text-on-surface font-medium'
                   }`}
                 >
                   Đăng ký mới
@@ -273,7 +273,7 @@ export function LearnerAuthPage({
                         href={`/api/v1/auth/oauth/google/start${pilotQuery}`}
                         title="Tiếp tục với tài khoản Google"
                         data-testid="oauth-google-btn"
-                        className="w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 bg-surface-bright border-pub-cricket hover:border-pub-zucchini hover:bg-pub-paper text-pub-woods shadow-2xs cursor-pointer"
+                        className="w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 bg-surface-bright border-outline-variant hover:border-pub-zucchini hover:bg-pub-stone text-on-surface shadow-2xs cursor-pointer"
                       >
                         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                           {GOOGLE_LOGO_PATHS.map((p) => (
@@ -289,7 +289,7 @@ export function LearnerAuthPage({
                         href={`/api/v1/auth/oauth/github/start${pilotQuery}`}
                         title="Tiếp tục với tài khoản GitHub"
                         data-testid="oauth-github-btn"
-                        className="w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 bg-surface-bright border-pub-cricket hover:border-pub-zucchini hover:bg-pub-paper text-pub-woods shadow-2xs cursor-pointer"
+                        className="w-full h-11 px-4 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-[background-color,border-color,box-shadow,transform] duration-150 bg-surface-bright border-outline-variant hover:border-pub-zucchini hover:bg-pub-stone text-on-surface shadow-2xs cursor-pointer"
                       >
                         <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.06.79 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
@@ -300,9 +300,9 @@ export function LearnerAuthPage({
                   </div>
 
                   <div className="my-5 flex items-center gap-3 text-xs text-pub-ink-muted">
-                    <span className="h-px flex-1 bg-pub-cricket/80" />
+                    <span className="h-px flex-1 bg-outline-variant" />
                     <span>hoặc dùng Email &amp; Mật khẩu</span>
-                    <span className="h-px flex-1 bg-pub-cricket/80" />
+                    <span className="h-px flex-1 bg-outline-variant" />
                   </div>
                 </>
               )}
@@ -311,7 +311,7 @@ export function LearnerAuthPage({
                 <div>
                   <label
                     htmlFor="learner-username"
-                    className="block text-xs font-semibold text-pub-woods mb-1.5"
+                    className="block text-xs font-semibold text-on-surface mb-1.5"
                   >
                     Email hoặc Tên đăng nhập
                   </label>
@@ -331,7 +331,7 @@ export function LearnerAuthPage({
                           ? 'ten.ban@gmail.com hoặc tên đăng nhập'
                           : 'Nhập email hoặc tên đăng nhập'
                       }
-                      className="block w-full rounded-lg border border-pub-cricket bg-pub-paper/55 pl-10 pr-3.5 py-2.5 text-sm text-pub-woods placeholder:text-pub-irish/80 focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
+                      className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 pl-10 pr-3.5 py-2.5 text-sm text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                       required
                       data-testid="input-username"
                     />
@@ -347,7 +347,7 @@ export function LearnerAuthPage({
                   <div>
                     <label
                       htmlFor="learner-display-name"
-                      className="block text-xs font-semibold text-pub-woods mb-1.5"
+                      className="block text-xs font-semibold text-on-surface mb-1.5"
                     >
                       Họ và tên hiển thị
                     </label>
@@ -359,7 +359,7 @@ export function LearnerAuthPage({
                       value={displayNameInput}
                       onChange={(e) => setDisplayNameInput(e.target.value)}
                       placeholder="Ví dụ: Nguyễn Minh Anh"
-                      className="block w-full rounded-lg border border-pub-cricket bg-pub-paper/55 px-3.5 py-2.5 text-sm text-pub-woods placeholder:text-pub-irish/80 focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
+                      className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 px-3.5 py-2.5 text-sm text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                       required
                       data-testid="input-display-name"
                     />
@@ -369,7 +369,7 @@ export function LearnerAuthPage({
                 <div>
                   <label
                     htmlFor="learner-password"
-                    className="block text-xs font-semibold text-pub-woods mb-1.5"
+                    className="block text-xs font-semibold text-on-surface mb-1.5"
                   >
                     Mật khẩu
                   </label>
@@ -385,14 +385,14 @@ export function LearnerAuthPage({
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
                       placeholder={authMode === 'register' ? 'Tối thiểu 8 ký tự' : 'Nhập mật khẩu'}
-                      className="block w-full rounded-lg border border-pub-cricket bg-pub-paper/55 pl-10 pr-10 py-2.5 text-sm text-pub-woods placeholder:text-pub-irish/80 focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
+                      className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 pl-10 pr-10 py-2.5 text-sm text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                       required
                       data-testid="input-password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-pub-genever hover:text-pub-woods cursor-pointer"
+                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-pub-genever hover:text-on-surface cursor-pointer"
                       aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     >
                       {showPassword ? (
@@ -408,7 +408,7 @@ export function LearnerAuthPage({
                   <div>
                     <label
                       htmlFor="learner-pilot-code"
-                      className="block text-xs font-semibold text-pub-woods mb-1.5"
+                      className="block text-xs font-semibold text-on-surface mb-1.5"
                     >
                       Mã mời Thực nghiệm (Pilot) — tùy chọn
                     </label>
@@ -419,7 +419,7 @@ export function LearnerAuthPage({
                       value={pilotCodeInput}
                       onChange={(e) => onPilotCodeChange?.(e.target.value)}
                       placeholder="Nhập mã mời nếu tham gia khảo sát Pilot"
-                      className="block w-full rounded-lg border border-pub-cricket bg-pub-paper/55 px-3.5 py-2 text-xs text-pub-woods placeholder:text-pub-irish/80 focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
+                      className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 px-3.5 py-2 text-xs text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                       data-testid="input-pilot-code"
                     />
                   </div>
@@ -451,7 +451,7 @@ export function LearnerAuthPage({
           )}
         </div>
 
-        <div className="w-full max-w-md mx-auto mt-8 pt-4 border-t border-pub-cricket/60 flex items-center gap-2 text-xs text-pub-ink-muted">
+        <div className="w-full max-w-md mx-auto mt-8 pt-4 border-t border-outline-variant flex items-center gap-2 text-xs text-pub-ink-muted">
           <ShieldCheck className="w-4 h-4 text-pub-zucchini shrink-0" aria-hidden="true" />
           <span>Phiên đăng nhập được mã hóa và bảo vệ độc lập theo vai trò.</span>
         </div>

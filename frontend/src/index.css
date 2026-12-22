@@ -76,6 +76,48 @@
   --color-on-error: #ffffff;
   --color-on-error-container: #991b1b;
 
+  /* Plumora v11.5 (D-78): Pure-Brand Botanical AI & Info Defaults (0% Indigo, 0% Option 4A gray) */
+  --color-ai-accent: #10372c;
+  --color-ai-accent-hover: #0b261e;
+  --color-on-ai-accent: #ffffff;
+  --color-ai-container: #e6f1ea;
+  --color-on-ai-container: #10372c;
+  --color-ai-ink: #144335;
+  --color-ai-border: #c2d9ca;
+
+  --color-info-ink: #1d5c55;
+  --color-info-container: #ebf5f3;
+  --color-info-border: #c2dfd9;
+
+  /* Learn Pure White Canvas & Vibrant #15803D Emerald Bento Defaults */
+  --color-learn-canvas: #ffffff;
+  --color-learn-surface-soft: #f1f5f3;
+  --color-learn-border-hairline: #e2e8f0;
+  --color-learn-muted-ink: #475569;
+
+  /* Pure White 3D Stage & Bold Domain Accent Inks */
+  --color-domain-be-bg: #ffffff;
+  --color-domain-be-border: #e2e8f0;
+  --color-domain-be-ink: #15803d;
+  --color-domain-fe-bg: #ffffff;
+  --color-domain-fe-border: #e2e8f0;
+  --color-domain-fe-ink: #c2410c;
+  --color-domain-ops-bg: #ffffff;
+  --color-domain-ops-border: #e2e8f0;
+  --color-domain-ops-ink: #0f766e;
+  --color-domain-de-bg: #ffffff;
+  --color-domain-de-border: #e2e8f0;
+  --color-domain-de-ink: #1d4ed8;
+  --color-domain-qa-bg: #ffffff;
+  --color-domain-qa-border: #e2e8f0;
+  --color-domain-qa-ink: #b45309;
+  --color-domain-se-bg: #ffffff;
+  --color-domain-se-border: #e2e8f0;
+  --color-domain-se-ink: #15803d;
+  --color-gold-accent: #fbbf24;
+  --color-gold-soft: #fef3c7;
+  --color-gold-ink: #92400e;
+
   /* Inverse */
   --color-inverse-surface: #0f172a;
 
@@ -101,17 +143,17 @@
   --color-syntax-function: #93c5fd;
   --color-syntax-operator: #5eead4;
 
-  /* Web Public Editorial Botanical Forest System (User 7-Color Palette) */
-  --color-pub-woods: #06311d;
-  --color-pub-zucchini: #17482c;
-  --color-pub-genever: #346841;
-  --color-pub-irish: #638f5d;
-  --color-pub-watercolour: #95b47d;
-  --color-pub-cricket: #bfd59e;
-  --color-pub-eggs: #e1ecc5;
-  --color-pub-paper: #f7faf2;
-  --color-pub-stone: #edf2e5;
-  --color-pub-ink-muted: #2d4c3b;
+  /* Web Public Editorial Crisp Emerald System (Phương án 2: #FFFFFF + #15803D + #14532D + #0F172A) */
+  --color-pub-woods: #14532d;
+  --color-pub-zucchini: #15803d;
+  --color-pub-genever: #15803d;
+  --color-pub-irish: #16a34a;
+  --color-pub-watercolour: #86efac;
+  --color-pub-cricket: #bbf7d0;
+  --color-pub-eggs: #dcfce7;
+  --color-pub-paper: #ffffff;
+  --color-pub-stone: #f1f5f3;
+  --color-pub-ink-muted: #475569;
 
   /* Typography */
   --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
@@ -129,37 +171,131 @@
 }
 
 [data-portal="public"] {
-  --bg-canvas: #f7faf2;
-  --text-primary: #06311d;
-  --color-background: #f7faf2;
-  --color-surface: #f7faf2;
+  --bg-canvas: #ffffff;
+  --text-primary: #0f172a;
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
   --color-surface-bright: #ffffff;
-  --color-surface-container-low: #edf2e5;
-  --color-surface-container: #e1ecc5;
-  --color-on-surface: #06311d;
-  --color-on-surface-variant: #2d4c3b;
-  --color-outline: #346841;
-  --color-outline-variant: #bfd59e;
-  --color-primary: #17482c;
-  --color-primary-dim: #06311d;
-  --color-primary-container: #e1ecc5;
-  --color-on-primary-container: #06311d;
-  --color-secondary: #346841;
-  --color-chart-4: #638f5d;
-  --color-chart-grid: #d4e0c2;
-  --color-obsidian: #06311d;
-  --color-obsidian-surface: #17482c;
-  --color-obsidian-border: #346841;
-  --color-obsidian-ink: #f7faf2;
-  --color-obsidian-muted: #95b47d;
-  --color-obsidian-accent: #bfd59e;
-  --color-ai-sunlit-bg: #e1ecc5;
-  --color-ai-sunlit-border: #95b47d;
-  --color-ai-sunlit-text: #06311d;
-  --gradient-brand-bar: linear-gradient(90deg, #346841 0%, #bfd59e 100%);
+  --color-surface-container-low: #f1f5f3;
+  --color-surface-container: #e2e8f0;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-outline: #64748b;
+  --color-outline-variant: #e2e8f0;
+  --color-primary: #15803d;
+  --color-primary-dim: #14532d;
+  --color-primary-container: #dcfce7;
+  --color-on-primary-container: #14532d;
+  --color-secondary: #166534;
+  --color-chart-4: #0f766e;
+  --color-chart-grid: #e2e8f0;
+  --color-obsidian: #14532d;
+  --color-obsidian-surface: #166534;
+  --color-obsidian-border: #15803d;
+  --color-obsidian-ink: #ffffff;
+  --color-obsidian-muted: #bbf7d0;
+  --color-obsidian-accent: #86efac;
+  --color-ai-sunlit-bg: #fef3c7;
+  --color-ai-sunlit-border: #f59e0b;
+  --color-ai-sunlit-text: #92400e;
+  --gradient-brand-bar: linear-gradient(90deg, #15803d 0%, #22c55e 100%);
 }
 
-[data-portal="learner"],
+[data-portal="learner"] {
+  /* 60% Pure White Canvas & Calm #F1F5F3 Info Surface */
+  --color-learn-canvas: #ffffff;
+  --color-learn-surface-soft: #f1f5f3;
+  --color-learn-border-hairline: #e2e8f0;
+  --color-learn-muted-ink: #475569;
+
+  --bg-canvas: #ffffff;
+  --text-primary: #0f172a;
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-bright: #ffffff;
+  --color-surface-container-low: #f1f5f3;
+  --color-surface-container: #e2e8f0;
+  --color-surface-container-high: #cbd5e1;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-outline: #64748b;
+  --color-outline-variant: #e2e8f0;
+
+  /* 30% Vibrant Emerald Brand Anchor (#15803D -> #166534) */
+  --color-brand: #15803d;
+  --color-brand-deep: #166534;
+  --color-brand-soft: #1f8f48;
+  --color-brand-border: #1e944a;
+  --color-on-brand: #ffffff;
+  --color-on-brand-muted: #dcfce7;
+
+  /* Crisp Pure White CTA on Vibrant Emerald (0% Neon Lime) */
+  --color-accent: #ffffff;
+  --color-accent-hover: #f0fdf4;
+  --color-on-accent: #14532d;
+  --color-accent-soft: #dcfce7;
+
+  /* 10% High-Contrast Semantic & AI Tokens Synced to #15803D (0% Purple Indigo) */
+  --color-ai-accent: #15803d;
+  --color-ai-accent-hover: #166534;
+  --color-on-ai-accent: #ffffff;
+  --color-ai-container: #f1f5f3;
+  --color-on-ai-container: #0f172a;
+  --color-ai-ink: #15803d;
+  --color-ai-border: #cbd5e1;
+
+  /* Emerald Mastery Signal */
+  --color-primary: #15803d;
+  --color-primary-dim: #166534;
+  --color-primary-container: #dcfce7;
+  --color-on-primary-container: #14532d;
+  --color-primary-fixed: #bbf7d0;
+  --color-primary-fixed-dim: #15803d;
+
+  /* Amber Ebbinghaus Review Signal (AA 5.02:1 on #FFFFFF) */
+  --color-tertiary: #b45309;
+  --color-tertiary-dim: #92400e;
+  --color-tertiary-container: #fef3c7;
+  --color-on-tertiary-container: #92400e;
+  --color-tertiary-fixed: #f59e0b;
+  --color-ai-sunlit-bg: #fef3c7;
+  --color-ai-sunlit-border: #f59e0b;
+  --color-ai-sunlit-text: #92400e;
+
+  /* Ocean Sky Retention / Info Signal */
+  --color-info-ink: #0369a1;
+  --color-info-container: #f0f9ff;
+  --color-info-border: #bae6fd;
+
+  /* Calm Crimson Error */
+  --color-error: #b91c1c;
+  --color-error-dim: #991b1b;
+  --color-error-container: #fef2f2;
+  --color-on-error-container: #7f1d1d;
+
+  /* Dark Forest-Harmonized IDE */
+  --color-obsidian: #0d1b17;
+  --color-obsidian-surface: #142822;
+  --color-obsidian-border: #254138;
+  --color-obsidian-ink: #f4fbf7;
+  --color-obsidian-muted: #93afa4;
+  --color-obsidian-accent: #6ee7b7;
+
+  /* Bold 10% Multi-Hue Domain Series Tokens (BE, FE, DE, OPS, QA) */
+  --color-chart-1: #15803d;
+  --color-chart-2: #c2410c;
+  --color-chart-3: #1d4ed8;
+  --color-chart-4: #0f766e;
+  --color-chart-5: #b45309;
+  --color-chart-grid: #e2e8f0;
+  --color-chart-muted: #64748b;
+  --color-chart-tint-1: #f1f5f3;
+  --color-chart-tint-2: #f1f5f3;
+  --color-chart-tint-3: #f1f5f3;
+  --color-chart-tint-4: #f1f5f3;
+  --color-chart-tint-5: #fef3c7;
+}
+
 [data-portal="backoffice"] {
   --bg-canvas: #f8fafc;
   --text-primary: #0f172a;
@@ -176,6 +312,119 @@
     border-radius: 1rem;
     border: 1px solid var(--color-outline-variant);
     box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--color-brand) 8%, transparent);
+  }
+
+  .pl-bento-card {
+    background-color: var(--color-surface-bright);
+    border-radius: 1.25rem;
+    border: 1px solid var(--color-outline-variant);
+    box-shadow: 0 4px 20px -10px color-mix(in srgb, var(--color-obsidian) 14%, transparent);
+  }
+
+  .pl-bento-shell {
+    background-color: var(--color-surface-bright);
+    border-radius: 1.5rem;
+    border: 1px solid var(--color-outline-variant);
+    box-shadow: 0 6px 24px -12px color-mix(in srgb, var(--color-obsidian) 14%, transparent);
+  }
+
+  .pl-bento-spotlight,
+  .pl-bento-dark-hero {
+    background: linear-gradient(155deg, var(--color-brand) 0%, var(--color-brand-deep) 100%);
+    color: var(--color-on-brand);
+    border: 1px solid var(--color-brand-border);
+    border-radius: 1.5rem;
+    box-shadow:
+      0 18px 38px -18px color-mix(in srgb, var(--color-brand-deep) 52%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--color-on-brand) 10%, transparent);
+  }
+
+  [data-portal="learner"] .pl-bento-card {
+    background-color: var(--color-surface-bright);
+    border-color: var(--color-outline-variant);
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--color-on-surface) 6%, transparent),
+      0 10px 26px -10px color-mix(in srgb, var(--color-on-surface) 12%, transparent);
+  }
+
+  [data-portal="learner"] .pl-bento-shell {
+    background-color: var(--color-surface-bright);
+    border-color: var(--color-outline-variant);
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--color-on-surface) 6%, transparent),
+      0 12px 28px -12px color-mix(in srgb, var(--color-on-surface) 12%, transparent);
+  }
+
+  [data-portal="learner"] .pl-bento-spotlight,
+  [data-portal="learner"] .pl-bento-dark-hero {
+    background: linear-gradient(150deg, var(--color-brand) 0%, var(--color-brand-deep) 100%);
+    border-color: var(--color-brand-border);
+    box-shadow: 0 18px 34px -16px color-mix(in srgb, var(--color-brand-deep) 48%, transparent);
+  }
+
+  .pl-bento-rail {
+    background-color: var(--color-brand);
+    color: var(--color-on-brand);
+    border: 1px solid var(--color-brand-border);
+    border-radius: 9999px;
+    box-shadow:
+      0 16px 32px -14px color-mix(in srgb, var(--color-brand-deep) 58%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--color-on-brand) 12%, transparent);
+  }
+
+  .pl-ai-pill {
+    background-color: var(--color-ai-accent);
+    color: var(--color-on-ai-accent);
+    border-radius: 9999px;
+  }
+
+  .pl-ai-surface {
+    background-color: var(--color-ai-container);
+    color: var(--color-on-ai-container);
+    border: 1px solid var(--color-ai-border);
+  }
+
+  .pl-learn-cta {
+    background-color: var(--color-brand);
+    color: var(--color-on-brand);
+    border-radius: 9999px;
+    border: 1px solid var(--color-brand-border);
+    box-shadow:
+      0 6px 16px -8px color-mix(in srgb, var(--color-brand-deep) 55%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--color-on-brand) 14%, transparent);
+    transition:
+      background-color 180ms var(--ease-unslop),
+      transform 160ms var(--ease-unslop),
+      box-shadow 180ms var(--ease-unslop);
+  }
+
+  .pl-learn-cta:hover:not(:disabled) {
+    background-color: var(--color-brand-deep);
+    transform: translateY(-1px);
+    box-shadow:
+      0 10px 22px -10px color-mix(in srgb, var(--color-brand-deep) 65%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--color-on-brand) 18%, transparent);
+  }
+
+  .pl-learn-cta:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .pl-learn-cta-lime {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--color-brand) 18%, transparent);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--color-brand) 38%, transparent);
+    transition:
+      background-color 180ms var(--ease-unslop),
+      transform 160ms var(--ease-unslop),
+      box-shadow 180ms var(--ease-unslop);
+  }
+
+  .pl-learn-cta-lime:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+    transform: translateY(-1px);
   }
 
   .pl-bo-spotlight,
@@ -249,6 +498,11 @@ body {
   font-family: var(--font-sans);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+body:has([data-portal="learner"]),
+body:has([data-portal="public"]) {
+  background-color: var(--color-learn-canvas);
 }
 
 code,
@@ -576,6 +830,18 @@ pre,
   }
 }
 
+@keyframes plMascotAlive {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  30% {
+    transform: translateY(-2px) rotate(2.5deg) scale(1.03);
+  }
+  65% {
+    transform: translateY(-1px) rotate(-2deg) scale(1.01);
+  }
+}
+
 @keyframes plMascotOrbit {
   from {
     transform: rotate(0deg);
@@ -587,6 +853,11 @@ pre,
 
 .pl-mascot-float {
   animation: plMascotFloat 3.2s ease-in-out infinite;
+}
+
+.pl-mascot-alive {
+  animation: plMascotAlive 3.8s ease-in-out infinite;
+  transform-origin: center 75%;
 }
 
 .pl-mascot-orbit {
@@ -606,6 +877,7 @@ pre,
   .pl-flash-pass,
   .pl-flash-fail,
   .pl-mascot-float,
+  .pl-mascot-alive,
   .pl-mascot-orbit {
     animation: none !important;
   }

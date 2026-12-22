@@ -1,5 +1,6 @@
 import { ArrowLeft, CheckCircle2, Map as MapIcon } from 'lucide-react'
 import type { UnlockedConceptRef, UpdatedCompetencyOut } from '../../types'
+import { SlideActionButton } from '../ui/SlideActionButton'
 import { QuickZpdFeedbackBar } from '../learner/QuickZpdFeedbackBar'
 import { TopicCompletionCard } from '../learner/TopicCompletionCard'
 
@@ -35,7 +36,7 @@ export function LabOutcomeView({
   return (
     <div
       data-testid="lab-outcome-view"
-      className="pl-step-enter max-w-3xl mx-auto w-full rounded-xl border border-outline-variant border-l-[3px] border-l-primary bg-surface-bright p-5 sm:p-6 space-y-5"
+      className="pl-step-enter max-w-3xl mx-auto w-full pl-bento-shell p-6 sm:p-7 space-y-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -54,7 +55,7 @@ export function LabOutcomeView({
           type="button"
           data-testid="back-to-lab-workspace-btn"
           onClick={onBackToWorkspace}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand text-xs font-medium text-on-surface transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-outline-variant bg-surface-bright hover:border-brand text-xs font-semibold text-on-surface transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Quay lại bài làm &amp; Console</span>
@@ -82,15 +83,14 @@ export function LabOutcomeView({
 
       {/* Outcome Footer Action Bar */}
       <div className="pt-2 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          data-testid="lab-outcome-back-roadmap-btn"
+        <SlideActionButton
+          testId="lab-outcome-back-roadmap-btn"
           onClick={onBackToRoadmap}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand text-xs sm:text-sm font-semibold text-on-surface cursor-pointer transition-colors"
+          leadingIcon={<MapIcon className="w-4 h-4 text-accent" aria-hidden="true" />}
+          className="px-5 py-2.5 text-xs sm:text-sm"
         >
-          <MapIcon className="w-4 h-4 text-primary" aria-hidden="true" />
-          <span>Quay lại lộ trình</span>
-        </button>
+          Quay lại lộ trình
+        </SlideActionButton>
         {onOpenHub && (
           <button
             type="button"

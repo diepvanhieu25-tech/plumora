@@ -61,17 +61,17 @@ export function StatusAlertBanner({
       role={isAlert ? 'alert' : 'status'}
       aria-live={isAlert ? 'assertive' : 'polite'}
       data-testid={testId}
-      className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 ${style.container} ${className}`}
+      className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${style.container} ${className}`}
     >
       <div className="flex items-start gap-2.5 min-w-0 flex-1">
         <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${style.iconColor}`} aria-hidden="true" />
-        <div className="text-xs sm:text-sm leading-relaxed space-y-0.5">
+        <div className="text-xs sm:text-sm leading-relaxed space-y-0.5 min-w-0">
           {title && <p className="font-bold">{title}</p>}
-          <p className="font-medium">{message}</p>
+          <p className="font-medium break-words">{message}</p>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 shrink-0 sm:self-center">
         {actionSlot}
         {onRetry && (
           <button

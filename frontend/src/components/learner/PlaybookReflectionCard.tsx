@@ -23,7 +23,7 @@ export function PlaybookReflectionCard({
   return (
     <div
       id="playbook-sec-5"
-      className="mt-6 pt-5 border-t border-outline-variant space-y-3 scroll-mt-24"
+      className="mt-6 rounded-2xl bg-surface-container-low border border-outline-variant p-5 space-y-2 scroll-mt-24"
     >
       <div className="space-y-1">
         <h2 className="text-sm font-headline font-semibold text-on-surface">
@@ -34,7 +34,7 @@ export function PlaybookReflectionCard({
         </p>
       </div>
 
-      <div className="divide-y divide-outline-variant border-t border-b border-outline-variant">
+      <div className="divide-y divide-outline-variant/60">
         {questions.map((q, idx) => {
           const key = `${conceptSlug}:${idx}`
           const isOpen = Boolean(revealed[key])
@@ -43,7 +43,7 @@ export function PlaybookReflectionCard({
             <div
               key={key}
               data-testid="playbook-reflection-card"
-              className="py-3.5 px-2 space-y-2.5"
+              className="py-4 first:pt-2 last:pb-1 space-y-2.5"
             >
               <p className="text-xs sm:text-sm text-on-surface font-medium leading-relaxed">
                 <span className="font-mono font-semibold text-outline mr-1.5 tabular-nums">
@@ -58,7 +58,7 @@ export function PlaybookReflectionCard({
                 onChange={(e) => setNotes((prev) => ({ ...prev, [key]: e.target.value }))}
                 placeholder="Ghi chú nhanh ý hiểu của bạn (tùy chọn, giúp ghi nhớ sâu hơn)..."
                 aria-label={`Ghi chú suy ngẫm cho câu ${idx + 1}`}
-                className="w-full rounded-lg border border-outline-variant bg-surface-container-low/60 px-3 py-2 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-brand"
+                className="w-full rounded-xl border border-outline-variant bg-surface-bright px-3 py-2 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-brand"
               />
 
               <div className="flex items-center justify-between gap-2">

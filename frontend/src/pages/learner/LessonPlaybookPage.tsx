@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   CheckCircle2,
   Code2,
@@ -21,6 +20,7 @@ import { PlaybookReflectionCard } from '../../components/learner/PlaybookReflect
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { RetentionMeter } from '../../components/ui/RetentionMeter'
+import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import type { DomainRoadmapNode } from '../../types'
@@ -218,8 +218,8 @@ export function LessonPlaybookPage({
 
       {loading && !node && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 h-96 rounded-xl bg-surface-bright border border-outline-variant" />
-          <div className="lg:col-span-4 h-64 rounded-xl bg-surface-bright border border-outline-variant" />
+          <div className="lg:col-span-8 h-96 rounded-3xl bg-surface-bright border border-outline-variant" />
+          <div className="lg:col-span-4 h-64 rounded-2xl bg-surface-bright border border-outline-variant" />
         </div>
       )}
 
@@ -229,8 +229,8 @@ export function LessonPlaybookPage({
 
       {node && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Main Playbook Reader (8 cols) */}
-          <article className="lg:col-span-8 bg-surface-bright rounded-xl border border-outline-variant p-6 sm:p-8 space-y-6">
+          {/* Main Editorial Playbook Reader (8 cols) crisp card on sunlit paper canvas */}
+          <article className="lg:col-span-8 pl-bento-shell p-6 sm:p-8 space-y-6">
             {!node.is_eligible && (
               <StatusAlertBanner
                 variant="warning"
@@ -260,9 +260,6 @@ export function LessonPlaybookPage({
               <h1 className="text-2xl sm:text-[28px] font-semibold text-on-surface tracking-tight leading-snug">
                 {node.title}
               </h1>
-              <p className="text-sm text-on-surface-variant leading-relaxed">
-                Mục tiêu chặng này: nắm chắc mô hình tư duy, cơ chế tầng sâu và các đánh đổi kiến trúc để tự tin bước vào luyện tập thích ứng 5 cấp độ &amp; Engineering Lab.
-              </p>
             </header>
 
             {node.depth_level_norm >= 0.75 && (
@@ -316,7 +313,7 @@ export function LessonPlaybookPage({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="p-5 rounded-xl bg-primary-container/40 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-2xl pl-bento-card border border-l-4 border-l-primary flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
@@ -329,19 +326,17 @@ export function LessonPlaybookPage({
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <SlideActionButton
                     disabled={!node.is_eligible}
                     onClick={() => onStartDepthProbe(node.slug)}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-dim text-on-primary transition-colors text-xs sm:text-sm font-bold disabled:opacity-45 cursor-pointer shrink-0"
-                    data-testid="proceed-to-depth-probe-btn"
+                    className="px-5 py-2.5 text-xs sm:text-sm shrink-0"
+                    testId="proceed-to-depth-probe-btn"
                   >
-                    <span>Vào Kiểm tra Đào sâu 5 tầng</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                    Vào Kiểm tra Đào sâu 5 tầng
+                  </SlideActionButton>
                 </div>
               ) : !hasMicroChecks ? (
-                <div className="p-5 rounded-xl bg-surface-container-low border border-outline-variant space-y-4">
+                <div className="p-5 rounded-2xl bg-surface-container-low border border-outline-variant space-y-4">
                   <div className="space-y-1">
                     <h2 className="text-sm font-bold text-on-surface">
                       Xác nhận nắm vững Lý thuyết trước khi kiểm tra
@@ -390,7 +385,7 @@ export function LessonPlaybookPage({
               <nav
                 aria-label="Mục lục Playbook 5 phần"
                 data-testid="playbook-toc"
-                className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-3"
+                className="pl-bento-card p-5 space-y-3"
               >
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -398,14 +393,14 @@ export function LessonPlaybookPage({
                     Mục lục Playbook ({tocSections.length} phần)
                   </h2>
                 </div>
-                <ol className="space-y-1.5">
+                <ol className="space-y-1">
                   {tocSections.map((sec) => (
                     <li key={sec.id}>
                       <a
                         href={`#${sec.id}`}
-                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-primary-container/35 hover:text-primary transition-colors"
+                        className="flex items-center gap-2.5 px-2.5 py-2 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-brand transition-colors"
                       >
-                        <span className="w-5 h-5 rounded-full bg-surface-container text-primary font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-full bg-surface-container-low text-brand font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
                           {sec.num}
                         </span>
                         <span className="truncate">{sec.title}</span>
@@ -416,7 +411,7 @@ export function LessonPlaybookPage({
               </nav>
             )}
 
-            <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4">
+            <div className="pl-bento-card p-5 space-y-4">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
                 <h2 className="text-sm font-headline font-semibold text-on-surface">
@@ -459,7 +454,7 @@ export function LessonPlaybookPage({
                   type="button"
                   disabled={!node.is_eligible || !isPlaybookCompleted}
                   onClick={() => onStartDepthProbe(node.slug)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-brand hover:bg-brand-deep text-on-brand text-xs sm:text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>Kiểm tra Đào sâu 5 tầng</span>
@@ -478,7 +473,7 @@ export function LessonPlaybookPage({
                         ? 'Hoàn thành Kiểm tra Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) để mở khóa Engineering Lab'
                         : 'Thực hành Engineering Lab'
                     }
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
                   >
                     {node.depth_level_norm < 0.75 || (node.highest_verified_tier ?? 0) < 5 ? (
                       <Lock className="w-4 h-4 text-outline" aria-hidden="true" />
@@ -495,7 +490,7 @@ export function LessonPlaybookPage({
                 <button
                   type="button"
                   onClick={onBackToRoadmap}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-outline-variant text-xs font-semibold text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Quay về Bản đồ Lộ trình</span>

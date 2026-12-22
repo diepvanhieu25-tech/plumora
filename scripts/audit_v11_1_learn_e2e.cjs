@@ -235,11 +235,13 @@ async function main() {
     await page.getByTestId('hub-start-discovery-btn').waitFor({ state: 'visible', timeout: 5000 });
     await page.getByTestId('hero-open-roadmap-btn').waitFor({ state: 'visible', timeout: 5000 });
 
-    await page.getByTestId('learner-account-menu-btn').click();
-    await page.getByTestId('learner-account-dropdown').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByTestId('learner-header-profile').waitFor({ state: 'visible', timeout: 5000 });
+    if ((await page.getByTestId('learner-account-dropdown').count()) > 0) {
+      throw new Error('v11.5 regression: Redundant learner-account-dropdown should be removed');
+    }
     const standaloneThoatCnt = await page.getByRole('button', { name: /^thoát$/i }).count();
     if (standaloneThoatCnt > 0) {
-      throw new Error('#2 regression: Standalone Thoát button still present alongside account menu');
+      throw new Error('#2 regression: Standalone Thoát button still present');
     }
     await page.screenshot({ path: path.join(ARTIFACT_DIR, 'stage5_hub_header.png') });
     await assertNoHorizontalOverflow(page, 'Hub Desktop');
@@ -281,12 +283,15 @@ async function main() {
       throw new Error(`Roadmap mascot count mismatch: expected 1, got ${roadmapMascotCount}`);
     }
     await page.getByTestId('plumi-dock-toggle-btn').waitFor({ state: 'visible', timeout: 5000 });
-    await page.getByTestId('plumi-speech-nudge').waitFor({ state: 'visible', timeout: 5000 });
-    await assertPlumiZeroEllipsis(page, 'Roadmap Cold-Start Nudge');
+    const nudgeCount = await page.getByTestId('plumi-speech-nudge').count();
+    if (nudgeCount !== 0) {
+      throw new Error(`D-78 Plumi Kiểu 2 regression: expected 0 plumi-speech-nudge, got ${nudgeCount}`);
+    }
 
     // Open Plumi to verify single-source orchestrator & read-only lookahead steps #2/#3 + rationale toggle
     await page.getByTestId('plumi-dock-toggle-btn').click();
     await page.getByTestId('plumi-companion-popover').waitFor({ state: 'visible', timeout: 5000 });
+    await assertPlumiZeroEllipsis(page, 'Roadmap Cold-Start Popover');
     await page.getByTestId('plumi-step-1').waitFor({ state: 'visible', timeout: 5000 });
     const step1Tag = await page.getByTestId('plumi-step-1').evaluate((el) => el.tagName);
     const step2Tag = await page.getByTestId('plumi-step-2').evaluate((el) => el.tagName);

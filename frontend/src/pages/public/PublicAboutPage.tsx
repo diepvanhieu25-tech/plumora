@@ -14,7 +14,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
   return (
     <div ref={pageRef} data-testid="pub04-about-page" className="w-full">
       {/* Brand Story Hero with User Studio Still-Life Image */}
-      <section className="bg-pub-paper border-b border-pub-cricket/60 py-14 lg:py-20">
+      <section className="bg-pub-paper border-b border-outline-variant py-14 lg:py-20">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="lg:col-span-6 space-y-5">
             <p data-anim="hero-stagger" className="text-sm font-medium text-pub-genever">
@@ -22,7 +22,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
             </p>
             <h1
               data-anim="hero-stagger"
-              className="text-3xl sm:text-5xl font-semibold tracking-tight text-pub-woods leading-[1.12]"
+              className="text-3xl sm:text-5xl font-semibold tracking-tight text-on-surface leading-[1.12]"
             >
               Từ chiếc chồi non đầu tiên đến cây tri thức vững chãi.
             </h1>
@@ -35,7 +35,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
           </div>
 
           <div data-anim="hero-stagger" className="lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-pub-cricket/75 bg-pub-stone aspect-[16/10]">
+            <div className="overflow-hidden rounded-2xl border border-outline-variant bg-pub-stone aspect-[16/10]">
               <img
                 src="/images/pub-about-story.webp"
                 alt="Mầm chồi xanh mọc lên từ khối kiến trúc đá và thủy tinh trên nền sáng dịu"
@@ -74,11 +74,11 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
       </section>
 
       {/* 3 Editorial Principles (Hairline Top-Rule Columns, No Heavy Box Grid) */}
-      <section className="bg-surface-bright border-b border-pub-cricket/60 py-16">
+      <section className="bg-surface-bright border-b border-outline-variant py-16">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div data-anim="reveal" className="max-w-2xl space-y-2">
             <p className="text-xs font-semibold text-pub-genever">Ba nguyên tắc cốt lõi</p>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-pub-woods">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-on-surface">
               Cách chúng tôi thiết kế từng bài học và bài kiểm chứng
             </h2>
           </div>
@@ -92,7 +92,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
                 <div className="text-xs font-mono font-semibold text-pub-genever">
                   Nguyên tắc {item.number}
                 </div>
-                <h3 className="text-lg font-semibold text-pub-woods leading-snug">
+                <h3 className="text-lg font-semibold text-on-surface leading-snug">
                   {item.title}
                 </h3>
                 <p className="text-sm text-pub-ink-muted leading-relaxed">
@@ -105,7 +105,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
       </section>
 
       {/* Focused Learner CTA */}
-      <section className="bg-pub-eggs/65 py-16">
+      <section className="bg-pub-stone border-t border-outline-variant py-16">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div
             data-anim="reveal"
@@ -113,7 +113,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
           >
             <div className="space-y-2 max-w-2xl">
               <p className="text-xs font-semibold text-pub-genever">Bắt đầu học cùng Plumora</p>
-              <h2 className="text-2xl font-semibold text-pub-woods">
+              <h2 className="text-2xl font-semibold text-on-surface">
                 Khám phá lộ trình kỹ thuật phù hợp với nền tảng hiện tại của bạn
               </h2>
               <p className="text-sm text-pub-ink-muted leading-relaxed">
@@ -141,7 +141,7 @@ export function PublicAboutPage({ onNavigatePath }: PublicAboutPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigatePath('/login')}
-                className="text-sm font-medium text-pub-woods hover:text-pub-genever underline underline-offset-4 decoration-pub-irish cursor-pointer"
+                className="text-sm font-medium text-on-surface hover:text-pub-genever underline underline-offset-4 decoration-pub-irish cursor-pointer"
               >
                 Đăng nhập Học viên
               </button>

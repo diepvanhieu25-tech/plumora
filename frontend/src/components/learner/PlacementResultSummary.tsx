@@ -1,5 +1,12 @@
-import { AlertTriangle, ArrowRight, CheckCircle2, Compass, ShieldCheck } from 'lucide-react'
+import { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { Compass } from '@phosphor-icons/react/dist/csr/Compass'
+import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import type { PlacementInitializedNode } from '../../types'
+import { getLearnVisualAsset } from '../../utils/learnVisualAssets'
+import { PlumoraMascot } from '../ui/PlumoraMascot'
+import { SlideActionButton } from '../ui/SlideActionButton'
 import { SeCompetencyRadarChart } from './SeCompetencyRadarChart'
 
 interface PlacementLockedCardProps {
@@ -18,10 +25,12 @@ export function PlacementLockedCard({
   return (
     <div
       data-testid="placement-locked-card"
-      className="p-6 rounded-xl bg-primary-container/70 border border-primary-fixed space-y-4"
+      className="p-6 rounded-3xl bg-primary-container/55 border border-primary/25 space-y-4"
     >
       <div className="flex items-start gap-3">
-        <CheckCircle2 className="w-6 h-6 text-primary shrink-0 mt-0.5" />
+        <span className="w-10 h-10 rounded-2xl bg-surface-bright text-primary flex items-center justify-center shrink-0">
+          <CheckCircle className="w-6 h-6" weight="regular" aria-hidden="true" />
+        </span>
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-on-surface">
             Đã hoàn thành Định vị Năng lực Chuyên ngành
@@ -34,19 +43,19 @@ export function PlacementLockedCard({
         </div>
       </div>
       <div className="flex flex-wrap gap-2.5">
-        <button
-          type="button"
+        <SlideActionButton
+          variant="brand"
           onClick={() => onFinished(domainSlug)}
-          data-testid="placement-locked-roadmap-btn"
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors text-xs font-semibold cursor-pointer"
+          testId="placement-locked-roadmap-btn"
+          trailingIcon={<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+          className="px-5 py-2.5 text-xs"
         >
-          <span>Mở Lộ trình học tập</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
+          Mở Lộ trình học tập
+        </SlideActionButton>
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2.5 rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-medium cursor-pointer"
+          className="px-4 py-2.5 rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-semibold cursor-pointer"
         >
           Về Trung tâm Học tập
         </button>
@@ -68,36 +77,45 @@ export function PlacementResultSummary({
   seRadar,
   onFinished,
 }: PlacementResultSummaryProps) {
+  const hasPassed = initializedNodes.some((n) => n.depth_level_norm >= 0.5)
+  const masteryBadgeUrl = getLearnVisualAsset('learn-mastery-badge')
+
   return (
     <div key="placement-completed" className="pl-step-enter space-y-5" role="status" aria-live="polite">
-      {initializedNodes.some((n) => n.depth_level_norm >= 0.5) ? (
-        <div className="p-4 rounded-xl bg-primary-container/35 border border-primary/30 flex items-start gap-3">
-          <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <h2 className="text-base font-headline font-semibold text-on-primary-container">
-              Đã hoàn tất định vị năng lực đầu vào
-            </h2>
-            <p className="text-xs text-on-surface-variant leading-relaxed">
-              Các chủ đề bạn đã vượt qua định vị được khởi tạo ở mức <strong>Vận dụng (50%)</strong> và
-              tự động mở khóa các nhánh tiếp theo trên lộ trình. Để đạt <strong>100% Nắm vững</strong> và
-              mở Engineering Lab, bạn sẽ làm Kiểm tra Đào sâu 5 tầng cho từng chủ đề.
-            </p>
-          </div>
+      <div
+        className={`p-5 rounded-3xl border flex flex-col sm:flex-row sm:items-center gap-4 ${
+          hasPassed
+            ? 'bg-primary-container/50 border-primary/30'
+            : 'bg-ai-sunlit-bg border-ai-sunlit-border'
+        }`}
+      >
+        <div className="shrink-0">
+          {masteryBadgeUrl && hasPassed ? (
+            <img src={masteryBadgeUrl} alt="" decoding="async" className="w-16 h-16 object-contain mix-blend-multiply" />
+          ) : hasPassed ? (
+            <PlumoraMascot mood="celebrating" size="md" className="!w-14 !h-14" />
+          ) : (
+            <span className="w-12 h-12 rounded-2xl bg-surface-bright text-tertiary flex items-center justify-center">
+              <WarningCircle className="w-6 h-6" weight="regular" aria-hidden="true" />
+            </span>
+          )}
         </div>
-      ) : (
-        <div className="p-4 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/40 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <h2 className="text-base font-headline font-bold text-ai-sunlit-text">
-              Sẵn sàng bắt đầu từ nền tảng Tầng 1
-            </h2>
-            <p className="text-xs text-on-surface-variant leading-relaxed">
-              Bạn sẽ bắt đầu lộ trình từ các chủ đề nền tảng Tầng 1 để xây dựng kiến thức vững chắc
-              ngay từ đầu.
-            </p>
-          </div>
+        <div className="space-y-1 min-w-0">
+          <h2 className="text-base sm:text-lg font-headline font-semibold text-on-surface">
+            {hasPassed ? 'Đã hoàn tất định vị năng lực đầu vào' : 'Sẵn sàng bắt đầu từ nền tảng Tầng 1'}
+          </h2>
+          <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+            {hasPassed ? (
+              <>
+                Các chủ đề vượt qua định vị được khởi tạo ở mức <strong>Vận dụng (50%)</strong> và
+                mở nhánh kế tiếp. Hoàn thành <strong>Đào sâu 5 tầng</strong> để đạt 100% Nắm vững.
+              </>
+            ) : (
+              'Bạn sẽ bắt đầu lộ trình từ các chủ đề nền tảng Tầng 1 để xây dựng kiến thức vững chắc ngay từ đầu.'
+            )}
+          </p>
         </div>
-      )}
+      </div>
 
       {initializedNodes.length > 0 && (
         <div className="space-y-2">
@@ -107,19 +125,19 @@ export function PlacementResultSummary({
           {initializedNodes.map((n) => (
             <div
               key={n.concept_slug}
-              className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low text-xs"
+              className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-surface-container-low/80 text-xs"
             >
-              <span className="font-semibold text-on-surface flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                <span>{n.concept_title || n.concept_slug}</span>
+              <span className="font-semibold text-on-surface flex items-center gap-2 min-w-0">
+                <ShieldCheck className="w-4 h-4 text-primary shrink-0" weight="regular" aria-hidden="true" />
+                <span className="truncate">{n.concept_title || n.concept_slug}</span>
                 {n.placement_cleared && (
-                  <span className="px-2 py-0.5 rounded-full bg-primary-container text-primary text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container text-[10px] font-semibold shrink-0">
                     Đã mở nhánh
                   </span>
                 )}
               </span>
-              <span className="font-mono font-bold text-primary shrink-0">
-                Mức khởi tạo: {Math.round(n.depth_level_norm * 100)}%
+              <span className="font-mono font-semibold text-primary shrink-0 tabular-nums">
+                {Math.round(n.depth_level_norm * 100)}%
               </span>
             </div>
           ))}
@@ -128,14 +146,14 @@ export function PlacementResultSummary({
 
       {Object.keys(seRadar).length > 0 && <SeCompetencyRadarChart radar={seRadar} />}
 
-      <button
-        type="button"
+      <SlideActionButton
+        variant="brand"
         onClick={() => onFinished(domainSlug)}
-        className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-primary-dim text-on-primary font-bold text-sm cursor-pointer shadow-sm transition-colors"
+        leadingIcon={<Compass className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
+        className="w-full py-3.5 px-5 text-sm"
       >
-        <Compass className="w-4 h-4" aria-hidden="true" />
-        <span>Mở Bản đồ Lộ trình của Bạn</span>
-      </button>
+        Mở Bản đồ Lộ trình của Bạn
+      </SlideActionButton>
     </div>
   )
 }

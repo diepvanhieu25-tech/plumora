@@ -1,17 +1,17 @@
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  CircleDot,
-  Code2,
-  GitMerge,
-  History,
-  Lock,
-  ShieldCheck,
-} from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { BookOpenText } from '@phosphor-icons/react/dist/csr/BookOpenText'
+import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { ClockCountdown } from '@phosphor-icons/react/dist/csr/ClockCountdown'
+import { Code } from '@phosphor-icons/react/dist/csr/Code'
+import { GitMerge } from '@phosphor-icons/react/dist/csr/GitMerge'
+import { Lock } from '@phosphor-icons/react/dist/csr/Lock'
+import { Stack } from '@phosphor-icons/react/dist/csr/Stack'
+import { CircleDot } from 'lucide-react'
 import type { DomainRoadmapNode } from '../../types'
 import { getDepthMeta } from '../../utils/learningUiFormatters'
 import { ProgressBar } from '../ui/ProgressBar'
+import { SlideActionButton } from '../ui/SlideActionButton'
 
 interface MultiDomainKgNodeCardProps {
   node: DomainRoadmapNode
@@ -59,6 +59,7 @@ export function MultiDomainKgNodeCard({
   onFocusPrerequisite,
   onRequestSwitchGoal,
 }: MultiDomainKgNodeCardProps) {
+  const [showAllPrereqs, setShowAllPrereqs] = useState(false)
   const depthMeta = getDepthMeta(node.depth_level_norm, node.is_eligible)
   const depthPct = Math.round(node.depth_level_norm * 100)
   const retentionPct = Math.round(node.retention_ebbinghaus * 100)
@@ -74,19 +75,19 @@ export function MultiDomainKgNodeCard({
     badges.push({
       key: 'rec',
       label: 'Plumi đề xuất',
-      cls: 'bg-brand text-accent font-semibold',
+      cls: 'pl-ai-pill font-semibold',
     })
   } else if (!isGoalLocked && node.needs_review) {
     badges.push({
       key: 'rev',
       label: 'Cần ôn tập',
-      cls: 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/40 font-semibold',
+      cls: 'bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/50 font-semibold',
     })
   } else if (!isGoalLocked && plannedOrder && plannedOrder > 1 && badges.length < 2) {
     badges.push({
       key: 'plan',
       label: `Kế hoạch #${plannedOrder}`,
-      cls: 'bg-surface-container-low text-primary border border-primary/25 font-medium',
+      cls: 'bg-info-container text-info-ink border border-info-border font-medium',
     })
   }
   if (showGoalBadge && isInGoal && !isGoalLocked && badges.length < 2) {
@@ -102,25 +103,27 @@ export function MultiDomainKgNodeCard({
       data-stagger-card
       id={`concept-card-${node.slug}`}
       data-testid={`kg-node-${node.slug}`}
-      className={`px-4 py-3.5 transition-colors flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 ${
+      className={`rounded-2xl border px-5 py-4 transition-[border-color,background-color,box-shadow] duration-150 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 ${
         isGoalLocked
-          ? 'bg-surface-container-low/45 opacity-80'
+          ? 'bg-surface-container-low border-surface-container-high'
           : isRecommended
-            ? 'bg-primary-container/60 border-l-[3px] border-l-primary'
+            ? 'bg-surface-bright border-2 border-brand border-l-[5px] border-l-primary shadow-md'
             : node.needs_review
-              ? 'bg-surface-bright border-l-[3px] border-l-tertiary'
-              : node.is_eligible
-                ? 'bg-surface-bright hover:bg-surface-container-low/55'
-                : 'bg-surface-container-low/55 opacity-75'
+              ? 'bg-surface-bright border-tertiary/60 border-l-[5px] border-l-tertiary shadow-sm'
+              : node.depth_level_norm >= 0.75
+                ? 'pl-bento-card border-primary/50 hover:border-primary'
+                : node.is_eligible
+                  ? 'pl-bento-card border-surface-container-high hover:border-brand'
+                  : 'bg-surface-container-low border-surface-container-high'
       }`}
     >
       {/* Left: Status Icon, Title & Concise Context Line */}
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           {!node.is_eligible || isGoalLocked ? (
-            <Lock className="w-4 h-4 text-outline shrink-0" aria-label="Chưa mở khóa" />
+            <Lock className="w-4 h-4 text-outline shrink-0" weight="regular" aria-label="Chưa mở khóa" />
           ) : node.depth_level_norm >= 0.75 ? (
-            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-label="Đã đạt chuẩn" />
+            <CheckCircle className="w-4 h-4 text-primary shrink-0" weight="regular" aria-label="Đã đạt chuẩn" />
           ) : (
             <CircleDot className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
           )}
@@ -130,7 +133,7 @@ export function MultiDomainKgNodeCard({
           </h3>
 
           {badges.map((b) => (
-            <span key={b.key} className={`text-[11px] px-2 py-0.5 rounded-md ${b.cls}`}>
+            <span key={b.key} className={`text-[10px] px-2.5 py-0.5 rounded-full ${b.cls}`}>
               {b.label}
             </span>
           ))}
@@ -140,23 +143,35 @@ export function MultiDomainKgNodeCard({
           {!node.is_eligible && prereqItems.length > 0 ? (
             <span className="flex flex-wrap items-center gap-1">
               <span className="text-outline">Điều kiện mở:</span>
-              {prereqItems.map((p, idx) => (
-                <span key={p.slug}>
-                  {onFocusPrerequisite ? (
-                    <button
-                      type="button"
-                      data-testid={`jump-prereq-${p.slug}`}
-                      onClick={() => onFocusPrerequisite(p.slug)}
-                      className="text-primary hover:underline font-medium cursor-pointer"
-                    >
-                      {p.title}
-                    </button>
-                  ) : (
-                    <span className="font-medium text-on-surface">{p.title}</span>
-                  )}
-                  {idx < prereqItems.length - 1 ? ', ' : ''}
-                </span>
-              ))}
+              {(showAllPrereqs || prereqItems.length === 1 ? prereqItems : [prereqItems[0]]).map(
+                (p, idx, arr) => (
+                  <span key={p.slug}>
+                    {onFocusPrerequisite ? (
+                      <button
+                        type="button"
+                        data-testid={`jump-prereq-${p.slug}`}
+                        onClick={() => onFocusPrerequisite(p.slug)}
+                        className="text-primary hover:underline font-medium cursor-pointer"
+                      >
+                        {p.title}
+                      </button>
+                    ) : (
+                      <span className="font-medium text-on-surface">{p.title}</span>
+                    )}
+                    {idx < arr.length - 1 ? ', ' : ''}
+                  </span>
+                ),
+              )}
+              {prereqItems.length > 1 && (
+                <button
+                  type="button"
+                  data-testid={`expand-prereqs-${node.slug}`}
+                  onClick={() => setShowAllPrereqs((v) => !v)}
+                  className="ml-1 inline-flex items-center px-2 py-0.5 rounded-full bg-surface-bright border border-outline-variant text-[10px] font-semibold text-on-surface-variant hover:border-brand hover:text-on-surface cursor-pointer transition-colors"
+                >
+                  {showAllPrereqs ? 'Thu gọn' : `+${prereqItems.length - 1} bài khác`}
+                </button>
+              )}
             </span>
           ) : (
             <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -170,7 +185,7 @@ export function MultiDomainKgNodeCard({
             </span>
             {node.is_shared && (
               <span className="inline-flex items-center gap-1 text-on-surface-variant font-medium">
-                · <GitMerge className="w-3 h-3" aria-hidden="true" /> Liên thông
+                · <GitMerge className="w-3.5 h-3.5 text-info-ink" weight="regular" aria-hidden="true" /> Liên thông
               </span>
             )}
             </span>
@@ -197,78 +212,74 @@ export function MultiDomainKgNodeCard({
         />
       </div>
 
-      {/* Right: Quiet 3-Stage Stepper + Single Action */}
-      <div className="flex flex-wrap items-center gap-2.5 pl-6 xl:pl-0 shrink-0">
-        <div className="inline-flex items-center gap-0.5 bg-transparent border border-outline-variant/80 rounded-lg p-0.5 text-[11px] font-medium">
-          {onOpenPlaybook && (
-            <button
-              type="button"
-              disabled={!node.is_eligible || (isGoalLocked && !canReviewOutOfGoal)}
-              onClick={() => onOpenPlaybook(node)}
-              data-testid={primaryStep === 'playbook' ? undefined : `open-playbook-${node.slug}`}
-              aria-label="Bước 1: Lý thuyết"
-              title={node.playbook_completed ? 'Xem lại Lý thuyết' : 'Mở Lý thuyết'}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
-                node.playbook_completed
-                  ? 'bg-primary-container/80 text-on-primary-container font-semibold'
-                  : 'text-on-surface-variant hover:bg-surface-bright'
-              }`}
-            >
-              <BookOpen className="w-3 h-3" aria-hidden="true" />
-              <span>1 · Lý thuyết</span>
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={
-              !node.is_eligible ||
-              isGoalLocked ||
-              (!node.playbook_completed && node.depth_level_norm < 0.25)
-            }
-            onClick={() => onStartDepthProbe(node.slug)}
-            aria-label="Bước 2: Đào sâu 5 tầng"
-            title={
-              !node.is_eligible
-                ? 'Hoàn thành bài tiên quyết trước khi làm Đào sâu 5 tầng'
-                : 'Đào sâu 5 tầng'
-            }
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
-              hasVerifiedLabUnlock(node)
-                ? 'bg-primary-container/80 text-on-primary-container font-semibold'
-                : 'text-on-surface-variant hover:bg-surface-bright'
-            }`}
-          >
-            <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-            <span>2 · 5 tầng</span>
-          </button>
-          {node.has_code_challenge && (
-            <button
-              type="button"
-              disabled={!node.is_eligible || isGoalLocked || !hasVerifiedLabUnlock(node)}
-              onClick={() => onStartCodeSandbox(node.slug)}
-              aria-label="Bước 3: Thực hành Lab"
-              title={
-                !hasVerifiedLabUnlock(node)
-                  ? 'Hoàn thành Đào sâu 5 tầng (đạt Tầng 5 và >= 75%) để mở khóa Thực hành Lab'
-                  : 'Thực hành Lab'
-              }
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors ${
-                node.depth_level_norm >= 1.0
-                  ? 'bg-primary-container/80 text-on-primary-container font-semibold'
-                  : 'text-on-surface-variant hover:bg-surface-bright'
-              }`}
-            >
-              {!hasVerifiedLabUnlock(node) ? (
-                <Lock className="w-3 h-3" aria-hidden="true" />
+      {/* Right: Quiet Progress Trail (unlocked only) + Single Clear Action */}
+      <div className="flex flex-wrap items-center gap-3 pl-6 xl:pl-0 shrink-0">
+        {node.is_eligible && !isGoalLocked && (
+          <div className="inline-flex items-center gap-2 text-[11px] font-medium text-outline">
+            {onOpenPlaybook && (
+              primaryStep !== 'playbook' ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenPlaybook(node)}
+                  data-testid={`open-playbook-${node.slug}`}
+                  className={`inline-flex items-center gap-1 hover:text-on-surface cursor-pointer transition-colors ${
+                    node.playbook_completed ? 'text-primary font-semibold' : ''
+                  }`}
+                >
+                  <BookOpenText className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+                  <span>Lý thuyết</span>
+                </button>
               ) : (
-                <Code2 className="w-3 h-3" aria-hidden="true" />
-              )}
-              <span>3 · Lab</span>
-            </button>
-          )}
-        </div>
+                <span className="inline-flex items-center gap-1 text-on-surface font-semibold">
+                  <BookOpenText className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+                  <span>Lý thuyết</span>
+                </span>
+              )
+            )}
+            <span aria-hidden="true">·</span>
+            {primaryStep !== 'depth_probe' && (node.playbook_completed || node.depth_level_norm >= 0.25) ? (
+              <button
+                type="button"
+                onClick={() => onStartDepthProbe(node.slug)}
+                className={`inline-flex items-center gap-1 hover:text-on-surface cursor-pointer transition-colors ${
+                  hasVerifiedLabUnlock(node) ? 'text-primary font-semibold' : ''
+                }`}
+              >
+                <Stack className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+                <span>5 tầng</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <Stack className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+                <span>5 tầng</span>
+              </span>
+            )}
+            {node.has_code_challenge && (
+              <>
+                <span aria-hidden="true">·</span>
+                {primaryStep !== 'engineering_lab' && hasVerifiedLabUnlock(node) ? (
+                  <button
+                    type="button"
+                    onClick={() => onStartCodeSandbox(node.slug)}
+                    className={`inline-flex items-center gap-1 hover:text-on-surface cursor-pointer transition-colors ${
+                      node.depth_level_norm >= 1.0 ? 'text-primary font-semibold' : ''
+                    }`}
+                  >
+                    <Code className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+                    <span>Lab</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1">
+                    <Code className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+                    <span>Lab</span>
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
-        {/* Single Action: Solid Emerald ONLY for Recommended Node; Out-of-goal review allowed when >= 75% */}
+        {/* Single Action: Prominent SlideActionButton ONLY for Recommended Node; Out-of-goal review allowed when >= 75% */}
         {isGoalLocked && canReviewOutOfGoal ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {onOpenPlaybook && (
@@ -276,9 +287,9 @@ export function MultiDomainKgNodeCard({
                 type="button"
                 onClick={() => onOpenPlaybook(node)}
                 data-testid={`out-of-goal-playbook-${node.slug}`}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-on-surface hover:border-brand text-xs font-medium cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-outline-variant bg-surface-bright text-on-surface hover:border-brand text-xs font-medium cursor-pointer transition-colors"
               >
-                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                <BookOpenText className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
                 <span>Xem lại Playbook</span>
               </button>
             )}
@@ -286,9 +297,9 @@ export function MultiDomainKgNodeCard({
               type="button"
               onClick={() => onStartReview(node.slug)}
               data-testid={`out-of-goal-review-${node.slug}`}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-on-surface-variant hover:border-tertiary hover:text-tertiary text-xs font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-outline-variant bg-surface-bright text-on-surface-variant hover:border-tertiary hover:text-tertiary text-xs font-medium cursor-pointer transition-colors"
             >
-              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <ClockCountdown className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
               <span>Ôn nhanh</span>
             </button>
           </div>
@@ -296,9 +307,9 @@ export function MultiDomainKgNodeCard({
           <button
             type="button"
             onClick={onRequestSwitchGoal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-primary text-xs font-medium cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-primary text-xs font-medium cursor-pointer"
           >
-            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            <Lock className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
             <span>Ngoài mục tiêu</span>
           </button>
         ) : !node.is_eligible ? (
@@ -307,17 +318,17 @@ export function MultiDomainKgNodeCard({
               type="button"
               onClick={() => onFocusPrerequisite(prereqItems[0].slug)}
               title={`Chưa mở khóa: cần đạt >= 75% (hoặc qua Định vị) ở ${prereqItems[0].title}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:border-brand border border-outline-variant text-on-surface-variant text-xs font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-bright hover:border-brand border border-surface-container-high text-on-surface-variant text-xs font-medium cursor-pointer transition-colors"
             >
-              <Lock className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
+              <Lock className="w-3.5 h-3.5 text-outline" weight="regular" aria-hidden="true" />
               <span>Xem bài tiên quyết</span>
             </button>
           ) : (
             <span
               title="Cần hoàn thành bài tiên quyết trước"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low text-outline text-xs font-medium cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-outline text-xs font-medium cursor-not-allowed"
             >
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <Lock className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
               <span>Đang khóa</span>
             </span>
           )
@@ -325,62 +336,85 @@ export function MultiDomainKgNodeCard({
           <button
             type="button"
             onClick={() => onStartReview(node.slug)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-[background-color,transform] duration-150 hover:-translate-y-[1px] ${
               isRecommended
-                ? 'bg-tertiary hover:bg-tertiary-dim text-on-tertiary'
+                ? 'bg-tertiary hover:bg-tertiary-dim text-on-tertiary shadow-xs'
                 : 'bg-ai-sunlit-bg border border-ai-sunlit-border/50 text-ai-sunlit-text hover:bg-tertiary hover:text-white'
             }`}
           >
-            <History className="w-3.5 h-3.5" aria-hidden="true" />
+            <ClockCountdown className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
             <span>Ôn tập ngay</span>
           </button>
         ) : primaryStep === 'playbook' && onOpenPlaybook ? (
-          <button
-            type="button"
-            onClick={() => onOpenPlaybook(node)}
-            data-testid={`open-playbook-${node.slug}`}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-              isRecommended
-                ? 'bg-primary hover:bg-primary-dim text-on-primary'
-                : 'bg-surface-bright border border-outline-variant hover:border-brand text-on-surface'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Học Lý thuyết</span>
-          </button>
+          isRecommended ? (
+            <SlideActionButton
+              variant="ai"
+              testId={`open-playbook-${node.slug}`}
+              onClick={() => onOpenPlaybook(node)}
+              leadingIcon={<BookOpenText className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />}
+              className="px-4 py-2 text-xs"
+            >
+              Học Lý thuyết
+            </SlideActionButton>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenPlaybook(node)}
+              data-testid={`open-playbook-${node.slug}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150"
+            >
+              <BookOpenText className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+              <span>Học Lý thuyết</span>
+            </button>
+          )
         ) : primaryStep === 'depth_probe' ? (
-          <button
-            type="button"
-            data-testid={`start-probe-${node.slug}`}
-            onClick={() => onStartDepthProbe(node.slug)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-              isRecommended
-                ? 'bg-primary hover:bg-primary-dim text-on-primary'
-                : 'bg-surface-bright border border-outline-variant hover:border-brand text-on-surface'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Đào sâu 5 tầng</span>
-          </button>
+          isRecommended ? (
+            <SlideActionButton
+              variant="ai"
+              testId={`start-probe-${node.slug}`}
+              onClick={() => onStartDepthProbe(node.slug)}
+              leadingIcon={<Stack className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />}
+              className="px-4 py-2 text-xs"
+            >
+              Đào sâu 5 tầng
+            </SlideActionButton>
+          ) : (
+            <button
+              type="button"
+              data-testid={`start-probe-${node.slug}`}
+              onClick={() => onStartDepthProbe(node.slug)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150"
+            >
+              <Stack className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+              <span>Đào sâu 5 tầng</span>
+            </button>
+          )
         ) : primaryStep === 'engineering_lab' ? (
-          <button
-            type="button"
-            onClick={() => onStartCodeSandbox(node.slug)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-              isRecommended
-                ? 'bg-primary hover:bg-primary-dim text-on-primary'
-                : 'bg-surface-bright border border-outline-variant hover:border-brand text-on-surface'
-            }`}
-          >
-            <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Thực hành Lab</span>
-          </button>
+          isRecommended ? (
+            <SlideActionButton
+              variant="ai"
+              onClick={() => onStartCodeSandbox(node.slug)}
+              leadingIcon={<Code className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />}
+              className="px-4 py-2 text-xs"
+            >
+              Thực hành Lab
+            </SlideActionButton>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onStartCodeSandbox(node.slug)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150"
+            >
+              <Code className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+              <span>Thực hành Lab</span>
+            </button>
+          )
         ) : (
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => (onOpenPlaybook ? onOpenPlaybook(node) : onStartDepthProbe(node.slug))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-medium cursor-pointer"
             >
               <span>Xem lại</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -389,9 +423,9 @@ export function MultiDomainKgNodeCard({
               type="button"
               onClick={() => onStartReview(node.slug)}
               data-testid={`quick-review-${node.slug}`}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-on-surface-variant hover:border-tertiary hover:text-tertiary text-xs font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-outline-variant bg-surface-bright text-on-surface-variant hover:border-tertiary hover:text-tertiary text-xs font-medium cursor-pointer transition-colors"
             >
-              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <ClockCountdown className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
               <span>Ôn nhanh</span>
             </button>
           </div>

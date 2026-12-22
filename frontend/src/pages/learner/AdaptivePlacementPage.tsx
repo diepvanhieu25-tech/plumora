@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, CheckCircle2, Clock, Compass, Lock, ShieldCheck, Target, XCircle } from 'lucide-react'
+import { ArrowLeft } from '@phosphor-icons/react/dist/csr/ArrowLeft'
+import { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { Compass } from '@phosphor-icons/react/dist/csr/Compass'
+import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { XCircle } from '@phosphor-icons/react/dist/csr/XCircle'
 import { ApiDomainError, apiStartPlacement, apiSubmitPlacementAnswer } from '../../api'
 import {
   PlacementLockedCard,
   PlacementResultSummary,
 } from '../../components/learner/PlacementResultSummary'
-import { PageContextBar } from '../../components/ui/PageContextBar'
+import { PlacementTierTimeline } from '../../components/learner/PlacementTierTimeline'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
+import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import type { PlacementInitializedNode, PlacementQuestionItem } from '../../types'
 import { getDomainDisplayName } from '../../utils/learningUiFormatters'
@@ -17,13 +23,6 @@ interface AdaptivePlacementPageProps {
   domainSlug: string
   onFinished: (domainSlug: string) => void
   onBack: () => void
-}
-
-const TIER_DESCRIPTIONS: Record<number, { title: string; desc: string }> = {
-  1: { title: 'Tầng 1: Nền tảng Cốt lõi', desc: 'Kiến thức gốc và mô hình hệ thống' },
-  2: { title: 'Tầng 2: Giao thức & Dữ liệu', desc: 'Cơ chế vận hành và lưu trữ' },
-  3: { title: 'Tầng 3: Kiến trúc & Tích hợp', desc: 'Thiết kế API, tối ưu và đồng bộ' },
-  4: { title: 'Tầng 4: Bảo mật & Vận hành', desc: 'An toàn hệ thống và chịu tải thực tế' },
 }
 
 export function AdaptivePlacementPage({
@@ -108,6 +107,7 @@ export function AdaptivePlacementPage({
     if (!question || completed || lastStepFeedback) return
     const keys = Object.keys(question.options)
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       const idx = ['1', '2', '3', '4'].indexOf(e.key)
       if (idx >= 0 && keys[idx]) {
@@ -184,68 +184,55 @@ export function AdaptivePlacementPage({
   const remainingQuestions = completed ? 0 : Math.max(0, maxQuestions - stepCount + 1)
 
   return (
-    <section className="w-full pb-8 space-y-6" data-testid="scr10-adaptive-placement">
-      <PageContextBar
-        backLabel="Quay về Trung tâm Chuyên ngành"
-        onBack={handleBackRequest}
-        breadcrumbs={[
-          { label: 'Chuyên ngành', onClick: handleBackRequest },
-          { label: getDomainDisplayName(domainSlug) },
-          { label: 'Định vị Năng lực Đầu vào', isCurrent: true },
-        ]}
-        rightSlot={
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-xs font-bold text-ai-sunlit-text">
-            <span className="w-2 h-2 rounded-full bg-tertiary" />
-            <span>
-              {completed
-                ? 'Đã hoàn tất định vị'
-                : question
-                  ? `Đang kiểm tra Tầng ${question.tier}`
-                  : 'Đang chuẩn bị'}
-            </span>
-          </div>
-        }
-      />
-
-      {/* Progress Banner */}
-      <div className="bg-surface-bright p-5 rounded-xl border border-outline-variant flex flex-col md:flex-row items-stretch md:items-center justify-between gap-5">
-        <div className="flex-1 flex flex-col gap-2 min-w-0">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-sm font-semibold text-on-surface truncate">
-              {completed
-                ? 'Hoàn tất đánh giá định vị đầu vào'
-                : question
-                  ? `Câu hỏi ${stepCount} / ${maxQuestions} — Tầng ${question.tier}`
-                  : 'Đang chuẩn bị câu hỏi...'}
-            </span>
-            <span className="text-xs font-mono font-semibold text-primary tabular-nums shrink-0">
-              {progressPct}%
-            </span>
-          </div>
-          <ProgressBar ratio={progressPct / 100} heightClass="h-2" />
+    <section className="w-full pb-8 space-y-5" data-testid="scr10-adaptive-placement">
+      {/* Unified Compact Focus Top Bar (collapses 3 redundant headers into 1 row) */}
+      <div className="pl-bento-card px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={handleBackRequest}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface cursor-pointer shrink-0 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Trung tâm</span>
+          </button>
+          <span className="text-xs sm:text-sm font-semibold text-on-surface truncate">
+            {getDomainDisplayName(domainSlug)}
+          </span>
         </div>
 
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-surface-container-low shrink-0">
-          <ShieldCheck className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
-          <div className="text-xs">
-            <span className="font-bold text-on-surface block">Mở khóa tự động nhánh tiếp theo</span>
-            <span className="text-on-surface-variant text-[11px]">
-              Khởi tạo tối đa ở mức Vận dụng (50%) — Cần Đào sâu 5 tầng để đạt 100%
-            </span>
+        <div className="flex items-center gap-3 md:flex-1 md:max-w-sm">
+          <span className="text-xs font-semibold text-on-surface whitespace-nowrap shrink-0">
+            {completed
+              ? 'Hoàn tất'
+              : question
+                ? `Câu ${stepCount}/${maxQuestions} · Tầng ${question.tier}`
+                : 'Đang tải...'}
+          </span>
+          <div className="flex-1 min-w-[90px]">
+            <ProgressBar ratio={progressPct / 100} heightClass="h-2" />
           </div>
+          <span className="text-xs font-mono font-semibold text-primary tabular-nums shrink-0">
+            {progressPct}%
+          </span>
+        </div>
+
+        <div className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container/60 text-on-primary-container text-[11px] font-medium shrink-0">
+          <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" weight="regular" aria-hidden="true" />
+          <span>Khởi tạo tối đa 50% · Mở khóa nhánh tự động</span>
         </div>
       </div>
 
-      {/* Two-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Two-Column Focus Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8">
-          <div className="bg-surface-bright rounded-xl border border-outline-variant p-6 sm:p-8 flex flex-col gap-6">
+          <div className="pl-bento-shell p-5 sm:p-8 flex flex-col gap-5">
             {loading && (
               <div className="space-y-4">
-                <div className="h-6 w-1/3 rounded-lg bg-surface-container animate-pulse" />
-                <div className="h-20 rounded-xl bg-surface-container animate-pulse" />
+                <div className="h-6 w-1/3 rounded-full bg-surface-container-low animate-pulse" />
+                <div className="h-16 rounded-2xl bg-surface-container-low animate-pulse" />
                 {[0, 1, 2, 3].map((idx) => (
-                  <div key={idx} className="h-14 rounded-xl bg-surface-container animate-pulse" />
+                  <div key={idx} className="h-14 rounded-2xl bg-surface-container-low animate-pulse" />
                 ))}
               </div>
             )}
@@ -269,56 +256,49 @@ export function AdaptivePlacementPage({
             )}
 
             {!loading && !alreadyLocked && !error && !completed && !question && (
-              <div className="p-6 rounded-xl bg-surface-container-low text-center space-y-3">
-                <p className="text-sm font-bold text-on-surface">
+              <div className="p-6 rounded-2xl bg-surface-container-low text-center space-y-3">
+                <p className="text-sm font-semibold text-on-surface">
                   Chưa có câu hỏi định vị khả dụng cho chuyên ngành này.
                 </p>
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer"
-                >
+                <SlideActionButton variant="brand" onClick={onBack} className="px-5 py-2.5 text-xs">
                   Quay về Trung tâm Chuyên ngành
-                </button>
+                </SlideActionButton>
               </div>
             )}
 
             {!loading && !completed && question && (
-              <div key={question.question_id} className="pl-step-enter flex flex-col gap-6">
+              <div key={question.question_id} className="pl-step-enter flex flex-col gap-5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary-container text-xs font-bold">
-                    <Target className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand text-on-brand text-xs font-semibold">
                     <span>Tầng {question.tier}</span>
                   </span>
                   {(question.concept_title || question.concept_slug) && (
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-secondary-container text-secondary text-xs font-semibold">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold">
                       {question.concept_title || question.concept_slug}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium">
-                    Câu {stepCount} / {maxQuestions}
-                  </span>
                   <span className="text-[11px] text-outline ml-auto hidden sm:inline">
-                    Mẹo: Nhấn phím 1–4 để chọn nhanh đáp án
+                    Phím tắt 1–4 để chọn nhanh
                   </span>
                 </div>
 
-                <h1 className="text-lg sm:text-xl font-headline font-bold text-on-surface leading-snug break-words [overflow-wrap:anywhere]">
+                <h1 className="text-lg sm:text-xl font-headline font-semibold text-on-surface leading-snug break-words [overflow-wrap:anywhere]">
                   {question.prompt}
                 </h1>
 
-                <div className="flex flex-col gap-3" role="radiogroup" aria-label="Đáp án lựa chọn">
-                  {Object.entries(question.options).map(([key, text]) => {
+                {/* Interactive Option Cards (no raw default radio dots) */}
+                <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Đáp án lựa chọn">
+                  {Object.entries(question.options).map(([key, text], idx) => {
                     const isSelected = selectedOpt === key
                     return (
                       <label
                         key={key}
-                        className={`relative flex items-start gap-3.5 p-4 rounded-xl border min-w-0 transition-colors duration-150 ${
-                          lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
+                        className={`relative flex items-start gap-3.5 p-4 rounded-2xl border min-w-0 transition-[background-color,border-color,transform] duration-150 focus-within:ring-2 focus-within:ring-primary/35 ${
+                          lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer hover:-translate-y-[1px]'
                         } ${
                           isSelected
-                            ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
-                            : 'bg-surface-container-low hover:bg-surface-container border-transparent'
+                            ? 'bg-primary-container/50 border-primary ring-2 ring-primary/20'
+                            : 'bg-surface-bright border-outline-variant hover:border-brand/45'
                         }`}
                       >
                         <input
@@ -328,24 +308,34 @@ export function AdaptivePlacementPage({
                           disabled={Boolean(lastStepFeedback)}
                           checked={isSelected}
                           onChange={() => setSelectedOpt(key)}
-                          className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
                         />
-                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-surface-bright border border-outline-variant/50 text-on-surface shrink-0">
+                        <span
+                          className={`w-7 h-7 rounded-xl font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-primary text-on-primary'
+                              : 'bg-surface-container-low text-on-surface'
+                          }`}
+                        >
                           {key}
                         </span>
-                        <span className="text-sm text-on-surface leading-relaxed min-w-0 flex-1 font-medium break-words [overflow-wrap:anywhere]">
+                        <span className="text-sm text-on-surface leading-relaxed min-w-0 flex-1 font-medium break-words [overflow-wrap:anywhere] pt-0.5">
                           {text}
+                        </span>
+                        <span className="hidden sm:inline-flex items-center justify-center w-5 h-5 rounded-md bg-surface-container-low text-[10px] font-mono text-outline shrink-0 mt-1">
+                          {idx + 1}
                         </span>
                       </label>
                     )
                   })}
+
                   <label
-                    className={`relative flex items-start gap-3.5 p-3.5 rounded-xl border min-w-0 transition-colors duration-150 ${
+                    className={`relative flex items-start gap-3.5 p-3.5 rounded-2xl border border-dashed min-w-0 transition-colors duration-150 focus-within:ring-2 focus-within:ring-tertiary/35 ${
                       lastStepFeedback ? 'cursor-default opacity-90' : 'cursor-pointer'
                     } ${
                       selectedOpt === 'UNSURE'
-                        ? 'bg-ai-sunlit-bg border-tertiary ring-1 ring-tertiary/20'
-                        : 'bg-surface-container-low/70 hover:bg-surface-container border-dashed border-outline-variant'
+                        ? 'bg-ai-sunlit-bg border-tertiary ring-2 ring-tertiary/20'
+                        : 'bg-surface-container-low/60 hover:bg-surface-container-low border-outline-variant'
                     }`}
                   >
                     <input
@@ -355,10 +345,19 @@ export function AdaptivePlacementPage({
                       disabled={Boolean(lastStepFeedback)}
                       checked={selectedOpt === 'UNSURE'}
                       onChange={() => setSelectedOpt('UNSURE')}
-                      className="mt-0.5 h-4 w-4 accent-tertiary cursor-pointer shrink-0"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
                     />
-                    <span className="text-xs font-semibold text-on-surface-variant min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
-                      Tôi chưa chắc chắn / Chưa học phần này (Tránh đoán mò để AI định vị chuẩn xác)
+                    <span
+                      className={`w-7 h-7 rounded-xl font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
+                        selectedOpt === 'UNSURE'
+                          ? 'bg-tertiary text-on-tertiary'
+                          : 'bg-surface-bright text-on-surface-variant border border-outline-variant'
+                      }`}
+                    >
+                      ?
+                    </span>
+                    <span className="text-xs font-semibold text-on-surface-variant min-w-0 flex-1 break-words [overflow-wrap:anywhere] pt-1.5">
+                      Tôi chưa chắc chắn / Chưa học phần này (tránh đoán mò để AI định vị chuẩn)
                     </span>
                   </label>
                 </div>
@@ -369,62 +368,62 @@ export function AdaptivePlacementPage({
                     role="status"
                     aria-live="polite"
                     data-testid="placement-step-feedback"
-                    className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                       lastStepFeedback.passed
-                        ? 'bg-primary-container/40 border-primary/30 text-on-primary-container'
+                        ? 'bg-primary-container/50 border-primary/30 text-on-primary-container'
                         : lastStepFeedback.isUnsure
                           ? 'bg-surface-container-low border-outline-variant text-on-surface'
-                          : 'bg-ai-sunlit-bg border-ai-sunlit-border/50 text-ai-sunlit-text'
+                          : 'bg-ai-sunlit-bg border-ai-sunlit-border text-ai-sunlit-text'
                     }`}
                   >
                     <div className="flex items-start gap-2.5">
                       {lastStepFeedback.passed ? (
-                        <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                        <CheckCircle className="w-5 h-5 text-primary shrink-0 mt-0.5" weight="regular" aria-hidden="true" />
                       ) : lastStepFeedback.isUnsure ? (
-                        <Compass className="w-5 h-5 text-secondary shrink-0 mt-0.5" aria-hidden="true" />
+                        <Compass className="w-5 h-5 text-secondary shrink-0 mt-0.5" weight="regular" aria-hidden="true" />
                       ) : (
-                        <XCircle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
+                        <XCircle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" weight="regular" aria-hidden="true" />
                       )}
                       <div className="text-xs sm:text-sm space-y-0.5">
                         <p className="font-semibold">
                           {lastStepFeedback.passed
-                            ? 'Chính xác. Chủ đề này được khởi tạo ở mức Vận dụng (50%) và mở nhánh tiếp theo.'
+                            ? 'Chính xác. Chủ đề này khởi tạo ở mức Vận dụng (50%) và mở nhánh tiếp theo.'
                             : lastStepFeedback.isUnsure
-                              ? 'Đã ghi nhận bạn chưa nắm chắc chủ đề này — hệ thống sẽ xếp vào lộ trình học từ nền tảng.'
-                              : 'Chưa chính xác — Hệ thống sẽ giữ chủ đề này trong lộ trình học của bạn.'}
+                              ? 'Đã ghi nhận bạn chưa nắm chắc chủ đề này — hệ thống xếp vào lộ trình học từ nền tảng.'
+                              : 'Chưa chính xác — hệ thống sẽ giữ chủ đề này trong lộ trình học của bạn.'}
                         </p>
                         <p className="text-xs opacity-90">
                           {lastStepFeedback.isCompleted
-                            ? 'Đã đủ dữ liệu để hoàn tất định vị lộ trình cho bạn.'
-                            : 'Tiếp tục sang câu hỏi tiếp theo để hoàn thiện hồ sơ đầu vào.'}
+                            ? 'Đã đủ dữ liệu để hoàn tất định vị lộ trình.'
+                            : 'Tiếp tục câu hỏi kế tiếp để hoàn thiện hồ sơ đầu vào.'}
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <SlideActionButton
+                      variant="brand"
                       onClick={handleAdvanceAfterFeedback}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shrink-0 cursor-pointer"
+                      trailingIcon={<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                      className="px-5 py-2.5 text-xs shrink-0"
                     >
-                      <span>{lastStepFeedback.isCompleted ? 'Xem Kết quả Định vị' : 'Câu tiếp theo'}</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
+                      {lastStepFeedback.isCompleted ? 'Xem Kết quả Định vị' : 'Câu tiếp theo'}
+                    </SlideActionButton>
                   </div>
                 )}
 
                 {!lastStepFeedback && (
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-4 border-t border-surface-container">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-outline-variant/75">
                     <span className="text-xs text-on-surface-variant">
-                      Chọn 1 đáp án chính xác nhất để tiếp tục.
+                      Chọn 1 đáp án chính xác nhất (tối đa 50% khởi tạo, cần 5 tầng để đạt 100%).
                     </span>
-                    <button
-                      type="button"
+                    <SlideActionButton
+                      variant="brand"
                       disabled={!selectedOpt || submitting}
                       onClick={() => void handleSubmitAnswer()}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-primary hover:bg-primary-dim text-on-primary shadow-sm disabled:opacity-45 cursor-pointer transition-colors shrink-0"
+                      leadingIcon={<CheckCircle className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
+                      className="px-6 py-3 text-xs sm:text-sm shrink-0"
                     >
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span>{submitting ? 'Đang kiểm tra...' : 'Kiểm tra đáp án'}</span>
-                    </button>
+                      {submitting ? 'Đang kiểm tra...' : 'Kiểm tra đáp án'}
+                    </SlideActionButton>
                   </div>
                 )}
               </div>
@@ -441,86 +440,12 @@ export function AdaptivePlacementPage({
           </div>
         </div>
 
-        {/* Right Column: Live 4-Tier Unlocking Preview */}
-        <aside className="lg:col-span-4">
-          <div className="bg-surface-bright rounded-xl border border-outline-variant p-6 flex flex-col gap-5">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
-                <Compass className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div>
-                <h2 className="font-headline font-bold text-sm text-on-surface leading-tight">
-                  Tiến trình Định vị 4 Tầng
-                </h2>
-                <span className="text-xs text-on-surface-variant">
-                  Còn lại tối đa {remainingQuestions} câu hỏi
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2.5">
-              {[1, 2, 3, 4].map((t) => {
-                const outcome = tierOutcomes[t]
-                const isCurrent = !completed && question?.tier === t
-                const isDone = outcome === 'passed'
-                const isMissed = outcome === 'failed' || outcome === 'unsure'
-                const info = TIER_DESCRIPTIONS[t]
-                const statusLabel = isCurrent
-                  ? 'Đang hỏi'
-                  : isDone
-                    ? 'Đã qua'
-                    : outcome === 'unsure'
-                      ? 'Chưa chắc'
-                      : isMissed
-                        ? 'Cần học'
-                        : completed
-                          ? 'Không cần hỏi'
-                          : 'Chưa hỏi'
-                return (
-                  <div
-                    key={t}
-                    className={`p-3.5 rounded-xl flex flex-col gap-1.5 transition-colors ${
-                      isCurrent
-                        ? 'bg-ai-sunlit-bg border border-ai-sunlit-border/50'
-                        : isDone
-                          ? 'bg-primary-container/25 border border-primary/20'
-                          : 'bg-surface-container-low opacity-75'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {isDone ? (
-                          <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                        ) : isCurrent ? (
-                          <Clock className="w-4 h-4 text-tertiary shrink-0" aria-hidden="true" />
-                        ) : (
-                          <Lock className="w-4 h-4 text-outline shrink-0" aria-hidden="true" />
-                        )}
-                        <span className="text-xs font-bold text-on-surface truncate">
-                          {info.title}
-                        </span>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                          isCurrent
-                            ? 'bg-tertiary text-on-tertiary'
-                            : isDone
-                              ? 'bg-primary-container text-on-primary-container'
-                              : isMissed
-                                ? 'bg-ai-sunlit-bg text-ai-sunlit-text'
-                                : 'bg-surface-container text-outline'
-                        }`}
-                      >
-                        {statusLabel}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-on-surface-variant">{info.desc}</p>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </aside>
+        <PlacementTierTimeline
+          currentTier={question?.tier}
+          completed={completed}
+          remainingQuestions={remainingQuestions}
+          tierOutcomes={tierOutcomes}
+        />
       </div>
 
       <SafetyConfirmModal

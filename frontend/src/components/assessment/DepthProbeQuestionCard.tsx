@@ -152,11 +152,11 @@ export function DepthProbeQuestionCard({
               return (
                 <label
                   key={k}
-                  className={`flex items-start gap-3 p-3.5 rounded-lg border min-w-0 transition-colors duration-150 ${
+                  className={`flex items-start gap-3 p-4 rounded-2xl border min-w-0 transition-colors duration-150 ${
                     mcqFeedback || submitting ? 'cursor-default opacity-90' : 'cursor-pointer'
                   } ${
                     isSelected
-                      ? 'border-brand bg-primary-container/50 ring-1 ring-brand/15'
+                      ? 'border-brand bg-chart-tint-1 ring-1 ring-brand/15'
                       : 'border-outline-variant bg-surface-bright hover:border-brand/45'
                   }`}
                 >
@@ -242,9 +242,9 @@ export function DepthProbeQuestionCard({
             <div
               role="status"
               data-testid={inlineTutorFeedback ? 'inline-retry-tutor-feedback' : 'retry-attempt-banner'}
-              className="rounded-lg border border-outline-variant border-l-[3px] border-l-tertiary bg-ai-sunlit-bg/75 px-4 py-3 text-xs space-y-2"
+              className="rounded-2xl border border-ai-border border-l-[3px] border-l-ai-accent bg-ai-container/80 px-4 py-3 text-xs space-y-2"
             >
-              <p className="font-semibold text-ai-sunlit-text">
+              <p className="font-semibold text-on-ai-container">
                 Gia sư AI (Chưa đạt ở lượt {Math.min(attemptsUsed, maxAttempts)}/{maxAttempts} — Còn{' '}
                 {Math.max(1, maxAttempts - attemptsUsed)} lượt thử lại; tiêu chí đã đạt được bảo lưu)
               </p>
@@ -252,7 +252,7 @@ export function DepthProbeQuestionCard({
                 {inlineTutorFeedback?.summary ?? retryBannerText}
               </p>
               {inlineTutorFeedback && inlineTutorFeedback.criteria_results.some((c) => c.score < 0.75 && (c.socratic_hint || c.feedback)) && (
-                <ul className="space-y-1 pt-1 border-t border-ai-sunlit-border/40 text-on-surface-variant">
+                <ul className="space-y-1 pt-1 border-t border-ai-border/70 text-on-surface-variant">
                   {inlineTutorFeedback.criteria_results
                     .filter((c) => c.score < 0.75 && (c.socratic_hint || c.feedback))
                     .map((c, idx) => (
@@ -326,7 +326,7 @@ export function DepthProbeQuestionCard({
             value={writtenExplanation}
             onChange={(e) => onWrittenExplanationChange(e.target.value)}
             placeholder="Gợi ý cấu trúc trả lời:&#10;1. Nguyên nhân gốc / Cơ chế hoạt động&#10;2. Tác động lên hiệu năng / bảo mật / độ tin cậy&#10;3. Phương án xử lý & đánh đổi kiến trúc..."
-            className="w-full p-4 rounded-lg bg-surface-bright border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 leading-relaxed disabled:opacity-60"
+            className="w-full p-4 rounded-2xl bg-surface-bright border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 leading-relaxed disabled:opacity-60"
           />
           {showValidationHint && (
             <p

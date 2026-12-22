@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  Compass,
-  Loader2,
-  SkipForward,
-  Target,
-} from 'lucide-react'
+import { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { Compass } from '@phosphor-icons/react/dist/csr/Compass'
+import { SkipForward } from '@phosphor-icons/react/dist/csr/SkipForward'
+import { Target } from '@phosphor-icons/react/dist/csr/Target'
 import {
   ApiDomainError,
   apiGetDiscoveryStatus,
@@ -22,10 +17,14 @@ import {
 } from '../../api'
 import { BlueprintCard } from '../../components/learner/BlueprintCard'
 import { DiscoveryReadonlyPanel } from '../../components/learner/DiscoveryReadonlyPanel'
+import { DiscoverySurveyPanel } from '../../components/learner/DiscoverySurveyPanel'
+import { DomainClusterArt } from '../../components/learner/DomainClusterArt'
 import { SeCompetencyRadarChart } from '../../components/learner/SeCompetencyRadarChart'
 import { ProgressBar } from '../../components/ui/ProgressBar'
+import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { getClusterDisplayName } from '../../utils/learningUiFormatters'
+import { getLearnVisualAsset } from '../../utils/learnVisualAssets'
 
 interface OnboardingDiscoveryPageProps {
   onSkipToHub: () => void
@@ -35,25 +34,13 @@ interface OnboardingDiscoveryPageProps {
   onDiscoveryCompleted?: () => void
 }
 
-const INTEREST_OPTIONS = [
-  { id: 'backend', label: 'Backend & Hệ thống API', desc: 'HTTP, Database, Caching, Security' },
-  { id: 'frontend', label: 'Frontend & Kiến trúc Web', desc: 'DOM, State, Performance, XSS/CSRF' },
-  { id: 'data_engineering', label: 'Data Engineering & Pipeline', desc: 'SQL nâng cao, Data Warehouse, ETL' },
-  { id: 'testing_qa', label: 'Testing / QA & Độ tin cậy', desc: 'Contract Test, Load/Chaos, SLO' },
-  { id: 'devops', label: 'DevOps & Hạ tầng Container', desc: 'Linux, Docker, CI/CD, Observability' },
-  { id: 'unsure_core', label: 'Chưa rõ — Xây nền tảng SE toàn diện', desc: 'Trục SDLC cốt lõi cho người mới' },
-]
+const PREVIEW_CLUSTERS = ['backend', 'frontend', 'devops', 'data_engineering', 'testing_qa'] as const
 
-const EXPERIENCE_OPTIONS: Array<{ id: 'beginner' | 'fresher' | 'junior_plus'; label: string }> = [
-  { id: 'beginner', label: 'Sinh viên / Mới chuyển ngành' },
-  { id: 'fresher', label: 'Fresher (0–1 năm kinh nghiệm)' },
-  { id: 'junior_plus', label: 'Junior+ (Muốn đào sâu kiến trúc)' },
-]
-
-const WEEKLY_OPTIONS = [
-  { minutes: 120, label: '2 giờ/tuần' },
-  { minutes: 240, label: '4 giờ/tuần' },
-  { minutes: 420, label: '7 giờ/tuần' },
+const SCORE_WEIGHTS = [
+  { label: 'Định hướng', pct: '40%' },
+  { label: 'Vừa sức', pct: '35%' },
+  { label: 'Nền tảng sẵn sàng', pct: '15%' },
+  { label: 'Quỹ thời gian', pct: '10%' },
 ]
 
 export function OnboardingDiscoveryPage({
@@ -79,6 +66,8 @@ export function OnboardingDiscoveryPage({
   const [applyingSlug, setApplyingSlug] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const heroImageUrl = getLearnVisualAsset('learn-discovery-hero')
+
   const loadCompletedProfile = useCallback(async () => {
     try {
       const st = await apiGetDiscoveryStatus()
@@ -98,13 +87,9 @@ export function OnboardingDiscoveryPage({
 
   function toggleInterest(id: string) {
     setInterests((prev) => {
-      if (id === 'unsure_core') {
-        return prev.includes('unsure_core') ? [] : ['unsure_core']
-      }
+      if (id === 'unsure_core') return prev.includes('unsure_core') ? [] : ['unsure_core']
       const withoutUnsure = prev.filter((x) => x !== 'unsure_core')
-      if (withoutUnsure.includes(id)) {
-        return withoutUnsure.filter((x) => x !== id)
-      }
+      if (withoutUnsure.includes(id)) return withoutUnsure.filter((x) => x !== id)
       return [...withoutUnsure.slice(-1), id]
     })
   }
@@ -199,42 +184,83 @@ export function OnboardingDiscoveryPage({
   const answeredCount = Object.keys(answers).length
 
   return (
-    <section className="w-full mx-auto py-4 space-y-6" data-testid="onboarding-discovery-page">
-      {/* Top Banner + Skip Button */}
-      <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-secondary-container text-on-secondary-container text-xs font-medium">
-            <Compass className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
-            <span>Bước 1 / 2 · Chẩn đoán năng lực &amp; Gợi ý lộ trình</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-on-surface">
-            Khám phá điểm mạnh &amp; chọn lộ trình Kỹ sư Phần mềm phù hợp
-          </h1>
-        </div>
-        {stage !== 'readonly' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleSkip()}
-            data-testid="skip-discovery-btn"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer shrink-0 transition-colors duration-150"
-          >
-            <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Bỏ qua, tự chọn chuyên ngành</span>
-          </button>
+    <section className="w-full mx-auto py-2 space-y-5" data-testid="onboarding-discovery-page">
+      {/* Option 3A Dark Forest Hero Banner with full-bleed Google Flow artwork */}
+      <div className="pl-bento-dark-hero relative p-6 sm:p-8 overflow-hidden min-h-[224px] flex items-center">
+        {heroImageUrl && (
+          <>
+            <img
+              src={heroImageUrl}
+              alt="Không gian học tập kỹ sư phần mềm Plumora"
+              decoding="async"
+              className="hidden md:block absolute inset-0 w-full h-full object-cover object-right opacity-95 pointer-events-none select-none"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden md:block absolute inset-0 bg-gradient-to-r from-brand-deep via-brand-deep/90 via-55% to-transparent pointer-events-none"
+            />
+          </>
         )}
+        <div className="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div className={`${heroImageUrl ? 'lg:col-span-7 max-w-xl' : 'lg:col-span-8'} space-y-3`}>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-bright text-brand text-xs font-semibold">
+              <Compass className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+              <span>Bước 1 / 2 · Chẩn đoán năng lực &amp; Gợi ý lộ trình</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-semibold tracking-tight text-on-brand leading-snug">
+              Khám phá điểm mạnh &amp; chọn lộ trình Kỹ sư Phần mềm phù hợp
+            </h1>
+            <p className="text-xs sm:text-sm text-on-brand-muted leading-relaxed max-w-xl">
+              Chỉ mất 3 phút khảo sát nhanh để hệ thống đo xuất phát điểm trên 5 cụm SE và đề xuất
+              thứ tự học vừa sức nhất cho bạn.
+            </p>
+            {stage !== 'readonly' && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleSkip()}
+                  data-testid="skip-discovery-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-on-brand/12 hover:bg-on-brand/20 border border-on-brand/25 text-xs font-semibold text-on-brand cursor-pointer transition-colors"
+                >
+                  <SkipForward className="w-3.5 h-3.5 text-on-brand" weight="regular" aria-hidden="true" />
+                  <span>Bỏ qua, tự chọn chuyên ngành</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!heroImageUrl && (
+            <div className="lg:col-span-4 flex justify-start lg:justify-end">
+              <div className="rounded-2xl bg-on-brand/10 border border-on-brand/20 p-4 w-full max-w-[300px] space-y-2.5">
+                <span className="text-[11px] font-semibold text-on-brand block">
+                  5 cụm chuyên ngành liên thông
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {PREVIEW_CLUSTERS.map((slug) => (
+                    <DomainClusterArt key={slug} slug={slug} size="sm" />
+                  ))}
+                </div>
+                <p className="text-[11px] text-on-brand-muted">
+                  33 chủ đề cốt lõi · Đồ thị tiên quyết DAG · 33 Engineering Labs
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Crisp 3-Step Segmented Progress Bar */}
       {stage !== 'readonly' && (
         <div
           data-testid="discovery-step-progress"
-          className="grid grid-cols-3 gap-2 rounded-xl border border-outline-variant bg-surface-bright p-2.5 text-xs"
+          className="grid grid-cols-3 gap-2 rounded-full border border-outline-variant bg-surface-container-low p-1.5 text-[11px] sm:text-xs"
         >
           {(
             [
               { id: 'survey', label: '1. Khảo sát mục tiêu' },
-              { id: 'quiz', label: '2. 10 câu chẩn đoán nhanh' },
-              { id: 'results', label: '3. Gợi ý lộ trình phù hợp' },
+              { id: 'quiz', label: '2. 10 câu chẩn đoán' },
+              { id: 'results', label: '3. Gợi ý lộ trình' },
             ] as const
           ).map((step, idx) => {
             const stageOrder = stage === 'survey' ? 0 : stage === 'quiz' ? 1 : 2
@@ -243,12 +269,12 @@ export function OnboardingDiscoveryPage({
             return (
               <div
                 key={step.id}
-                className={`px-3 py-2 rounded-lg text-center font-semibold transition-colors ${
+                className={`px-2.5 sm:px-3 py-2 rounded-full text-center font-semibold truncate transition-colors ${
                   active
-                    ? 'bg-primary text-on-primary'
+                    ? 'bg-brand text-on-brand'
                     : done
                       ? 'bg-primary-container text-on-primary-container'
-                      : 'bg-surface-container-low text-on-surface-variant'
+                      : 'text-on-surface-variant'
                 }`}
               >
                 {step.label}
@@ -270,205 +296,149 @@ export function OnboardingDiscoveryPage({
         />
       )}
 
-      {/* STAGE 1: SURVEY */}
       {stage === 'survey' && (
-        <div key="disc-survey" className="pl-step-enter bg-surface-bright rounded-xl border border-outline-variant p-6 space-y-6">
-          <div className="space-y-2.5">
-            <h2 className="text-sm font-headline font-bold text-on-surface">
-              1. Bạn quan tâm nhất tới hướng Kỹ sư Phần mềm nào? (chọn tối đa 2)
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {INTEREST_OPTIONS.map((opt) => {
-                const selected = interests.includes(opt.id)
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => toggleInterest(opt.id)}
-                    className={`text-left p-3.5 rounded-xl border transition-colors duration-150 cursor-pointer space-y-1 ${
-                      selected
-                        ? 'bg-primary-container/60 border-primary ring-1 ring-primary/25'
-                        : 'bg-surface-container-low border-outline-variant hover:border-primary/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-on-surface">{opt.label}</span>
-                      {selected && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
-                    </div>
-                    <p className="text-[11px] text-on-surface-variant">{opt.desc}</p>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div className="space-y-2">
-              <h2 className="text-sm font-headline font-bold text-on-surface">
-                2. Mức kinh nghiệm hiện tại của bạn
-              </h2>
-              <div className="space-y-2">
-                {EXPERIENCE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setExperience(opt.id)}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                      experience === opt.id
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface-container-low text-on-surface border-outline-variant/50 hover:border-primary/40'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-sm font-headline font-bold text-on-surface">
-                3. Quỹ thời gian học dự kiến mỗi tuần
-              </h2>
-              <div className="space-y-2">
-                {WEEKLY_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.minutes}
-                    type="button"
-                    onClick={() => setWeeklyMinutes(opt.minutes)}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer flex items-center justify-between ${
-                      weeklyMinutes === opt.minutes
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface-container-low text-on-surface border-outline-variant/50 hover:border-primary/40'
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    <Clock className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-surface-container flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-on-surface-variant">
-              {interests.length === 0
-                ? 'Chọn ít nhất 1 định hướng quan tâm ở mục 1 để bắt đầu bài chẩn đoán.'
-                : `Đã chọn ${interests.length} định hướng ưu tiên.`}
-            </span>
-            <button
-              type="button"
-              disabled={busy || interests.length === 0}
-              onClick={() => void handleStartQuiz()}
-              data-testid="start-discovery-quiz-btn"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs sm:text-sm font-bold shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {busy ? (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Compass className="w-4 h-4" aria-hidden="true" />
-              )}
-              <span>Bắt đầu 10 câu Chẩn đoán Nhanh (3 phút)</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+        <DiscoverySurveyPanel
+          interests={interests}
+          experience={experience}
+          weeklyMinutes={weeklyMinutes}
+          busy={busy}
+          onToggleInterest={toggleInterest}
+          onChangeExperience={setExperience}
+          onChangeWeeklyMinutes={setWeeklyMinutes}
+          onStartQuiz={() => void handleStartQuiz()}
+        />
       )}
 
-      {/* STAGE 2: 10-QUESTION MULTI-CLUSTER QUIZ */}
+      {/* Stage 2: Centered 10-Question Interactive Option Cards */}
       {stage === 'quiz' && currentQ && (
-        <div key={`disc-quiz-${currentQ.question_id}`} className="pl-step-enter bg-surface-bright rounded-xl border border-outline-variant p-6 space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-semibold text-primary bg-primary-container px-3 py-1 rounded-md">
-              Câu {qIdx + 1} / {questions.length} · Cụm {getClusterDisplayName(currentQ.cluster_slug)}
+        <div
+          key={`disc-quiz-${currentQ.question_id}`}
+          className="pl-step-enter max-w-3xl mx-auto pl-bento-shell p-5 sm:p-8 space-y-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-on-primary-container bg-primary-container px-3 py-1 rounded-full">
+              Câu {qIdx + 1} / {questions.length} · {getClusterDisplayName(currentQ.cluster_slug)}
             </span>
-            <span className="text-xs font-mono text-on-surface-variant tabular-nums">
-              Đã trả lời: {answeredCount}/{questions.length}
+            <span className="text-xs font-mono font-semibold text-on-surface-variant tabular-nums">
+              Đã chọn {answeredCount}/{questions.length}
             </span>
           </div>
-          <ProgressBar ratio={(qIdx + 1) / Math.max(1, questions.length)} heightClass="h-1.5" />
+          <ProgressBar ratio={(qIdx + 1) / Math.max(1, questions.length)} heightClass="h-2" />
 
-          <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-1.5">
-            <span className="text-[11px] font-bold text-secondary">{currentQ.concept_title}</span>
-            <p className="text-sm font-bold text-on-surface leading-relaxed">{currentQ.prompt}</p>
+          <div className="space-y-1.5 pt-1">
+            <span className="text-xs font-semibold text-primary">{currentQ.concept_title}</span>
+            <h2 className="text-base sm:text-lg font-headline font-semibold text-on-surface leading-snug">
+              {currentQ.prompt}
+            </h2>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {Object.entries(currentQ.options).map(([k, v]) => {
               const chosen = answers[currentQ.question_id] === k
+              const isUnsure = k === 'UNSURE'
               return (
                 <button
                   key={k}
                   type="button"
+                  aria-pressed={chosen}
                   onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.question_id]: k }))}
-                  className={`w-full text-left p-3.5 rounded-xl border text-xs min-w-0 transition-colors duration-150 cursor-pointer flex items-start gap-2.5 ${
+                  className={`w-full text-left p-4 rounded-2xl border text-xs sm:text-sm min-w-0 transition-[background-color,border-color,transform] duration-150 cursor-pointer flex items-start gap-3 ${
                     chosen
-                      ? 'bg-primary-container/30 border-2 border-primary font-semibold'
-                      : 'bg-surface-bright border-outline-variant/60 hover:border-primary/40'
+                      ? isUnsure
+                        ? 'bg-ai-sunlit-bg border-tertiary ring-2 ring-tertiary/20 font-semibold'
+                        : 'bg-primary-container/50 border-primary ring-2 ring-primary/20 font-semibold'
+                      : isUnsure
+                        ? 'bg-surface-container-low/60 border-dashed border-outline-variant hover:border-brand/45'
+                        : 'bg-surface-bright border-outline-variant hover:border-brand/45'
                   }`}
                 >
-                  <span className="font-mono font-bold text-primary shrink-0">{k === 'UNSURE' ? '?' : k}.</span>
-                  <span className="text-on-surface leading-relaxed min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{v}</span>
+                  <span
+                    className={`w-7 h-7 rounded-xl font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
+                      chosen
+                        ? isUnsure
+                          ? 'bg-tertiary text-on-tertiary'
+                          : 'bg-primary text-on-primary'
+                        : 'bg-surface-container-low text-on-surface'
+                    }`}
+                  >
+                    {isUnsure ? '?' : k}
+                  </span>
+                  <span className="text-on-surface leading-relaxed min-w-0 flex-1 break-words [overflow-wrap:anywhere] pt-0.5">
+                    {v}
+                  </span>
                 </button>
               )
             })}
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-surface-container">
+          <div className="flex items-center justify-between pt-3 border-t border-outline-variant/75">
             <button
               type="button"
               disabled={qIdx === 0}
               onClick={() => setQIdx((i) => Math.max(0, i - 1))}
-              className="px-4 py-2 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface disabled:opacity-40 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface disabled:opacity-40 cursor-pointer transition-colors"
             >
               Câu trước
             </button>
             {qIdx < questions.length - 1 ? (
-              <button
-                type="button"
+              <SlideActionButton
+                variant="brand"
                 disabled={!answers[currentQ.question_id]}
                 onClick={() => setQIdx((i) => i + 1)}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim disabled:opacity-45 text-on-primary text-xs font-bold cursor-pointer"
+                trailingIcon={<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                className="px-5 py-2.5 text-xs"
               >
-                <span>Câu tiếp theo</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
+                Câu tiếp theo
+              </SlideActionButton>
             ) : (
-              <button
-                type="button"
+              <SlideActionButton
+                variant="brand"
                 disabled={busy}
                 onClick={() => void handleSubmitQuiz()}
-                data-testid="submit-discovery-quiz-btn"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim disabled:opacity-45 text-on-primary text-xs font-bold cursor-pointer"
+                testId="submit-discovery-quiz-btn"
+                trailingIcon={<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                className="px-5 py-2.5 text-xs"
               >
-                <span>{busy ? 'Đang phân tích...' : 'Xem kết quả & Gợi ý Lộ trình'}</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
+                {busy ? 'Đang phân tích...' : 'Xem kết quả & Gợi ý Lộ trình'}
+              </SlideActionButton>
             )}
           </div>
         </div>
       )}
 
-      {/* STAGE 3: TRANSPARENT TOP 3 RECOMMENDATIONS */}
+      {/* Stage 3: Soft Bento Results + Transparent 4-Weight Breakdown */}
       {stage === 'results' && result && (
         <div key="disc-results" className="pl-step-enter space-y-5" data-testid="discovery-results-panel">
-          <div className="bg-white rounded-xl border border-outline-variant p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+          <div className="pl-bento-shell p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
             <div className="md:col-span-5">
               <SeCompetencyRadarChart radar={result.cluster_scores} />
             </div>
-            <div className="md:col-span-7 space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-medium">
-                <Target className="w-3.5 h-3.5" aria-hidden="true" />
+            <div className="md:col-span-7 space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ai-container border border-ai-border text-on-ai-container text-xs font-semibold">
+                <Target className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
                 <span>Hồ sơ năng lực 5 cụm SE</span>
               </span>
-              <h2 className="text-lg font-headline font-semibold text-on-surface">
+              <h2 className="text-lg sm:text-xl font-headline font-semibold text-on-surface">
                 Top 3 Lộ trình Phù hợp nhất với Bạn
               </h2>
-              <p className="text-xs text-on-surface-variant leading-relaxed">
-                Hệ thống tính điểm minh bạch dựa trên 4 yếu tố: <strong>Định hướng (40%)</strong>,{' '}
-                <strong>Mức độ vừa sức (35%)</strong>,{' '}
-                <strong>Kiến thức nền sẵn sàng (15%)</strong> và{' '}
-                <strong>Quỹ thời gian (10%)</strong>. Chọn 1 lộ trình phù hợp để bắt đầu ngay.
+              <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+                Hệ thống tính điểm minh bạch dựa trên 4 trọng số để bạn chọn đúng xuất phát điểm:
               </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {SCORE_WEIGHTS.map((w) => (
+                  <div
+                    key={w.label}
+                    className="rounded-2xl bg-surface-container-low/80 border border-outline-variant/80 px-3 py-2 text-center"
+                  >
+                    <span className="block font-mono text-sm font-semibold text-primary tabular-nums">
+                      {w.pct}
+                    </span>
+                    <span className="block text-[10px] font-medium text-on-surface-variant mt-0.5">
+                      {w.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -497,39 +467,33 @@ export function OnboardingDiscoveryPage({
                   guardrailNote={bp.guardrail_note}
                   actionsSlot={
                     isSeBp ? (
-                      <button
-                        type="button"
+                      <SlideActionButton
+                        variant="brand"
                         disabled={applyingSlug !== null}
                         onClick={() => void handleChooseBlueprint(bp, 'roadmap')}
-                        data-testid={`discovery-choose-placement-${bp.slug}`}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                        testId={`discovery-choose-placement-${bp.slug}`}
+                        className="px-5 py-2.5 text-xs"
                       >
-                        <span>
-                          {applyingSlug === bp.slug ? 'Đang thiết lập...' : 'Bắt đầu Lộ trình SE Toàn diện'}
-                        </span>
-                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
+                        {applyingSlug === bp.slug ? 'Đang thiết lập...' : 'Bắt đầu Lộ trình SE Toàn diện'}
+                      </SlideActionButton>
                     ) : (
                       <>
-                        <button
-                          type="button"
+                        <SlideActionButton
+                          variant="brand"
                           disabled={applyingSlug !== null}
                           onClick={() => void handleChooseBlueprint(bp, 'placement')}
-                          data-testid={`discovery-choose-placement-${bp.slug}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                          testId={`discovery-choose-placement-${bp.slug}`}
+                          className="px-5 py-2.5 text-xs"
                         >
-                          <span>
-                            {applyingSlug === bp.slug
-                              ? 'Đang thiết lập...'
-                              : 'Chọn lộ trình & Định vị Đầu vào (Bước 2)'}
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                          {applyingSlug === bp.slug
+                            ? 'Đang thiết lập...'
+                            : 'Chọn lộ trình & Định vị Đầu vào (Bước 2)'}
+                        </SlideActionButton>
                         <button
                           type="button"
                           disabled={applyingSlug !== null}
                           onClick={() => void handleChooseBlueprint(bp, 'roadmap')}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container text-xs font-medium cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
                         >
                           <span>Bỏ qua Định vị, vào thẳng Lộ trình</span>
                         </button>

@@ -47,20 +47,20 @@ export function StoryJourneyShowcase() {
       {/* Top 3-Column Sequential Gates */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Step 01: Placement with 50% Cap */}
-        <article className="rounded-2xl border border-pub-cricket/75 bg-pub-paper p-6 flex flex-col justify-between gap-5">
+        <article className="rounded-2xl border border-outline-variant bg-pub-stone/65 p-6 flex flex-col justify-between gap-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-mono text-pub-genever font-semibold">
               <span>{ch1.step}</span>
               <Compass className="w-4 h-4 text-pub-irish" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h3 className="text-lg font-semibold text-pub-woods leading-snug">{ch1.title}</h3>
+            <h3 className="text-lg font-semibold text-on-surface leading-snug">{ch1.title}</h3>
             <p className="text-xs sm:text-sm text-pub-ink-muted leading-relaxed">
               {ch1.description}
             </p>
           </div>
 
-          <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-pub-woods">
+          <div className="rounded-xl bg-surface-bright border border-outline-variant p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-on-surface">
               <span>Kết quả định vị 5 mảng</span>
               <span className="font-mono text-pub-genever">Trần 50%</span>
             </div>
@@ -83,25 +83,25 @@ export function StoryJourneyShowcase() {
         </article>
 
         {/* Step 02: Playbook + SVG Diagram + Quick Check 80% */}
-        <article className="rounded-2xl border border-pub-cricket/75 bg-pub-paper p-6 flex flex-col justify-between gap-5">
+        <article className="rounded-2xl border border-outline-variant bg-pub-stone/65 p-6 flex flex-col justify-between gap-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-mono text-pub-genever font-semibold">
               <span>{ch2.step}</span>
               <Layers className="w-4 h-4 text-pub-irish" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h3 className="text-lg font-semibold text-pub-woods leading-snug">{ch2.title}</h3>
+            <h3 className="text-lg font-semibold text-on-surface leading-snug">{ch2.title}</h3>
             <p className="text-xs sm:text-sm text-pub-ink-muted leading-relaxed">
               {ch2.description}
             </p>
           </div>
 
-          <div className="rounded-xl border border-pub-cricket/70 bg-surface-bright p-4 space-y-3">
+          <div className="rounded-xl border border-outline-variant bg-surface-bright p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span
                 className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${
                   showFaultTip
                     ? 'bg-error-container border-error/30 text-error'
-                    : 'bg-pub-eggs border-pub-watercolour/70 text-pub-woods'
+                    : 'bg-pub-eggs border-pub-watercolour text-pub-woods'
                 }`}
               >
                 {showFaultTip ? 'Chế độ Sự cố' : 'Luồng chuẩn'}
@@ -109,12 +109,12 @@ export function StoryJourneyShowcase() {
               <button
                 type="button"
                 onClick={() => setShowFaultTip((v) => !v)}
-                className="px-2.5 py-1 rounded-md bg-pub-paper border border-pub-cricket text-pub-woods text-[11px] font-medium hover:bg-pub-eggs/60 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-md bg-pub-stone border border-outline-variant text-on-surface text-[11px] font-medium hover:bg-pub-eggs transition-colors cursor-pointer"
               >
                 {showFaultTip ? 'Khôi phục' : 'Bật sự cố'}
               </button>
             </div>
-            <p className="min-h-[72px] text-xs leading-relaxed text-pub-ink-muted bg-pub-paper border border-pub-cricket/60 rounded-lg p-2.5">
+            <p className="min-h-[72px] text-xs leading-relaxed text-pub-ink-muted bg-pub-stone/60 border border-outline-variant rounded-lg p-2.5">
               {showFaultTip
                 ? 'Khi truy vấn thiếu chỉ mục, bảng bị khóa ghi làm hàng chờ tăng vọt theo cấp số nhân.'
                 : 'Client gửi yêu cầu -> Máy chủ xác thực -> Giao dịch CSDL ghi an toàn kèm kiểm tra nhanh >= 80%.'}
@@ -123,26 +123,26 @@ export function StoryJourneyShowcase() {
         </article>
 
         {/* Step 03: 5-Depth Socratic Dialogue */}
-        <article className="rounded-2xl border border-pub-cricket/75 bg-pub-paper p-6 flex flex-col justify-between gap-5">
+        <article className="rounded-2xl border border-outline-variant bg-pub-stone/65 p-6 flex flex-col justify-between gap-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-mono text-pub-genever font-semibold">
               <span>{ch3.step}</span>
               <MessageCircle className="w-4 h-4 text-pub-irish" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h3 className="text-lg font-semibold text-pub-woods leading-snug">{ch3.title}</h3>
+            <h3 className="text-lg font-semibold text-on-surface leading-snug">{ch3.title}</h3>
             <p className="text-xs sm:text-sm text-pub-ink-muted leading-relaxed">
               {ch3.description}
             </p>
           </div>
 
-          <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 space-y-2.5 text-xs">
-            <div className="rounded-lg bg-pub-paper border border-pub-cricket/60 p-2.5 text-pub-woods">
+          <div className="rounded-xl bg-surface-bright border border-outline-variant p-4 space-y-2.5 text-xs">
+            <div className="rounded-lg bg-pub-stone/60 border border-outline-variant p-2.5 text-on-surface">
               <span className="font-semibold block text-[11px] text-pub-genever mb-0.5">
                 Đào sâu Tầng 5 · Lượt 2/3
               </span>
               Vì sao cần khóa hàng dữ liệu trước khi trừ số lượng tồn kho?
             </div>
-            <div className="rounded-lg bg-pub-eggs border border-pub-watercolour/70 p-2.5 text-pub-woods">
+            <div className="rounded-lg bg-pub-eggs border border-pub-watercolour p-2.5 text-pub-woods">
               <span className="font-semibold block text-[11px] text-pub-zucchini mb-0.5">
                 Gia sư gợi mở
               </span>

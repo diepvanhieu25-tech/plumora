@@ -10,23 +10,21 @@ export function PortalTransitionLoader({
 }: PortalTransitionLoaderProps) {
   return (
     <div
+      data-portal="learner"
       data-testid="learner-portal-bootstrap-loading"
       role="status"
       aria-live="polite"
       className="min-h-screen w-full bg-background text-on-surface font-sans antialiased flex items-center justify-center p-6"
     >
-      <div className="w-full max-w-md rounded-2xl border border-outline-variant bg-surface-bright p-8 shadow-sm flex flex-col items-center text-center gap-5">
+      <div className="w-full max-w-md pl-bento-shell p-8 flex flex-col items-center text-center gap-5">
         <div className="flex items-center gap-2.5">
           <img
             src="/logo_main.webp"
             alt="Plumora"
-            className="w-8 h-8 rounded-lg object-contain shrink-0"
+            className="w-8 h-8 rounded-xl object-contain shrink-0"
           />
           <span className="font-headline font-bold text-lg tracking-tight text-on-surface">
             Plumora
-          </span>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold">
-            Learn
           </span>
         </div>
 

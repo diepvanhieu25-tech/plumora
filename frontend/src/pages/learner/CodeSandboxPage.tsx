@@ -338,27 +338,25 @@ export function CodeSandboxPage({
           )}
 
           {challenge.is_locked && (
-            <StatusAlertBanner
-              variant="warning"
-              title="Engineering Lab đang tạm khóa (chưa đạt mốc 75% Đào sâu 5 tầng)"
-              message={
-                challenge.lock_reason ??
-                `Mức hiểu hiện tại của bạn là ${Math.round((challenge.current_depth_norm ?? 0) * 100)}%. Hãy hoàn thành Kiểm tra Đào sâu 5 tầng đạt >= 75% để mở khóa nộp bài Engineering Lab.`
-              }
+            <div
               data-testid="sandbox-locked-banner"
-              actionSlot={
-                onStartDepthProbe ? (
-                  <button
-                    type="button"
-                    onClick={() => onStartDepthProbe(conceptSlug)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold cursor-pointer"
-                  >
-                    <span>Sang Kiểm tra Đào sâu 5 tầng ngay</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                ) : undefined
-              }
-            />
+              className="rounded-2xl border border-ai-sunlit-border bg-ai-sunlit-bg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ai-sunlit-text"
+            >
+              <span className="font-medium leading-relaxed">
+                Lab tạm khóa · Đạt Tầng 5 (&ge; 75%) ở Đào sâu 5 tầng để mở khóa (hiện{' '}
+                {Math.round((challenge.current_depth_norm ?? 0) * 100)}%).
+              </span>
+              {onStartDepthProbe && (
+                <button
+                  type="button"
+                  onClick={() => onStartDepthProbe(conceptSlug)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand hover:bg-brand-deep text-on-brand text-xs font-semibold cursor-pointer shrink-0 transition-colors"
+                >
+                  <span>Sang Đào sâu 5 tầng</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           )}
 
           {showOutcomeView && completionState ? (
@@ -377,46 +375,46 @@ export function CodeSandboxPage({
               onProgressMutated={onProgressMutated}
             />
           ) : (
-            <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100dvh-204px)] lg:min-h-[540px] lg:grid-rows-[minmax(0,1fr)]">
-              {/* LEFT PANE (5 cols): Tabbed Lab Spec & Public Test Cases */}
-              <aside className="min-h-0 min-w-0 lg:col-span-5 lg:h-full lg:overflow-y-auto overflow-x-clip border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
-                <div className="flex border-b border-outline-variant bg-surface-bright px-3 pt-2 gap-1 shrink-0 lg:sticky lg:top-0 z-20">
-                  <button
-                    type="button"
-                    onClick={() => setLeftTab('spec')}
-                    className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
-                      leftTab === 'spec'
-                        ? 'bg-surface-bright text-on-surface border-brand'
-                        : 'text-on-surface-variant border-transparent hover:text-on-surface'
-                    }`}
-                  >
-                    Đề bài &amp; Bối cảnh
-                  </button>
-                  {!useInteractiveReview && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-204px)] lg:min-h-[540px] lg:grid-rows-[minmax(0,1fr)]">
+              {/* LEFT PANE (5 cols): Crisp White Problem Pane + Clean Pill Tabs */}
+              <aside className="min-h-0 min-w-0 lg:col-span-5 lg:h-full lg:overflow-y-auto overflow-x-clip rounded-2xl border border-outline-variant bg-surface-bright shadow-2xs flex flex-col">
+                <div className="bg-surface-bright/95 backdrop-blur-xs px-4 py-3 border-b border-outline-variant/80 shrink-0 lg:sticky lg:top-0 z-20 flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setLeftTab('tests')}
-                      className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
-                        leftTab === 'tests'
-                          ? 'bg-surface-bright text-on-surface border-brand'
-                          : 'text-on-surface-variant border-transparent hover:text-on-surface'
+                      onClick={() => setLeftTab('spec')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        leftTab === 'spec'
+                          ? 'bg-brand text-on-brand'
+                          : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface'
                       }`}
                     >
-                      Test Cases ({challenge.public_test_cases.length})
+                      Đề bài &amp; Bối cảnh
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="lab-tab-history"
-                    onClick={() => setLeftTab('history')}
-                    className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
-                      leftTab === 'history'
-                        ? 'bg-surface-bright text-on-surface border-brand'
-                        : 'text-on-surface-variant border-transparent hover:text-on-surface'
-                    }`}
-                  >
-                    Lịch sử nộp bài
-                  </button>
+                    {!useInteractiveReview && (
+                      <button
+                        type="button"
+                        onClick={() => setLeftTab('tests')}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                          leftTab === 'tests'
+                            ? 'bg-brand text-on-brand'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                        }`}
+                      >
+                        Test Cases ({challenge.public_test_cases.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="lab-tab-history"
+                      onClick={() => setLeftTab('history')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        leftTab === 'history'
+                          ? 'bg-brand text-on-brand'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      Lịch sử nộp bài
+                    </button>
                 </div>
 
                 {leftTab === 'history' ? (
@@ -443,7 +441,7 @@ export function CodeSandboxPage({
               </aside>
 
               {/* RIGHT PANE (7 cols): Interactive Review Lab OR Dark Slate IDE + Execution Console */}
-              <div className="min-h-0 min-w-0 lg:col-span-7 lg:h-full lg:overflow-y-auto flex flex-col bg-surface-bright">
+              <div className="min-h-0 min-w-0 lg:col-span-7 lg:h-full lg:overflow-y-auto flex flex-col rounded-2xl overflow-hidden border border-outline-variant bg-surface-bright">
                 {useInteractiveReview ? (
                   <InteractiveReviewLabPanel
                     key={`${challenge.challenge_id}-${reviewResetKey}`}

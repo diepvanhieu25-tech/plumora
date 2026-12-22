@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ArrowRight, Compass } from 'lucide-react'
+import { Compass } from 'lucide-react'
 import { apiPutLearningPath } from '../../api'
 import type { SeGoalBlueprint } from '../../types'
 import { getClusterDisplayName } from '../../utils/learningUiFormatters'
+import { SlideActionButton } from '../ui/SlideActionButton'
 import { BlueprintCard } from './BlueprintCard'
 
 interface ColdStartGoalWizardProps {
@@ -57,12 +58,12 @@ export function ColdStartGoalWizard({
   return (
     <section
       data-testid="cold-start-goal-wizard"
-      className="bg-white rounded-xl p-5 sm:p-6 border border-outline-variant space-y-5"
+      className="pl-bento-shell p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-medium">
-            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full pl-ai-surface text-xs font-semibold">
+            <Compass className="w-3.5 h-3.5 text-ai-ink" aria-hidden="true" />
             <span>Khởi tạo lộ trình kỹ sư phần mềm</span>
           </div>
           <h2 className="text-base sm:text-lg font-headline font-semibold text-on-surface">
@@ -79,10 +80,10 @@ export function ColdStartGoalWizard({
               key={p.minutes}
               type="button"
               onClick={() => setWeeklyMinutes(p.minutes)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
                 weeklyMinutes === p.minutes
-                  ? 'bg-primary text-on-primary border-primary'
-                  : 'bg-surface-container-low text-on-surface-variant border-outline-variant/60 hover:bg-surface-container'
+                  ? 'bg-brand text-on-brand border-brand'
+                  : 'bg-surface-container-low text-on-surface-variant border-outline-variant/70 hover:border-brand/40'
               }`}
             >
               {p.label}
@@ -122,21 +123,19 @@ export function ColdStartGoalWizard({
             disabled={saving}
             onClick={() => void handleApply('roadmap')}
             data-testid="wizard-open-roadmap-btn"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-bright border border-outline-variant hover:border-brand text-on-surface text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
           >
             <Compass className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
             <span>Mở Lộ trình ngay</span>
           </button>
-          <button
-            type="button"
+          <SlideActionButton
             disabled={saving}
             onClick={() => void handleApply('diagnostic')}
-            data-testid="wizard-start-diagnostic-btn"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+            testId="wizard-start-diagnostic-btn"
+            className="px-5 py-2.5 text-xs"
           >
-            <span>{saving ? 'Đang thiết lập...' : 'Chẩn đoán Năng lực Đầu vào'}</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+            {saving ? 'Đang thiết lập...' : 'Chẩn đoán Năng lực Đầu vào'}
+          </SlideActionButton>
         </div>
       </div>
     </section>

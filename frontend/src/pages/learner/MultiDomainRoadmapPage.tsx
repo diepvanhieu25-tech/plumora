@@ -192,20 +192,20 @@ export function MultiDomainRoadmapPage({
 
   return (
     <section className="w-full pb-8 space-y-5" data-testid="scr11-multi-domain-roadmap">
-      {/* Flat Domain Header */}
-      <div className="pb-4 border-b border-outline-variant flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      {/* Soft Bento Domain Header & Toolbar */}
+      <div className="pl-bento-shell p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <button
             type="button"
             onClick={onBackToHub}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant hover:text-primary cursor-pointer transition-colors"
+            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Tất cả chuyên ngành</span>
           </button>
 
           <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="font-semibold text-2xl sm:text-3xl text-on-surface tracking-tight">
+            <h1 className="font-headline font-semibold text-2xl sm:text-[28px] text-on-surface tracking-tight">
               {roadmap?.domain_title ?? domainSlug}
             </h1>
             {roadmap && (
@@ -229,7 +229,7 @@ export function MultiDomainRoadmapPage({
                 setSwitchModalOpen(true)
               }}
               data-testid="switch-to-viewed-goal-btn"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand text-xs font-semibold text-on-surface cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-outline-variant bg-surface-bright hover:border-brand text-xs font-semibold text-on-surface cursor-pointer transition-colors"
             >
               <Target className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
               <span>Đổi sang nhánh này</span>
@@ -239,28 +239,28 @@ export function MultiDomainRoadmapPage({
               type="button"
               onClick={() => setGoalPanelOpen((v) => !v)}
               data-testid="toggle-goal-replan-btn"
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
                 goalPanelOpen || learningPath?.goal_type === 'target_concept'
-                  ? 'bg-primary-container text-on-primary-container border-primary/35'
-                  : 'bg-surface-bright border-outline-variant text-on-surface hover:border-primary'
+                  ? 'bg-surface-container-low text-brand border-brand/40'
+                  : 'bg-surface-bright border-surface-container-high text-on-surface hover:border-brand'
               }`}
             >
               <Target className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
               <span>
                 {learningPath?.goal_type === 'target_concept'
-                  ? `Mục tiêu (${learningPath.goal_subgraph_slugs.length} bài)`
-                  : 'Đặt Mục tiêu'}
+                  ? `Tùy chỉnh lộ trình (${learningPath.goal_subgraph_slugs.length} bài)`
+                  : 'Tùy chỉnh lộ trình'}
               </span>
             </button>
           )}
 
-          <div className="inline-flex rounded-lg bg-surface-container-low p-0.5 border border-outline-variant">
+          <div className="inline-flex rounded-full bg-surface-container-low p-1 border border-outline-variant">
             <button
               type="button"
               onClick={() => setViewMode('cards')}
               data-testid="roadmap-view-cards-btn"
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
-                viewMode === 'cards' ? 'bg-surface-bright text-primary shadow-2xs' : 'text-on-surface-variant'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                viewMode === 'cards' ? 'bg-brand text-on-brand' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               <List className="w-3.5 h-3.5" aria-hidden="true" />
@@ -270,8 +270,8 @@ export function MultiDomainRoadmapPage({
               type="button"
               onClick={() => setViewMode('dag')}
               data-testid="roadmap-view-dag-btn"
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
-                viewMode === 'dag' ? 'bg-surface-bright text-primary shadow-2xs' : 'text-on-surface-variant'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                viewMode === 'dag' ? 'bg-brand text-on-brand' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               <GitBranch className="w-3.5 h-3.5" aria-hidden="true" />
@@ -371,20 +371,20 @@ export function MultiDomainRoadmapPage({
             />
           )}
 
-          {/* Compact Neutral Segmented Filter Strip */}
+          {/* Compact Soft Bento Pill Filter Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
             <span className="text-xs font-mono font-medium text-outline tabular-nums">
               Giáo trình ({filteredNodes.length}/{roadmap.nodes.length})
             </span>
 
-            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-surface-container-low border border-outline-variant text-xs">
+            <div className="inline-flex flex-wrap items-center gap-1.5 text-xs">
               <button
                 type="button"
                 onClick={() => setFilterMode('all')}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                   filterMode === 'all'
-                    ? 'bg-brand text-on-brand font-semibold'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                    ? 'bg-brand text-on-brand'
+                    : 'bg-surface-bright border border-surface-container-high text-on-surface-variant hover:border-brand hover:text-on-surface'
                 }`}
               >
                 Tất cả ({roadmap.nodes.length})
@@ -393,23 +393,23 @@ export function MultiDomainRoadmapPage({
                 <button
                   type="button"
                   onClick={() => setFilterMode('recommended')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                     filterMode === 'recommended'
-                      ? 'bg-brand text-on-brand font-semibold'
-                      : 'text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-ai-accent text-on-ai-accent'
+                      : 'bg-surface-bright border border-brand/40 text-brand hover:bg-surface-container-low'
                   }`}
                 >
-                  <Compass className={`w-3.5 h-3.5 ${filterMode === 'recommended' ? 'text-accent' : 'text-primary'}`} aria-hidden="true" />
+                  <Compass className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Plumi đề xuất (1)</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setFilterMode('review')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                   filterMode === 'review'
-                    ? 'bg-brand text-on-brand font-semibold'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                    ? 'bg-brand text-on-brand'
+                    : 'bg-surface-bright border border-surface-container-high text-on-surface-variant hover:border-brand hover:text-on-surface'
                 }`}
               >
                 <History className="w-3.5 h-3.5" aria-hidden="true" />
@@ -418,10 +418,10 @@ export function MultiDomainRoadmapPage({
               <button
                 type="button"
                 onClick={() => setFilterMode('shared')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                   filterMode === 'shared'
-                    ? 'bg-brand text-on-brand font-semibold'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                    ? 'bg-brand text-on-brand'
+                    : 'bg-surface-bright border border-surface-container-high text-on-surface-variant hover:border-brand hover:text-on-surface'
                 }`}
               >
                 <GitMerge className="w-3.5 h-3.5" aria-hidden="true" />
@@ -438,7 +438,7 @@ export function MultiDomainRoadmapPage({
               <button
                 type="button"
                 onClick={() => setFilterMode('all')}
-                className="px-4 py-2 rounded-lg bg-primary-container text-xs font-semibold text-on-primary-container cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-brand text-xs font-semibold text-on-brand cursor-pointer"
               >
                 Hiển thị tất cả chủ đề
               </button>
@@ -472,28 +472,38 @@ export function MultiDomainRoadmapPage({
           )}
 
           {viewMode === 'cards' && (
-            <div ref={nodesGridRef} className="space-y-4">
+            <div ref={nodesGridRef} className="space-y-6">
               {groupedByTier.map(([tier, tierNodes]) => {
                 const tierInfo = TIER_TITLES[tier] ?? { title: `Tầng ${tier}`, subtitle: 'Chuyên sâu' }
+                const cleanTierTitle = tierInfo.title.replace(/^Tầng\s+\d+:\s*/i, '')
+                const tierMastered = tierNodes.filter((n) => n.depth_level_norm >= 0.75).length
                 const goalSlugs = learningPath?.goal_subgraph_slugs ?? []
                 const showGoalBadge =
                   !isLockedByOtherGoal && goalSlugs.length > 0 && goalSlugs.length < roadmap.nodes.length
                 return (
-                  <div
-                    key={tier}
-                    className="rounded-xl border border-outline-variant bg-surface-bright overflow-hidden"
-                  >
-                    <div className="px-4 py-2.5 bg-surface-container-low/75 border-b border-outline-variant flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-surface-bright border border-outline-variant text-on-surface-variant font-mono font-semibold text-xs">
-                          T{tier}
+                  <section key={tier} className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="px-2.5 py-0.5 rounded-full bg-brand text-on-brand font-mono font-semibold text-[11px]">
+                          Tầng {tier}
                         </span>
-                        <h2 className="font-headline font-semibold text-sm text-on-surface">{tierInfo.title}</h2>
-                        <span className="text-xs text-outline">· {tierNodes.length} chủ đề</span>
+                        <h2 className="font-headline font-bold text-[15px] text-on-surface">
+                          {cleanTierTitle}
+                        </h2>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {tierMastered > 0 && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold tabular-nums">
+                            {tierMastered}/{tierNodes.length} vững
+                          </span>
+                        )}
+                        <span className="text-xs font-medium text-on-surface-variant tabular-nums">
+                          {tierNodes.length} chủ đề
+                        </span>
                       </div>
                     </div>
 
-                    <div className="divide-y divide-outline-variant/70">
+                    <div className="space-y-2.5">
                       {tierNodes.map((node) => (
                         <MultiDomainKgNodeCard
                           key={node.slug}
@@ -520,7 +530,7 @@ export function MultiDomainRoadmapPage({
                         />
                       ))}
                     </div>
-                  </div>
+                  </section>
                 )
               })}
             </div>
