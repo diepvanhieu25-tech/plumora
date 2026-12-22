@@ -269,7 +269,7 @@ describe('Plumora v11.1 Single-Orchestrator Plumi, Shell, Roadmap, Playbook & Ou
 
     expect(screen.queryByText('Thuộc mục tiêu')).toBeNull()
     fireEvent.click(screen.getByTestId('jump-prereq-net-internet'))
-    expect(focusPrereqSpy).toHaveBeenCalledWith('net-internet')
+    expect(focusPrereqSpy).toHaveBeenCalledWith('net-internet', 'HTTP/HTTPS', ['Internet cơ bản'])
 
     rerender(
       <MultiDomainKgNodeCard

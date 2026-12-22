@@ -161,7 +161,8 @@ describe('Plumora v11.5 Learn Soft Bento UI (Options 1A, 2A, 3A, 4, 5, 6A)', () 
     )
 
     const rail = await screen.findByTestId('learner-floating-rail')
-    expect(rail.className).toContain('top-[76px]')
+    expect(rail.className).toContain('top-16')
+    expect(rail.className).toContain('justify-center')
     const overviewHeader = document.querySelector('header')
     expect(overviewHeader).not.toBeNull()
     expect(overviewHeader?.className).not.toContain('border-b')
@@ -212,7 +213,7 @@ describe('Plumora v11.5 Learn Soft Bento UI (Options 1A, 2A, 3A, 4, 5, 6A)', () 
     expect(screen.getByTestId('header-focus-context').textContent).toContain('Đào sâu 5 tầng')
     expect(screen.getAllByTestId('plumi-companion-dock')).toHaveLength(1)
     expect(screen.getByTestId('plumi-companion-dock').getAttribute('data-placement')).toBe('topbar')
-    expect(screen.getAllByTestId('logout-btn')).toHaveLength(1)
+    expect(screen.queryByTestId('logout-btn')).toBeNull()
   })
 
   it('shows Discovery button on Floating Rail when discovery is not yet completed', async () => {
@@ -379,7 +380,6 @@ describe('Plumora v11.5 Learn Soft Bento UI (Options 1A, 2A, 3A, 4, 5, 6A)', () 
           avgRetention={0.84}
           needsReview={0}
           sharedMappings={6}
-          onOpenGoalSwitch={() => {}}
         />
         <HubReviewScheduleCard
           dueReviewItems={[]}
@@ -407,7 +407,7 @@ describe('Plumora v11.5 Learn Soft Bento UI (Options 1A, 2A, 3A, 4, 5, 6A)', () 
     expect(masteryArc.className).toContain('top-0 left-0')
     expect(retentionArc.className).toContain('rounded-br-[28px]')
     expect(retentionArc.className).toContain('top-0 left-0')
-    expect(screen.getByTestId('change-active-goal-btn')).toBeInTheDocument()
+    expect(screen.queryByTestId('change-active-goal-btn')).toBeNull()
     const reviewStrip = screen.getByTestId('hub-review-schedule-card')
     expect(reviewStrip.textContent).toContain('Lịch ôn tập Ebbinghaus')
     expect(reviewStrip.textContent).toContain('0 đến hạn')
@@ -538,22 +538,8 @@ describe('Plumora v11.5 Learn Soft Bento UI (Options 1A, 2A, 3A, 4, 5, 6A)', () 
     expect(loader.getAttribute('data-portal')).toBe('learner')
   })
 
-  it('renders 3D visual-first DomainHubCard stages in horizontal and vertical layouts and translates Playbook 409 gate to Vietnamese', () => {
-    const { rerender } = render(
-      <DomainHubCard
-        domain={SAMPLE_DOMAINS[0]}
-        layout="horizontal"
-        onSelectDomainRoadmap={() => {}}
-      />,
-    )
-    const horiz = screen.getByTestId('domain-card-backend')
-    expect(horiz.innerHTML).toContain('sm:grid-cols-12')
-    expect(horiz.querySelector('[data-testid="domain-trim-backend"]')).toBeNull()
-    expect(horiz.innerHTML).toContain('bg-surface-bright')
-    expect(horiz.innerHTML).toContain('bg-surface-container-low')
-    expect(horiz.querySelector('[data-domain-art="domain-backend"] img')).not.toBeNull()
-
-    rerender(
+  it('renders 3D visual-first DomainHubCard stages in vertical layout and translates Playbook 409 gate to Vietnamese', () => {
+    render(
       <DomainHubCard
         domain={SAMPLE_DOMAINS[0]}
         layout="vertical"

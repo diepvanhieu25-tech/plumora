@@ -16,6 +16,7 @@ import { SlideActionButton } from '../ui/SlideActionButton'
 interface MultiDomainKgNodeCardProps {
   node: DomainRoadmapNode
   isRecommended?: boolean
+  isFocused?: boolean
   plannedOrder?: number
   isInGoal?: boolean
   showGoalBadge?: boolean
@@ -24,7 +25,11 @@ interface MultiDomainKgNodeCardProps {
   onStartDepthProbe: (slug: string) => void
   onStartCodeSandbox: (slug: string) => void
   onStartReview: (slug: string) => void
-  onFocusPrerequisite?: (prereqSlug: string) => void
+  onFocusPrerequisite?: (
+    prereqSlug: string,
+    lockedNodeTitle?: string,
+    prereqTitles?: string[],
+  ) => void
   onRequestSwitchGoal?: () => void
 }
 
@@ -48,6 +53,7 @@ function getPrimaryStep(node: DomainRoadmapNode): PrimaryStep {
 export function MultiDomainKgNodeCard({
   node,
   isRecommended = false,
+  isFocused = false,
   plannedOrder,
   isInGoal = false,
   showGoalBadge = true,
@@ -104,17 +110,19 @@ export function MultiDomainKgNodeCard({
       id={`concept-card-${node.slug}`}
       data-testid={`kg-node-${node.slug}`}
       className={`rounded-2xl border px-5 py-4 transition-[border-color,background-color,box-shadow] duration-150 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 ${
-        isGoalLocked
-          ? 'bg-surface-container-low border-surface-container-high'
-          : isRecommended
-            ? 'bg-surface-bright border-2 border-brand border-l-[5px] border-l-primary shadow-md'
-            : node.needs_review
-              ? 'bg-surface-bright border-tertiary/60 border-l-[5px] border-l-tertiary shadow-sm'
-              : node.depth_level_norm >= 0.75
-                ? 'pl-bento-card border-primary/50 hover:border-primary'
-                : node.is_eligible
-                  ? 'pl-bento-card border-surface-container-high hover:border-brand'
-                  : 'bg-surface-container-low border-surface-container-high'
+        isFocused
+          ? 'bg-ai-sunlit-bg/35 border-2 border-tertiary ring-2 ring-tertiary/30 shadow-md'
+          : isGoalLocked
+            ? 'bg-surface-container-low border-surface-container-high'
+            : isRecommended
+              ? 'bg-surface-bright border-2 border-brand border-l-[5px] border-l-primary shadow-md'
+              : node.needs_review
+                ? 'bg-surface-bright border-tertiary/60 border-l-[5px] border-l-tertiary shadow-sm'
+                : node.depth_level_norm >= 0.75
+                  ? 'pl-bento-card border-primary/50 hover:border-primary'
+                  : node.is_eligible
+                    ? 'pl-bento-card border-surface-container-high hover:border-brand'
+                    : 'bg-surface-container-low border-surface-container-high'
       }`}
     >
       {/* Left: Status Icon, Title & Concise Context Line */}
@@ -131,6 +139,15 @@ export function MultiDomainKgNodeCard({
           <h3 className="font-headline font-semibold text-sm text-on-surface leading-snug">
             {node.title}
           </h3>
+
+          {isFocused && (
+            <span
+              data-testid="prereq-focus-pill"
+              className="text-[10px] px-2.5 py-0.5 rounded-full bg-tertiary text-on-tertiary font-semibold"
+            >
+              Bài tiên quyết cần hoàn thành
+            </span>
+          )}
 
           {badges.map((b) => (
             <span key={b.key} className={`text-[10px] px-2.5 py-0.5 rounded-full ${b.cls}`}>
@@ -150,7 +167,13 @@ export function MultiDomainKgNodeCard({
                       <button
                         type="button"
                         data-testid={`jump-prereq-${p.slug}`}
-                        onClick={() => onFocusPrerequisite(p.slug)}
+                        onClick={() =>
+                          onFocusPrerequisite(
+                            p.slug,
+                            node.title,
+                            prereqItems.map((item) => item.title),
+                          )
+                        }
                         className="text-primary hover:underline font-medium cursor-pointer"
                       >
                         {p.title}
@@ -316,8 +339,14 @@ export function MultiDomainKgNodeCard({
           onFocusPrerequisite && prereqItems.length > 0 ? (
             <button
               type="button"
-              onClick={() => onFocusPrerequisite(prereqItems[0].slug)}
-              title={`Chưa mở khóa: cần đạt >= 75% (hoặc qua Định vị) ở ${prereqItems[0].title}`}
+              onClick={() =>
+                onFocusPrerequisite(
+                  prereqItems[0].slug,
+                  node.title,
+                  prereqItems.map((item) => item.title),
+                )
+              }
+              title={`Chưa mở khóa: cần đạt >= 75% (hoặc qua Định vị) ở ${prereqItems.map((item) => item.title).join(', ')}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-bright hover:border-brand border border-surface-container-high text-on-surface-variant text-xs font-medium cursor-pointer transition-colors"
             >
               <Lock className="w-3.5 h-3.5 text-outline" weight="regular" aria-hidden="true" />

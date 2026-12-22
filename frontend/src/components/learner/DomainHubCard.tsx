@@ -45,7 +45,7 @@ const DOMAIN_META: Record<
 
 export interface DomainHubCardProps {
   domain: DomainListItem
-  layout?: 'horizontal' | 'vertical'
+  layout?: 'vertical'
   className?: string
   isActiveGoal?: boolean
   isLockedByGoal?: boolean
@@ -55,7 +55,6 @@ export interface DomainHubCardProps {
 
 export function DomainHubCard({
   domain: d,
-  layout = 'vertical',
   className = '',
   isActiveGoal = false,
   isLockedByGoal = false,
@@ -75,7 +74,7 @@ export function DomainHubCard({
   const pct = d.total_nodes > 0 ? Math.min(100, Math.round((deepAndMastery / d.total_nodes) * 100)) : 0
 
   const cardSurface = isActiveGoal
-    ? 'pl-bento-card border-2 border-brand'
+    ? 'pl-bento-card shadow-md'
     : 'pl-bento-card hover:border-surface-container-high'
 
   const actionButton = isLockedByGoal ? (
@@ -92,12 +91,20 @@ export function DomainHubCard({
       <Target className="w-3.5 h-3.5 text-brand" weight="regular" aria-hidden="true" />
       <span>Đổi sang mục tiêu này</span>
     </button>
-  ) : isActiveGoal || learnedCount > 0 ? (
+  ) : isActiveGoal ? (
+    <SlideActionButton
+      variant="lime"
+      onClick={() => onSelectDomainRoadmap(d.slug)}
+      className="px-4 py-2 text-xs rounded-lg"
+    >
+      Tiếp tục Mục tiêu
+    </SlideActionButton>
+  ) : learnedCount > 0 ? (
     <SlideActionButton
       onClick={() => onSelectDomainRoadmap(d.slug)}
       className="px-4 py-2 text-xs rounded-lg"
     >
-      {isActiveGoal ? 'Tiếp tục Mục tiêu' : 'Chọn mục tiêu & Mở'}
+      Chọn mục tiêu &amp; Mở
     </SlideActionButton>
   ) : (
     <button
@@ -116,14 +123,28 @@ export function DomainHubCard({
   const statusMeta = (
     <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
       {!isLockedByGoal && s.needs_review_count > 0 && (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ai-sunlit-bg border border-ai-sunlit-border text-ai-sunlit-text font-semibold">
+        <span
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
+            isActiveGoal
+              ? 'bg-surface-bright text-tertiary'
+              : 'bg-ai-sunlit-bg border border-ai-sunlit-border text-ai-sunlit-text'
+          }`}
+        >
           <ClockCountdown className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
           <span>{s.needs_review_count} cần ôn</span>
         </span>
       )}
       {d.shared_nodes_count > 0 && (
-        <span className="inline-flex items-center gap-1 text-on-surface-variant whitespace-nowrap">
-          <GitMerge className="w-3.5 h-3.5 text-info-ink" weight="regular" aria-hidden="true" />
+        <span
+          className={`inline-flex items-center gap-1 whitespace-nowrap ${
+            isActiveGoal ? 'text-on-brand-muted' : 'text-on-surface-variant'
+          }`}
+        >
+          <GitMerge
+            className={`w-3.5 h-3.5 ${isActiveGoal ? 'text-gold-accent' : 'text-info-ink'}`}
+            weight="regular"
+            aria-hidden="true"
+          />
           <span>{d.shared_nodes_count} liên thông</span>
         </span>
       )}
@@ -135,7 +156,11 @@ export function DomainHubCard({
       {meta.tags.map((tag) => (
         <span
           key={tag}
-          className="shrink-0 px-2 py-0.5 rounded-md bg-surface-bright border border-outline-variant text-[11px] font-mono font-semibold text-on-surface-variant"
+          className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${
+            isActiveGoal
+              ? 'bg-on-brand/12 border-on-brand/20 text-on-brand'
+              : 'bg-surface-bright border-outline-variant text-on-surface-variant'
+          }`}
         >
           {tag}
         </span>
@@ -144,75 +169,20 @@ export function DomainHubCard({
   )
 
   const progressBar = (
-    <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
+    <div
+      className={`w-full h-1.5 rounded-full overflow-hidden ${
+        isActiveGoal ? 'bg-on-brand/20' : 'bg-surface-container'
+      }`}
+      aria-hidden="true"
+    >
       <div
-        className={`h-full rounded-full transition-[width] duration-300 ${meta.barColor}`}
+        className={`h-full rounded-full transition-[width] duration-300 ${
+          isActiveGoal ? 'bg-gold-accent' : meta.barColor
+        }`}
         style={{ width: `${Math.max(pct, learnedCount > 0 ? 8 : 0)}%` }}
       />
     </div>
   )
-
-  if (layout === 'horizontal') {
-    return (
-      <article
-        data-stagger-card
-        data-testid={`domain-card-${d.slug}`}
-        className={`group pl-card-hover rounded-2xl overflow-hidden flex flex-col h-full ${cardSurface} ${className}`}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-12 flex-1">
-          {/* Left Highlighted Info Column */}
-          <div className="sm:col-span-7 p-5 flex flex-col justify-between gap-3.5 min-w-0 bg-surface-container-low">
-            <div className="space-y-2.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className={`px-2.5 py-0.5 rounded-md font-mono text-[10px] font-bold shrink-0 ${meta.codeBg}`}>
-                  {meta.code}
-                </span>
-                <span className="font-mono text-xs font-semibold shrink-0 tabular-nums text-on-surface">
-                  {deepAndMastery}/{d.total_nodes} vững
-                </span>
-                {isActiveGoal && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand text-on-brand text-[10px] font-semibold shrink-0">
-                    <Target className="w-3 h-3" weight="regular" aria-hidden="true" />
-                    Đang theo
-                  </span>
-                )}
-                {isLockedByGoal && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-bright border border-outline-variant text-on-surface-variant text-[10px] font-medium shrink-0">
-                    <Lock className="w-3 h-3" weight="regular" aria-hidden="true" />
-                    Ngoài mục tiêu
-                  </span>
-                )}
-              </div>
-
-              <div className="space-y-1.5 min-w-0">
-                <h2 className="font-semibold text-base text-on-surface leading-snug">
-                  {d.title}
-                </h2>
-                <p className="text-xs text-on-surface-variant leading-relaxed">
-                  {d.description}
-                </p>
-              </div>
-
-              {tagsRow}
-            </div>
-
-            <div className="space-y-2.5 mt-auto pt-1">
-              {progressBar}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {statusMeta}
-                {actionButton}
-              </div>
-            </div>
-          </div>
-
-          {/* Right Pure-White 3D Visual Stage */}
-          <div className="sm:col-span-5 min-h-[156px] sm:min-h-full order-first sm:order-last bg-surface-bright border-b sm:border-b-0 sm:border-l border-outline-variant">
-            <DomainClusterArt slug={d.slug} variant="stage" size="xl" />
-          </div>
-        </div>
-      </article>
-    )
-  }
 
   return (
     <article
@@ -220,43 +190,62 @@ export function DomainHubCard({
       data-testid={`domain-card-${d.slug}`}
       className={`group pl-card-hover rounded-2xl overflow-hidden flex flex-col h-full ${cardSurface} ${className}`}
     >
-      {/* Top Pure-White 3D Image Showcase (no colored top line) */}
-      <div className="relative h-[148px] bg-surface-bright shrink-0">
+      {/* Top Pure-White 3D Image Showcase with Flush Corner-Arc Tags */}
+      <div className="relative h-[148px] bg-surface-bright shrink-0 overflow-hidden">
         <DomainClusterArt slug={d.slug} variant="stage" size="lg" />
 
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-          <span className={`px-2.5 py-0.5 rounded-md font-mono text-[10px] font-bold tracking-wide ${meta.codeBg}`}>
-            {meta.code}
-          </span>
-          <span className="px-2.5 py-0.5 rounded-md bg-surface-container-low border border-outline-variant font-mono text-[11px] font-semibold tabular-nums text-on-surface">
-            {deepAndMastery}/{d.total_nodes} vững
-          </span>
-        </div>
+        <span
+          data-testid={`domain-corner-arc-${d.slug}`}
+          className={`absolute top-0 left-0 px-4 py-2 min-w-[54px] text-center rounded-br-[22px] font-mono text-[13px] font-bold tracking-wider pointer-events-none ${meta.codeBg}`}
+        >
+          {meta.code}
+        </span>
 
-        {(isActiveGoal || isLockedByGoal) && (
-          <div className="absolute bottom-2.5 left-3 pointer-events-none">
-            {isActiveGoal ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand text-on-brand text-[10px] font-semibold">
-                <Target className="w-3 h-3" weight="regular" aria-hidden="true" />
-                Mục tiêu đang theo
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-low border border-outline-variant text-on-surface-variant text-[10px] font-medium">
-                <Lock className="w-3 h-3" weight="regular" aria-hidden="true" />
-                Ngoài mục tiêu
-              </span>
-            )}
-          </div>
-        )}
+        <span
+          data-testid={`domain-progress-arc-${d.slug}`}
+          className="absolute top-0 right-0 px-3.5 py-2 rounded-bl-[22px] bg-surface-container-low border-b border-l border-outline-variant font-mono text-xs font-semibold tabular-nums text-on-surface pointer-events-none"
+        >
+          {deepAndMastery}/{d.total_nodes} vững
+        </span>
       </div>
 
-      {/* Bottom Highlighted Calm Info Panel */}
-      <div className="p-5 flex-1 flex flex-col justify-between gap-3 min-w-0 bg-surface-container-low border-t border-outline-variant">
+      {/* Bottom Info Panel (Inverted Deep Emerald when Active Goal, Calm Neutral otherwise) */}
+      <div
+        data-testid={`domain-info-panel-${d.slug}`}
+        className={`p-5 flex-1 flex flex-col justify-between gap-3 min-w-0 border-t ${
+          isActiveGoal
+            ? 'bg-brand-deep text-on-brand border-brand-border/60'
+            : 'bg-surface-container-low border-outline-variant'
+        }`}
+      >
         <div className="space-y-2 min-w-0">
-          <h2 className="font-semibold text-[15px] text-on-surface leading-snug">
+          {(isActiveGoal || isLockedByGoal) && (
+            <div>
+              {isActiveGoal ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-on-brand/12 border border-on-brand/20 text-on-brand text-[10px] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
+                  <span>Mục tiêu đang theo</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-surface-bright border border-outline-variant text-on-surface-variant text-[10px] font-medium">
+                  <Lock className="w-3 h-3" weight="regular" aria-hidden="true" />
+                  Ngoài mục tiêu
+                </span>
+              )}
+            </div>
+          )}
+          <h2
+            className={`font-semibold text-[15px] leading-snug ${
+              isActiveGoal ? 'text-on-brand' : 'text-on-surface'
+            }`}
+          >
             {d.title}
           </h2>
-          <p className="text-xs text-on-surface-variant leading-relaxed">
+          <p
+            className={`text-xs leading-relaxed ${
+              isActiveGoal ? 'text-on-brand-muted' : 'text-on-surface-variant'
+            }`}
+          >
             {d.description}
           </p>
           {tagsRow}

@@ -37,6 +37,7 @@ from app.modules.assessment.schemas_v2 import (
     LearningPathUpsertRequest,
     PlacementAnswerRequest,
     PlacementAnswerResponse,
+    PlacementSkipResponse,
     PlacementStartResponse,
     PlaybookCompleteRequest,
     PlaybookCompleteResponse,
@@ -48,6 +49,7 @@ from app.modules.assessment.services import (
     abandon_assessment_session,
     complete_concept_playbook,
     get_code_challenge_for_concept,
+    skip_placement_session,
     start_depth_or_review_session,
     start_placement_session,
     submit_code_sandbox,
@@ -115,6 +117,15 @@ def post_playbook_complete(
 def post_placement_start(slug: str, user: CurrentUser, db: DbSession) -> PlacementStartResponse:
     """Start an Adaptive Placement session for a domain."""
     return start_placement_session(db, user, slug)
+
+
+@router.post(
+    "/domains/{slug}/placement/skip",
+    response_model=PlacementSkipResponse,
+)
+def post_placement_skip(slug: str, user: CurrentUser, db: DbSession) -> PlacementSkipResponse:
+    """Persistently dismiss Adaptive Placement prompt for a domain (D-79)."""
+    return skip_placement_session(db, user, slug)
 
 
 @router.post(

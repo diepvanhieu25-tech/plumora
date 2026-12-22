@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowLeft,
-  Compass,
-  GitBranch,
-  GitMerge,
-  History,
-  List,
-  Target,
-} from 'lucide-react'
+import { ArrowLeft, Compass, GitBranch, GitMerge, History, List, Target } from 'lucide-react'
+import { apiSkipPlacement } from '../../api'
 import { AdaptivePlacementCtaBanner } from '../../components/learner/AdaptivePlacementCtaBanner'
 import { DomainMasteryCelebrationCard } from '../../components/learner/DomainMasteryCelebrationCard'
 import { GoalChangeModal } from '../../components/learner/GoalChangeModal'
 import { MultiDomainKgNodeCard } from '../../components/learner/MultiDomainKgNodeCard'
-import { PathReplanDiffCard } from '../../components/learner/PathReplanDiffCard'
 import { RoadmapDagCanvas } from '../../components/learner/RoadmapDagCanvas'
 import { RoadmapGoalLockBanner } from '../../components/learner/RoadmapGoalLockBanner'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
@@ -62,21 +54,25 @@ export function MultiDomainRoadmapPage({
 }: MultiDomainRoadmapPageProps) {
   const [filterMode, setFilterMode] = useState<'all' | 'recommended' | 'review' | 'shared'>('all')
   const [viewMode, setViewMode] = useState<'cards' | 'dag'>('cards')
-  const [goalPanelOpen, setGoalPanelOpen] = useState(false)
   const [switchModalOpen, setSwitchModalOpen] = useState(false)
   const [switchTargetDomain, setSwitchTargetDomain] = useState<string | null>(null)
   const [focusNodeSlug, setFocusNodeSlug] = useState<string | null>(null)
+  const [placementDismissed, setPlacementDismissed] = useState(false)
+  const [skippingPlacement, setSkippingPlacement] = useState(false)
   const [pathOverride, setPathOverride] = useState<UserLearningPathResponse | null>(null)
   const nodesGridRef = useRef<HTMLDivElement | null>(null)
+  const focusTimerRef = useRef<number | null>(null)
+  const scrollTimerRef = useRef<number | null>(null)
 
-  const { data, loading, errorMessage, refetch } = useAsyncQuery<RoadmapBundleData>(
-    (signal) => loadRoadmapBundle(domainSlug, signal),
-    [domainSlug, progressVersion],
-  )
-
+  const { data, loading, errorMessage, refetch } = useAsyncQuery<RoadmapBundleData>((signal) => loadRoadmapBundle(domainSlug, signal), [domainSlug, progressVersion])
   useEffect(() => {
     setPathOverride(null)
+    setPlacementDismissed(false)
   }, [domainSlug, data?.learningPath])
+  useEffect(() => () => {
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+    if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current)
+  }, [])
 
   const roadmap = data?.roadmap ?? null
   const rec = data?.rec ?? null
@@ -94,14 +90,8 @@ export function MultiDomainRoadmapPage({
       activeGoalPath.domain_slug !== domainSlug,
   )
 
-  const summaryCounts = useMemo(
-    () => computeRoadmapSummaryCounts(roadmap?.nodes ?? []),
-    [roadmap],
-  )
-  const rlCtx = useMemo(
-    () => resolveRoadmapRecommendationContext(isSeAdaptive, roadmap?.nodes ?? [], rec, seRec),
-    [isSeAdaptive, roadmap?.nodes, rec, seRec],
-  )
+  const summaryCounts = useMemo(() => computeRoadmapSummaryCounts(roadmap?.nodes ?? []), [roadmap])
+  const rlCtx = useMemo(() => resolveRoadmapRecommendationContext(isSeAdaptive, roadmap?.nodes ?? [], rec, seRec), [isSeAdaptive, roadmap?.nodes, rec, seRec])
   const activeBannerRec = rlCtx.bannerRec
   const showCelebration = Boolean(
     !isLockedByOtherGoal &&
@@ -131,13 +121,7 @@ export function MultiDomainRoadmapPage({
 
   const groupedByTier = useMemo(() => groupRoadmapNodesByTier(filteredNodes), [filteredNodes])
 
-  useStaggerGrid(nodesGridRef, '[data-stagger-card]', [
-    domainSlug,
-    loading,
-    viewMode,
-    filterMode,
-    filteredNodes.length,
-  ])
+  useStaggerGrid(nodesGridRef, '[data-stagger-card]', [domainSlug, loading, viewMode, filterMode, filteredNodes.length])
 
   function navigateAction(action: V2RecommendedAction | null | undefined, explicitDomain?: string) {
     if (isLockedByOtherGoal) {
@@ -179,15 +163,33 @@ export function MultiDomainRoadmapPage({
     onStartDepthProbe(targetDom, concept_slug)
   }
 
-  function handleFocusNode(conceptSlug: string) {
+  function handleFocusNode(conceptSlug: string, lockedNodeTitle?: string, prereqTitles?: string[]) {
     setFilterMode('all')
     setFocusNodeSlug(conceptSlug)
-    setTimeout(() => {
-      document.getElementById(`concept-card-${conceptSlug}`)?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      })
-    }, 50)
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+    focusTimerRef.current = window.setTimeout(() => setFocusNodeSlug((prev) => (prev === conceptSlug ? null : prev)), 4000)
+    const prereqLabel = prereqTitles && prereqTitles.length > 0 ? prereqTitles.join(', ') : conceptSlug
+    const msg = lockedNodeTitle
+      ? `Chưa thể mở "${lockedNodeTitle}" — cần đạt >= 75% (hoặc qua Định vị đầu vào) ở bài tiên quyết: ${prereqLabel}.`
+      : `Cần hoàn thành bài tiên quyết "${prereqLabel}" (>= 75% hoặc qua Định vị đầu vào) để mở khóa.`
+    onNotify?.(msg, 'warning')
+    if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current)
+    scrollTimerRef.current = window.setTimeout(() => document.getElementById(`concept-card-${conceptSlug}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+  }
+
+  async function handleSkipPlacement() {
+    if (skippingPlacement) return
+    setSkippingPlacement(true)
+    try {
+      await apiSkipPlacement(domainSlug)
+      setPlacementDismissed(true)
+      onNotify?.('Đã bỏ qua định vị đầu vào. Bạn có thể bắt đầu học ngay từ Tầng 1.', 'info')
+      onProgressMutated?.()
+    } catch {
+      onNotify?.('Không thể lưu lựa chọn bỏ qua định vị lúc này. Vui lòng thử lại.', 'error')
+    } finally {
+      setSkippingPlacement(false)
+    }
   }
 
   return (
@@ -198,10 +200,12 @@ export function MultiDomainRoadmapPage({
           <button
             type="button"
             onClick={onBackToHub}
+            aria-label="Quay lại tất cả chuyên ngành"
+            title="Quay lại tất cả chuyên ngành"
             className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tất cả chuyên ngành</span>
+            <span>Quay lại</span>
           </button>
 
           <div className="flex flex-wrap items-baseline gap-3">
@@ -221,7 +225,7 @@ export function MultiDomainRoadmapPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isLockedByOtherGoal ? (
+          {isLockedByOtherGoal && (
             <button
               type="button"
               onClick={() => {
@@ -233,24 +237,6 @@ export function MultiDomainRoadmapPage({
             >
               <Target className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
               <span>Đổi sang nhánh này</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setGoalPanelOpen((v) => !v)}
-              data-testid="toggle-goal-replan-btn"
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
-                goalPanelOpen || learningPath?.goal_type === 'target_concept'
-                  ? 'bg-surface-container-low text-brand border-brand/40'
-                  : 'bg-surface-bright border-surface-container-high text-on-surface hover:border-brand'
-              }`}
-            >
-              <Target className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-              <span>
-                {learningPath?.goal_type === 'target_concept'
-                  ? `Tùy chỉnh lộ trình (${learningPath.goal_subgraph_slugs.length} bài)`
-                  : 'Tùy chỉnh lộ trình'}
-              </span>
             </button>
           )}
 
@@ -303,20 +289,6 @@ export function MultiDomainRoadmapPage({
             />
           )}
 
-          {goalPanelOpen && !isLockedByOtherGoal && (
-            <PathReplanDiffCard
-              domainSlug={domainSlug}
-              learningPath={learningPath}
-              nodes={roadmap.nodes}
-              onPathUpdated={(next) => {
-                setPathOverride(next)
-                onNotify?.('Đã cập nhật mục tiêu lộ trình cá nhân.', 'success')
-                onProgressMutated?.()
-                void refetch()
-              }}
-            />
-          )}
-
           {blueprints.length > 0 && (
             <GoalChangeModal
               open={switchModalOpen}
@@ -344,11 +316,14 @@ export function MultiDomainRoadmapPage({
 
           {!isLockedByOtherGoal &&
             onStartPlacement &&
+            !placementDismissed &&
             !data?.placementCompleted &&
             roadmap.nodes.every((n) => n.depth_level_norm < 0.25 && !n.playbook_completed) && (
               <AdaptivePlacementCtaBanner
                 domainTitle={roadmap.domain_title}
                 onStartPlacement={() => onStartPlacement(domainSlug)}
+                onSkipPlacement={() => void handleSkipPlacement()}
+                skipping={skippingPlacement}
               />
             )}
 
@@ -509,6 +484,7 @@ export function MultiDomainRoadmapPage({
                           key={node.slug}
                           node={node}
                           isRecommended={!isLockedByOtherGoal && node.slug === recommendedSlug}
+                          isFocused={focusNodeSlug === node.slug}
                           plannedOrder={!isLockedByOtherGoal ? plannedOrderMap[node.slug] : undefined}
                           isInGoal={Boolean(goalSlugs.includes(node.slug))}
                           showGoalBadge={showGoalBadge}

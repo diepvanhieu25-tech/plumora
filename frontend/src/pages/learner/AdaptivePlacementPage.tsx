@@ -191,10 +191,12 @@ export function AdaptivePlacementPage({
           <button
             type="button"
             onClick={handleBackRequest}
+            aria-label="Quay lại Trung tâm Học tập"
+            title="Quay lại Trung tâm Học tập"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface cursor-pointer shrink-0 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Trung tâm</span>
+            <span>Quay lại</span>
           </button>
           <span className="text-xs sm:text-sm font-semibold text-on-surface truncate">
             {getDomainDisplayName(domainSlug)}

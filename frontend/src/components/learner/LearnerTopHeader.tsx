@@ -148,7 +148,9 @@ export function LearnerTopHeader({
               </span>
             </div>
 
-            <LearnerHeaderAccountMenu isFocusView={isFocusView} onLogout={onLogout} />
+            {!isFocusView && (
+              <LearnerHeaderAccountMenu isFocusView={isFocusView} onLogout={onLogout} />
+            )}
           </div>
         )}
       </div>

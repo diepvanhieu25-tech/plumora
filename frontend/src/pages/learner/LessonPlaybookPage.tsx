@@ -17,6 +17,7 @@ import {
   type QuickCheckErrorFeedback,
 } from '../../components/learner/PlaybookQuickCheckPanel'
 import { PlaybookReflectionCard } from '../../components/learner/PlaybookReflectionCard'
+import { PlaybookTocCard } from '../../components/learner/PlaybookTocCard'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { RetentionMeter } from '../../components/ui/RetentionMeter'
@@ -54,7 +55,6 @@ export function LessonPlaybookPage({
   const [completedOverride, setCompletedOverride] = useState(false)
   const [selfCheckConfirmed, setSelfCheckConfirmed] = useState(false)
   const [microCheckAnswers, setMicroCheckAnswers] = useState<Record<string, string>>({})
-  const [readProgress, setReadProgress] = useState(0.08)
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return
@@ -63,17 +63,6 @@ export function LessonPlaybookPage({
     }, 1000)
     return () => window.clearInterval(timer)
   }, [cooldownSeconds])
-
-  useEffect(() => {
-    const onScroll = () => {
-      const doc = document.documentElement
-      const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight)
-      setReadProgress(Math.min(1, Math.max(0.08, window.scrollY / scrollable)))
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [conceptSlug])
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     (signal) => apiGetConceptPlaybook(domainSlug, conceptSlug, signal),
@@ -187,7 +176,8 @@ export function LessonPlaybookPage({
       data-testid={loading && !node ? 'lesson-playbook-loading' : 'lesson-playbook-page'}
     >
       <ConceptWorkspaceBar
-        backLabel={`Lộ trình (${domainTitle})`}
+        backLabel="Quay lại"
+        backAriaLabel={`Quay lại lộ trình ${domainTitle}`}
         onBack={onBackToRoadmap}
         domainTitle={domainTitle}
         conceptLabel={node?.title ?? conceptSlug}
@@ -197,7 +187,6 @@ export function LessonPlaybookPage({
         highestVerifiedTier={node?.highest_verified_tier ?? 0}
         hasCodeChallenge={Boolean(node?.has_code_challenge)}
         showStepper={Boolean(node)}
-        readingProgress={node ? readProgress : undefined}
         onSelectStep={(step) => {
           if (!node) return
           if (step === 'depth_probe') onStartDepthProbe(node.slug)
@@ -313,18 +302,21 @@ export function LessonPlaybookPage({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="p-5 rounded-2xl pl-bento-card border border-l-4 border-l-primary flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="relative overflow-hidden p-5 sm:p-6 rounded-2xl pl-bento-card border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="text-xs sm:text-sm space-y-0.5">
-                      <p className="font-semibold text-on-primary-container">
-                        Đã hoàn thành bài giảng lý thuyết.
-                      </p>
-                      <p className="text-xs text-on-surface-variant">
-                        Sẵn sàng bước sang Kiểm tra Đào sâu 5 tầng để kiểm chứng và nâng bậc năng lực.
-                      </p>
-                    </div>
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 left-0 w-11 h-10 rounded-br-[20px] bg-brand text-on-brand flex items-center justify-center pr-0.5 pb-0.5"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                  <div className="pl-9 text-xs sm:text-sm space-y-0.5">
+                    <p className="font-semibold text-on-surface">
+                      Đã hoàn thành bài giảng lý thuyết
+                    </p>
+                    <p className="text-xs text-on-surface-variant">
+                      Sẵn sàng bước sang Kiểm tra Đào sâu 5 tầng để kiểm chứng và nâng bậc năng lực.
+                    </p>
                   </div>
                   <SlideActionButton
                     disabled={!node.is_eligible}
@@ -380,38 +372,10 @@ export function LessonPlaybookPage({
           </article>
 
           {/* Sticky Sidebar (4 cols) */}
-          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
-            {tocSections.length > 0 && (
-              <nav
-                aria-label="Mục lục Playbook 5 phần"
-                data-testid="playbook-toc"
-                className="pl-bento-card p-5 space-y-3"
-              >
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-primary" aria-hidden="true" />
-                  <h2 className="text-xs font-headline font-semibold text-on-surface">
-                    Mục lục Playbook ({tocSections.length} phần)
-                  </h2>
-                </div>
-                <ol className="space-y-1">
-                  {tocSections.map((sec) => (
-                    <li key={sec.id}>
-                      <a
-                        href={`#${sec.id}`}
-                        className="flex items-center gap-2.5 px-2.5 py-2 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-brand transition-colors"
-                      >
-                        <span className="w-5 h-5 rounded-full bg-surface-container-low text-brand font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
-                          {sec.num}
-                        </span>
-                        <span className="truncate">{sec.title}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-            )}
+          <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-20">
+            <PlaybookTocCard conceptSlug={conceptSlug} sections={tocSections} />
 
-            <div className="pl-bento-card p-5 space-y-4">
+            <div className="pl-bento-card p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
                 <h2 className="text-sm font-headline font-semibold text-on-surface">

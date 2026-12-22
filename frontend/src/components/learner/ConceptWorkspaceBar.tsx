@@ -4,6 +4,7 @@ import { ConceptJourneyStepper } from './ConceptJourneyStepper'
 
 export interface ConceptWorkspaceBarProps {
   backLabel: string
+  backAriaLabel?: string
   onBack: () => void
   domainTitle: string
   conceptLabel: string
@@ -14,12 +15,12 @@ export interface ConceptWorkspaceBarProps {
   hasCodeChallenge?: boolean
   showStepper?: boolean
   onSelectStep?: (step: 'playbook' | 'depth_probe' | 'engineering_lab') => void
-  readingProgress?: number
   rightSlot?: ReactNode
 }
 
 export function ConceptWorkspaceBar({
   backLabel,
+  backAriaLabel,
   onBack,
   currentStep,
   playbookCompleted = false,
@@ -28,7 +29,6 @@ export function ConceptWorkspaceBar({
   hasCodeChallenge = true,
   showStepper = true,
   onSelectStep,
-  readingProgress,
   rightSlot,
 }: ConceptWorkspaceBarProps) {
   return (
@@ -36,6 +36,8 @@ export function ConceptWorkspaceBar({
       <button
         type="button"
         onClick={onBack}
+        aria-label={backAriaLabel ?? backLabel}
+        title={backAriaLabel ?? backLabel}
         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-outline-variant text-xs font-semibold text-on-surface cursor-pointer transition-colors shrink-0"
       >
         <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -55,18 +57,6 @@ export function ConceptWorkspaceBar({
       )}
 
       {rightSlot && <div className="flex flex-wrap items-center gap-2 shrink-0">{rightSlot}</div>}
-
-      {typeof readingProgress === 'number' && (
-        <div
-          aria-hidden="true"
-          className="absolute left-0 right-0 -bottom-[1px] h-[2px] bg-transparent overflow-hidden"
-        >
-          <div
-            className="h-full bg-primary transition-[width] duration-150"
-            style={{ width: `${Math.round(Math.max(0.04, Math.min(1, readingProgress)) * 100)}%` }}
-          />
-        </div>
-      )}
     </div>
   )
 }

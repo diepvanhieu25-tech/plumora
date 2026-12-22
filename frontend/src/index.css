@@ -865,6 +865,25 @@ pre,
   animation: plMascotOrbit 5.5s linear infinite;
 }
 
+@keyframes plPlumiBeacon {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.72;
+  }
+  70%, 100% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+}
+
+.pl-plumi-beacon {
+  animation: plPlumiBeacon 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.pl-peek-enter {
+  animation: plStepEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bo-panel-enter,
   .bo-subtab-enter,
@@ -878,7 +897,9 @@ pre,
   .pl-flash-fail,
   .pl-mascot-float,
   .pl-mascot-alive,
-  .pl-mascot-orbit {
+  .pl-mascot-orbit,
+  .pl-plumi-beacon,
+  .pl-peek-enter {
     animation: none !important;
   }
   .bo-card-interactive,

@@ -131,6 +131,16 @@ export async function apiStartPlacement(domainSlug: string): Promise<PlacementSt
   )
 }
 
+export async function apiSkipPlacement(
+  domainSlug: string,
+): Promise<{ domain_slug: string; status: string; placement_completed: boolean }> {
+  return requestJson(
+    `/api/v2/domains/${encodeURIComponent(domainSlug)}/placement/skip`,
+    { method: 'POST' },
+    'Không thể bỏ qua bài định vị đầu vào lúc này',
+  )
+}
+
 export async function apiSubmitPlacementAnswer(
   domainSlug: string,
   sessionId: string,

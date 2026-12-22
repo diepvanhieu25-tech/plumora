@@ -29,6 +29,14 @@ class PlacementStartResponse(BaseModel):
     current_question: PlacementQuestionItem | None
 
 
+class PlacementSkipResponse(BaseModel):
+    """Response for POST /api/v2/domains/{slug}/placement/skip (D-79)."""
+
+    domain_slug: str
+    status: str
+    placement_completed: bool = True
+
+
 class PlacementAnswerRequest(BaseModel):
     """Request for POST /api/v2/domains/{slug}/placement/{session_id}/answer (supports 'UNSURE' anti-guessing)."""
 

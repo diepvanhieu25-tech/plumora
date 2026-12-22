@@ -14,6 +14,7 @@ import type {
   DomainListItem,
   DomainsListResponse,
   SeGoalBlueprint,
+  ToastType,
   V2RecommendationResponse,
 } from '../../types'
 
@@ -29,6 +30,7 @@ interface MultiDomainHubPageProps {
   onStartReview?: (domainSlug: string, conceptSlug: string) => void
   onNavigateNextStep?: (domainSlug: string, conceptSlug: string, learningMode: string) => void
   onProgressMutated?: () => void
+  onNotify?: (message: string, type?: ToastType) => void
 }
 
 type DomainFilter = HubDomainFilter
@@ -45,6 +47,7 @@ export function MultiDomainHubPage({
   onStartReview,
   onNavigateNextStep,
   onProgressMutated,
+  onNotify,
 }: MultiDomainHubPageProps) {
   const [filterMode, setFilterMode] = useState<DomainFilter>('all')
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -202,14 +205,6 @@ export function MultiDomainHubPage({
                 avgRetention={stats.avgRetention}
                 needsReview={stats.needsReview}
                 sharedMappings={stats.sharedMappings}
-                onOpenGoalSwitch={
-                  blueprints.length > 0
-                    ? () => {
-                        setSwitchTargetDomain(null)
-                        setGoalModalOpen(true)
-                      }
-                    : undefined
-                }
               />
 
               <HubReviewScheduleCard
@@ -247,6 +242,7 @@ export function MultiDomainHubPage({
                   setManualRefreshTick((t) => t + 1)
                   onProgressMutated?.()
                 }}
+                onNotify={onNotify}
                 goalsOpen={wizardOpen}
                 goalCount={blueprints.length}
               />

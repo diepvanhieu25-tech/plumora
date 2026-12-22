@@ -16,7 +16,6 @@ import type {
 } from '../../types'
 import { ConceptModeBanner } from '../learner/ConceptModeBanner'
 import { QuickZpdFeedbackBar } from '../learner/QuickZpdFeedbackBar'
-import { TopicCompletionCard } from '../learner/TopicCompletionCard'
 import { DepthProbeRemediationCard } from './DepthProbeRemediationCard'
 
 interface DepthProbeSummaryCardProps {
@@ -44,10 +43,13 @@ interface DepthProbeSummaryCardProps {
   onStartCodeSandbox?: (slug: string) => void
   onNavigateNextStep?: (slug: string, mode: string, targetDomainSlug?: string) => void
   onBackToRoadmap: () => void
-  onOpenHub?: () => void
   onProgressMutated?: () => void
 }
 
+/**
+ * Single cohesive Tier-1/Tier-2 summary card for 5-Depth Probing & Spaced Review.
+ * Flush corner-arc status pedestal, single metrics row, zero nested duplicate cards or raw slugs.
+ */
 export function DepthProbeSummaryCard({
   conceptSlug,
   conceptTitle,
@@ -70,7 +72,6 @@ export function DepthProbeSummaryCard({
   onOpenConceptPlaybook,
   onStartCodeSandbox,
   onBackToRoadmap,
-  onOpenHub,
   onProgressMutated,
 }: DepthProbeSummaryCardProps) {
   const alreadyVerified =
@@ -88,227 +89,231 @@ export function DepthProbeSummaryCard({
   )
   const depthMeta = getDepthMeta(updatedComp.depth_level_norm)
   const nextReviewHint = formatNextReviewCountdown(updatedComp.next_review_due_at)
+  const isFullTopicMastered = Boolean(
+    updatedComp.depth_level_norm >= 0.75 &&
+      !isCeilingNotPassed &&
+      !alreadyCompletedMode &&
+      !isPracticeEnded &&
+      (updatedComp.depth_level_norm >= 1.0 || !hasCodeChallenge) &&
+      (conceptCompletedNow || unlockedConcepts.length > 0 || updatedComp.depth_level_norm >= 1.0),
+  )
 
   return (
     <div
       key={`summary-${sessionStatus}-${alreadyCompletedMode ? 'done' : 'end'}`}
       role="status"
       aria-live="polite"
-      className={`pl-step-enter rounded-xl border border-outline-variant border-l-[3px] bg-surface-bright p-5 sm:p-6 space-y-5 ${
-        isWarningCard ? 'border-l-tertiary' : 'border-l-primary'
-      }`}
+      className="pl-step-enter pl-bento-card relative overflow-hidden rounded-3xl border border-outline-variant bg-surface-bright"
       data-testid="assessment-session-summary"
     >
-      {(alreadyCompletedMode || isPracticeEnded) && (
-        <ConceptModeBanner
-          bannerTestId="probe-completed-banner"
-          detail="Đào sâu 5 tầng (5/5) · Mở khóa Thực hành Lab"
-          retryLabel="Tự luyện lại"
-          retryTestId="depth-probe-restart-practice-btn"
-          onRetry={onRestartPractice}
-        />
-      )}
-
-      {hasPausedPracticeSession && alreadyCompletedMode && (
-        <p
-          data-testid="paused-practice-closed-note"
-          className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2 text-xs text-on-surface-variant"
-        >
-          Phiên tự luyện bỏ dở trước đó đã được đóng tự động; kết quả 5/5 tầng của bạn không bị ảnh hưởng.
-        </p>
-      )}
-
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-start gap-2.5 font-semibold text-base text-on-surface">
-          {sessionStatus === 'insufficient_evidence' ? (
-            <>
-              <AlertTriangle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <span>Chưa đủ bằng chứng đánh giá (Insufficient Evidence)</span>
-                <p className="text-xs font-normal text-on-surface-variant mt-1">
-                  Phiên đã dừng trước khi hoàn thành đủ 2 bước kiểm chứng. Mức hiểu hiện tại của bạn được bảo lưu nguyên vẹn.
-                </p>
-              </div>
-            </>
-          ) : isCeilingNotPassed ? (
-            <>
-              <AlertTriangle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <span>
-                  Chưa vượt qua Tầng {failedTier} — Mức hiểu hiện tại{' '}
-                  {Math.round(updatedComp.depth_level_norm * 100)}%
-                </span>
-                <p className="text-xs font-normal text-on-surface-variant mt-1">
-                  Tiến độ các tầng đã vượt qua vẫn được bảo lưu. Bạn cần đạt tối thiểu 75% (hoàn tất Tầng 5) để mở khóa Engineering Lab và các chủ đề kế tiếp.
-                </p>
-              </div>
-            </>
-          ) : isPracticeEnded ? (
-            <>
-              <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <span>Đã kết thúc phiên Tự luyện lại</span>
-                <p className="text-xs font-normal text-on-surface-variant mt-1">
-                  Kết quả Đào sâu 5/5 tầng ({Math.round(updatedComp.depth_level_norm * 100)}%) và quyền mở Thực hành Lab vẫn được bảo lưu nguyên vẹn.
-                </p>
-              </div>
-            </>
-          ) : alreadyCompletedMode ? (
-            <>
-              <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <span>Mốc Đào sâu 5 tầng đã xác lập (5/5)</span>
-                <p className="text-xs font-normal text-on-surface-variant mt-1">
-                  Bạn có thể chuyển sang Thực hành Lab hoặc tự luyện lại mà không ảnh hưởng điểm đã đạt.
-                </p>
-              </div>
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <span>
-                  {isSpacedReview
-                    ? 'Đã hoàn tất ôn tập củng cố trí nhớ!'
-                    : `Chúc mừng! Bạn đã hoàn tất Kiểm tra Đào sâu 5 tầng (${Math.round(lastScore * 100)} điểm ở bước cuối)`}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-
-        {tutorFeedback && (
-          <button
-            type="button"
-            onClick={onOpenTutorDrawer}
-            data-testid="summary-open-tutor-btn"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-bright border border-outline-variant text-xs font-medium text-on-surface hover:border-brand cursor-pointer shrink-0 transition-colors"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
-            <span>Xem chi tiết nhận xét Gia sư AI</span>
-          </button>
+      {/* Flush Corner-Arc Status Badge */}
+      <span
+        aria-hidden="true"
+        className={`absolute top-0 left-0 w-12 h-11 rounded-br-[22px] flex items-center justify-center pr-0.5 pb-0.5 ${
+          isWarningCard ? 'bg-tertiary text-on-tertiary' : 'bg-brand text-on-brand'
+        }`}
+      >
+        {isWarningCard ? (
+          <AlertTriangle className="w-5 h-5" />
+        ) : (
+          <CheckCircle2 className="w-5 h-5" />
         )}
-      </div>
+      </span>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-outline-variant rounded-lg border border-outline-variant bg-surface-container-low/45 text-xs">
-        <div className="p-3.5">
-          <span className="text-outline block">Mức hiểu xác lập</span>
-          <strong className="text-on-surface flex items-center gap-1.5 mt-1 font-mono tabular-nums">
-            <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-            <span>{depthMeta.label}</span>
-          </strong>
-        </div>
-        <div className="p-3.5">
-          <span className="text-outline block">Chu kỳ nhớ bền vững</span>
-          <strong className="text-on-surface block mt-1 font-mono tabular-nums">
-            {updatedComp.stability_s.toFixed(1)} ngày · {nextReviewHint}
-          </strong>
-        </div>
-      </div>
-
-      {isCeilingNotPassed && remediationPlan && (
-        <DepthProbeRemediationCard
-          plan={remediationPlan}
-          onOpenConceptPlaybook={onOpenConceptPlaybook}
-          onRetryCeiling={onRetryCeiling}
-          onBackToRoadmap={onBackToRoadmap}
-        />
-      )}
-
-      {updatedComp.depth_level_norm >= 0.75 &&
-        !isCeilingNotPassed &&
-        !alreadyCompletedMode &&
-        !isPracticeEnded &&
-        (updatedComp.depth_level_norm >= 1.0 || !hasCodeChallenge) &&
-        (conceptCompletedNow ||
-          unlockedConcepts.length > 0 ||
-          updatedComp.depth_level_norm >= 1.0) && (
-          <TopicCompletionCard
-            conceptTitle={conceptTitle}
-            masteryNorm={updatedComp.depth_level_norm}
-            stabilityDays={updatedComp.stability_s}
-            nextReviewDueAt={updatedComp.next_review_due_at}
-            unlockedConcepts={unlockedConcepts}
-            hideBackButton
-            onOpenConcept={onOpenConceptPlaybook}
-            onBackToRoadmap={onBackToRoadmap}
-            onOpenHub={onOpenHub}
-          />
-        )}
-
-      {updatedComp.depth_level_norm >= 0.75 &&
-        updatedComp.depth_level_norm < 1.0 &&
-        hasCodeChallenge &&
-        !isCeilingNotPassed &&
-        !alreadyCompletedMode &&
-        !isPracticeEnded &&
-        unlockedConcepts.length > 0 && (
-          <div
-            data-testid="depth-probe-unlocked-strip"
-            className="rounded-xl border border-outline-variant bg-surface-container-low/60 p-4 space-y-2.5 text-xs"
-          >
-            <p className="font-semibold text-secondary flex items-center gap-1.5">
-              <Compass className="w-4 h-4" aria-hidden="true" />
-              <span>Chủ đề kế tiếp vừa được mở khóa ({unlockedConcepts.length})</span>
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {unlockedConcepts.map((item) => (
-                <button
-                  key={item.slug}
-                  type="button"
-                  onClick={() => onOpenConceptPlaybook?.(item.slug)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand font-semibold text-on-surface cursor-pointer"
-                >
-                  <span>{item.title}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
+      <div className="p-5 sm:p-6 space-y-5">
+        {(alreadyCompletedMode || isPracticeEnded) && (
+          <div className="pl-11">
+            <ConceptModeBanner
+              bannerTestId="probe-completed-banner"
+              detail="Đào sâu 5 tầng (5/5) · Mở khóa Thực hành Lab"
+              retryLabel="Tự luyện lại"
+              retryTestId="depth-probe-restart-practice-btn"
+              onRetry={onRestartPractice}
+            />
           </div>
         )}
 
-      <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
-        {isCeilingNotPassed && !remediationPlan && onRetryCeiling && (
-          <button
-            type="button"
-            data-testid="retry-from-ceiling-btn"
-            onClick={onRetryCeiling}
-            className="inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary font-semibold text-sm cursor-pointer transition-colors"
+        {hasPausedPracticeSession && alreadyCompletedMode && (
+          <p
+            data-testid="paused-practice-closed-note"
+            className="rounded-xl border border-outline-variant bg-surface-container-low px-3.5 py-2 text-xs text-on-surface-variant"
           >
-            <RotateCcw className="w-4 h-4" aria-hidden="true" />
-            <span>Thử lại từ Tầng {failedTier}</span>
-          </button>
+            Phiên tự luyện bỏ dở trước đó đã được đóng tự động; kết quả 5/5 tầng của bạn không bị ảnh hưởng.
+          </p>
         )}
-        {showPendingLabPrimary && onStartCodeSandbox && (
-          <button
-            type="button"
-            onClick={() => onStartCodeSandbox(conceptSlug)}
-            className="py-2.5 px-5 rounded-lg bg-primary hover:bg-primary-dim text-on-primary font-semibold text-sm cursor-pointer transition-colors"
-          >
-            Sang Thực hành Lab để đạt Làm chủ (100%)
-          </button>
+
+        <div className="pl-11 flex items-start justify-between gap-3 flex-wrap">
+          <div className="space-y-1 min-w-0 flex-1">
+            {sessionStatus === 'insufficient_evidence' ? (
+              <>
+                <h3 className="font-semibold text-base sm:text-lg text-on-surface">
+                  Chưa đủ bằng chứng đánh giá
+                </h3>
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  Phiên đã dừng trước khi hoàn thành đủ 2 bước kiểm chứng. Mức hiểu hiện tại của bạn được bảo lưu nguyên vẹn.
+                </p>
+              </>
+            ) : isCeilingNotPassed ? (
+              <>
+                <h3 className="font-semibold text-base sm:text-lg text-on-surface">
+                  Chưa vượt qua Tầng {failedTier} ({Math.round(updatedComp.depth_level_norm * 100)}%)
+                </h3>
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  Tiến độ các tầng đã đạt vẫn được bảo lưu. Hoàn tất Tầng 5 (&ge; 75%) để mở khóa Engineering Lab và các chủ đề kế tiếp.
+                </p>
+              </>
+            ) : isPracticeEnded ? (
+              <>
+                <h3 className="font-semibold text-base sm:text-lg text-on-surface">
+                  Đã kết thúc phiên Tự luyện lại
+                </h3>
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  Kết quả Đào sâu 5/5 tầng ({Math.round(updatedComp.depth_level_norm * 100)}%) và quyền mở Thực hành Lab vẫn được bảo lưu.
+                </p>
+              </>
+            ) : alreadyCompletedMode ? (
+              <>
+                <h3 className="font-semibold text-base sm:text-lg text-on-surface">
+                  Mốc Đào sâu 5 tầng đã xác lập (5/5)
+                </h3>
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  Bạn có thể chuyển sang Thực hành Lab hoặc tự luyện lại mà không ảnh hưởng điểm đã đạt.
+                </p>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-container px-2.5 py-0.5 text-[11px] font-semibold text-on-primary-container">
+                  {isSpacedReview
+                    ? 'Hoàn tất ôn tập'
+                    : isFullTopicMastered
+                      ? `Hoàn thành chủ đề · ${Math.round(updatedComp.depth_level_norm * 100)}%`
+                      : `Đào sâu 5 tầng · ${Math.round(lastScore * 100)} điểm`}
+                </span>
+                <h3 className="font-headline font-semibold text-lg sm:text-xl text-on-surface leading-snug">
+                  {conceptTitle}
+                </h3>
+              </>
+            )}
+          </div>
+
+          {tutorFeedback && (
+            <button
+              type="button"
+              onClick={onOpenTutorDrawer}
+              data-testid="summary-open-tutor-btn"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant text-xs font-medium text-on-surface hover:border-brand cursor-pointer shrink-0 transition-colors"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+              <span>Xem nhận xét Gia sư AI</span>
+            </button>
+          )}
+        </div>
+
+        {/* Single Metrics Row (no duplicate Ebbinghaus strip) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-2xl bg-surface-container-low px-4 py-3 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-on-surface-variant font-medium">
+              <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+              <span>Mức hiểu xác lập</span>
+            </span>
+            <strong className="text-on-surface font-mono font-bold tabular-nums">
+              {depthMeta.label}
+            </strong>
+          </div>
+          <div className="rounded-2xl bg-surface-container-low px-4 py-3 flex items-center justify-between gap-2">
+            <span className="text-on-surface-variant font-medium">Chu kỳ nhớ bền vững</span>
+            <span className="text-right">
+              <strong className="text-on-surface font-mono font-bold tabular-nums block leading-tight">
+                {updatedComp.stability_s.toFixed(1)} ngày
+              </strong>
+              <span className="text-[10px] text-outline block">{nextReviewHint}</span>
+            </span>
+          </div>
+        </div>
+
+        {isCeilingNotPassed && remediationPlan && (
+          <DepthProbeRemediationCard
+            plan={remediationPlan}
+            onOpenConceptPlaybook={onOpenConceptPlaybook}
+            onRetryCeiling={onRetryCeiling}
+            onBackToRoadmap={onBackToRoadmap}
+          />
         )}
-        <button
-          type="button"
-          onClick={onBackToRoadmap}
-          className={`py-2.5 px-5 rounded-lg font-semibold text-sm cursor-pointer transition-colors ${
-            isCeilingNotPassed || showPendingLabPrimary
-              ? 'bg-surface-bright border border-outline-variant text-on-surface hover:border-brand'
-              : 'bg-primary text-on-primary hover:bg-primary-dim'
-          }`}
-        >
-          Quay về Bản đồ Lộ trình
-        </button>
       </div>
 
-      {lastAttemptId && !alreadyCompletedMode && !isPracticeEnded && (
-        <QuickZpdFeedbackBar
-          attemptId={lastAttemptId}
-          allowSkip
-          compact
-          onResolved={() => onProgressMutated?.()}
-        />
-      )}
+      {/* Lower Calm Zone: Unlocked Topics (Vietnamese titles only) + Actions */}
+      <div className="border-t border-outline-variant bg-surface-container-low p-5 sm:px-6 space-y-4">
+        {!isCeilingNotPassed &&
+          !alreadyCompletedMode &&
+          !isPracticeEnded &&
+          unlockedConcepts.length > 0 && (
+            <div
+              data-testid={isFullTopicMastered ? 'topic-completion-card' : 'depth-probe-unlocked-strip'}
+              className="space-y-2.5 text-xs"
+            >
+              <p className="font-semibold text-on-surface flex items-center gap-1.5">
+                <Compass className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>Chủ đề kế tiếp vừa mở khóa ({unlockedConcepts.length})</span>
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {unlockedConcepts.map((item) => (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    onClick={() => onOpenConceptPlaybook?.(item.slug)}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-bright hover:border-brand font-semibold text-on-surface text-left cursor-pointer transition-colors"
+                  >
+                    <span className="leading-snug min-w-0">{item.title}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-brand shrink-0" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+          {isCeilingNotPassed && !remediationPlan && onRetryCeiling && (
+            <button
+              type="button"
+              data-testid="retry-from-ceiling-btn"
+              onClick={onRetryCeiling}
+              className="inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-full bg-brand hover:bg-brand-deep text-on-brand font-semibold text-sm cursor-pointer transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <span>Thử lại từ Tầng {failedTier}</span>
+            </button>
+          )}
+          {showPendingLabPrimary && onStartCodeSandbox && (
+            <button
+              type="button"
+              onClick={() => onStartCodeSandbox(conceptSlug)}
+              className="py-2.5 px-5 rounded-full bg-brand hover:bg-brand-deep text-on-brand font-semibold text-sm cursor-pointer transition-colors"
+            >
+              Sang Thực hành Lab để đạt 100%
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onBackToRoadmap}
+            className={`py-2.5 px-5 rounded-full font-semibold text-sm cursor-pointer transition-colors ${
+              isCeilingNotPassed || showPendingLabPrimary
+                ? 'bg-surface-bright border border-outline-variant text-on-surface hover:border-brand'
+                : 'bg-brand text-on-brand hover:bg-brand-deep'
+            }`}
+          >
+            Quay về Bản đồ Lộ trình
+          </button>
+        </div>
+
+        {lastAttemptId && !alreadyCompletedMode && !isPracticeEnded && (
+          <QuickZpdFeedbackBar
+            attemptId={lastAttemptId}
+            allowSkip
+            compact
+            onResolved={() => onProgressMutated?.()}
+          />
+        )}
+      </div>
     </div>
   )
 }

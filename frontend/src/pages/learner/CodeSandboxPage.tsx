@@ -242,7 +242,8 @@ export function CodeSandboxPage({
       data-testid="scr13-code-sandbox"
     >
       <ConceptWorkspaceBar
-        backLabel={`Lộ trình (${getDomainDisplayName(domainSlug)})`}
+        backLabel="Quay lại"
+        backAriaLabel={`Quay lại lộ trình ${getDomainDisplayName(domainSlug)}`}
         onBack={onBackToRoadmap}
         domainTitle={getDomainDisplayName(domainSlug)}
         conceptLabel={challenge?.title ?? conceptSlug}

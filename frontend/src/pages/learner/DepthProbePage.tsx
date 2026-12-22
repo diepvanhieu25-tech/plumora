@@ -48,7 +48,6 @@ export function DepthProbePage({
   conceptSlug,
   sessionMode,
   onBackToRoadmap,
-  onOpenHub,
   onOpenConceptPlaybook,
   onStartCodeSandbox,
   onNavigateNextStep,
@@ -332,7 +331,8 @@ export function DepthProbePage({
     >
       {/* 1. UNIFIED WORKSPACE BAR */}
       <ConceptWorkspaceBar
-        backLabel={`Lộ trình (${getDomainDisplayName(domainSlug)})`}
+        backLabel="Quay lại"
+        backAriaLabel={`Quay lại lộ trình ${getDomainDisplayName(domainSlug)}`}
         onBack={onBackToRoadmap}
         domainTitle={getDomainDisplayName(domainSlug)}
         conceptLabel={conceptTitle}
@@ -460,7 +460,6 @@ export function DepthProbePage({
                 onStartCodeSandbox={onStartCodeSandbox}
                 onNavigateNextStep={onNavigateNextStep}
                 onBackToRoadmap={onBackToRoadmap}
-                onOpenHub={onOpenHub}
                 onProgressMutated={onProgressMutated}
               />
             </div>

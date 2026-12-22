@@ -369,6 +369,7 @@ export function LearnerAppShell({
               })
             }
             onProgressMutated={handleProgressMutated}
+            onNotify={onNotify}
           />
         )}
 
