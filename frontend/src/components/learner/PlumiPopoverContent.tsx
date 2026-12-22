@@ -31,6 +31,7 @@ interface PlumiPopoverContentProps {
   onOpenRoadmap: (domainSlug: string) => void
   onOpenHub: () => void
   onRequestSwitchGoal?: (preferredDomainSlug?: string) => void
+  onSkipPlacement?: (targetDomainSlug?: string) => void
   onSnooze: () => void
 }
 
@@ -56,6 +57,7 @@ export function PlumiPopoverContent({
   onOpenRoadmap,
   onOpenHub,
   onRequestSwitchGoal,
+  onSkipPlacement,
   onSnooze,
 }: PlumiPopoverContentProps) {
   const [whyOpen, setWhyOpen] = useState(false)
@@ -373,6 +375,7 @@ export function PlumiPopoverContent({
               data-testid="plumi-skip-placement-btn"
               onClick={() => {
                 onClose()
+                onSkipPlacement?.(action.target_domain_slug ?? domainSlug)
                 onNavigateNextStep(
                   action.concept_slug,
                   action.learning_mode,
@@ -381,7 +384,9 @@ export function PlumiPopoverContent({
               }}
               className="w-full px-3.5 py-2.5 rounded-2xl border border-outline-variant bg-surface-container-low hover:border-brand text-left text-xs text-on-surface cursor-pointer transition-colors"
             >
-              <span className="block text-[11px] font-semibold text-primary">Hoặc học ngay từ Tầng 1</span>
+              <span className="block text-[11px] font-semibold text-primary">
+                Hoặc bỏ qua định vị, học ngay từ Tầng 1
+              </span>
               <span className="block font-medium leading-snug break-words whitespace-normal">{action.title}</span>
             </button>
           )}

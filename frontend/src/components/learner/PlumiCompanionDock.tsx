@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiGetFitAdvisor, apiGetV2Recommendation, apiSnoozeConceptReview } from '../../api'
+import { X } from 'lucide-react'
+import {
+  apiGetFitAdvisor,
+  apiGetV2Recommendation,
+  apiSkipPlacement,
+  apiSnoozeConceptReview,
+} from '../../api'
 import type {
   ActiveView,
   FitAdvisorResponse,
@@ -15,6 +21,29 @@ import {
 import { computeRailSidePanelStyle, type FloatingPopoverCoords } from '../../utils/floatingPosition'
 import { PlumoraMascot } from '../ui/PlumoraMascot'
 import { PlumiPopoverContent } from './PlumiPopoverContent'
+
+const PEEK_SEEN_STORAGE_KEY = 'plumora_plumi_peek_seen'
+const NUDGE_READ_STORAGE_KEY = 'plumora_plumi_nudge_read'
+const PEEK_AUTO_DISMISS_MS = 6500
+
+function readStoredKeySet(storageKey: string): Set<string> {
+  try {
+    const raw = window.sessionStorage.getItem(storageKey)
+    if (!raw) return new Set()
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? new Set(parsed.filter((item): item is string => typeof item === 'string')) : new Set()
+  } catch {
+    return new Set()
+  }
+}
+
+function writeStoredKeySet(storageKey: string, keys: Set<string>): void {
+  try {
+    window.sessionStorage.setItem(storageKey, JSON.stringify(Array.from(keys).slice(-50)))
+  } catch {
+    // ignore storage quota or privacy-mode errors
+  }
+}
 
 export interface PlumiCompanionDockProps {
   activeView: ActiveView
@@ -71,6 +100,9 @@ export function PlumiCompanionDock({
   const [advisor, setAdvisor] = useState<FitAdvisorResponse | null>(null)
   const [transitionNudge, setTransitionNudge] = useState<PlumiNudge | null>(null)
   const [railCoords, setRailCoords] = useState<FloatingPopoverCoords>({ left: 92, top: 140 })
+  const [seenPeekKeys, setSeenPeekKeys] = useState<Set<string>>(() => readStoredKeySet(PEEK_SEEN_STORAGE_KEY))
+  const [readNudgeKeys, setReadNudgeKeys] = useState<Set<string>>(() => readStoredKeySet(NUDGE_READ_STORAGE_KEY))
+  const [peekHovered, setPeekHovered] = useState(false)
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null)
   const popoverRef = useRef<HTMLElement | null>(null)
   const prevProgressRef = useRef(progressVersion)
@@ -170,6 +202,36 @@ export function PlumiCompanionDock({
   const action = rec?.recommended_action ?? null
   const activeNudge = isFocus ? null : transitionNudge ?? navNudge
   const hasAlertDot = needsReviewCount > 0 || isFatigued || mood === 'supporting'
+  const nudgeKey = activeNudge?.key ?? null
+  const hasUnreadSuggestion = Boolean(!isFocus && activeNudge && nudgeKey && !readNudgeKeys.has(nudgeKey) && !open)
+  const showPeekBubble = Boolean(hasUnreadSuggestion && nudgeKey && !seenPeekKeys.has(nudgeKey))
+
+  const markPeekSeen = (key: string) => {
+    setSeenPeekKeys((prev) => {
+      if (prev.has(key)) return prev
+      const next = new Set(prev)
+      next.add(key)
+      writeStoredKeySet(PEEK_SEEN_STORAGE_KEY, next)
+      return next
+    })
+  }
+
+  const markNudgeRead = (key: string) => {
+    markPeekSeen(key)
+    setReadNudgeKeys((prev) => {
+      if (prev.has(key)) return prev
+      const next = new Set(prev)
+      next.add(key)
+      writeStoredKeySet(NUDGE_READ_STORAGE_KEY, next)
+      return next
+    })
+  }
+
+  useEffect(() => {
+    if (!showPeekBubble || peekHovered || !nudgeKey) return
+    const timer = window.setTimeout(() => markPeekSeen(nudgeKey), PEEK_AUTO_DISMISS_MS)
+    return () => window.clearTimeout(timer)
+  }, [showPeekBubble, peekHovered, nudgeKey])
 
   function handlePrimaryAction() {
     setOpen(false)
@@ -216,14 +278,36 @@ export function PlumiCompanionDock({
   const isRail = placement === 'rail'
 
   const handleToggle = () => {
+    if (!open && nudgeKey) {
+      markNudgeRead(nudgeKey)
+    }
     if (!open && isRail) {
       setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 460))
     }
     setOpen((v) => !v)
   }
 
+  const handleOpenFromPeek = () => {
+    if (nudgeKey) markNudgeRead(nudgeKey)
+    if (isRail) {
+      setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 460))
+    }
+    setPeekHovered(false)
+    setOpen(true)
+  }
+
+  const handleDismissPeek = () => {
+    if (nudgeKey) markNudgeRead(nudgeKey)
+    setPeekHovered(false)
+  }
+
   return (
-    <div data-testid="plumi-companion-dock" data-placement={placement} className="relative inline-flex items-center shrink-0">
+    <div
+      data-testid="plumi-companion-dock"
+      data-placement={placement}
+      data-peek-open={showPeekBubble ? 'true' : undefined}
+      className="relative inline-flex items-center shrink-0"
+    >
       <button
         ref={toggleBtnRef}
         type="button"
@@ -234,7 +318,7 @@ export function PlumiCompanionDock({
         onClick={handleToggle}
         className={
           isRail
-            ? `relative group w-[42px] h-[42px] rounded-full bg-surface-bright flex items-center justify-center overflow-hidden cursor-pointer transition-[box-shadow,background-color] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-brand/70 shrink-0 ${
+            ? `relative group w-[42px] h-[42px] rounded-full bg-surface-bright flex items-center justify-center cursor-pointer transition-[box-shadow,background-color] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-brand/70 shrink-0 ${
                 open ? 'ring-2 ring-on-brand shadow-md' : 'ring-1 ring-on-brand/40 hover:ring-on-brand shadow-xs'
               }`
             : `relative group inline-flex items-center cursor-pointer transition-[background-color,border-color,color] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 shrink-0 ${
@@ -244,8 +328,21 @@ export function PlumiCompanionDock({
               }`
         }
       >
+        {hasUnreadSuggestion && (
+          <span
+            data-testid="plumi-suggestion-beacon"
+            aria-hidden="true"
+            className={`pointer-events-none absolute -inset-1 rounded-full border-2 pl-plumi-beacon ${
+              hasAlertDot
+                ? 'border-tertiary-fixed'
+                : isRail
+                  ? 'border-gold-accent'
+                  : 'border-brand'
+            }`}
+          />
+        )}
         {isRail ? (
-          <span className="inline-flex items-center justify-center w-[42px] h-[42px] transition-transform duration-200 ease-out group-hover:scale-105">
+          <span className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-full overflow-hidden transition-transform duration-200 ease-out group-hover:scale-105">
             <PlumoraMascot mood={mood} size="sm" tone="light" className="!w-[42px] !h-[42px]" />
           </span>
         ) : (
@@ -258,12 +355,12 @@ export function PlumiCompanionDock({
             </span>
           </>
         )}
-        {!isFocus && activeNudge && (
+        {!isFocus && activeNudge && !showPeekBubble && (
           <span data-testid="plumi-nudge-badge" className="sr-only">
             {activeNudge.badge}
           </span>
         )}
-        {hasAlertDot && (
+        {hasAlertDot ? (
           <span
             data-testid="plumi-status-dot"
             className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
@@ -271,8 +368,78 @@ export function PlumiCompanionDock({
             } bg-tertiary`}
             aria-hidden="true"
           />
-        )}
+        ) : hasUnreadSuggestion ? (
+          <span
+            data-testid="plumi-suggestion-dot"
+            className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
+              isRail ? 'border-brand bg-gold-accent' : 'border-surface-bright bg-brand'
+            }`}
+            aria-hidden="true"
+          />
+        ) : null}
       </button>
+
+      {showPeekBubble && activeNudge && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="plumi-peek-bubble"
+          onMouseEnter={() => setPeekHovered(true)}
+          onMouseLeave={() => setPeekHovered(false)}
+          className={`pl-bento-card pl-peek-enter bg-surface-bright border border-outline-variant shadow-lg rounded-2xl p-3 text-left z-40 ${
+            isRail
+              ? 'absolute left-full ml-4 top-1/2 -translate-y-1/2 w-[256px]'
+              : 'absolute right-0 top-full mt-2.5 w-[256px] max-w-[calc(100vw-24px)]'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute w-3 h-3 rotate-45 bg-surface-bright border-outline-variant ${
+              isRail
+                ? 'right-full top-1/2 -translate-y-1/2 -mr-1.5 border-l border-b'
+                : 'bottom-full right-5 -mb-1.5 border-l border-t'
+            }`}
+          />
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  activeNudge.tone === 'alert' ? 'bg-tertiary-fixed' : 'bg-brand'
+                }`}
+              />
+              <span
+                data-testid="plumi-nudge-badge"
+                className="text-[11px] font-semibold text-on-surface-variant truncate"
+              >
+                {activeNudge.badge}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="plumi-peek-close-btn"
+              aria-label="Đóng gợi ý Plumi"
+              onClick={handleDismissPeek}
+              className="w-5 h-5 rounded-full inline-flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-low cursor-pointer shrink-0 transition-colors"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            data-testid="plumi-peek-open-btn"
+            onClick={handleOpenFromPeek}
+            className="w-full text-left space-y-1 cursor-pointer group/peek focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded-lg"
+          >
+            <p className="text-xs font-semibold text-on-surface leading-snug line-clamp-2 group-hover/peek:text-brand transition-colors">
+              {activeNudge.text}
+            </p>
+            <span className="inline-block text-[11px] font-medium text-brand">
+              Xem chi tiết đề xuất →
+            </span>
+          </button>
+        </div>
+      )}
 
       {open && (
         <PlumiPopoverContent
@@ -291,6 +458,18 @@ export function PlumiCompanionDock({
           onOpenRoadmap={onOpenRoadmap}
           onOpenHub={onOpenHub}
           onRequestSwitchGoal={onRequestSwitchGoal}
+          onSkipPlacement={(targetDom) => {
+            const dest = targetDom || domainSlug
+            if (!dest) return
+            void apiSkipPlacement(dest)
+              .then(() => {
+                onNotify?.('Đã bỏ qua định vị đầu vào. Bạn có thể bắt đầu học ngay từ Tầng 1.', 'info')
+                onProgressMutated()
+              })
+              .catch(() => {
+                onNotify?.('Không thể lưu lựa chọn bỏ qua định vị lúc này. Vui lòng thử lại.', 'error')
+              })
+          }}
           onSnooze={() => void handleSnooze()}
         />
       )}

@@ -37,7 +37,7 @@ class AssessmentRepository:
                 .where(
                     AssessmentSessionModel.user_id == user_id,
                     AssessmentSessionModel.session_mode == "placement",
-                    AssessmentSessionModel.status == "completed",
+                    AssessmentSessionModel.status.in_(["completed", "skipped"]),
                 )
                 .limit(limit)
             ).all()

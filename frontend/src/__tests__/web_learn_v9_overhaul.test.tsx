@@ -573,7 +573,7 @@ describe('Web Learn v9.0 Comprehensive Overhaul (D-60)', () => {
       />,
     )
     const heroBtn = screen.getByTestId('hero-start-placement-btn')
-    expect(heroBtn).toHaveTextContent('Bước 2: Định vị Đầu vào')
+    expect(heroBtn).toHaveTextContent('Làm Định vị Đầu vào')
     fireEvent.click(heroBtn)
     expect(onHeroPlacement).toHaveBeenCalledWith('backend')
 

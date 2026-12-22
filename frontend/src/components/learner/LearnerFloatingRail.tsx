@@ -34,7 +34,7 @@ function RailTooltip({ label, testId, children }: RailTooltipProps) {
       <span
         role="tooltip"
         data-testid={testId}
-        className="pointer-events-none absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-40 px-3 py-1.5 rounded-xl bg-brand-deep text-on-brand text-xs font-medium whitespace-nowrap shadow-lg border border-brand-border/90 opacity-0 group-hover/rail:opacity-100 group-has-[:focus-visible]/rail:opacity-100 group-has-[[aria-expanded=true]]/rail:!opacity-0 transition-opacity duration-150 ease-out"
+        className="pointer-events-none absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-40 px-3 py-1.5 rounded-xl bg-brand-deep text-on-brand text-xs font-medium whitespace-nowrap shadow-lg border border-brand-border/90 opacity-0 group-hover/rail:opacity-100 group-has-[:focus-visible]/rail:opacity-100 group-has-[[aria-expanded=true]]/rail:!opacity-0 group-has-[[data-peek-open=true]]/rail:!opacity-0 transition-opacity duration-150 ease-out"
       >
         <span
           aria-hidden="true"
@@ -116,11 +116,12 @@ export function LearnerFloatingRail({
     <aside
       data-testid="learner-floating-rail"
       aria-label="Điều hướng cổng Learn"
-      className="hidden lg:flex flex-col items-center sticky top-[76px] self-start shrink-0 z-30"
+      className="hidden lg:flex flex-col justify-center items-center gap-4 sticky top-16 h-[calc(100dvh-64px)] self-start shrink-0 z-30"
     >
-      <nav className="pl-bento-rail w-[64px] min-h-[min(560px,calc(100dvh-96px))] py-3.5 px-2 flex flex-col items-center justify-between gap-4">
+      {/* Pod 1: Compact Emerald Pill Dock (auto-height, zero dead vertical space) */}
+      <nav className="pl-bento-rail w-[64px] py-4 px-2 flex flex-col items-center gap-4">
         {/* Group 1: Navigation */}
-        <div className="flex flex-col items-center gap-2.5">
+        <div className="flex flex-col items-center gap-3">
           <RailIconButton
             label="Tổng quan học tập"
             active={activeView === 'domains'}
@@ -154,8 +155,8 @@ export function LearnerFloatingRail({
 
         {/* Group 2: Utilities & AI Companion */}
         {hasUtilityGroup && (
-          <div className="flex flex-col items-center gap-2.5">
-            <span className="w-6 h-px bg-brand-border/90 mb-0.5" aria-hidden="true" />
+          <div className="flex flex-col items-center gap-3">
+            <span className="w-6 h-px bg-on-brand/20 my-0.5" aria-hidden="true" />
 
             {showGoalSwitch && onOpenGoalSwitch && (
               <RailIconButton
@@ -180,23 +181,22 @@ export function LearnerFloatingRail({
             )}
           </div>
         )}
-
-        {/* Group 3: Direct Session Exit */}
-        <div className="flex flex-col items-center gap-2.5">
-          <span className="w-6 h-px bg-brand-border/90 mb-0.5" aria-hidden="true" />
-          <RailTooltip label="Đăng xuất" testId="rail-tooltip-logout">
-            <button
-              type="button"
-              data-testid="logout-btn"
-              aria-label="Đăng xuất"
-              onClick={() => void onLogout()}
-              className="w-[42px] h-[42px] rounded-full flex items-center justify-center text-on-brand-muted hover:text-error-container hover:bg-error/25 transition-[background-color,color] duration-200 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-brand/70"
-            >
-              <SignOut className="w-5 h-5" weight="regular" aria-hidden="true" />
-            </button>
-          </RailTooltip>
-        </div>
       </nav>
+
+      {/* Pod 2: Detached White Circular Logout Pod */}
+      <div data-testid="rail-logout-pod" className="flex items-center justify-center">
+        <RailTooltip label="Đăng xuất" testId="rail-tooltip-logout">
+          <button
+            type="button"
+            data-testid="logout-btn"
+            aria-label="Đăng xuất"
+            onClick={() => void onLogout()}
+            className="w-[52px] h-[52px] rounded-full bg-surface-bright border border-outline-variant shadow-sm flex items-center justify-center text-on-surface-variant hover:text-error hover:border-error/40 hover:bg-error-container/50 transition-[background-color,border-color,color] duration-200 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          >
+            <SignOut className="w-5 h-5" weight="regular" aria-hidden="true" />
+          </button>
+        </RailTooltip>
+      </div>
     </aside>
   )
 }

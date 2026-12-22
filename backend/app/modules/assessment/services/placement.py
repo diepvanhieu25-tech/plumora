@@ -31,6 +31,7 @@ from app.modules.assessment.schemas_v2 import (
     PlacementAnswerResponse,
     PlacementInitializedNode,
     PlacementQuestionItem,
+    PlacementSkipResponse,
     PlacementStartResponse,
 )
 from app.modules.assessment.services.competency_helpers import (
@@ -423,5 +424,75 @@ def submit_placement_answer(
         cached = dict(replayed.response_json)
         cached["idempotent_replay"] = True
         return PlacementAnswerResponse(**cached)
+
+
+def skip_placement_session(
+    db: Session,
+    user: UserModel,
+    domain_slug: str,
+    catalog_port: ContentCatalogPort | None = None,
+) -> PlacementSkipResponse:
+    """Persist per-domain placement dismissal using AssessmentSessionModel.status='skipped' (0 migrations)."""
+    catalog = catalog_port or get_content_catalog_port(db)
+    topo = catalog.get_domain_topology(domain_slug)
+    if topo is None or not topo.nodes:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
+        )
+
+    created_skip = False
+    with SqlAlchemyUnitOfWork(db).atomic_user_mutation(user.id):
+        existing = db.scalars(
+            select(AssessmentSessionModel)
+            .where(
+                AssessmentSessionModel.user_id == user.id,
+                AssessmentSessionModel.domain_slug == domain_slug,
+                AssessmentSessionModel.session_mode == "placement",
+                AssessmentSessionModel.status.in_(["completed", "skipped"]),
+            )
+            .order_by(AssessmentSessionModel.updated_at.desc())
+            .limit(1)
+        ).first()
+        if existing is not None:
+            return PlacementSkipResponse(
+                domain_slug=domain_slug,
+                status=str(existing.status),
+                placement_completed=True,
+            )
+
+        active_sessions = db.scalars(
+            select(AssessmentSessionModel).where(
+                AssessmentSessionModel.user_id == user.id,
+                AssessmentSessionModel.domain_slug == domain_slug,
+                AssessmentSessionModel.session_mode == "placement",
+                AssessmentSessionModel.status == "active",
+            )
+        ).all()
+        for sess in active_sessions:
+            sess.status = "abandoned"
+
+        db.add(
+            AssessmentSessionModel(
+                user_id=user.id,
+                domain_slug=domain_slug,
+                concept_slug=None,
+                session_mode="placement",
+                status="skipped",
+                current_depth_tier=1,
+                steps_completed=0,
+                state_json={"skipped_by_user": True},
+            )
+        )
+        _bump_user_state_version_if_accessible(db, user.id)
+        created_skip = True
+
+    if created_skip:
+        _invalidate_user_competency_cache(user.id)
+    return PlacementSkipResponse(
+        domain_slug=domain_slug,
+        status="skipped",
+        placement_completed=True,
+    )
 
 

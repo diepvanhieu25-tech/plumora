@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { Compass } from '@phosphor-icons/react/dist/csr/Compass'
 import { Target } from '@phosphor-icons/react/dist/csr/Target'
-import { apiGetV2Recommendation } from '../../api'
+import { apiGetV2Recommendation, apiSkipPlacement } from '../../api'
 import { resolveLearnerNextMission } from '../../utils/learnerMissionResolver'
 import { SlideActionButton } from '../ui/SlideActionButton'
 import { DomainMasteryCelebrationCard } from './DomainMasteryCelebrationCard'
@@ -9,6 +10,7 @@ import type {
   DomainListItem,
   DueReviewItem,
   SeGoalBlueprint,
+  ToastType,
   UserLearningPathResponse,
   V2RecommendationResponse,
 } from '../../types'
@@ -39,6 +41,7 @@ interface ActiveMissionHeroProps {
   onToggleGoals?: () => void
   onOpenGoalChange?: (preferredDomainSlug?: string) => void
   onProgressMutated?: () => void
+  onNotify?: (message: string, type?: ToastType) => void
   goalsOpen?: boolean
   goalCount?: number
 }
@@ -59,17 +62,24 @@ export function ActiveMissionHero({
   onNavigateNextStep,
   onToggleGoals,
   onOpenGoalChange,
+  onProgressMutated,
+  onNotify,
   goalsOpen = false,
   goalCount = 0,
 }: ActiveMissionHeroProps) {
   const [rec, setRec] = useState<V2RecommendationResponse | null>(initialRec)
   const [recLoading, setRecLoading] = useState(false)
+  const [dismissedPlacementSlug, setDismissedPlacementSlug] = useState<string | null>(null)
+  const [skippingPlacement, setSkippingPlacement] = useState(false)
 
   const mission = resolveLearnerNextMission({
     activePath,
     domains,
     rec,
     discoveryCompleted,
+    placementCompleted: Boolean(
+      dismissedPlacementSlug && dismissedPlacementSlug === activePath?.domain_slug,
+    ),
     totalProficient,
   })
   const primaryDomain = mission.primaryDomain
@@ -122,6 +132,21 @@ export function ActiveMissionHero({
       return
     }
     onSelectDomainRoadmap(destDomain)
+  }
+
+  async function handleSkipPlacement() {
+    if (!primaryDomain || skippingPlacement) return
+    setSkippingPlacement(true)
+    try {
+      await apiSkipPlacement(primaryDomain.slug)
+      setDismissedPlacementSlug(primaryDomain.slug)
+      onNotify?.('Đã bỏ qua định vị đầu vào. Bạn có thể bắt đầu học ngay từ Tầng 1.', 'info')
+      onProgressMutated?.()
+    } catch {
+      onNotify?.('Không thể lưu lựa chọn bỏ qua định vị lúc này. Vui lòng thử lại.', 'error')
+    } finally {
+      setSkippingPlacement(false)
+    }
   }
 
   const heroStage: 'discovery' | 'no_goal' | 'placement' | 'active' =
@@ -239,8 +264,8 @@ export function ActiveMissionHero({
                   cx="32"
                   cy="32"
                   r={ringRadius}
-                  fill="var(--color-brand-deep)"
-                  stroke="var(--color-brand-border)"
+                  fill="color-mix(in srgb, var(--color-on-brand) 10%, transparent)"
+                  stroke="color-mix(in srgb, var(--color-on-brand) 28%, transparent)"
                   strokeWidth="5"
                 />
                 <circle
@@ -309,14 +334,15 @@ export function ActiveMissionHero({
                 </SlideActionButton>
               )}
               {onStartDiscovery && (
-                <button
-                  type="button"
-                  onClick={onStartDiscovery}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-on-brand/10 hover:bg-on-brand/18 border border-on-brand/20 text-on-brand text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
-                >
-                  <Compass className="w-4 h-4 text-on-brand shrink-0" weight="regular" aria-hidden="true" />
-                  <span>10 câu chẩn đoán nhanh</span>
-                </button>
+                <div className="text-center pt-0.5">
+                  <button
+                    type="button"
+                    onClick={onStartDiscovery}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-on-brand-muted hover:text-on-brand underline underline-offset-4 cursor-pointer transition-colors"
+                  >
+                    <span>Hoặc làm 10 câu chẩn đoán nhanh</span>
+                  </button>
+                </div>
               )}
             </>
           ) : heroStage === 'placement' && primaryDomain && onStartPlacement ? (
@@ -328,52 +354,37 @@ export function ActiveMissionHero({
                 leadingIcon={<Compass className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
                 className="w-full px-5 py-3 text-xs sm:text-sm"
               >
-                Bước 2: Định vị Đầu vào
+                Làm Định vị Đầu vào
               </SlideActionButton>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="text-center pt-0.5">
                 <button
                   type="button"
-                  onClick={handlePrimaryStep}
+                  disabled={skippingPlacement}
+                  onClick={() => void handleSkipPlacement()}
                   data-testid="hero-skip-placement-start-btn"
-                  className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-full bg-on-brand/10 hover:bg-on-brand/18 border border-on-brand/20 text-on-brand text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-on-brand-muted hover:text-on-brand underline underline-offset-4 cursor-pointer disabled:opacity-60 transition-colors"
                 >
-                  <span>Học từ Tầng 1</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectDomainRoadmap(primaryDomain.slug)}
-                  data-testid="hero-open-roadmap-btn"
-                  className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-on-brand/10 hover:bg-on-brand/18 border border-on-brand/20 text-on-brand text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
-                >
-                  Xem bản đồ
+                  <span>
+                    {skippingPlacement ? 'Đang cập nhật...' : 'Bỏ qua định vị, học từ Tầng 1'}
+                  </span>
                 </button>
               </div>
             </>
           ) : (
             primaryDomain && (
-              <>
-                <SlideActionButton
-                  variant="lime"
-                  onClick={handlePrimaryStep}
-                  testId="hero-primary-next-btn"
-                  className="w-full px-5 py-3 text-xs sm:text-sm"
-                >
-                  {modeInfo ? modeInfo.ctaPrefix : 'Tiếp tục lộ trình'}
-                </SlideActionButton>
-                <button
-                  type="button"
-                  onClick={() => onSelectDomainRoadmap(primaryDomain.slug)}
-                  data-testid="hero-open-roadmap-btn"
-                  className="w-full inline-flex items-center justify-center px-3.5 py-2.5 rounded-full bg-on-brand/10 hover:bg-on-brand/18 border border-on-brand/20 text-on-brand text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
-                >
-                  Xem bản đồ lộ trình
-                </button>
-              </>
+              <SlideActionButton
+                variant="lime"
+                onClick={handlePrimaryStep}
+                testId="hero-primary-next-btn"
+                className="w-full px-5 py-3 text-xs sm:text-sm"
+              >
+                {modeInfo ? modeInfo.ctaPrefix : 'Tiếp tục lộ trình'}
+              </SlideActionButton>
             )
           )}
         </div>
 
-        {/* Single Hairline Footer Row (replaces 2 nested sub-boxes) */}
+        {/* Single Hairline Footer Row */}
         <div className="pt-3 border-t border-on-brand/15 flex flex-wrap items-center justify-between gap-2 text-xs text-on-brand-muted">
           <span className="font-mono tabular-nums">
             {activePath
@@ -381,7 +392,19 @@ export function ActiveMissionHero({
               : `${totalProficient}/${totalNodes}`}{' '}
             hoàn thành
           </span>
-          <span className="font-medium text-on-brand">Chặng: {stageFooterLabel}</span>
+          {heroStage === 'active' && primaryDomain ? (
+            <button
+              type="button"
+              onClick={() => onSelectDomainRoadmap(primaryDomain.slug)}
+              data-testid="hero-open-roadmap-btn"
+              className="inline-flex items-center gap-1 font-semibold text-on-brand hover:underline underline-offset-4 cursor-pointer"
+            >
+              <span>Xem bản đồ</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          ) : (
+            <span className="font-medium text-on-brand">Chặng: {stageFooterLabel}</span>
+          )}
         </div>
       </div>
     </section>
