@@ -160,7 +160,11 @@ export function CodeSyntaxEditor({
                   type="button"
                   disabled={editorBlocked || !value.trim() || running || trying}
                   onClick={onTryRun}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-obsidian border border-obsidian-border hover:border-obsidian-accent text-obsidian-ink disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-obsidian border border-obsidian-border text-obsidian-ink text-xs font-semibold transition-colors ${
+                    isLocked
+                      ? 'opacity-75 cursor-not-allowed'
+                      : 'hover:border-obsidian-accent disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer'
+                  }`}
                   data-testid="run-tests-btn"
                 >
                   <Play className="w-3.5 h-3.5 text-obsidian-accent" aria-hidden="true" />
@@ -171,7 +175,11 @@ export function CodeSyntaxEditor({
                 type="button"
                 disabled={editorBlocked || !value.trim() || running || trying}
                 onClick={onRun}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer transition-colors"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  isLocked
+                    ? 'bg-obsidian border border-obsidian-border text-obsidian-ink opacity-80 cursor-not-allowed'
+                    : 'bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer'
+                }`}
                 data-testid="run-code-sandbox-btn"
               >
                 <Play className="w-3.5 h-3.5" aria-hidden="true" />

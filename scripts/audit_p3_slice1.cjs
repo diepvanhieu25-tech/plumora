@@ -262,9 +262,7 @@ async function main() {
 
     // Return to learner portal from 403 page and logout learner
     await page.getByTestId('return-to-own-portal-btn').click();
-    await page.getByTestId('learner-account-menu-btn').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('learner-account-menu-btn').click();
-    await page.getByTestId('logout-btn').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByTestId('logout-btn').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('logout-btn').click();
     await page.getByTestId('input-username').waitFor({ state: 'visible', timeout: 10000 });
 

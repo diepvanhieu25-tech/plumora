@@ -8,13 +8,15 @@ import {
   type DiscoveryStatusResponse,
 } from '../api'
 import { GoalChangeModal } from '../components/learner/GoalChangeModal'
-import { LearnerHeaderAccountMenu } from '../components/learner/LearnerHeaderAccountMenu'
+import { LearnerFloatingRail, MobileOverviewNav } from '../components/learner/LearnerFloatingRail'
+import { LearnerTopHeader } from '../components/learner/LearnerTopHeader'
 import { NotificationPopover } from '../components/learner/NotificationPopover'
 import { PlumiCompanionDock } from '../components/learner/PlumiCompanionDock'
 import { PortalTransitionLoader } from '../components/learner/PortalTransitionLoader'
 import { StatusAlertBanner } from '../components/ui/StatusAlertBanner'
-import { parseRoute, type AssessmentSessionMode } from '../core/router'
+import { parseLearnerInternalUrl, type AssessmentSessionMode } from '../core/router'
 import { useAsyncQuery } from '../hooks/useAsyncQuery'
+import { getDomainDisplayName } from '../utils/learningUiFormatters'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
 import { CodeSandboxPage } from '../pages/learner/CodeSandboxPage'
 import { DepthProbePage } from '../pages/learner/DepthProbePage'
@@ -79,22 +81,30 @@ export function LearnerAppShell({
   const [progressVersion, setProgressVersion] = useState(0)
   const [goalSwitchOpen, setGoalSwitchOpen] = useState(false)
   const [goalSwitchTarget, setGoalSwitchTarget] = useState<string | null>(null)
+  const [isDesktopLg, setIsDesktopLg] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true,
+  )
   const discoveryCheckedRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    const mq = typeof window !== 'undefined' ? window.matchMedia?.('(min-width: 1024px)') : null
+    if (!mq) return
+    const onChange = (e: MediaQueryListEvent) => setIsDesktopLg(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   const handleProgressMutated = () => setProgressVersion((v) => v + 1)
   const markDiscovery = (key: 'skipped' | 'completed') =>
-    setDiscoveryStatus((prev) => ({
-      ...(prev ?? { completed: false, skipped: false, profile: null }),
-      [key]: true,
-      should_prompt_discovery: false,
-    }))
+    setDiscoveryStatus((prev) => ({ ...(prev ?? { completed: false, skipped: false, profile: null }), [key]: true, should_prompt_discovery: false }))
 
   const handleNavigateNextStep = (slug: string, mode: string, targetDomainSlug?: string) => {
     const dest = targetDomainSlug || domainSlug
     if (mode === 'Learn_New') return onNavigate('playbook', { domainSlug: dest, conceptSlug: slug })
     if (mode === 'Code_Practice') return onNavigate('code_sandbox', { domainSlug: dest, conceptSlug: slug })
-    const sMode: AssessmentSessionMode = mode === 'Spaced_Review' ? 'spaced_review' : 'depth_probe'
-    onNavigate('depth_probe', { domainSlug: dest, conceptSlug: slug, sessionMode: sMode })
+    onNavigate('depth_probe', { domainSlug: dest, conceptSlug: slug, sessionMode: mode === 'Spaced_Review' ? 'spaced_review' : 'depth_probe' })
   }
 
   const activeViewRef = useRef(activeView)
@@ -198,132 +208,118 @@ export function LearnerAppShell({
 
   const totalLearned =
     domainsData?.unique_learned_total ??
-    domains.reduce(
-      (a, d) =>
-        a + d.user_summary.mastery_count + d.user_summary.deep_count + d.user_summary.applied_count + d.user_summary.surface_count,
-      0,
-    )
+    domains.reduce((a, d) => a + d.user_summary.mastery_count + d.user_summary.deep_count + d.user_summary.applied_count + d.user_summary.surface_count, 0)
   const needsReviewTotal =
     domainsData?.unique_needs_review_total ??
-    domains.reduce(
-      (a, d) =>
-        isSeAdaptiveGoal || !resolvedActivePath?.domain_slug || d.slug === resolvedActivePath.domain_slug
-          ? a + (d.user_summary.needs_review_count ?? 0)
-          : a,
-      0,
-    )
-  const isFocusView =
-    activeView === 'playbook' ||
-    activeView === 'depth_probe' ||
-    activeView === 'code_sandbox' ||
-    activeView === 'placement'
-  const activeDomainObj = domains.find((d) => d.slug === effectiveDomainSlug)
-  const domainSummary = activeDomainObj?.user_summary
-  const domainLearnedCount = domainSummary
-    ? domainSummary.surface_count +
-      domainSummary.applied_count +
-      domainSummary.deep_count +
-      domainSummary.mastery_count
-    : totalLearned
+    domains.reduce((a, d) => (isSeAdaptiveGoal || !resolvedActivePath?.domain_slug || d.slug === resolvedActivePath.domain_slug ? a + (d.user_summary.needs_review_count ?? 0) : a), 0)
+  const isFocusView = ['playbook', 'depth_probe', 'code_sandbox', 'placement'].includes(activeView)
+  const domainSummary = domains.find((d) => d.slug === effectiveDomainSlug)?.user_summary
+  const domainLearnedCount = domainSummary ? domainSummary.surface_count + domainSummary.applied_count + domainSummary.deep_count + domainSummary.mastery_count : totalLearned
   const placementCompleted = Boolean(domainSummary?.placement_completed)
-  const isLockedByOtherGoal = Boolean(
-    activeView === 'domain_roadmap' &&
-      !isSeAdaptiveGoal &&
-      resolvedActivePath &&
-      resolvedActivePath.domain_slug !== domainSlug,
-  )
+  const isLockedByOtherGoal = Boolean(activeView === 'domain_roadmap' && !isSeAdaptiveGoal && resolvedActivePath && resolvedActivePath.domain_slug !== domainSlug)
   const blueprints = bootstrapBundle?.blueprints ?? []
+  const discoveryDismissed = Boolean(
+    discoveryStatus?.completed || discoveryStatus?.skipped || resolvedActivePath,
+  )
+  const showFloatingRail = !isFocusView && isDesktopLg
+
+  const navigateActiveRoadmap = () => {
+    const dest = resolvedActivePath?.domain_slug || domains[0]?.slug
+    if (dest) onNavigate('domain_roadmap', { domainSlug: dest })
+    else setGoalSwitchOpen(true)
+  }
+
+  const renderPlumi = (placement: 'rail' | 'topbar') => (
+    <PlumiCompanionDock
+      activeView={activeView}
+      domainSlug={effectiveDomainSlug}
+      conceptSlug={conceptSlug}
+      recDomainSlug={recDomainSlug}
+      activePath={resolvedActivePath}
+      discoveryCompleted={Boolean(discoveryStatus?.completed || discoveryStatus?.skipped)}
+      bootstrapSettled={discoveryStatus !== null}
+      placementCompleted={placementCompleted}
+      learnedCount={domainLearnedCount}
+      needsReviewCount={needsReviewTotal}
+      isLockedByOtherGoal={isLockedByOtherGoal}
+      initialRec={bootstrapBundle?.initialRec ?? null}
+      progressVersion={progressVersion}
+      placement={placement}
+      onNavigateNextStep={(cSlug, mode, targetDom) => handleNavigateNextStep(cSlug, mode, targetDom)}
+      onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+      onOpenHub={() => onNavigate('domains')}
+      onStartDiscovery={() => onNavigate('onboarding_discover')}
+      onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
+      onRequestSwitchGoal={(preferred) => {
+        setGoalSwitchTarget(preferred ?? null)
+        setGoalSwitchOpen(true)
+      }}
+      onProgressMutated={handleProgressMutated}
+      onNotify={onNotify}
+    />
+  )
 
   if (!portalReady && activeView === 'domains') {
     return <PortalTransitionLoader />
   }
 
+  const domainDisplay = domainSlug ? getDomainDisplayName(domainSlug) : ''
+  const focusLabelMap: Partial<Record<ActiveView, string>> = {
+    placement: 'Định vị Đầu vào',
+    playbook: 'Lý thuyết Playbook',
+    depth_probe: 'Đào sâu 5 tầng',
+    code_sandbox: 'Thực hành Lab',
+  }
+  const focusPrefix = focusLabelMap[activeView]
+  const focusContextLabel = focusPrefix ? `${focusPrefix}${domainDisplay ? ` · ${domainDisplay}` : ''}` : undefined
+
+  const handleNotificationNavigateUrl = (url: string) => {
+    const parsed = parseLearnerInternalUrl(url)
+    if (parsed) onNavigate(parsed.view, { domainSlug: parsed.domainSlug, conceptSlug: parsed.conceptSlug, sessionMode: parsed.sessionMode, blueprintSlug: parsed.blueprintSlug })
+  }
+
+  const openGoalSwitch = () => {
+    setGoalSwitchTarget(null)
+    setGoalSwitchOpen(true)
+  }
+
   return (
-    <div
-      data-portal="learner"
-      className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-clip w-full"
-    >
-      {/* Calm Technical Navigation Header */}
-      <header className="w-full bg-white/95 backdrop-blur-md border-b border-outline-variant sticky top-0 z-30">
-        <div
-          className={`${
-            isFocusView ? 'max-w-[1640px]' : 'max-w-[1520px]'
-          } mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3`}
-        >
-          <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-            <button
-              type="button"
-              onClick={() => onNavigate('domains')}
-              data-testid="header-home-logo-btn"
-              className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
-              title="Về Trung tâm Học tập Plumora"
-            >
-              <img
-                src="/logo_main.webp"
-                alt="Plumora"
-                className="w-8 h-8 rounded-lg object-contain shrink-0"
-              />
-              <span className="font-headline font-bold text-lg tracking-tight text-on-surface group-hover:text-primary transition-colors">
-                Plumora
-              </span>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold">
-                Learn
-              </span>
-            </button>
+    <div data-portal="learner" className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-clip w-full">
+      <LearnerTopHeader
+        user={user}
+        isFocusView={isFocusView}
+        showRailOnDesktop={showFloatingRail}
+        focusContextLabel={focusContextLabel}
+        needsReviewTotal={needsReviewTotal}
+        totalLearned={totalLearned}
+        progressVersion={progressVersion}
+        plumiSlot={!showFloatingRail ? renderPlumi('topbar') : undefined}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      />
 
-            {!discoveryStatus?.completed && (
-              <nav aria-label="Điều hướng học tập" className="hidden md:flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('onboarding_discover')}
-                  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-                    activeView === 'onboarding_discover'
-                      ? 'bg-primary-container text-on-primary-container font-semibold'
-                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-                  }`}
-                  data-testid="nav-discovery-btn"
-                >
-                  Chẩn đoán
-                </button>
-              </nav>
-            )}
-          </div>
+      <div className={`flex-1 w-full mx-auto flex gap-5 pb-12 ${isFocusView ? 'max-w-[1640px] px-4 sm:px-6 lg:px-8 pt-4' : 'max-w-[1560px] px-4 sm:px-6 lg:px-8 pt-3'}`}>
+        {showFloatingRail && (
+          <LearnerFloatingRail
+            activeView={activeView}
+            hasActiveGoal={Boolean(resolvedActivePath)}
+            needsReviewTotal={needsReviewTotal}
+            discoveryCompleted={discoveryDismissed}
+            showGoalSwitch={blueprints.length > 0}
+            plumiSlot={renderPlumi('rail')}
+            notificationSlot={<NotificationPopover placement="rail" testId="rail-notifications-btn" hasLearnedAny={totalLearned > 0} refreshSignal={progressVersion} onNavigateRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })} onNavigateUrl={handleNotificationNavigateUrl} />}
+            onNavigateHub={() => onNavigate('domains')}
+            onNavigateRoadmap={navigateActiveRoadmap}
+            onNavigateDiscovery={() => onNavigate('onboarding_discover')}
+            onOpenGoalSwitch={openGoalSwitch}
+            onLogout={onLogout}
+          />
+        )}
 
-          <div className="flex items-center gap-2">
-            <NotificationPopover
-              hasLearnedAny={totalLearned > 0}
-              refreshSignal={progressVersion}
-              onNavigateRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
-              onNavigateUrl={(url) => {
-                if (!url.startsWith('/') || url.startsWith('//')) return
-                const [pathname, search = ''] = url.split('?')
-                const parsed = parseRoute(pathname, search ? `?${search}` : '')
-                if (parsed.portal === 'learner') {
-                  onNavigate(parsed.view, {
-                    domainSlug: parsed.domainSlug,
-                    conceptSlug: parsed.conceptSlug,
-                    sessionMode: parsed.sessionMode,
-                    blueprintSlug: parsed.blueprintSlug,
-                  })
-                }
-              }}
-            />
-
-            <LearnerHeaderAccountMenu
-              user={user}
-              isFocusView={isFocusView}
-              onNavigate={(view) => onNavigate(view)}
-              onLogout={onLogout}
-            />
-          </div>
-        </div>
-      </header>
-
-      <main
-        className={`flex-1 w-full mx-auto pb-24 ${
-          isFocusView ? 'max-w-[1640px] px-4 sm:px-6 lg:px-8 pt-5' : 'max-w-[1520px] px-4 sm:px-6 lg:px-8 pt-6'
-        }`}
-      >
+        <main className="flex-1 min-w-0 space-y-5">
+          {!isFocusView && (
+            <MobileOverviewNav activeView={activeView} needsReviewTotal={needsReviewTotal} discoveryCompleted={discoveryDismissed} showGoalSwitch={blueprints.length > 0} onNavigateHub={() => onNavigate('domains')} onNavigateRoadmap={navigateActiveRoadmap} onNavigateDiscovery={() => onNavigate('onboarding_discover')} onOpenGoalSwitch={openGoalSwitch} />
+          )}
         {bootstrapError && activeView === 'domains' ? (
           <StatusAlertBanner
             variant="error"
@@ -486,34 +482,8 @@ export function LearnerAppShell({
             onNotify={onNotify}
           />
         )}
-      </main>
-
-      <PlumiCompanionDock
-        activeView={activeView}
-        domainSlug={effectiveDomainSlug}
-        conceptSlug={conceptSlug}
-        recDomainSlug={recDomainSlug}
-        activePath={resolvedActivePath}
-        discoveryCompleted={Boolean(discoveryStatus?.completed || discoveryStatus?.skipped)}
-        bootstrapSettled={discoveryStatus !== null}
-        placementCompleted={placementCompleted}
-        learnedCount={domainLearnedCount}
-        needsReviewCount={needsReviewTotal}
-        isLockedByOtherGoal={isLockedByOtherGoal}
-        initialRec={bootstrapBundle?.initialRec ?? null}
-        progressVersion={progressVersion}
-        onNavigateNextStep={(cSlug, mode, targetDom) => handleNavigateNextStep(cSlug, mode, targetDom)}
-        onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
-        onOpenHub={() => onNavigate('domains')}
-        onStartDiscovery={() => onNavigate('onboarding_discover')}
-        onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
-        onRequestSwitchGoal={(preferred) => {
-          setGoalSwitchTarget(preferred ?? null)
-          setGoalSwitchOpen(true)
-        }}
-        onProgressMutated={handleProgressMutated}
-        onNotify={onNotify}
-      />
+        </main>
+      </div>
 
       {blueprints.length > 0 && (
         <GoalChangeModal

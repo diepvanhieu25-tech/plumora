@@ -185,3 +185,21 @@ export function formatNextReviewCountdown(
   const diffDays = Math.ceil(diffHours / 24)
   return `Ôn lại sau ${diffDays} ngày`
 }
+
+export function formatAssessmentStartError(err: unknown): {
+  message: string
+  needsPlaybook: boolean
+} {
+  const raw = err instanceof Error ? err.message : ''
+  const lower = raw.toLowerCase()
+  if (lower.includes('playbook') || lower.includes('playbook_required')) {
+    return {
+      message: 'Bạn cần hoàn thành bài học Lý thuyết (Playbook) trước khi vào Kiểm tra Đào sâu 5 tầng.',
+      needsPlaybook: true,
+    }
+  }
+  return {
+    message: raw || 'Không thể khởi tạo phiên đánh giá',
+    needsPlaybook: false,
+  }
+}

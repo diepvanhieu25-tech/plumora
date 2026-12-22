@@ -39,7 +39,7 @@ export function DepthProbeSidebar({
 
   return (
     <aside className="lg:col-span-5 lg:sticky lg:top-20">
-      <div className="bg-surface-bright rounded-xl border border-outline-variant divide-y divide-outline-variant">
+      <div className="pl-bento-card overflow-hidden divide-y divide-outline-variant">
         {hasRubric && stepItem?.rubric_summary && (
           <div className="p-5 space-y-3" data-testid="rubric-cumulative-checklist">
             <div className="flex items-center justify-between gap-2">
@@ -73,7 +73,7 @@ export function DepthProbeSidebar({
                         ? 'bg-primary-container/35 border-primary/30 text-on-surface'
                         : partialCriterion
                           ? 'bg-ai-sunlit-bg/60 border-ai-sunlit-border/50 text-on-surface'
-                          : 'bg-surface-container-low/55 border-outline-variant/70 text-on-surface-variant'
+                          : 'bg-surface-bright border-outline-variant/80 text-on-surface-variant'
                     }`}
                   >
                     <span className="text-on-surface leading-snug break-words">

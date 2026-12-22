@@ -57,22 +57,22 @@ export function ConceptJourneyStepper({
   if (variant === 'inline') {
     return (
       <nav aria-label="Tiến trình 3 bước của chủ đề" data-testid="concept-journey-stepper">
-        <ol className="flex flex-wrap items-center gap-1.5">
-          {steps.map((step, idx) => {
+        <ol className="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-full bg-surface-container-low border border-outline-variant">
+          {steps.map((step) => {
             const isCurrent = step.id === currentStep
             const clickable = Boolean(onSelectStep && step.unlocked && !isCurrent)
 
             return (
-              <li key={step.id} className="inline-flex items-center gap-1.5">
+              <li key={step.id}>
                 <button
                   type="button"
                   disabled={!clickable}
                   onClick={() => clickable && onSelectStep?.(step.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${
                     isCurrent
                       ? 'bg-brand text-on-brand font-semibold'
                       : step.done
-                        ? 'bg-surface-container-low text-primary border border-primary/25 font-semibold'
+                        ? 'bg-surface-bright text-primary font-semibold'
                         : 'bg-transparent text-outline'
                   } ${clickable ? 'cursor-pointer hover:text-on-surface' : 'cursor-default'}`}
                 >
@@ -87,11 +87,6 @@ export function ConceptJourneyStepper({
                   </span>
                   <span>{step.label}</span>
                 </button>
-                {idx < steps.length - 1 && (
-                  <span aria-hidden="true" className="text-outline text-xs">
-                    /
-                  </span>
-                )}
               </li>
             )
           })}

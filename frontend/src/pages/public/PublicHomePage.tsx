@@ -106,7 +106,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
 
   return (
     <div ref={pageRef} data-testid="pub01-home-page" className="w-full">
-      {/* SECTION 1: FULL-BLEED EDITORIAL SCENE HERO ON NIGHTLY WOODS */}
+      {/* SECTION 1: FULL-BLEED EDITORIAL SCENE HERO ON DEEP EMERALD */}
       <section className="relative overflow-hidden bg-pub-woods text-pub-paper border-b border-pub-genever/50">
         <img
           src="/images/pub-hero-scene.webp"
@@ -120,8 +120,12 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
 
         <div className="relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
           <div className="max-w-xl space-y-6">
-            <p data-anim="hero-stagger" className="text-sm font-medium text-pub-cricket">
-              Lộ trình Kỹ sư Phần mềm thích ứng
+            <p
+              data-anim="hero-stagger"
+              className="inline-flex items-center gap-2 text-sm font-medium text-pub-cricket"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
+              <span>Lộ trình Kỹ sư Phần mềm thích ứng</span>
             </p>
 
             <h1
@@ -144,7 +148,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                 data-testid="pub-hero-cta-register"
                 aria-label="Bắt đầu miễn phí"
                 onClick={() => onNavigatePath('/register')}
-                className="pl-btn-slide inline-flex items-center justify-center px-6 py-3 min-h-[46px] rounded-full bg-pub-cricket hover:bg-pub-eggs text-pub-woods text-sm sm:text-base font-semibold transition-colors duration-200 cursor-pointer shadow-sm"
+                className="pl-btn-slide inline-flex items-center justify-center px-6 py-3 min-h-[46px] rounded-full bg-surface-bright hover:bg-pub-eggs text-pub-woods text-sm sm:text-base font-semibold transition-colors duration-200 cursor-pointer shadow-sm"
               >
                 <span className="pl-btn-slide-slot">
                   <span className="pl-btn-slide-primary">
@@ -189,7 +193,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
       </section>
 
       {/* SECTION 2: INTERACTIVE EDITORIAL CURRICULUM INDEX (ASYMMETRIC 2-COL, ZERO REPETITIVE CARD GRID) */}
-      <section className="bg-pub-paper border-b border-pub-cricket/60 py-18 lg:py-22">
+      <section className="bg-pub-paper border-b border-outline-variant py-18 lg:py-22">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div
             data-anim="reveal"
@@ -199,7 +203,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
               <p className="text-xs font-semibold text-pub-genever">
                 Chương trình đào tạo theo đồ thị liên thông
               </p>
-              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-pub-woods">
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-on-surface">
                 Chọn hướng sự nghiệp bạn muốn chinh phục
               </h2>
             </div>
@@ -216,7 +220,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
 
           <div data-anim="reveal" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Index List */}
-            <div className="lg:col-span-5 border-t border-b border-pub-cricket/75 divide-y divide-pub-cricket/65">
+            <div className="lg:col-span-5 border-t border-b border-outline-variant divide-y divide-outline-variant/80">
               {HOME_TRACK_ITEMS.map((item) => {
                 const selected = item.id === activeTrack.id
                 return (
@@ -227,15 +231,15 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                     onClick={() => setSelectedTrackId(item.id)}
                     className={`w-full text-left px-4 py-4 flex items-center justify-between gap-3 transition-colors cursor-pointer border-l-2 ${
                       selected
-                        ? 'bg-pub-eggs/60 border-l-pub-zucchini text-pub-woods'
-                        : 'border-l-transparent text-pub-ink-muted hover:bg-pub-stone/70 hover:text-pub-woods'
+                        ? 'bg-pub-stone border-l-pub-zucchini text-on-surface'
+                        : 'border-l-transparent text-pub-ink-muted hover:bg-pub-stone/70 hover:text-on-surface'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-mono text-xs text-pub-genever shrink-0">
                         {item.index}
                       </span>
-                      <span className={`text-sm sm:text-base truncate ${selected ? 'font-semibold text-pub-woods' : 'font-medium'}`}>
+                      <span className={`text-sm sm:text-base truncate ${selected ? 'font-semibold text-on-surface' : 'font-medium'}`}>
                         {item.shortLabel}
                       </span>
                     </div>
@@ -250,7 +254,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
             {/* Right Expanded Editorial Spotlight Panel */}
             <div
               key={activeTrack.id}
-              className="lg:col-span-7 lg:min-h-[544px] flex flex-col justify-between pl-step-enter rounded-2xl bg-pub-eggs/55 border border-pub-cricket/80 p-6 sm:p-9 gap-6"
+              className="lg:col-span-7 lg:min-h-[544px] flex flex-col justify-between pl-step-enter rounded-2xl bg-pub-stone border border-outline-variant shadow-xs p-6 sm:p-9 gap-6"
             >
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-pub-genever">
@@ -259,7 +263,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                 </div>
 
                 <div className="space-y-2.5">
-                  <h3 className="text-2xl sm:text-3xl font-semibold text-pub-woods leading-snug">
+                  <h3 className="text-2xl sm:text-3xl font-semibold text-on-surface leading-snug">
                     {activeTrack.title}
                   </h3>
                   <p className="text-sm sm:text-base text-pub-ink-muted leading-relaxed">
@@ -267,7 +271,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                   </p>
                 </div>
 
-                <div className="border-t border-pub-watercolour/45 pt-5 space-y-3">
+                <div className="border-t border-outline-variant pt-5 space-y-3">
                   <div className="text-xs font-semibold text-pub-zucchini">
                     Trọng tâm làm chủ trong lộ trình
                   </div>
@@ -275,7 +279,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                     {activeTrack.highlights.map((skill) => (
                       <li
                         key={skill}
-                        className="pl-card-hover min-h-[64px] rounded-lg bg-surface-bright border border-pub-cricket/70 px-3.5 py-2.5 text-xs font-medium text-pub-woods flex items-start gap-2"
+                        className="pl-card-hover min-h-[64px] rounded-lg bg-surface-bright border border-outline-variant px-3.5 py-2.5 text-xs font-medium text-on-surface flex items-start gap-2"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-pub-genever shrink-0 mt-0.5" aria-hidden="true" />
                         <span>{skill}</span>
@@ -284,8 +288,8 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                   </ul>
                 </div>
 
-                <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 text-xs sm:text-sm text-pub-ink-muted">
-                  <strong className="text-pub-woods font-semibold">Đầu ra: </strong>
+                <div className="rounded-xl bg-surface-bright border border-outline-variant p-4 text-xs sm:text-sm text-pub-ink-muted">
+                  <strong className="text-on-surface font-semibold">Đầu ra: </strong>
                   {activeTrack.outcome}
                 </div>
               </div>
@@ -310,7 +314,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                 <button
                   type="button"
                   onClick={() => onNavigatePath('/register')}
-                  className="text-sm font-medium text-pub-woods hover:text-pub-genever underline underline-offset-4 decoration-pub-watercolour cursor-pointer"
+                  className="text-sm font-medium text-on-surface hover:text-pub-genever underline underline-offset-4 decoration-outline-variant cursor-pointer"
                 >
                   Bắt đầu định vị đầu vào
                 </button>
@@ -321,7 +325,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
       </section>
 
       {/* SECTION 3: FULL-WIDTH PRODUCT PROOF THEATRE */}
-      <section className="bg-pub-stone/65 border-b border-pub-cricket/60 py-18 lg:py-22">
+      <section className="bg-pub-stone border-b border-outline-variant py-18 lg:py-22">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div
             data-anim="reveal"
@@ -329,7 +333,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
           >
             <div className="space-y-2 max-w-2xl">
               <p className="text-xs font-semibold text-pub-genever">Bên trong không gian học tập</p>
-              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-pub-woods">
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-on-surface">
                 Quan sát dòng chảy, phản biện 5 tầng và sửa lỗi thực tế
               </h2>
             </div>
@@ -345,17 +349,17 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
       </section>
 
       {/* SECTION 4: INTERACTIVE PROGRESS & RETENTION RHYTHM */}
-      <section className="bg-pub-paper border-b border-pub-cricket/60 py-18 lg:py-22">
+      <section className="bg-pub-paper border-b border-outline-variant py-18 lg:py-22">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div data-anim="reveal" className="lg:col-span-5 space-y-5">
             <div className="space-y-2">
               <p className="text-xs font-semibold text-pub-genever">Nhịp học tạo tiến bộ thật</p>
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-pub-woods">
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-on-surface">
                 Mỗi cột mốc đều được kiểm chứng độc lập
               </h2>
             </div>
 
-            <div className="border-t border-b border-pub-cricket/75 divide-y divide-pub-cricket/65">
+            <div className="border-t border-b border-outline-variant divide-y divide-outline-variant/80">
               {MILESTONE_VIEWS.map((mv, idx) => {
                 const active = milestoneIdx === idx
                 return (
@@ -365,12 +369,12 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                     onClick={() => setMilestoneIdx(idx)}
                     className={`w-full text-left px-4 py-4 transition-colors cursor-pointer border-l-2 ${
                       active
-                        ? 'bg-pub-eggs/60 border-l-pub-zucchini text-pub-woods'
-                        : 'border-l-transparent text-pub-ink-muted hover:text-pub-woods hover:bg-pub-stone/60'
+                        ? 'bg-pub-stone border-l-pub-zucchini text-on-surface'
+                        : 'border-l-transparent text-pub-ink-muted hover:text-on-surface hover:bg-pub-stone/60'
                     }`}
                   >
                     <div className="text-xs font-mono font-medium text-pub-genever">{mv.step}</div>
-                    <div className="text-sm font-semibold text-pub-woods mt-0.5">{mv.title}</div>
+                    <div className="text-sm font-semibold text-on-surface mt-0.5">{mv.title}</div>
                   </button>
                 )
               })}
@@ -387,7 +391,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
                   <span className="text-xs font-mono text-pub-cricket font-semibold">
                     {activeMilestone.step}
                   </span>
-                  <span className="text-xs font-mono text-pub-eggs/85">
+                  <span className="text-xs font-mono text-pub-eggs/90">
                     {activeMilestone.badge}
                   </span>
                 </div>
@@ -420,8 +424,8 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
         </div>
       </section>
 
-      {/* SECTION 5: SUNLIT CLOSING SCENE BANNER ON GREEN EGGS */}
-      <section className="relative overflow-hidden bg-pub-eggs text-pub-woods">
+      {/* SECTION 5: CRISP CLOSING SCENE BANNER */}
+      <section className="relative overflow-hidden bg-pub-stone text-on-surface border-t border-outline-variant">
         <img
           src="/images/pub-closing-scene.webp"
           alt="Máy tính xách tay, sổ tay kiến trúc và bóng lá ban mai trên bàn đá sáng"
@@ -429,7 +433,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-pub-eggs/95 via-pub-eggs/90 lg:via-pub-eggs/72 to-pub-eggs/10"
+          className="absolute inset-0 bg-gradient-to-r from-pub-stone/95 via-pub-stone/90 lg:via-pub-stone/75 to-pub-stone/15"
         />
 
         <div
@@ -440,7 +444,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
             <p className="text-sm font-medium text-pub-genever">
               Bắt đầu nhẹ nhàng chỉ trong vài phút
             </p>
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.15] text-pub-woods">
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.15] text-on-surface">
               Hãy để buổi học đầu tiên bắt đầu đúng với năng lực thật của bạn.
             </h2>
             <p className="text-sm sm:text-base text-pub-ink-muted leading-relaxed">
@@ -466,7 +470,7 @@ export function PublicHomePage({ onNavigatePath }: PublicHomePageProps) {
               <button
                 type="button"
                 onClick={() => onNavigatePath('/about')}
-                className="text-sm sm:text-base font-medium text-pub-woods hover:text-pub-genever underline underline-offset-4 decoration-pub-irish cursor-pointer"
+                className="text-sm sm:text-base font-medium text-on-surface hover:text-pub-genever underline underline-offset-4 decoration-pub-irish cursor-pointer"
               >
                 Đọc câu chuyện Plumora
               </button>

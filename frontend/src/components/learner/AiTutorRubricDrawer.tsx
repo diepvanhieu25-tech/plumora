@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import {
-  ArrowRight,
   Brain,
   CheckCircle2,
   History,
@@ -9,6 +8,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
+import { SlideActionButton } from '../ui/SlideActionButton'
 import type { TutorFeedbackOut, UpdatedCompetencyOut } from '../../types'
 import { formatNextReviewCountdown } from '../../utils/learningUiFormatters'
 
@@ -84,22 +84,22 @@ export function AiTutorRubricDrawer({
       aria-label="Nhận xét từ Gia sư AI và Biểu điểm"
       data-testid="scr14-ai-tutor-drawer"
     >
-      <div className="w-full max-w-2xl bg-surface text-on-surface h-full shadow-2xl border-l border-outline-variant/40 flex flex-col">
-        {/* Top Drawer Context Bar */}
-        <div className="px-6 py-4 border-b border-outline-variant/30 flex items-center justify-between bg-white">
+      <div className="w-full max-w-2xl bg-surface-bright text-on-surface h-full shadow-2xl border-l border-ai-border flex flex-col">
+        {/* Top Drawer Pure Botanical Header */}
+        <div className="px-6 py-4 border-b border-ai-border flex items-center justify-between bg-ai-container">
           <div className="flex items-center gap-3 min-w-0">
             <span
-              className="w-9 h-9 rounded-xl bg-primary-container border border-primary/25 text-primary flex items-center justify-center shrink-0"
+              className="w-10 h-10 rounded-2xl bg-ai-accent text-on-ai-accent flex items-center justify-center shrink-0"
               aria-hidden="true"
             >
               <Brain className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-base font-headline font-semibold text-on-surface">
+              <h2 className="text-base font-headline font-semibold text-on-ai-container">
                 Gia sư AI · Chấm bài &amp; Gợi mở
               </h2>
-              <p className="text-xs text-on-surface-variant mt-0.5 truncate">
-                Chủ đề: <strong className="text-primary">{conceptTitle}</strong>
+              <p className="text-xs text-ai-ink mt-0.5 truncate">
+                Chủ đề: <strong className="text-on-ai-container">{conceptTitle}</strong>
               </p>
             </div>
           </div>
@@ -108,7 +108,7 @@ export function AiTutorRubricDrawer({
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface cursor-pointer transition-colors"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 rounded-full text-on-ai-container hover:bg-ai-accent/10 cursor-pointer transition-colors"
             aria-label="Đóng ngăn kéo Gia sư AI"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -118,11 +118,11 @@ export function AiTutorRubricDrawer({
         {/* Clean Single-Column Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {/* 1. Compact Score & Memory Strip */}
-          <div className="bg-white rounded-xl p-4 sm:p-5 border border-outline-variant space-y-3">
+          <div className="pl-bento-card p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-primary-container text-on-primary-container">
-                  <Brain className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-ai-container border border-ai-border text-on-ai-container">
+                  <Brain className="w-3.5 h-3.5 text-ai-ink" aria-hidden="true" />
                   <span>{isLlm ? 'Phân tích ngữ nghĩa bởi Gia sư AI' : 'Đánh giá theo Rubric chuẩn'}</span>
                 </span>
                 <p className="text-xs text-on-surface-variant">
@@ -132,7 +132,7 @@ export function AiTutorRubricDrawer({
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 bg-primary-container/45 px-4 py-2 rounded-xl border border-primary/20">
+              <div className="flex items-center gap-3 bg-chart-tint-1 px-4 py-2 rounded-2xl border border-primary/20">
                 <div>
                   <span className="text-[10px] font-semibold text-on-surface-variant block">
                     Điểm bước này
@@ -173,16 +173,16 @@ export function AiTutorRubricDrawer({
           ) : (
             <>
               {/* 2. Concise Overall AI Tutor Summary */}
-              <div className="rounded-xl border border-primary/25 bg-primary-container/30 p-4 flex items-start gap-3 text-xs leading-relaxed">
-                <ThumbsUp className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="rounded-2xl border border-ai-border bg-ai-container/80 p-4 flex items-start gap-3 text-xs leading-relaxed">
+                <ThumbsUp className="w-4 h-4 text-ai-ink shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-1">
-                  <span className="font-bold text-primary block">Nhận xét tổng quan từ Gia sư AI</span>
+                  <span className="font-bold text-on-ai-container block">Nhận xét tổng quan từ Gia sư AI</span>
                   <p className="text-on-surface">{tutorFeedback.summary}</p>
                 </div>
               </div>
 
               {/* 3. Non-Duplicated Criteria Breakdown */}
-              <div className="bg-white rounded-xl p-5 border border-outline-variant space-y-3">
+              <div className="pl-bento-card p-5 space-y-3">
                 <h3 className="text-sm font-bold text-on-surface flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-primary" aria-hidden="true" />
                   <span>Bóc tách từng tiêu chí ({criteriaList.length})</span>
@@ -280,26 +280,22 @@ export function AiTutorRubricDrawer({
         </div>
 
         {/* Contextual Footer CTA */}
-        <div className="px-6 py-4 border-t border-outline-variant/30 bg-white flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-outline-variant bg-surface-bright flex flex-col sm:flex-row items-center justify-between gap-3">
           <span className="text-xs text-on-surface-variant">
             {hasNextStep
               ? 'Kết quả bước vừa rồi đã được ghi nhận vào tiến độ.'
               : 'Bạn có thể đóng khung này để xem tổng kết toàn phiên.'}
           </span>
-          <button
-            type="button"
+          <SlideActionButton
             onClick={onCompleteAndReturn}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 py-2.5 px-6 rounded-xl bg-primary text-on-primary font-bold text-xs sm:text-sm hover:bg-primary-dim cursor-pointer transition-colors shadow-sm"
+            className="w-full sm:w-auto py-2.5 px-6 text-xs sm:text-sm"
           >
-            <span>
-              {hasNextStep
-                ? nextTierNumber
-                  ? `Tiếp tục Tầng ${nextTierNumber}`
-                  : 'Tiếp tục bước kế tiếp'
-                : 'Xem Tổng kết Phiên'}
-            </span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+            {hasNextStep
+              ? nextTierNumber
+                ? `Tiếp tục Tầng ${nextTierNumber}`
+                : 'Tiếp tục bước kế tiếp'
+              : 'Xem Tổng kết Phiên'}
+          </SlideActionButton>
         </div>
       </div>
     </div>

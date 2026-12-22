@@ -47,6 +47,8 @@ describe('Public Showcase Storytelling Pages (PUB-01..PUB-04)', () => {
     expect(home.textContent).not.toContain('Critic R²')
     expect(home.textContent).toContain('Học lập trình từ gốc rễ')
     expect(home.textContent).toContain('Fresher SE Core')
+    expect(screen.getByTestId('pub-hero-cta-register').className).toContain('bg-surface-bright')
+    expect(home.innerHTML).toContain('bg-gold-accent')
 
     // Interactive Editorial Curriculum Index
     fireEvent.click(screen.getByTestId('pub-home-track-backend'))

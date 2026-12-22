@@ -120,10 +120,10 @@ export function PublicProductStage() {
   return (
     <div
       data-testid="pub-product-stage"
-      className="rounded-2xl border border-pub-cricket bg-surface-bright overflow-hidden"
+      className="rounded-2xl border border-outline-variant bg-surface-bright shadow-xs overflow-hidden"
     >
       {/* Clean Flat Workspace Chrome */}
-      <div className="px-4 sm:px-6 py-3.5 bg-pub-paper border-b border-pub-cricket/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="px-4 sm:px-6 py-3.5 bg-pub-paper border-b border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="text-xs font-mono font-medium text-pub-genever">
           Không gian học tập Plumora
         </div>
@@ -131,7 +131,7 @@ export function PublicProductStage() {
         <div
           role="tablist"
           aria-label="Xem trước tính năng Plumora"
-          className="grid grid-cols-3 sm:flex items-center gap-1 rounded-lg bg-pub-stone border border-pub-cricket/70 p-1 w-full sm:w-auto"
+          className="grid grid-cols-3 sm:flex items-center gap-1 rounded-lg bg-pub-stone border border-outline-variant p-1 w-full sm:w-auto"
         >
           <button
             type="button"
@@ -197,7 +197,7 @@ export function PublicProductStage() {
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       stepIdx === idx
                         ? 'bg-pub-zucchini text-pub-paper border-pub-zucchini font-semibold'
-                        : 'bg-pub-paper text-pub-ink-muted border-pub-cricket/80 hover:text-pub-woods'
+                        : 'bg-pub-paper text-pub-ink-muted border-outline-variant hover:text-on-surface'
                     }`}
                   >
                     {s.step}
@@ -229,7 +229,7 @@ export function PublicProductStage() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-pub-cricket/70 bg-pub-paper p-4 sm:p-5">
+            <div className="rounded-xl border border-outline-variant bg-pub-stone/50 p-4 sm:p-5">
               <svg
                 viewBox="0 0 640 184"
                 className="w-full h-auto block"
@@ -355,14 +355,14 @@ export function PublicProductStage() {
           {/* Right Live Inspector Panel */}
           <div
             key={`${stepIdx}-${faultMode}`}
-            className="lg:col-span-4 min-h-[252px] flex flex-col justify-between pl-step-enter rounded-xl border border-pub-cricket/70 bg-pub-paper p-5 gap-4"
+            className="lg:col-span-4 min-h-[252px] flex flex-col justify-between pl-step-enter rounded-xl border border-outline-variant bg-pub-stone/60 p-5 gap-4"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs font-mono">
                 <span className="font-semibold text-pub-zucchini">{currentStep.step}</span>
                 <span className="text-pub-genever tabular-nums">{currentStep.metric}</span>
               </div>
-              <h3 className="text-base font-semibold text-pub-woods">{currentStep.title}</h3>
+              <h3 className="text-base font-semibold text-on-surface">{currentStep.title}</h3>
               <p className="text-sm text-pub-ink-muted leading-relaxed">
                 {faultMode ? currentStep.faultNote : currentStep.normalNote}
               </p>
@@ -371,7 +371,7 @@ export function PublicProductStage() {
               className={`rounded-lg border px-3 py-2.5 text-xs font-medium ${
                 faultMode
                   ? 'bg-error-container border-error/30 text-on-error-container'
-                  : 'bg-pub-eggs border-pub-watercolour/60 text-pub-woods'
+                  : 'bg-pub-eggs border-pub-watercolour text-pub-woods'
               }`}
             >
               {faultMode
@@ -385,7 +385,7 @@ export function PublicProductStage() {
       {/* Stage 2: Interactive 5-Depth Probing & Socratic Tutor */}
       {activeTab === 'depth' && (
         <div className="min-h-[380px] lg:min-h-[396px] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-5 divide-y divide-pub-cricket/65 border border-pub-cricket/70 rounded-xl overflow-hidden bg-pub-paper">
+          <div className="lg:col-span-5 divide-y divide-outline-variant border border-outline-variant rounded-xl overflow-hidden bg-pub-paper">
             {DEPTH_LEVELS.map((lvl, idx) => (
               <button
                 key={lvl.tier}
@@ -393,8 +393,8 @@ export function PublicProductStage() {
                 onClick={() => setDepthIdx(idx)}
                 className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                   depthIdx === idx
-                    ? 'bg-pub-eggs/85 text-pub-woods font-semibold border-l-2 border-l-pub-zucchini'
-                    : 'text-pub-ink-muted hover:text-pub-woods hover:bg-pub-stone/70'
+                    ? 'bg-pub-stone text-on-surface font-semibold border-l-2 border-l-pub-zucchini'
+                    : 'text-pub-ink-muted hover:text-on-surface hover:bg-pub-stone/60'
                 }`}
               >
                 <span className="text-xs sm:text-sm">
@@ -408,7 +408,7 @@ export function PublicProductStage() {
 
           <div
             key={currentDepth.tier}
-            className="lg:col-span-7 min-h-[276px] flex flex-col justify-between pl-step-enter rounded-xl border border-pub-cricket/70 bg-pub-paper p-5 sm:p-6 gap-4"
+            className="lg:col-span-7 min-h-[276px] flex flex-col justify-between pl-step-enter rounded-xl border border-outline-variant bg-pub-stone/60 p-5 sm:p-6 gap-4"
           >
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="font-semibold text-pub-zucchini">
@@ -417,14 +417,14 @@ export function PublicProductStage() {
               <span className="text-pub-genever font-semibold">Mở Lab ở Tầng 5 (&ge; 75%)</span>
             </div>
 
-            <div className="rounded-xl bg-surface-bright border border-pub-cricket/70 p-4 space-y-1.5">
+            <div className="rounded-xl bg-surface-bright border border-outline-variant p-4 space-y-1.5">
               <div className="text-xs font-semibold text-pub-genever">Câu hỏi kiểm chứng</div>
-              <p className="text-sm font-medium text-pub-woods leading-relaxed">
+              <p className="text-sm font-medium text-on-surface leading-relaxed">
                 {currentDepth.question}
               </p>
             </div>
 
-            <div className="rounded-xl bg-pub-eggs border border-pub-watercolour/70 p-4 text-pub-woods space-y-1.5">
+            <div className="rounded-xl bg-pub-eggs border border-pub-watercolour p-4 text-pub-woods space-y-1.5">
               <div className="text-xs font-semibold text-pub-zucchini">Phản hồi từ Gia sư gợi mở</div>
               <p className="text-xs sm:text-sm leading-relaxed">{currentDepth.tutor}</p>
             </div>
@@ -450,7 +450,7 @@ export function PublicProductStage() {
                   className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     labMode === mode
                       ? 'bg-pub-cricket text-pub-woods font-semibold'
-                      : 'text-pub-eggs/80 hover:text-pub-paper'
+                      : 'text-pub-paper hover:bg-pub-woods/40'
                   }`}
                 >
                   {LAB_SNIPPETS[mode].label} ({LAB_SNIPPETS[mode].countBadge})

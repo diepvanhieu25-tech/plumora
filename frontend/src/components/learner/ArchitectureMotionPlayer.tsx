@@ -131,7 +131,7 @@ export function ArchitectureMotionPlayer({ dsl }: ArchitectureMotionPlayerProps)
         )}
 
         {/* Interactive Architectural Flow SVG Canvas */}
-        <div className="rounded-xl border border-outline-variant bg-surface-bright overflow-x-auto">
+        <div className="rounded-2xl border border-outline-variant bg-surface-bright overflow-x-auto">
           <svg
             data-testid={isModal ? 'architecture-svg-canvas-modal' : 'architecture-svg-canvas'}
             viewBox={`0 0 ${layout.width} ${layout.height}`}

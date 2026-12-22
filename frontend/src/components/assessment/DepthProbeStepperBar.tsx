@@ -60,9 +60,9 @@ export function DepthProbeStepperBar({
   }
 
   return (
-    <div className="bg-surface-bright px-4 py-2.5 rounded-xl border border-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      {/* Slim Horizontal 5-Segment Progress Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 flex-1 min-w-0">
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Unified Cohesive 5-Step Progress Rail */}
+      <div className="rounded-2xl bg-surface-container-low border border-outline-variant p-1.5 grid grid-cols-2 sm:grid-cols-5 gap-1.5 flex-1 min-w-0">
         {[1, 2, 3, 4, 5].map((t) => {
           const active = stepItem?.depth_tier === t
           const passed =
@@ -76,25 +76,25 @@ export function DepthProbeStepperBar({
           return (
             <div
               key={t}
-              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-colors ${
                 active
-                  ? 'bg-surface-container-low border-brand/30 border-b-2 border-b-brand'
+                  ? 'bg-surface-bright border border-brand/35 shadow-2xs text-on-surface'
                   : passed
-                    ? 'bg-surface-bright border-outline-variant/80'
+                    ? 'bg-primary-container/75 text-on-primary-container'
                     : stoppedAtCeiling
-                      ? 'bg-error-container/35 border-error/40'
-                      : 'bg-transparent border-outline-variant/50'
+                      ? 'bg-error-container/75 text-on-error-container'
+                      : 'bg-transparent text-outline'
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 ${
+                className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 ${
                   active
                     ? 'bg-brand text-on-brand'
                     : passed
                       ? 'bg-primary-container text-primary'
                       : stoppedAtCeiling
                         ? 'bg-error-container text-error'
-                        : 'bg-surface-container-low text-outline'
+                        : 'bg-surface-bright text-outline'
                 }`}
               >
                 {passed ? (

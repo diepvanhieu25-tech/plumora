@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { CheckCircle2, Target } from 'lucide-react'
+import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import type { SeGoalBlueprint } from '../../types'
 import {
   formatBlueprintScopeSummary,
   getClusterDisplayName,
 } from '../../utils/learningUiFormatters'
+import { DomainClusterArt } from './DomainClusterArt'
 
 interface BlueprintCardProps {
   blueprint: SeGoalBlueprint
@@ -53,19 +54,21 @@ export function BlueprintCard({
     return (
       <article
         data-testid={testId ?? `blueprint-card-${blueprint.slug}`}
-        className={`bg-white rounded-xl p-5 border space-y-3 ${
-          rankIndex === 0 || selected ? 'border-2 border-primary' : 'border-outline-variant'
+        className={`rounded-3xl p-5 border space-y-3 transition-colors ${
+          rankIndex === 0 || selected
+            ? 'bg-surface-bright border-2 border-ai-accent shadow-xs'
+            : 'pl-bento-card'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               {rankIndex !== undefined && fitScorePct !== null && (
-                <span className="px-2.5 py-0.5 rounded-full bg-primary text-on-primary text-[11px] font-bold">
+                <span className="px-2.5 py-0.5 pl-ai-pill text-[11px] font-semibold">
                   #{rankIndex + 1} · Phù hợp {Math.round(fitScorePct)}%
                 </span>
               )}
-              <span className="px-2 py-0.5 rounded-md bg-surface-container-low border border-outline-variant text-[11px] font-medium text-on-surface-variant">
+              <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-[11px] font-medium text-on-surface-variant">
                 {clusterBadge}
               </span>
               <span className="text-xs font-mono text-on-surface-variant">
@@ -86,7 +89,7 @@ export function BlueprintCard({
           <ul className="space-y-1 text-xs text-on-surface">
             {reasons.map((r, rIdx) => (
               <li key={rIdx} className="flex items-start gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                <CheckCircle className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" weight="fill" aria-hidden="true" />
                 <span>{r}</span>
               </li>
             ))}
@@ -114,38 +117,59 @@ export function BlueprintCard({
       aria-pressed={selected}
       onClick={onSelect}
       data-testid={testId ?? `goal-blueprint-${blueprint.slug}`}
-      className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
+      className={`rounded-2xl p-3.5 text-left transition-[border-color,background-color,box-shadow,transform] duration-150 cursor-pointer flex flex-col justify-between gap-2 ${
         selected
-          ? 'border-secondary bg-secondary-container/70 ring-1 ring-secondary/25'
-          : 'border-outline-variant bg-surface-bright hover:border-outline'
+          ? 'border-2 border-brand bg-surface-bright shadow-sm'
+          : 'border border-outline-variant bg-surface-bright hover:border-brand/50 hover:bg-surface-container-low/40'
       }`}
     >
-      <div className="space-y-1">
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-secondary inline-flex items-center gap-1">
-            <Target className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span>{clusterBadge}</span>
-          </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <DomainClusterArt
+              slug={isSeAdaptive ? 'unsure_core' : blueprint.primary_domain_slug}
+              variant="pad"
+              size="sm"
+            />
+            <span className="text-[11px] font-semibold text-brand leading-tight">
+              {clusterBadge}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
             {fitScorePct !== null && (
-              <span className="rounded bg-primary-container px-2 py-0.5 text-[10px] font-semibold text-on-primary-container">
+              <span className="rounded-full bg-ai-container border border-ai-border px-2 py-0.5 text-[10px] font-semibold text-on-ai-container whitespace-nowrap">
                 Phù hợp {Math.round(fitScorePct)}%
               </span>
             )}
             {isCurrent && (
-              <span className="rounded bg-surface-container-low px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant">
+              <span className="rounded-full bg-surface-container-low border border-outline-variant px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant whitespace-nowrap">
                 Đang chọn
               </span>
             )}
+            {selected && (
+              <CheckCircle
+                className="w-5 h-5 text-brand shrink-0"
+                weight="fill"
+                aria-hidden="true"
+              />
+            )}
           </div>
         </div>
-        <p className="text-sm font-semibold text-on-surface leading-snug">{blueprint.title}</p>
-        <p className="line-clamp-2 text-xs text-on-surface-variant leading-relaxed">
-          {blueprint.description}
-        </p>
+
+        <div className="space-y-1">
+          <p className="text-[13px] font-headline font-semibold text-on-surface leading-snug">
+            {blueprint.title}
+          </p>
+          <p className="text-[11px] text-on-surface-variant leading-relaxed">
+            {blueprint.description}
+          </p>
+        </div>
       </div>
-      <p className="text-[11px] font-medium text-outline pt-1 border-t border-outline-variant/40">
-        {scopeText} · {blueprint.target_role}
+
+      <p className="text-[10.5px] font-medium text-outline pt-1.5 border-t border-outline-variant/45 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <span>{scopeText}</span>
+        <span className="text-right">{blueprint.target_role}</span>
       </p>
     </button>
   )

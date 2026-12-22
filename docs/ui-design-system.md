@@ -1,13 +1,13 @@
-# Hệ thống Thiết kế Giao diện Plumora (`UI Design System v11.0`)
+# Hệ thống Thiết kế Giao diện Plumora (`UI Design System v11.5`)
 
-Phiên bản hiện hành: **`11.0.0`** — **Modern Calm Engineering & Zero-Hardcode Token Architecture (`D-71`, `D-73`)**.
+Phiên bản hiện hành: **`11.5.0`** — **Vibrant Emerald `#15803D` Bento (`#FFFFFF` + Corner-Arc KPI + Thẻ 2 vùng Trắng/`#F1F5F3` `3+2`) (`D-73`, `D-78`)**.
 
 ---
 
 ## 1. Nguyên tắc Cốt lõi & Kiến trúc Token (`Single Source of Truth`)
 
 1. **Tuyệt đối không hardcode mã màu (`0` hex / `0` `rgb()` trong UI components):** Mọi màu giao diện và đồ thị khai báo tập trung tại [frontend/src/index.css](../frontend/src/index.css) và [chartTheme.ts](../frontend/src/components/ui/chartTheme.ts), được bảo vệ tự động bởi `frontend_architecture_guard.test.ts` (logo Google OAuth tách riêng tại `googleLogoPaths.ts`).
-2. **100% SVG Vector Icons (`lucide-react`) & 0 Unicode Emoji (`INV-UI-01`):** Cấm emoji trên toàn bộ màn hình Public, Learn và Back-Office.
+2. **100% SVG Vector Icons + 6 Ảnh Lĩnh vực Nano Banana (`256×256` WebP) & 0 Unicode Emoji (`INV-UI-01`):** Cấm emoji trên toàn bộ màn hình Public, Learn và Back-Office. Cổng Learn dùng Phosphor `weight="regular"` cho điều hướng/KPI/Rail, 6 ảnh 3D `domain-*.webp` nền trắng (`mix-blend-multiply`) cho 5 cụm SE + SE Core (`DomainClusterArt.tsx`), và `lucide-react` cho các thao tác Focus Mode.
 3. **Typography Cục bộ (`frontend/src/fonts.css`):** `Be Vietnam Pro` (UI/body tiếng Việt), `Newsreader` (tiêu đề editorial Public), `JetBrains Mono` (code IDE, thông số kỹ thuật, badge).
 4. **Ngân sách & An toàn chuyển động:** Tối đa `<= 550 LOC/file`, không dùng `transition-all` trên Back-Office, tôn trọng `prefers-reduced-motion`, mọi trang đạt **`0px` tràn ngang tại Mobile `390×844`** và tương phản **`WCAG 2.1 AA`**.
 
@@ -17,8 +17,8 @@ Phiên bản hiện hành: **`11.0.0`** — **Modern Calm Engineering & Zero-Har
 
 | Cổng ứng dụng | Bộ chọn CSS | Ngôn ngữ Thiết kế & Bảng màu |
 | :--- | :--- | :--- |
-| **1. Public Showcase** (`/`, `/how-it-works`, `/curriculum`, `/about`) | `[data-portal="public"]` | **Botanical Forest (7 màu thương hiệu):** Nightly Woods `#06311D`, Zucchini `#17482C`, Genever Green `#346841`, Irish Charm `#638F5D`, Watercolour Green `#95B47D`, Cricket Field `#BFD59E`, Green Eggs `#E1ECC5`; khung xem trước sản phẩm tương tác (`PublicProductStage`), nút Back-to-Top, và các màn hình Auth split-screen đồng bộ (`/login`, `/register`, `/verify-email`, `/backoffice/login`) kèm cơ chế Đăng xuất an toàn. |
-| **2. Web Client Học viên** (`/login`, `/register`, `/onboarding/discover`, `/domains/*`) | `[data-portal="learner"]` | **Modern Calm Light (`#F8FAFC` / `#F1F5F9` / `#FFFFFF`, viền `#E2E8F0`, chữ `#0F172A`/`#334155`, primary `#15803D`) + Dark Slate IDE (`#0F172A`)** cho khu vực soạn code. Thanh bên thu gọn tự động khi vào chế độ tập trung (Playbook / 5-Depth / Code Lab). |
+| **1. Public Showcase** (`/`, `/how-it-works`, `/curriculum`, `/about`) | `[data-portal="public"]` | **Editorial Crisp Emerald — Phương án 2 (đồng bộ Learn `v11.5` `D-78`):** Nền trang **trắng tinh `#FFFFFF`** (`body:has([data-portal="public"])` & `--color-pub-paper`), bề mặt phụ **`#F1F5F3`** (`--color-pub-stone`), viền trung tính **`#E2E8F0`** (`--color-outline-variant`), chữ thân **`#0F172A`** / phụ **`#475569`**, nút CTA chính **`#15803D`** (hover `#166534`), **Hero/Footer/Lab tối Deep Emerald `#14532D`** kèm CTA trắng **`#FFFFFF`** chữ `#14532D` và điểm nhấn nhỏ **`#FBBF24`**; nhấn phụ `#DCFCE7` / `#BBF7D0` / `#86EFAC` / `#16A34A`; màn hình Auth Học viên (`/login`, `/register`, `/verify-email`) đồng bộ cùng bảng màu này. |
+| **2. Web Client Học viên** (`/login`, `/register`, `/onboarding/discover`, `/domains/*`) | `[data-portal="learner"]` | **Vibrant Emerald `#15803D` Bento (`v11.5` `D-78`):** **(60%)** Nền trang (`body:has([data-portal="learner"])` & shell) **trắng tinh `#FFFFFF`**, thân card `#FFFFFF` tách lớp bằng viền trung tính **`#E2E8F0`** + bóng đổ đa tầng, vùng thông tin dưới của thẻ lĩnh vực dùng **`#F1F5F3`** để nổi thông tin rõ hơn; chữ tương phản cao **`#0F172A`** / **`#475569`** / **`#64748B`**. **(30%)** Xanh ngọc lục bảo tươi **`#15803D` → `#166534`** (khớp `@theme --color-primary` trong `index.css`) cho Floating Rail, Hero *"Nhiệm vụ tiếp theo"*, avatar Header và nút CTA chính (chữ `#FFFFFF`, nhấn vàng `#FBBF24`). **(10%)** KPI dùng **vòm góc cong bám sát mép trên–trái card (`rounded-br-[28px]`)** chứa icon (`#15803D` / `#0369A1` / `#B45309`); thẻ lĩnh vực **bỏ hoàn toàn line màu trên đỉnh**, chia 2 vùng rõ ràng: **trên nền trắng tinh `#FFFFFF` tôn ảnh 3D (`mix-blend-multiply`) + dưới `#F1F5F3` tách thông tin** (`BE` `#15803D`, `FE` `#C2410C`, `OPS` `#0F766E`, `DE` `#1D4ED8`, `QA` `#B45309`). **0% tím Indigo, 0% neon lime `#B5E930`, 0% blur glow, 0% `AI Adaptive`**. **Lưới `3 + 2` đồng nhất (`lg:grid-cols-3`)**, không cắt `…` (`line-clamp`/`truncate`), DAG 4 cột vừa `1280px`, Playbook 8 cột, DepthProbe `409` tiếng Việt sạch, Code Lab `#0D1B17` mobile gọn & nút khóa rõ chữ. |
 | **3. Back-Office Console** (`/backoffice/*`) | `[data-portal="backoffice"]` | **Modern Calm Light + Static Charcoal/Brand Rail (`w-[64px]`):** Nền `#F8FAFC`/`#FFFFFF` sạch, nhấn `#15803D`, tiêu điểm `.pl-bo-spotlight` tối, topbar 1 dòng tối giản kèm chuông Alert Center. |
 
 ---

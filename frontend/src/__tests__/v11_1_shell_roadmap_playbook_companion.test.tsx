@@ -205,19 +205,17 @@ describe('Plumora v11.1 Single-Orchestrator Plumi, Shell, Roadmap, Playbook & Ou
 
     expect(screen.getByTestId('learner-portal-bootstrap-loading')).toBeInTheDocument()
     expect(screen.getByTestId('plumora-mascot')).toHaveAttribute('data-mood', 'loading')
-    expect(screen.queryByTestId('learner-account-menu-btn')).toBeNull()
+    expect(screen.queryByTestId('logout-btn')).toBeNull()
 
     resolveDomains({ domains: [] })
     await waitFor(() => {
       expect(screen.queryByTestId('learner-portal-bootstrap-loading')).toBeNull()
     })
 
-    const accountMenuBtn = screen.getByTestId('learner-account-menu-btn')
+    expect(screen.getByTestId('learner-header-profile')).toBeInTheDocument()
+    expect(screen.getByTestId('active-username')).toHaveTextContent('Hieu')
+    expect(screen.queryByTestId('learner-account-dropdown')).toBeNull()
     expect(screen.queryByRole('button', { name: /^thoát$/i })).toBeNull()
-    expect(screen.queryByTestId('logout-btn')).toBeNull()
-
-    fireEvent.click(accountMenuBtn)
-    expect(screen.getByTestId('learner-account-dropdown')).toBeInTheDocument()
     expect(screen.getAllByTestId('logout-btn')).toHaveLength(1)
   })
 
@@ -618,16 +616,16 @@ describe('Plumora v11.1 Single-Orchestrator Plumi, Shell, Roadmap, Playbook & Ou
       />,
     )
 
-    // 2-tier speech nudge renders full title WITHOUT truncate / line-clamp
-    const nudgeText = screen.getByTestId('plumi-nudge-text')
-    expect(nudgeText.textContent).toContain('Xác thực JWT, Refresh Token Rotation & Bảo mật Phiên đăng nhập Phân tán')
-    expect(nudgeText.className).not.toContain('truncate')
-    expect(nudgeText.className).toContain('whitespace-normal')
+    // D-78 (v11.5) Plumi Kiểu 2 removes floating speech-nudge bubble and shows full non-truncated title inside popover
+    expect(screen.queryByTestId('plumi-speech-nudge')).toBeNull()
+    expect(screen.getByTestId('plumi-nudge-badge').textContent).toContain('Bước tiếp')
 
     fireEvent.click(screen.getByTestId('plumi-dock-toggle-btn'))
     expect(screen.getByTestId('plumi-companion-popover')).toHaveAttribute('data-scenario', 'active_guiding')
     expect(screen.queryByTestId('rl-orchestration-strip')).toBeNull()
+    expect(screen.getByTestId('plumi-scenario-headline').textContent).toContain('Xác thực JWT, Refresh Token Rotation & Bảo mật Phiên đăng nhập Phân tán')
     expect(screen.getByTestId('plumi-scenario-headline').className).not.toContain('truncate')
+    expect(screen.getByTestId('plumi-scenario-headline').className).toContain('whitespace-normal')
     expect(screen.getByTestId('plumi-scenario-guidance').className).not.toContain('line-clamp')
     expect(screen.getByTestId('plumi-step-1').tagName).toBe('BUTTON')
     expect(screen.getByTestId('plumi-step-2').tagName).toBe('LI')
@@ -770,7 +768,7 @@ describe('Plumora v11.1 Single-Orchestrator Plumi, Shell, Roadmap, Playbook & Ou
         onCompleteAndReturn={vi.fn()}
       />,
     )
-    expect(screen.getAllByTestId('plumora-mascot')).toHaveLength(1)
+    expect(screen.getByTestId('scr14-ai-tutor-drawer').querySelector('[data-testid="plumora-mascot"]')).toBeNull()
   })
 
   it('scopes Hub (/domains) recommendation and Ebbinghaus badge to activePath domain rather than defaulting to backend', async () => {

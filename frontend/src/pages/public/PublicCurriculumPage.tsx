@@ -83,12 +83,12 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
       </section>
 
       {/* Clean Editorial Underline Tab Bar + 4-Tier Concept Grid */}
-      <section className="bg-pub-paper border-b border-pub-cricket/60 py-14 lg:py-16">
+      <section className="bg-pub-paper border-b border-outline-variant py-14 lg:py-16">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div
             role="tablist"
             aria-label="Chọn hướng nghề nghiệp"
-            className="flex items-center gap-6 border-b border-pub-cricket/75 overflow-x-auto max-w-full"
+            className="flex items-center gap-6 border-b border-outline-variant overflow-x-auto max-w-full"
           >
             {CAREER_TRACKS.map((track) => {
               const isActive = track.slug === activeTrack.slug
@@ -103,8 +103,8 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                   onClick={() => setSelectedSlug(track.slug)}
                   className={`inline-flex items-center gap-2 py-3 text-sm whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                     isActive
-                      ? 'border-pub-zucchini text-pub-woods font-semibold'
-                      : 'border-transparent text-pub-ink-muted font-medium hover:text-pub-woods'
+                      ? 'border-pub-zucchini text-on-surface font-semibold'
+                      : 'border-transparent text-pub-ink-muted font-medium hover:text-on-surface'
                   }`}
                 >
                   <span>{track.shortLabel}</span>
@@ -116,22 +116,22 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
             })}
           </div>
 
-          <div className="lg:min-h-[820px] rounded-2xl border border-pub-cricket/75 bg-surface-bright p-5 sm:p-8 space-y-8">
-            <div className="lg:min-h-[118px] flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-pub-cricket/60">
+          <div className="lg:min-h-[820px] rounded-2xl border border-outline-variant bg-surface-bright shadow-xs p-5 sm:p-8 space-y-8">
+            <div className="lg:min-h-[118px] flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-outline-variant">
               <div className="space-y-1.5 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-semibold text-pub-genever">
                   <span>{activeTrack.shortLabel} · {activeConceptCount} chủ đề</span>
-                  <span className="text-pub-watercolour">·</span>
+                  <span className="text-outline">·</span>
                   <span>{activeTrack.labSummary}</span>
                 </div>
-                <h2 className="text-2xl font-semibold text-pub-woods">
+                <h2 className="text-2xl font-semibold text-on-surface">
                   {activeTrack.title}
                 </h2>
                 <p className="text-sm text-pub-ink-muted leading-relaxed">
                   {activeTrack.summary}
                 </p>
               </div>
-              <div className="rounded-xl bg-pub-eggs/75 border border-pub-watercolour/65 px-4 py-3 text-xs text-pub-woods max-w-sm">
+              <div className="rounded-xl bg-pub-stone border border-outline-variant px-4 py-3 text-xs text-on-surface max-w-sm">
                 <span className="font-semibold block mb-0.5 text-pub-zucchini">
                   Đích đến của lộ trình
                 </span>
@@ -147,13 +147,13 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                     <span
                       className={`px-2.5 py-0.5 rounded-md font-mono font-semibold border ${
                         sIdx < 2
-                          ? 'bg-pub-paper border-pub-cricket text-pub-woods'
-                          : 'bg-pub-eggs border-pub-watercolour text-pub-zucchini'
+                          ? 'bg-pub-stone border-outline-variant text-on-surface'
+                          : 'bg-pub-eggs border-pub-watercolour text-pub-woods'
                       }`}
                     >
                       {st.stage}
                     </span>
-                    <span className="text-pub-woods font-semibold text-sm">{st.name}</span>
+                    <span className="text-on-surface font-semibold text-sm">{st.name}</span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -161,10 +161,10 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                       <div
                         key={c.title}
                         data-stagger-card
-                        className="pl-card-lift rounded-xl border border-pub-cricket/75 bg-pub-paper/75 p-4 space-y-3 flex flex-col justify-between"
+                        className="pl-card-lift rounded-xl border border-outline-variant bg-pub-stone/70 p-4 space-y-3 flex flex-col justify-between"
                       >
                         <div className="space-y-1.5">
-                          <h3 className="text-sm font-semibold text-pub-woods leading-snug">
+                          <h3 className="text-sm font-semibold text-on-surface leading-snug">
                             {c.title}
                           </h3>
                           <p className="text-xs text-pub-ink-muted leading-relaxed">
@@ -173,11 +173,11 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
-                          <span className="font-mono font-medium text-pub-genever bg-surface-bright border border-pub-cricket/75 px-2 py-0.5 rounded-md">
+                          <span className="font-mono font-medium text-pub-genever bg-surface-bright border border-outline-variant px-2 py-0.5 rounded-md">
                             {LAB_KIND_LABELS[c.labType]}
                           </span>
                           {c.shared && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-pub-eggs border border-pub-watercolour/65 text-pub-woods font-medium">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-pub-eggs border border-pub-watercolour text-pub-woods font-medium">
                               <GitMerge className="w-3 h-3 text-pub-zucchini" aria-hidden="true" />
                               <span>Liên thông</span>
                             </span>
@@ -247,12 +247,12 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
                       className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center gap-2 transition-colors ${
                         connected
                           ? 'bg-pub-woods border-pub-cricket text-pub-paper font-semibold'
-                          : 'bg-pub-woods/35 border-pub-genever/45 text-pub-watercolour opacity-65'
+                          : 'bg-pub-woods/55 border-pub-genever/55 text-pub-eggs/85'
                       }`}
                     >
                       <CheckCircle2
                         className={`w-3.5 h-3.5 shrink-0 ${
-                          connected ? 'text-pub-cricket' : 'text-pub-watercolour'
+                          connected ? 'text-pub-cricket' : 'text-pub-eggs/75'
                         }`}
                         aria-hidden="true"
                       />
@@ -267,10 +267,10 @@ export function PublicCurriculumPage({ onNavigatePath }: PublicCurriculumPagePro
       </section>
 
       {/* Bottom Invitation */}
-      <section className="bg-pub-eggs/65 py-14">
+      <section className="bg-pub-stone border-t border-outline-variant py-14">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-semibold text-pub-woods">
+            <h2 className="text-xl sm:text-2xl font-semibold text-on-surface">
               Chưa chắc mình hợp với hướng nghề nào nhất?
             </h2>
             <p className="text-sm text-pub-ink-muted">

@@ -342,3 +342,15 @@ export function pathForView(
       return '/backoffice/admin/pilot'
   }
 }
+
+/** Validates an internal learner relative URL and returns its parsed route, or null if disallowed. */
+export function parseLearnerInternalUrl(url: string): ParsedRoute | null {
+  if (!url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return null
+  try {
+    const [pathname, search = ''] = url.split('?')
+    const parsed = parseRoute(pathname, search ? `?${search}` : '')
+    return parsed.portal === 'learner' ? parsed : null
+  } catch {
+    return null
+  }
+}

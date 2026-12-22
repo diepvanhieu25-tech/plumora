@@ -27,12 +27,12 @@ interface RoadmapDagCanvasProps {
   onStartReview: (slug: string) => void
 }
 
-const NODE_W = 204
-const NODE_H = 74
-const COL_GAP = 24
-const ROW_GAP = 56
-const PAD_X = 28
-const PAD_Y = 26
+const NODE_W = 158
+const NODE_H = 78
+const COL_GAP = 14
+const ROW_GAP = 48
+const PAD_X = 16
+const PAD_Y = 20
 
 export function RoadmapDagCanvas({
   nodes,
@@ -70,8 +70,8 @@ export function RoadmapDagCanvas({
     }
     const tiers = Array.from(byTier.entries()).sort((a, b) => a[0] - b[0])
     const maxCols = Math.max(1, ...tiers.map(([, list]) => list.length))
-    const canvasW = Math.max(680, PAD_X * 2 + maxCols * NODE_W + (maxCols - 1) * COL_GAP)
-    const canvasH = Math.max(240, PAD_Y * 2 + tiers.length * NODE_H + (tiers.length - 1) * ROW_GAP)
+    const canvasW = Math.max(580, PAD_X * 2 + maxCols * NODE_W + (maxCols - 1) * COL_GAP)
+    const canvasH = Math.max(220, PAD_Y * 2 + tiers.length * NODE_H + (tiers.length - 1) * ROW_GAP)
 
     const pos = new Map<string, { x: number; y: number; node: DomainRoadmapNode }>()
     tiers.forEach(([, list], rowIdx) => {
@@ -198,7 +198,7 @@ export function RoadmapDagCanvas({
       className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
     >
       {/* Interactive SVG DAG Flowchart */}
-      <div className="lg:col-span-8 bg-surface-container-low/55 rounded-xl border border-outline-variant overflow-x-auto p-3">
+      <div className="lg:col-span-8 pl-bento-card overflow-x-auto p-3">
         <div
           className="relative mx-auto"
           style={{ width: layout.canvasW, height: layout.canvasH }}
@@ -246,24 +246,26 @@ export function RoadmapDagCanvas({
                 type="button"
                 onClick={() => setSelectedSlug(node.slug)}
                 style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
-                className={`absolute rounded-xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-xs ${
+                className={`absolute rounded-2xl px-3 py-2 text-left transition-colors duration-150 cursor-pointer flex flex-col justify-between shadow-2xs ${
                   isRec
-                    ? `bg-brand text-on-brand border ${
-                        isSelected ? 'border-accent ring-2 ring-accent/40' : 'border-accent/65'
+                    ? `bg-surface-bright text-on-surface border-2 border-l-4 border-l-primary ${
+                        isSelected ? 'border-brand ring-2 ring-brand/20' : 'border-brand'
                       }`
                     : isSelected
                       ? 'bg-surface-bright border-2 border-brand'
                       : node.depth_level_norm >= 0.75
-                        ? 'bg-surface-bright border border-primary/45 border-l-[3px] border-l-primary'
-                        : node.is_eligible
-                          ? 'bg-surface-bright border border-outline-variant hover:border-brand/45'
-                          : 'bg-surface-container-low border border-outline-variant/70 opacity-70'
+                        ? 'bg-surface-bright border border-primary/60'
+                        : node.needs_review
+                          ? 'bg-surface-bright border border-tertiary/70 border-l-4 border-l-tertiary'
+                          : node.is_eligible
+                            ? 'bg-surface-bright border border-surface-container-high hover:border-brand'
+                            : 'bg-surface-container-low border border-surface-container-high'
                 } ${!inGoal && !isRec ? 'opacity-50' : ''}`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
                     className={`text-[10px] font-mono font-semibold ${
-                      isRec ? 'text-accent' : 'text-outline'
+                      isRec ? 'text-ai-ink' : 'text-outline'
                     }`}
                   >
                     T{node.tier}{' '}
@@ -275,18 +277,18 @@ export function RoadmapDagCanvas({
                   </span>
                   {node.depth_level_norm >= 0.75 ? (
                     <CheckCircle2
-                      className={`w-3.5 h-3.5 shrink-0 ${isRec ? 'text-accent' : 'text-primary'}`}
+                      className={`w-3.5 h-3.5 shrink-0 ${isRec ? 'text-ai-ink' : 'text-primary'}`}
                       aria-hidden="true"
                     />
                   ) : !node.is_eligible ? (
                     <Lock className="w-3 h-3 text-outline shrink-0" aria-hidden="true" />
                   ) : (
-                    <span className={`text-[10px] font-mono font-semibold tabular-nums ${isRec ? 'text-on-brand-muted' : 'text-on-surface-variant'}`}>
+                    <span className={`text-[10px] font-mono font-semibold tabular-nums ${isRec ? 'text-on-ai-container' : 'text-on-surface-variant'}`}>
                       {pct}%
                     </span>
                   )}
                 </div>
-                <p className={`text-xs font-semibold line-clamp-2 leading-tight ${isRec ? 'text-on-brand' : 'text-on-surface'}`}>
+                <p className={`text-xs font-semibold line-clamp-2 leading-tight ${isRec ? 'text-on-ai-container' : 'text-on-surface'}`}>
                   {node.title}
                 </p>
               </button>
@@ -296,7 +298,7 @@ export function RoadmapDagCanvas({
       </div>
 
       {/* Right Node Inspector Panel */}
-      <aside className="lg:col-span-4 bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4 lg:sticky lg:top-20">
+      <aside className="lg:col-span-4 pl-bento-card p-5 space-y-4 lg:sticky lg:top-20">
         {selectedNode ? (
           <>
             <div className="flex items-start justify-between gap-2">
@@ -304,7 +306,7 @@ export function RoadmapDagCanvas({
                 <div className="flex items-center gap-1.5">
                   <DepthBadge depthNorm={selectedNode.depth_level_norm} isEligible={selectedNode.is_eligible} />
                   {selectedNode.slug === recommendedSlug && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand text-accent text-[10px] font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 pl-ai-pill text-[10px] font-semibold">
                       <Compass className="w-3 h-3" aria-hidden="true" />
                       Plumi đề xuất
                     </span>

@@ -83,8 +83,8 @@ export function QuickZpdFeedbackBar({
       data-testid="quick-zpd-feedback-bar"
       className={`${
         compact
-          ? 'rounded-lg border border-outline-variant/60 bg-surface-container-low/55 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5'
-          : 'rounded-xl border border-outline-variant/50 bg-surface-bright p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+          ? 'rounded-2xl border border-outline-variant/70 bg-surface-container-low/65 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5'
+          : 'pl-bento-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3'
       } transition-colors ${className}`}
     >
       <div className="flex items-start gap-2 text-xs text-on-surface-variant">
@@ -116,10 +116,10 @@ export function QuickZpdFeedbackBar({
               onClick={() => void handleSelect(opt.value)}
               title={opt.hint}
               data-testid={`zpd-btn-${opt.value}`}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                 selected === opt.value
-                  ? 'bg-primary text-on-primary border-primary'
-                  : 'bg-surface-container-low text-on-surface border-outline-variant/60 hover:border-primary/50 hover:bg-primary-container/30'
+                  ? 'bg-brand text-on-brand border-brand'
+                  : 'bg-surface-container-low text-on-surface border-outline-variant/70 hover:border-brand/50 hover:bg-chart-tint-1'
               }`}
             >
               {opt.value === 'just_right' ? (

@@ -1,4 +1,4 @@
-import { AlertTriangle, BookOpen, Compass, RotateCcw, Sparkles } from 'lucide-react'
+import { AlertTriangle, BookOpen, Compass, RotateCcw } from 'lucide-react'
 import type { RemediationPlanOut } from '../../types'
 
 interface DepthProbeRemediationCardProps {
@@ -32,7 +32,7 @@ export function DepthProbeRemediationCard({
       {plan.weak_criteria.length > 0 && (
         <div className="rounded-lg border border-outline-variant bg-surface-bright p-3.5 space-y-2">
           <div className="font-semibold text-on-surface flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+            <Compass className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
             <span>Các tiêu chí Rubric cần bổ sung:</span>
           </div>
           <ul className="space-y-1.5">

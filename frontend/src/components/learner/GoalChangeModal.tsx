@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertCircle, CheckCircle2, Compass, X } from 'lucide-react'
+import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { Target } from '@phosphor-icons/react/dist/csr/Target'
+import { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { X } from '@phosphor-icons/react/dist/csr/X'
 import { apiGetFitAdvisor, apiPutLearningPath } from '../../api'
 import type { FitAdvisorResponse, SeGoalBlueprint, UserLearningPathResponse } from '../../types'
+import { SlideActionButton } from '../ui/SlideActionButton'
 import { BlueprintCard } from './BlueprintCard'
 
 interface GoalChangeModalProps {
@@ -16,7 +20,12 @@ interface GoalChangeModalProps {
   onSaved: (path: UserLearningPathResponse) => void
 }
 
-const WEEKLY_MINUTE_OPTIONS = [120, 180, 300, 420]
+const WEEKLY_COMMITMENT_OPTIONS = [
+  { mins: 120, label: '2 giờ/tuần' },
+  { mins: 180, label: '3 giờ/tuần' },
+  { mins: 300, label: '5 giờ/tuần' },
+  { mins: 420, label: '7 giờ/tuần' },
+]
 
 export function GoalChangeModal({
   open,
@@ -97,7 +106,7 @@ export function GoalChangeModal({
   const modalContent = (
     <div
       data-portal="learner"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="goal-change-modal-title"
@@ -106,16 +115,25 @@ export function GoalChangeModal({
         if (e.target === e.currentTarget && !saving) onClose()
       }}
     >
-      <div className="max-h-[90vh] w-full max-w-2xl flex flex-col overflow-hidden rounded-2xl border border-outline-variant bg-surface-bright shadow-2xl">
-        <div className="shrink-0 flex items-start justify-between gap-4 border-b border-outline-variant px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary-container text-secondary">
-              <Compass className="h-5 w-5" />
+      <div className="max-h-[94vh] w-full max-w-3xl flex flex-col overflow-hidden rounded-3xl border border-outline-variant bg-surface-bright shadow-2xl">
+        {/* Soft Bento Header with 1-line preservation subtitle */}
+        <div className="shrink-0 flex items-start justify-between gap-4 border-b border-outline-variant/75 px-6 py-3.5">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-chart-tint-1 border border-primary/15 text-brand shrink-0">
+              <Target className="h-5 w-5" weight="regular" aria-hidden="true" />
             </span>
-            <div>
-              <h2 id="goal-change-modal-title" className="text-lg font-semibold text-on-surface">Đổi mục tiêu học tập</h2>
-              <p className="text-xs text-on-surface-variant">
-                Hệ thống sẽ định hướng lại lộ trình ưu tiên theo mục tiêu bạn cam kết.
+            <div className="min-w-0 space-y-1">
+              <h2
+                id="goal-change-modal-title"
+                className="font-headline text-lg font-bold text-on-surface leading-tight"
+              >
+                Đổi mục tiêu học tập
+              </h2>
+              <p className="text-xs text-on-surface-variant flex items-center gap-1.5 leading-snug">
+                <ShieldCheck className="w-4 h-4 text-primary shrink-0" weight="regular" aria-hidden="true" />
+                <span>
+                  Toàn bộ mức thành thạo &amp; lịch ôn Ebbinghaus luôn được bảo toàn khi bạn đổi lộ trình.
+                </span>
               </p>
             </div>
           </div>
@@ -123,19 +141,14 @@ export function GoalChangeModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-outline hover:bg-surface-container-low hover:text-on-surface"
+            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-outline hover:bg-surface-container-low hover:text-on-surface cursor-pointer transition-colors shrink-0"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" weight="regular" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
-          <div className="rounded-xl border border-primary-fixed bg-primary-container/70 px-4 py-3 text-xs leading-relaxed text-on-primary-container">
-            Toàn bộ mức độ thành thạo và lịch ôn tập Ebbinghaus bạn đã tích lũy được
-            <strong> luôn được bảo toàn</strong>; việc đổi mục tiêu chỉ điều chỉnh cụm chủ đề đích
-            để hệ thống ưu tiên đề xuất tiếp theo.
-          </div>
-
+        {/* Scrollable Blueprint Grid & Weekly Commitment Segmented Pill */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-3.5 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             {blueprints.map((bp) => {
               const active = activeBlueprint?.slug === bp.slug
@@ -155,74 +168,83 @@ export function GoalChangeModal({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
-            <span className="text-xs font-semibold text-on-surface">Thời lượng cam kết / tuần:</span>
-            <div className="flex flex-wrap gap-2">
-              {WEEKLY_MINUTE_OPTIONS.map((mins) => (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline-variant bg-surface-container-low/65 px-4 py-2">
+            <span className="text-xs font-semibold text-on-surface">
+              Thời lượng cam kết mỗi tuần
+            </span>
+            <div
+              role="group"
+              aria-label="Thời lượng học mỗi tuần"
+              className="inline-flex flex-wrap items-center gap-1 rounded-full bg-surface-container-low p-1 border border-outline-variant"
+            >
+              {WEEKLY_COMMITMENT_OPTIONS.map((opt) => (
                 <button
-                  key={mins}
+                  key={opt.mins}
                   type="button"
-                  onClick={() => setWeeklyMinutes(mins)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    weeklyMinutes === mins
-                      ? 'bg-primary text-on-primary'
-                      : 'border border-outline-variant bg-surface-bright text-on-surface-variant hover:bg-surface-container'
+                  aria-pressed={weeklyMinutes === opt.mins}
+                  onClick={() => setWeeklyMinutes(opt.mins)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-[background-color,color,box-shadow] cursor-pointer whitespace-nowrap ${
+                    weeklyMinutes === opt.mins
+                      ? 'bg-brand text-on-brand shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  {mins} phút
+                  {opt.label}
                 </button>
               ))}
             </div>
           </div>
         </div>
 
+        {/* Sticky Soft Bento Footer */}
         <div
           data-testid="goal-modal-sticky-footer"
-          className="shrink-0 sticky bottom-0 border-t border-outline-variant bg-surface-bright px-6 py-4 space-y-3"
+          className="shrink-0 sticky bottom-0 border-t border-outline-variant/75 bg-surface-bright px-6 py-3.5 space-y-2.5"
         >
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-outline-variant bg-surface-bright px-3.5 py-2.5 text-xs text-on-surface-variant">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-outline-variant bg-surface-container-low/65 px-4 py-3 text-xs text-on-surface-variant leading-relaxed">
             <input
               type="checkbox"
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-outline-variant accent-primary"
+              className="mt-0.5 h-4 w-4 rounded border-outline-variant accent-primary shrink-0"
             />
             <span>
               Tôi xác nhận chuyển mục tiêu ưu tiên sang{' '}
-              <strong className="text-on-surface">{activeBlueprint?.title ?? 'lộ trình đã chọn'}</strong> và giữ nguyên lộ
-              trình nhất quán trong phiên học hiện tại.
+              <strong className="text-on-surface">
+                {activeBlueprint?.title ?? 'lộ trình đã chọn'}
+              </strong>{' '}
+              và giữ nguyên lộ trình nhất quán trong phiên học hiện tại.
             </span>
           </label>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-error/35 bg-error-container px-3 py-2 text-xs text-error">
-              <AlertCircle className="h-4 w-4 shrink-0" />
+            <div className="flex items-center gap-2 rounded-2xl border border-error/35 bg-error-container px-3.5 py-2.5 text-xs text-error">
+              <WarningCircle className="h-4 w-4 shrink-0" weight="regular" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2 text-sm font-medium cursor-pointer"
+              className="rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2.5 text-sm font-semibold cursor-pointer"
             >
               Hủy bỏ
             </button>
-            <button
-              type="button"
+            <SlideActionButton
+              variant="brand"
               disabled={!activeBlueprint || !confirmed || saving}
               onClick={() => void handleConfirm()}
-              data-testid="confirm-goal-change-btn"
-              className="inline-flex items-center gap-2 rounded-lg bg-primary hover:bg-primary-dim text-on-primary transition-colors px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              testId="confirm-goal-change-btn"
+              className="px-5 py-2.5 text-sm"
             >
-              <CheckCircle2 className="h-4 w-4" />
               {saving
                 ? 'Đang cập nhật...'
                 : isSameGoal
                   ? 'Cập nhật thời lượng'
                   : 'Xác nhận đổi mục tiêu'}
-            </button>
+            </SlideActionButton>
           </div>
         </div>
       </div>
