@@ -1,8 +1,9 @@
 # Active Session Memory
 
 - **Project:** Plumora — Adaptive Personalized Learning-Path Recommendation & Management using Graph RL (`GNN-PPO v6.1`).
-- **Production Baseline (`main`):** **`Plumora v11.4` (`D-77`, `0e555a6`)** — merged PR `#11`.
-- **Active Branch (`feat/v11-5-learn-soft-bento-ui`, cut from `0e555a6`, committed — awaiting Gate 4 approval for push/PR/merge):**
+- **Production Baseline (`main`):** **`Plumora v11.5` (`D-78`, `3b6f992`)** — merged PR `#12` (`55ec234`, GitHub CI `4/4` pass, `2026-12-22`). Previous baseline: `Plumora v11.4` (`D-77`, `0e555a6`, PR `#11`).
+- **Active Branch:** `chore/v11-5-session-memory-sync` (cut from `3b6f992`) — session memory sync only; no open feature scope.
+- **Merged `v11.5` Record (`feat/v11-5-learn-soft-bento-ui`, PR `#12`):**
   - **Gate 1 Approved (`D-78`, `2026-12-22`):** Learn Portal UI — **Vibrant Emerald `#15803D` Bento (`#FFFFFF`, Flush Corner-Arc KPI Icons, 2-Zone White/`#F1F5F3` `3+2` Domain Cards)**:
     - **KPI Corner-Arc Pedestals (`HubBentoKpiStrip.tsx`):** Flush top-left curved icon arcs (`top-0 left-0 w-14 h-12 rounded-br-[28px]`, `pl-12` clearance) with zero overlap on Desktop & Mobile `390px`.
     - **2-Zone `DomainHubCard` (`3 + 2`, `lg:grid-cols-3`, all `layout="vertical"`):** Removed top colored line (`domain-trim-*`) completely; pure white `#FFFFFF` top 3D showcase (`mix-blend-multiply` on 6 real `.webp` assets `31.08 kB`) + calm highlighted `#F1F5F3` (`bg-surface-container-low`) lower info panel with crisp white tags and full un-truncated copy (`0` `line-clamp-` / `truncate`).
@@ -23,5 +24,5 @@
       - Post-Gate-3 P1/P2 Fix Check (`task-2119`, **EXIT 0**): Fixed 4 WCAG AA contrast classes (`PublicHowItWorksPage.tsx:162`, `PublicCurriculumPage.tsx:248-255`, `PublicProductStage.tsx:451-453`, `PublicShowcaseShell.tsx:379`); `typecheck`, `lint`, `2/2` files / `13/13` tests, `tsc -b && vite build` (`7.01s`), `git diff --check`.
       - Docker Rebuild (`task-2123`, **EXIT 0**) & Live Chromium Public/Auth Audit (`task-2127`, **EXIT 0**): Scroll-through capture on BOTH Desktop & Mobile; `tokens: { bgCanvas: "#fff", pubPaper: "#fff", pubStone: "#f1f5f3", pubZucchini: "#15803d", pubWoods: "#14532d", onSurface: "#0f172a" }`, `overflowPx: 0` across all 6 Desktop + 2 Mobile routes, `consoleErrors: []`, `failed5xx: []`. All 8 screenshots (`01`–`08`) visually verified (`07_pub_home_mobile.png` 666K, full sections rendered cleanly).
       - **Gate 3 Independent 4-Axis Review — Public/Auth (`25f12e67-d113-4a3a-9bc6-2fae35b36090`):** **`PASS — 0 P0 / 0 P1 / 0 P2`** (`1` informational P3 note: clearly enumerate both Learn and Public/Auth slices in commit/PR description or split cleanly at Gate 4).
-  - **Gate 4 Status:** **COMMITTED ON `feat/v11-5-learn-soft-bento-ui` — AWAITING EXPLICIT USER APPROVAL** to push, open PR, and merge into `main`.
-- **Live Stack State:** `docker compose` (`8/8` healthy containers; `plumora-frontend` rebuilt & started via `task-2123` with latest `#15803D` Learn + Phương án 2 Public/Auth build at `http://localhost:3000`).
+  - **Gate 4 Status:** **DONE** — user-approved push, PR `#12` created, GitHub `Plumora Day-0 CI Pipeline` `4/4` pass (`CLEAN / MERGEABLE`), merged into `main` as `3b6f992`, local `main` fast-forwarded to `origin/main`.
+- **Live Stack State:** `docker compose` (`8/8` healthy containers; `plumora-frontend` rebuilt & started via `task-2123` with latest `#15803D` Learn + Phương án 2 Public/Auth build at `http://localhost:3000`, identical to merged `main` `3b6f992`).
