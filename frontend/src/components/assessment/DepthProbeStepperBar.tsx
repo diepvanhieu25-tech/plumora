@@ -61,74 +61,87 @@ export function DepthProbeStepperBar({
 
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      {/* Unified Cohesive 5-Step Progress Rail */}
-      <div className="rounded-2xl bg-surface-container-low border border-outline-variant p-1.5 grid grid-cols-2 sm:grid-cols-5 gap-1.5 flex-1 min-w-0">
-        {[1, 2, 3, 4, 5].map((t) => {
-          const active = stepItem?.depth_tier === t
-          const passed =
-            sessionStatus === 'completed' ||
-            (stepItem !== null && stepItem.depth_tier > t) ||
-            completedTiers.some((c) => c.tier === t && c.score >= 0.75)
-          const stoppedAtCeiling =
-            !active && !passed && !stepItem && completedTiers.some((c) => c.tier === t)
-          const info = TIER_META[t]
+      {/* Connected Linear 5-Step Progress Rail */}
+      <div className="rounded-2xl bg-surface-container-low border border-outline-variant px-3 sm:px-4 py-2.5 flex-1 min-w-0">
+        <ol
+          data-testid="depth-probe-stepper-rail"
+          aria-label="Tiến trình 5 tầng đào sâu"
+          className="flex items-center justify-between gap-1 sm:gap-2"
+        >
+          {[1, 2, 3, 4, 5].map((t) => {
+            const active = stepItem?.depth_tier === t
+            const passed =
+              sessionStatus === 'completed' ||
+              (stepItem !== null && stepItem.depth_tier > t) ||
+              completedTiers.some((c) => c.tier === t && c.score >= 0.75)
+            const stoppedAtCeiling =
+              !active && !passed && !stepItem && completedTiers.some((c) => c.tier === t)
+            const info = TIER_META[t]
+            const isLast = t === 5
 
-          return (
-            <div
-              key={t}
-              className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-colors ${
-                active
-                  ? 'bg-surface-bright border border-brand/35 shadow-2xs text-on-surface'
-                  : passed
-                    ? 'bg-primary-container/75 text-on-primary-container'
-                    : stoppedAtCeiling
-                      ? 'bg-error-container/75 text-on-error-container'
-                      : 'bg-transparent text-outline'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono font-semibold shrink-0 ${
-                  active
-                    ? 'bg-brand text-on-brand'
-                    : passed
-                      ? 'bg-primary-container text-primary'
-                      : stoppedAtCeiling
-                        ? 'bg-error-container text-error'
-                        : 'bg-surface-bright text-outline'
-                }`}
+            return (
+              <li
+                key={t}
+                aria-current={active ? 'step' : undefined}
+                className={`flex items-center ${isLast ? '' : 'flex-1'} min-w-0`}
               >
-                {passed ? (
-                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : stoppedAtCeiling ? (
-                  <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-                ) : !active ? (
-                  <Lock className="w-2.5 h-2.5" aria-hidden="true" />
-                ) : (
-                  t
-                )}
-              </div>
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+                  <div
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-mono font-bold shrink-0 transition-colors ${
+                      active
+                        ? 'bg-brand text-on-brand ring-4 ring-brand/15'
+                        : passed
+                          ? 'bg-brand text-on-brand'
+                          : stoppedAtCeiling
+                            ? 'bg-error text-on-error'
+                            : 'bg-surface-bright border border-outline-variant text-outline'
+                    }`}
+                  >
+                    {passed ? (
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : stoppedAtCeiling ? (
+                      <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                    ) : !active ? (
+                      <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                    ) : (
+                      t
+                    )}
+                  </div>
 
-              <div className="min-w-0 leading-tight">
-                <div
-                  className={`text-xs leading-snug ${
-                    active
-                      ? 'font-semibold text-on-surface'
-                      : passed
-                        ? 'font-medium text-on-surface'
-                        : stoppedAtCeiling
-                          ? 'font-semibold text-error'
-                          : 'text-outline'
-                  }`}
-                >
-                  T{t} · {info.short}
+                  <div className="min-w-0 leading-tight">
+                    <div
+                      className={`text-xs leading-snug whitespace-nowrap ${
+                        active
+                          ? 'font-semibold text-on-surface'
+                          : passed
+                            ? 'font-medium text-primary'
+                            : stoppedAtCeiling
+                              ? 'font-semibold text-error'
+                              : 'text-outline'
+                      }`}
+                    >
+                      <span className="sm:hidden">T{t}</span>
+                      <span className="hidden sm:inline">T{t} · {info.short}</span>
+                    </div>
+                    <div className="hidden md:block text-[10px] font-mono text-outline whitespace-nowrap">
+                      {active ? 'Đang làm' : passed ? 'Hoàn tất' : stoppedAtCeiling ? 'Chưa đạt' : 'Khóa'}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[10px] font-mono text-outline">
-                  {active ? 'Đang làm' : passed ? 'Hoàn tất' : stoppedAtCeiling ? 'Chưa đạt' : 'Khóa'}
-                </div>
-              </div>
-            </div>
-          )
-        })}
+
+                {!isLast && (
+                  <span
+                    aria-hidden="true"
+                    data-testid={`depth-stepper-connector-${t}`}
+                    className={`mx-1.5 sm:mx-2.5 h-0.5 flex-1 rounded-full transition-colors ${
+                      passed ? 'bg-brand' : stoppedAtCeiling ? 'bg-error/50' : 'bg-outline-variant'
+                    }`}
+                  />
+                )}
+              </li>
+            )
+          })}
+        </ol>
       </div>
 
       <div className="flex items-center gap-2 pl-1 lg:pl-3 lg:border-l lg:border-outline-variant text-xs shrink-0">

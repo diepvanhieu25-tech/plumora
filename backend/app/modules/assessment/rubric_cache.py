@@ -106,11 +106,10 @@ def should_use_deterministic_pregate(
     det_score: float,
     det_criteria: list[dict[str, Any]],
 ) -> bool:
-    """Decide whether answer falls cleanly outside grey zone and needs 0 paid LLM tokens."""
+    """Fast-fail only clearly empty/off-topic answers; never bypass LLM for high-score drafts."""
+    _ = det_criteria
     stripped = written_explanation.strip()
     if len(stripped) < 35:
-        return True
-    if det_score >= 0.95 and det_criteria and all(float(c.get("score", 0.0)) >= 0.90 for c in det_criteria):
         return True
     return det_score == 0.0 and len(stripped.split()) < 10
 

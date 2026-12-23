@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import {
-  AlertTriangle,
   BarChart3,
   BookOpen,
   Cpu,
@@ -337,15 +336,6 @@ function BackOfficeShellInner({
           </div>
 
           <div className="flex items-center gap-2.5 ml-auto min-w-0">
-            {studio.isDirty && (
-              <span
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-xs font-medium text-ai-sunlit-text"
-                data-testid="bo-dirty-indicator"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Có thay đổi chưa lưu</span>
-              </span>
-            )}
             <BackOfficeAccountMenu user={user} />
           </div>
         </header>

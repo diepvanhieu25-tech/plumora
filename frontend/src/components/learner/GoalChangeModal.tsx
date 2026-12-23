@@ -11,6 +11,7 @@ import { BlueprintCard } from './BlueprintCard'
 
 interface GoalChangeModalProps {
   open: boolean
+  mode?: 'change' | 'select_initial'
   blueprints: SeGoalBlueprint[]
   currentDomainSlug?: string | null
   currentBlueprintSlug?: string | null
@@ -29,6 +30,7 @@ const WEEKLY_COMMITMENT_OPTIONS = [
 
 export function GoalChangeModal({
   open,
+  mode = 'change',
   blueprints,
   currentDomainSlug,
   currentBlueprintSlug,
@@ -37,8 +39,9 @@ export function GoalChangeModal({
   onClose,
   onSaved,
 }: GoalChangeModalProps) {
+  const isInitialSelect = mode === 'select_initial'
   const [selectedSlug, setSelectedSlug] = useState<string>(
-    currentBlueprintSlug ?? blueprints[0]?.slug ?? '',
+    isInitialSelect ? '' : (currentBlueprintSlug ?? blueprints[0]?.slug ?? ''),
   )
   const [weeklyMinutes, setWeeklyMinutes] = useState<number>(currentWeeklyMinutes)
   const [confirmed, setConfirmed] = useState(false)
@@ -58,13 +61,18 @@ export function GoalChangeModal({
   useEffect(() => {
     if (!open) return
     const targetBp = initialDomainSlug
-      ? blueprints.find((b) => b.primary_domain_slug === initialDomainSlug)
+      ? (blueprints.find(
+          (b) => b.primary_domain_slug === initialDomainSlug && b.path_mode !== 'se_adaptive',
+        ) ?? blueprints.find((b) => b.primary_domain_slug === initialDomainSlug))
       : null
-    setSelectedSlug(targetBp?.slug ?? currentBlueprintSlug ?? blueprints[0]?.slug ?? '')
+    setSelectedSlug(
+      targetBp?.slug ??
+        (isInitialSelect ? '' : (currentBlueprintSlug ?? blueprints[0]?.slug ?? '')),
+    )
     setWeeklyMinutes(currentWeeklyMinutes || 180)
     setConfirmed(false)
     setError(null)
-  }, [open, initialDomainSlug, currentBlueprintSlug, currentWeeklyMinutes, blueprints])
+  }, [open, isInitialSelect, initialDomainSlug, currentBlueprintSlug, currentWeeklyMinutes, blueprints])
 
   useEffect(() => {
     if (!open) return
@@ -77,14 +85,17 @@ export function GoalChangeModal({
 
   if (!open) return null
 
-  const activeBlueprint = blueprints.find((b) => b.slug === selectedSlug) ?? blueprints[0] ?? null
+  const activeBlueprint = isInitialSelect
+    ? (blueprints.find((b) => b.slug === selectedSlug) ?? null)
+    : (blueprints.find((b) => b.slug === selectedSlug) ?? blueprints[0] ?? null)
   const isSameGoal =
+    !isInitialSelect &&
     Boolean(activeBlueprint) &&
     activeBlueprint?.slug === currentBlueprintSlug &&
     activeBlueprint?.primary_domain_slug === currentDomainSlug
 
   async function handleConfirm() {
-    if (!activeBlueprint || !confirmed) return
+    if (!activeBlueprint || (!isInitialSelect && !confirmed)) return
     setSaving(true)
     setError(null)
     try {
@@ -127,12 +138,14 @@ export function GoalChangeModal({
                 id="goal-change-modal-title"
                 className="font-headline text-lg font-bold text-on-surface leading-tight"
               >
-                Đổi mục tiêu học tập
+                {isInitialSelect ? 'Chọn mục tiêu học tập của bạn' : 'Đổi mục tiêu học tập'}
               </h2>
               <p className="text-xs text-on-surface-variant flex items-center gap-1.5 leading-snug">
                 <ShieldCheck className="w-4 h-4 text-primary shrink-0" weight="regular" aria-hidden="true" />
                 <span>
-                  Toàn bộ mức thành thạo &amp; lịch ôn Ebbinghaus luôn được bảo toàn khi bạn đổi lộ trình.
+                  {isInitialSelect
+                    ? 'Chọn 1 lộ trình phù hợp để Plumora khởi tạo bài định vị đầu vào và đề xuất bước học tiếp theo.'
+                    : 'Toàn bộ mức thành thạo & lịch ôn Ebbinghaus luôn được bảo toàn khi bạn đổi lộ trình.'}
                 </span>
               </p>
             </div>
@@ -199,23 +212,34 @@ export function GoalChangeModal({
         {/* Sticky Soft Bento Footer */}
         <div
           data-testid="goal-modal-sticky-footer"
-          className="shrink-0 sticky bottom-0 border-t border-outline-variant/75 bg-surface-bright px-6 py-3.5 space-y-2.5"
+          className="shrink-0 sticky bottom-0 border-t border-outline-variant/75 bg-surface-bright px-4 sm:px-6 py-3.5 space-y-2.5"
         >
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-outline-variant bg-surface-container-low/65 px-4 py-3 text-xs text-on-surface-variant leading-relaxed">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-outline-variant accent-primary shrink-0"
-            />
-            <span>
-              Tôi xác nhận chuyển mục tiêu ưu tiên sang{' '}
-              <strong className="text-on-surface">
-                {activeBlueprint?.title ?? 'lộ trình đã chọn'}
-              </strong>{' '}
-              và giữ nguyên lộ trình nhất quán trong phiên học hiện tại.
-            </span>
-          </label>
+          {isInitialSelect ? (
+            !activeBlueprint && (
+              <p
+                data-testid="goal-modal-select-hint"
+                className="rounded-2xl border border-outline-variant bg-surface-container-low/65 px-4 py-2.5 text-xs text-on-surface-variant"
+              >
+                Hãy bấm chọn 1 lộ trình ở trên để bắt đầu.
+              </p>
+            )
+          ) : (
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-outline-variant bg-surface-container-low/65 px-4 py-3 text-xs text-on-surface-variant leading-relaxed">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-outline-variant accent-primary shrink-0"
+              />
+              <span>
+                Tôi xác nhận chuyển mục tiêu ưu tiên sang{' '}
+                <strong className="text-on-surface">
+                  {activeBlueprint?.title ?? 'lộ trình đã chọn'}
+                </strong>{' '}
+                và giữ nguyên lộ trình nhất quán trong phiên học hiện tại.
+              </span>
+            </label>
+          )}
 
           {error && (
             <div className="flex items-center gap-2 rounded-2xl border border-error/35 bg-error-container px-3.5 py-2.5 text-xs text-error">
@@ -224,26 +248,28 @@ export function GoalChangeModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2.5 text-sm font-semibold cursor-pointer"
+              className="w-full sm:w-auto whitespace-nowrap rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors px-4 py-2.5 text-sm font-semibold cursor-pointer"
             >
               Hủy bỏ
             </button>
             <SlideActionButton
               variant="brand"
-              disabled={!activeBlueprint || !confirmed || saving}
+              disabled={!activeBlueprint || (!isInitialSelect && !confirmed) || saving}
               onClick={() => void handleConfirm()}
               testId="confirm-goal-change-btn"
-              className="px-5 py-2.5 text-sm"
+              className="w-full sm:w-auto px-5 py-2.5 text-sm"
             >
               {saving
                 ? 'Đang cập nhật...'
-                : isSameGoal
-                  ? 'Cập nhật thời lượng'
-                  : 'Xác nhận đổi mục tiêu'}
+                : isInitialSelect
+                  ? 'Xác nhận & Bắt đầu Định vị'
+                  : isSameGoal
+                    ? 'Cập nhật thời lượng'
+                    : 'Xác nhận đổi mục tiêu'}
             </SlideActionButton>
           </div>
         </div>

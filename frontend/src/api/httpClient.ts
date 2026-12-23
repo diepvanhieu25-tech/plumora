@@ -155,6 +155,9 @@ export async function requestJson<T>(
 
     throw new ApiDomainError(res.status, errorCode, baseMessage, {
       ...detailObj,
+      ...(obj.details && typeof obj.details === 'object' && !Array.isArray(obj.details)
+        ? { details: obj.details as Record<string, unknown> }
+        : {}),
       error_code: errorCode,
       message: baseMessage,
     })

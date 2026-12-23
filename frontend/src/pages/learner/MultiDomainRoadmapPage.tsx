@@ -314,7 +314,8 @@ export function MultiDomainRoadmapPage({
             />
           )}
 
-          {!isLockedByOtherGoal &&
+          {!isSeAdaptive &&
+            !isLockedByOtherGoal &&
             onStartPlacement &&
             !placementDismissed &&
             !data?.placementCompleted &&

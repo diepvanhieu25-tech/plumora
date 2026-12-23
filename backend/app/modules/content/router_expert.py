@@ -219,7 +219,7 @@ def post_expert_copilot_draft(
     payload: ExpertCopilotDraftRequest,
     db: DbSession,
 ) -> dict[str, Any]:
-    """Generate a Human-in-the-Loop Draft concept bundle via SharedLlmGateway."""
+    """Generate a full Draft concept bundle or regenerate a single pillar (`playbook|diagram|questions|lab`) via SharedLlmGateway."""
     return draft_concept_with_copilot(db, payload)
 
 

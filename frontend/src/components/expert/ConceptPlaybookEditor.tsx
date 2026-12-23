@@ -35,7 +35,7 @@ export function ConceptPlaybookEditor({
               <span className="font-mono text-xs text-primary">{selectedNode.slug}</span>)
             </h2>
             <p className="text-[11px] text-outline mt-0.5">
-              Độ dài hiện tại: <strong className="font-mono">{charCount}</strong> ký tự (tối thiểu 40 ký tự để xuất bản).
+              Độ dài hiện tại: <strong className="font-mono">{charCount}</strong> ký tự (tối thiểu 300 ký tự, 60 từ và &ge; 3 đề mục <code className="font-mono">##</code> để xuất bản).
             </p>
           </div>
 

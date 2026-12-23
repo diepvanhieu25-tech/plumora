@@ -1,6 +1,6 @@
-# Kịch bản Kiểm thử Hệ thống Thủ công (`Plumora v11.7`)
+# Kịch bản Kiểm thử Hệ thống Thủ công (`Plumora v11.8`)
 
-**Mục đích:** Xác minh toàn bộ luồng nghiệp vụ, bất biến tuần tự (`INV-SEQ-01..05`), bảo mật RBAC/Ghost-JWT, MLOps `RL v6.1`, Learn `Vibrant Emerald Bento` (`v11.5`–`v11.6`) và Back-Office `v11.7` (`D-80`) trên cụm Docker Compose sống (`http://localhost:3000` & `http://localhost:8000`).
+**Mục đích:** Xác minh toàn bộ luồng nghiệp vụ, bất biến tuần tự (`INV-SEQ-01..05`), bảo mật RBAC/Ghost-JWT/OTP 6 số thuần, MLOps `RL v6.1`, Learn `Vibrant Emerald Bento` (`v11.5`–`v11.8`), `/se-roadmap` 2 Pha, `QuickZpdFeedbackBar` 2 hàng và Back-Office `v11.8` (`D-81`) trên cụm Docker Compose sống (`http://localhost:3000` & `http://localhost:8000`).
 
 ---
 
@@ -18,13 +18,13 @@
 
 | ID | Bước thực hiện | Kết quả mong đợi |
 | :--- | :--- | :--- |
-| `QA-04` | Đăng ký tài khoản mới tại `/register` (hoặc Google/GitHub OAuth) | Tự đăng nhập (`cohort = standard`; gán `pilot` khi dùng `PILOT_INVITE_CODE`), chuyển qua `/onboarding/discover` -> `/domains`; form sạch không có tài khoản/nút demo. |
-| `QA-05` | Chọn mục tiêu (`se_adaptive` hoặc chuyên ngành), làm hoặc bấm **Bỏ qua** `/domains/backend/placement` | Placement cấp tối đa `50%` và bật `placement_cleared` mở bài con (`409` khi làm lại, vẫn giữ `Deep_Probe`); bấm **Bỏ qua** gọi `POST /placement/skip` (`status="skipped"`) đồng bộ mọi thiết bị. |
-| `QA-06` | Mở `/domains/backend/roadmap` | Hiển thị DAG `12` nút, gợi ý `gnn_ppo_v6_1_base` (`14-dim`), Plumi Auto-Peek (`6.5s` ngoài Focus Mode), Two-Pod Rail căn giữa và `QuickZpdFeedbackBar`; không còn nút `"Tùy chỉnh lộ trình"`. |
-| `QA-07` | Vào `/domains/backend/concepts/net-internet/playbook`: bấm node SVG Canvas & làm Quick Check | Sơ đồ SVG phản hồi từng bước; `PlaybookTocCard` hiển thị ScrollSpy 3 trạng thái & tiến độ đọc; `#playbook-sec-5` không render trùng; Quick Check chấm server $\ge 80\%$ mới mở 5-Depth (`depth = 0.25`). |
+| `QA-04` | Đăng ký tài khoản mới tại `/register` (Email OTP 6 số thuần hoặc OAuth); thử F5 & đăng nhập chưa xác thực | Email HTML `#14532D` chỉ gửi mã 6 số (không có link kích hoạt tab 2); F5 giữ nguyên màn nhập OTP (`sessionStorage`); đăng nhập khi chưa xác thực nhận `403 EMAIL_NOT_VERIFIED` và tự mở lại màn OTP; sai 5 lần khóa 15 phút (`429 OTP_TOO_MANY_ATTEMPTS`). |
+| `QA-05` | Chọn **Onboarding 2 nhánh** (`/onboarding/discover`): (a) chọn thẳng 1/6 blueprint; (b) hỏi đáp **Plumi** thích ứng 4 câu / +5 câu nhanh; kiểm tra Placement `se_adaptive` & `/skip` | Không còn thuật ngữ `"Holland"`/`"RIASEC"`/`"10 câu"`; `beginner` ra Top 3 không radar 0%; `fresher`/`junior+` làm tiếp `Câu 5/9..9/9`; `se_adaptive` chỉ định vị **6 Core Spine** (`<= 50%`, `placement_cleared=true`); nút Bỏ qua từ UI hoặc Plumi gửi `se_adaptive` (`status="skipped"`). |
+| `QA-06` | Mở `/domains` khi theo `SE Toàn diện`, sau đó mở `/se-roadmap` và `/domains/backend/roadmap` | `/domains` hiện Spotlight Card, ẩn bộ lọc `(5)/(0)`, 5 thẻ gắn `"Thuộc Pha 2 · SE Toàn diện"` + `"Học riêng ngành này"` (`GoalChangeModal` tuần tự); `/se-roadmap` tách rõ Pha 1 (6 Core Spine) & Pha 2 (5-Cluster Switcher); Plumi rộng `520px`, Auto-Peek `6.5s`, `0` thuật ngữ `"ZPD"`. |
+| `QA-07` | Vào `/domains/backend/concepts/net-internet/playbook`: bấm node SVG Canvas & làm Quick Check | Sơ đồ SVG phản hồi từng bước; `PlaybookTocCard` hiển thị ScrollSpy 3 trạng thái & tiến độ đọc; mục 5 phản tư không còn `<textarea>`, thanh xanh *"Mức độ nắm vững"*, ẩn `RetentionMeter` khi `< 50%`; Quick Check chấm server $\ge 80\%$ mới mở 5-Depth (`depth = 0.25`). |
 | `QA-08` | Vào `Engineering Lab` khi chưa đạt `depth >= 0.75 AND Tier 5` | Bị chặn theo `INV-SEQ-05` (banner khóa + nút `Nộp bài` / `Chạy thử` bị disable rõ chữ trên nền Dark Forest `#0D1B17`). |
-| `QA-09` | Hoàn thành 5-Depth (thử nhập spam `"12345"` ở tự luận; kiểm tra 3 lượt cộng dồn + Remediation) tới đạt Tầng 5 | Từ chối spam (`422 EXPLANATION_INVALID`); cộng dồn tiêu chí đã đạt giữa 3 lượt ở Tầng 3–5; đạt Tầng 5 mở khóa Lab. |
-| `QA-10` | Trên Lab (`15 code_fix` / `10 pr_review` / `8 incident_triage`): bấm `Chạy thử`, `Nộp bài` và mở tab `Lịch sử nộp bài` | `Chạy thử` gọi `/code-sandbox/run` không ghi DB/Outbox; `Nộp bài` pass 100% mở `LabOutcomeView` nội tuyến lên `1.00 Mastery`; `/lab-history` khôi phục lịch sử nộp read-only; vào lại hiện `ConceptModeBanner` 1 dòng. |
+| `QA-09` | Hoàn thành 5-Depth (thử bấm `"Quay lại"` lúc đang làm dở; nhập spam `"12345"`; kiểm tra 3 lượt cộng dồn + Remediation + `QuickZpdFeedbackBar`) | Hiện modal xác nhận khi rời giữa chừng; từ chối spam (`422 EXPLANATION_INVALID`); Pre-Gate không bypass LLM khi `det_score >= 0.95`; `QuickZpdFeedbackBar` hiển thị 2 hàng dọc (`grid-cols-3` chữ 1 dòng `34px` trên `1280px` & `390px`, `Bỏ qua` tách góc phải). |
+| `QA-10` | Trên Lab (`15 code_fix` / `10 pr_review` / `8 incident_triage`): bấm `Chạy thử`, `Nộp bài`, bấm `"Xem lại bài làm"` từ `LabOutcomeView` | `Chạy thử` gọi `/code-sandbox/run` chỉ đọc; `Nộp bài` mở `LabOutcomeView` footer thống nhất (`Xem lại bài làm` / `Về bản đồ lộ trình`, không còn `"Chọn chuyên ngành khác"`); `PR Review`/`Incident Triage` giữ nguyên `lastSubmittedReview`; `/lab-history` khôi phục lịch sử nộp read-only. |
 | `QA-11` | Dùng tài khoản `learner` truy cập `/backoffice/studio/domains` | Chuyển tới `Forbidden403Page` (`403 Forbidden`). |
 
 ---
@@ -34,8 +34,8 @@
 | ID | Bước thực hiện | Kết quả mong đợi |
 | :--- | :--- | :--- |
 | `QA-12` | Đăng nhập `expert` / `PlumoraDemo#2026` tại `/backoffice/login` | Thanh Rail chỉ còn **2 mục điều hướng** (`CMS`, `Phân tích Lớp học`), **1 chuông duy nhất & nút Đăng xuất xác nhận 1 bước** ở chân Rail; Header hiển thị badge tĩnh icon `GraduationCap` + tên. |
-| `QA-13` | Kiểm tra **2-Space CMS URL-Driven** (`/backoffice/studio/domains/backend`): *Domain Workspace* & *Concept Focus Studio* | F5 giữ đúng domain/chủ đề/bước biên soạn; `"+ Thêm chủ đề"` lưu thẳng `draft`; `"Thêm câu kiểm nhanh"` tự khởi tạo khung DSL chuẩn; `DiagramDslVisualForm` chọn Node bằng dropdown/chip; `Readiness Gate` chặn xuất bản miền thiếu trụ cột (`422`). |
-| `QA-14` | Mở **AI Copilot Staging 4-tab**, **Dry-Run Rubric/Sandbox**, xóa thử node `published` | Copilot không ghi đè live `published`; Dry-Run không bắn Toast thừa; xóa cứng node `published` bị chặn `409 PUBLISHED_CONCEPT_DELETE_BLOCKED`; hỗ trợ Deprecate + rewire. |
+| `QA-13` | Kiểm tra **2-Space CMS URL-Driven** (`/backoffice/studio/domains/backend`): *Domain Workspace* & *Concept Focus Studio* | F5 giữ đúng domain/chủ đề/bước biên soạn; không có badge `"Có thay đổi chưa lưu"` trùng trên Header; có nút `"Cài đặt ngành"` & `"Xóa nháp"` cho domain `draft`; `"+ Thêm chủ đề"` lưu thẳng `draft`; `"Thêm câu kiểm nhanh"` tự khởi tạo khung DSL chuẩn; `Readiness Gate` kiểm tra cả Playbook (`>= 300` ký tự, `>= 60` từ, `>= 3` `##`). |
+| `QA-14` | Mở **AI Copilot Staging Modal 2 cột**, thử sửa inline 4 trụ cột & `regenerate_pillar`, **Dry-Run Rubric/Sandbox**, xóa thử node `published` | Copilot sửa inline & sinh lại từng trụ cột (`playbook`/`diagram`/`questions`/`lab`), Dry-Run tại chỗ, lưu nháp 1-click và không ghi đè live `published`; xóa cứng node `published` bị chặn `409 PUBLISHED_CONCEPT_DELETE_BLOCKED`. |
 | `QA-15` | Mở `/backoffice/cohort` và popover Chuông Rail (`/backoffice/notifications`) | Cohort gọn **2 khối** (Biểu đồ 4 bậc Việt hóa + Bảng chi tiết có lọc `"Ưu tiên cải thiện"`); 4 thẻ KPI `154px` mô tả 1 dòng; chấm đỏ chỉ đếm `critical`/`warning` chưa đọc. |
 
 ---

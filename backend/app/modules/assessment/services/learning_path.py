@@ -303,6 +303,42 @@ def enforce_active_goal_domain(
         )
 
 
+def _is_se_placement_completed(db: Session, user_id: uuid.UUID) -> bool:
+    """True when learner completed/skipped se_adaptive placement or started any Core Spine node."""
+    from app.db.models import AssessmentSessionModel, UserNodeCompetencyModel
+
+    core_slugs = (
+        "net-internet",
+        "os-basics",
+        "web-http",
+        "db-relational",
+        "docker-containers",
+        "api-rest",
+    )
+    sess = db.scalars(
+        select(AssessmentSessionModel.id)
+        .where(
+            AssessmentSessionModel.user_id == user_id,
+            AssessmentSessionModel.domain_slug == "se_adaptive",
+            AssessmentSessionModel.session_mode == "placement",
+            AssessmentSessionModel.status.in_(["completed", "skipped"]),
+        )
+        .limit(1)
+    ).first()
+    if sess is not None:
+        return True
+    prog = db.scalars(
+        select(UserNodeCompetencyModel.concept_slug)
+        .where(
+            UserNodeCompetencyModel.user_id == user_id,
+            UserNodeCompetencyModel.concept_slug.in_(core_slugs),
+            UserNodeCompetencyModel.depth_level_norm >= 0.25,
+        )
+        .limit(1)
+    ).first()
+    return prog is not None
+
+
 def get_active_learning_path_for_user(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
     """Return the learner's single committed active SE goal path across all domains."""
     row = db.scalars(
@@ -321,13 +357,14 @@ def get_active_learning_path_for_user(db: Session, user_id: uuid.UUID) -> dict[s
             .order_by(desc(UserLearningPathModel.updated_at))
             .limit(1)
         ).first()
+    se_placed = _is_se_placement_completed(db, user_id)
     if row is None:
-        return {"has_active_goal": False, "active_path": None}
+        return {"has_active_goal": False, "active_path": None, "se_placement_completed": se_placed}
     try:
         enriched = get_user_learning_path_for_domain(db, user_id, row.domain_slug)
     except HTTPException:
-        return {"has_active_goal": False, "active_path": None}
-    return {"has_active_goal": True, "active_path": enriched}
+        return {"has_active_goal": False, "active_path": None, "se_placement_completed": se_placed}
+    return {"has_active_goal": True, "active_path": enriched, "se_placement_completed": se_placed}
 
 
 def recommend_v2_next_step(

@@ -1,6 +1,13 @@
 import type { CodeChallengeOut, EngineeringLabReviewSubmitResponse } from '../types'
 import type { SyntaxTokenType } from './syntaxTokenizer'
 
+export interface PersistedReviewSubmission {
+  selectedLines: number[]
+  selectedCauses: string[]
+  explanation: string
+  reviewResult: EngineeringLabReviewSubmitResponse
+}
+
 export const REVIEW_TOKEN_COLOR_CLASS: Record<SyntaxTokenType, string> = {
   keyword: 'text-syntax-keyword font-semibold',
   string: 'text-syntax-string',

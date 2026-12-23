@@ -49,38 +49,27 @@ export function LabOutcomeView({
         onOpenConcept={onOpenConcept}
         onBackToRoadmap={onBackToRoadmap}
         onOpenHub={onOpenHub}
-        headerAction={
-          <button
-            type="button"
-            data-testid="back-to-lab-workspace-btn"
-            aria-label="Quay lại bài làm & Console"
-            title="Quay lại bài làm & Console"
-            onClick={onBackToWorkspace}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-outline-variant bg-surface-bright hover:border-brand text-xs font-semibold text-on-surface transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Quay lại</span>
-          </button>
-        }
         footerSlot={
-          <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-2 border-t border-outline-variant/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <button
+              type="button"
+              data-testid="back-to-lab-workspace-btn"
+              aria-label="Xem lại bài làm & Console"
+              title="Xem lại bài làm & Console"
+              onClick={onBackToWorkspace}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full border border-outline-variant bg-surface-bright hover:border-brand text-xs sm:text-sm font-semibold text-on-surface transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <span>Xem lại bài làm</span>
+            </button>
             <SlideActionButton
               testId="lab-outcome-back-roadmap-btn"
               onClick={onBackToRoadmap}
               leadingIcon={<MapIcon className="w-4 h-4" aria-hidden="true" />}
-              className="px-5 py-2.5 text-xs sm:text-sm"
+              className="w-full sm:w-auto px-5 py-2.5 text-xs sm:text-sm"
             >
-              Quay lại lộ trình
+              Về bản đồ lộ trình
             </SlideActionButton>
-            {onOpenHub && (
-              <button
-                type="button"
-                onClick={onOpenHub}
-                className="text-xs font-medium text-on-surface-variant hover:text-on-surface underline underline-offset-4 cursor-pointer"
-              >
-                Chọn chuyên ngành khác
-              </button>
-            )}
           </div>
         }
       />

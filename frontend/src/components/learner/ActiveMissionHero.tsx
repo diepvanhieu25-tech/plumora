@@ -64,8 +64,6 @@ export function ActiveMissionHero({
   onOpenGoalChange,
   onProgressMutated,
   onNotify,
-  goalsOpen = false,
-  goalCount = 0,
 }: ActiveMissionHeroProps) {
   const [rec, setRec] = useState<V2RecommendationResponse | null>(initialRec)
   const [recLoading, setRecLoading] = useState(false)
@@ -178,7 +176,7 @@ export function ActiveMissionHero({
 
   const stageFooterLabel =
     heroStage === 'discovery'
-      ? 'Khảo sát 10 câu'
+      ? 'Định hướng cùng Plumi'
       : heroStage === 'no_goal'
         ? 'Chọn mục tiêu'
         : heroStage === 'placement'
@@ -296,9 +294,9 @@ export function ActiveMissionHero({
 
             <p className="text-xs text-on-brand-muted leading-relaxed">
               {heroStage === 'discovery'
-                ? 'Trả lời nhanh 10 câu hỏi (khoảng 3 phút) để chọn đúng chuyên ngành khởi đầu và thứ tự học phù hợp.'
+                ? 'Trò chuyện 4 câu ngắn cùng Plumi (chưa tới 1 phút) để chọn đúng lộ trình khởi đầu vừa sức nhất.'
                 : heroStage === 'no_goal'
-                  ? 'Chọn một mục tiêu nghề nghiệp phù hợp bên dưới hoặc làm bài chẩn đoán 10 câu để Plumora xây dựng lộ trình riêng cho bạn.'
+                  ? 'Chọn một mục tiêu nghề nghiệp phù hợp hoặc trò chuyện nhanh cùng Plumi để khởi tạo lộ trình riêng cho bạn.'
                   : heroStage === 'placement'
                     ? 'Đo nhanh tối đa 6 câu để xác định các khái niệm đã vững và bỏ qua phần cơ bản.'
                     : 'Hoàn thành bước này để mở khóa khái niệm kế tiếp. Mở Plumi trên thanh trái để xem giải thích 3 bước.'}
@@ -322,15 +320,15 @@ export function ActiveMissionHero({
             </SlideActionButton>
           ) : heroStage === 'no_goal' ? (
             <>
-              {(onToggleGoals || onOpenGoalChange) && (
+              {(onOpenGoalChange || onToggleGoals) && (
                 <SlideActionButton
                   variant="lime"
-                  onClick={() => (onToggleGoals ? onToggleGoals() : onOpenGoalChange?.())}
+                  onClick={() => (onOpenGoalChange ? onOpenGoalChange() : onToggleGoals?.())}
                   testId="hero-choose-goal-btn"
                   leadingIcon={<Target className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
                   className="w-full px-5 py-3 text-xs sm:text-sm"
                 >
-                  {goalsOpen ? 'Đóng chọn Mục tiêu' : `Chọn Mục tiêu${goalCount > 0 ? ` (${goalCount})` : ''}`}
+                  Chọn mục tiêu học tập
                 </SlideActionButton>
               )}
               {onStartDiscovery && (
@@ -338,9 +336,9 @@ export function ActiveMissionHero({
                   <button
                     type="button"
                     onClick={onStartDiscovery}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-on-brand-muted hover:text-on-brand underline underline-offset-4 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-on-brand-muted hover:text-on-brand hover:bg-on-brand/10 cursor-pointer transition-colors"
                   >
-                    <span>Hoặc làm 10 câu chẩn đoán nhanh</span>
+                    <span>Hoặc trò chuyện cùng Plumi để tìm lộ trình phù hợp</span>
                   </button>
                 </div>
               )}
@@ -362,7 +360,7 @@ export function ActiveMissionHero({
                   disabled={skippingPlacement}
                   onClick={() => void handleSkipPlacement()}
                   data-testid="hero-skip-placement-start-btn"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-on-brand-muted hover:text-on-brand underline underline-offset-4 cursor-pointer disabled:opacity-60 transition-colors"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium text-on-brand-muted hover:text-on-brand hover:bg-on-brand/10 cursor-pointer disabled:opacity-60 transition-colors"
                 >
                   <span>
                     {skippingPlacement ? 'Đang cập nhật...' : 'Bỏ qua định vị, học từ Tầng 1'}
@@ -397,7 +395,7 @@ export function ActiveMissionHero({
               type="button"
               onClick={() => onSelectDomainRoadmap(primaryDomain.slug)}
               data-testid="hero-open-roadmap-btn"
-              className="inline-flex items-center gap-1 font-semibold text-on-brand hover:underline underline-offset-4 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold text-on-brand hover:bg-on-brand/12 transition-colors cursor-pointer"
             >
               <span>Xem bản đồ</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

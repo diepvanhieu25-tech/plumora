@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { OnboardingDiscoveryPage } from '../pages/learner/OnboardingDiscoveryPage'
 import { GoalChangeModal } from '../components/learner/GoalChangeModal'
 import { MultiDomainKgNodeCard } from '../components/learner/MultiDomainKgNodeCard'
@@ -57,10 +57,15 @@ describe('WP-06 Discovery, BlueprintCard Parity, Sticky Goal Modal & Out-of-Goal
     )
 
     await waitFor(() => {
-      expect(screen.getByTestId('start-discovery-quiz-btn')).toBeInTheDocument()
+      expect(screen.getByTestId('intro-start-discovery-btn')).toBeInTheDocument()
     })
-    expect(screen.getByTestId('start-discovery-quiz-btn')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('intro-start-discovery-btn'))
+    await waitFor(() => {
+      expect(screen.getByTestId('survey-next-step-btn')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('survey-next-step-btn')).toBeDisabled()
     expect(screen.getByTestId('discovery-step-progress')).toBeInTheDocument()
+    expect(screen.getByTestId('plumi-discovery-dialogue')).toBeInTheDocument()
   })
 
   it('removes AI/RL and ZPD jargon from GoalChangeModal, QuickZpdFeedbackBar & TopicCompletionCard and makes GoalChangeModal footer sticky', () => {

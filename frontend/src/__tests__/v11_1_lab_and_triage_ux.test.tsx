@@ -266,7 +266,7 @@ describe('Plumora v11.1 Stage 3: Code Lab Split-Pane, Incident Triage UX & LabOu
     )
 
     const backRoadmapBtn = screen.getByTestId('lab-outcome-back-roadmap-btn')
-    expect(backRoadmapBtn.textContent).toContain('Quay lại lộ trình')
+    expect(backRoadmapBtn.textContent).toContain('Về bản đồ lộ trình')
     fireEvent.click(backRoadmapBtn)
     expect(onBackToRoadmap).toHaveBeenCalledTimes(1)
   })

@@ -376,9 +376,9 @@ describe('Plumora v11.4 Pha 3 — CMS isDirty Guards, Confirmation Modals & Copi
 
     // Switch to Questions & Lab tabs
     fireEvent.click(screen.getByTestId('copilot-tab-questions'))
-    expect(screen.getByText('Câu 3 tự luận')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Câu 3 tự luận')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('copilot-tab-lab'))
-    expect(screen.getByText('Lab Idempotency')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Lab Idempotency')).toBeInTheDocument()
 
     // Warnings keep drawer open rather than calling onClose()
     fireEvent.click(screen.getByTestId('copilot-apply-create-btn'))

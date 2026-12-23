@@ -6,21 +6,18 @@ import {
   EyeOff,
   Lock,
   Mail,
-  MailCheck,
-  RefreshCw,
   ShieldCheck,
 } from 'lucide-react'
 import { apiGetAuthProviders, apiResendVerification } from '../../api'
+import {
+  EmailVerificationPendingCard,
+  type VerificationPendingInfo,
+} from '../../components/learner/EmailVerificationPendingCard'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { GOOGLE_LOGO_PATHS } from '../../data/googleLogoPaths'
-import type { AuthProvidersStatus } from '../../types'
+import type { AuthProvidersStatus, LearnerUser } from '../../types'
 
-export interface VerificationPendingInfo {
-  email: string
-  emailMasked: string
-  cooldownS: number
-  deliveryProvider?: string | null
-}
+export type { VerificationPendingInfo }
 
 interface LearnerAuthPageProps {
   authMode: 'login' | 'register'
@@ -37,6 +34,7 @@ interface LearnerAuthPageProps {
   isLoading: boolean
   verificationPending?: VerificationPendingInfo | null
   onClearVerificationPending?: () => void
+  onEmailVerified?: (user: LearnerUser, nextPath: string) => void
   onSubmit: (e: React.FormEvent) => Promise<void>
   onBackHome?: () => void
 }
@@ -56,6 +54,7 @@ export function LearnerAuthPage({
   isLoading,
   verificationPending = null,
   onClearVerificationPending,
+  onEmailVerified,
   onSubmit,
   onBackHome,
 }: LearnerAuthPageProps) {
@@ -81,7 +80,7 @@ export function LearnerAuthPage({
 
   useEffect(() => {
     if (verificationPending) {
-      setCooldownLeft(verificationPending.cooldownS || 60)
+      setCooldownLeft(verificationPending.cooldownS ?? 0)
       setResendFeedback(null)
     }
   }, [verificationPending])
@@ -157,63 +156,18 @@ export function LearnerAuthPage({
           </div>
 
           {verificationPending ? (
-            <div
-              className="rounded-xl border border-outline-variant bg-pub-stone p-6 space-y-4"
-              data-testid="email-verification-pending-card"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-pub-zucchini text-pub-paper flex items-center justify-center shrink-0">
-                  <MailCheck className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-semibold text-on-surface">
-                    Kiểm tra hộp thư Email của bạn
-                  </h1>
-                  <p className="text-xs text-pub-ink-muted">
-                    Đã gửi liên kết xác thực tới <strong>{verificationPending.emailMasked}</strong>
-                  </p>
-                </div>
-              </div>
-              {verificationPending.deliveryProvider === 'console_fallback' ? (
-                <StatusAlertBanner
-                  variant="warning"
-                  title="Chế độ xác thực nội bộ (chưa bật SMTP)"
-                  message="Môi trường này chưa cấu hình máy chủ gửi email (SMTP), nên liên kết kích hoạt chỉ được ghi vào server log. Vui lòng liên hệ quản trị viên để lấy liên kết hoặc quay lại đăng ký bằng Tên đăng nhập (không chứa @) để vào học ngay."
-                  data-testid="console-fallback-notice"
-                />
-              ) : (
-                <p className="text-sm text-pub-ink-muted leading-relaxed">
-                  Vui lòng mở email từ <strong>Plumora Learning</strong> (kiểm tra thêm thư mục Spam nếu chưa thấy) và bấm vào liên kết trong vòng <strong>30 phút</strong> để kích hoạt tài khoản.
-                </p>
-              )}
-              {resendFeedback && (
-                <p className="text-xs font-semibold text-pub-zucchini">{resendFeedback}</p>
-              )}
-              <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={cooldownLeft > 0 || resending}
-                  onClick={() => void handleResend()}
-                  data-testid="resend-verification-btn"
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-pub-zucchini hover:bg-pub-woods disabled:opacity-45 text-pub-paper text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} aria-hidden="true" />
-                  <span>
-                    {cooldownLeft > 0 ? `Gửi lại sau ${cooldownLeft}s` : 'Gửi lại Email xác thực'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearVerificationPending?.()
-                    setAuthMode('login')
-                  }}
-                  className="py-2.5 px-4 rounded-lg bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface hover:bg-pub-stone transition-colors cursor-pointer"
-                >
-                  Quay về Đăng nhập
-                </button>
-              </div>
-            </div>
+            <EmailVerificationPendingCard
+              verificationPending={verificationPending}
+              cooldownLeft={cooldownLeft}
+              resending={resending}
+              resendFeedback={resendFeedback}
+              onResend={() => void handleResend()}
+              onBackToLogin={() => {
+                onClearVerificationPending?.()
+                setAuthMode('login')
+              }}
+              onEmailVerified={onEmailVerified}
+            />
           ) : (
             <>
               <div className="space-y-1.5">
@@ -338,7 +292,7 @@ export function LearnerAuthPage({
                   </div>
                   {authMode === 'register' && (
                     <p className="mt-1 text-[11px] text-pub-ink-muted">
-                      Nhập Email (có @) để nhận liên kết xác thực, hoặc Tên đăng nhập để tạo tài khoản học ngay.
+                      Nhập Email (có @) để nhận mã xác thực 6 số, hoặc Tên đăng nhập để tạo tài khoản học ngay.
                     </p>
                   )}
                 </div>

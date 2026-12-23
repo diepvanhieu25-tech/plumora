@@ -33,6 +33,7 @@ export type ActiveView =
   | 'onboarding_discover'
   | 'domains'
   | 'placement'
+  | 'se_roadmap'
   | 'domain_roadmap'
   | 'playbook'
   | 'depth_probe'

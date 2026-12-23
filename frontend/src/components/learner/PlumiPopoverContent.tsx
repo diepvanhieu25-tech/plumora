@@ -90,8 +90,8 @@ export function PlumiPopoverContent({
 
   const positionClass =
     placement === 'rail'
-      ? 'w-[min(440px,calc(100vw-24px))] h-auto max-h-[min(640px,calc(100dvh-96px))]'
-      : 'left-3 right-3 sm:left-auto sm:right-6 top-[72px] w-[min(420px,calc(100vw-24px))] h-auto max-h-[min(640px,calc(100dvh-88px))]'
+      ? 'w-[min(520px,calc(100vw-24px))] h-auto max-h-[min(660px,calc(100dvh-96px))]'
+      : 'left-3 right-3 sm:left-auto sm:right-6 top-[72px] w-[min(480px,calc(100vw-24px))] h-auto max-h-[min(660px,calc(100dvh-88px))]'
 
   const content = (
     <div
@@ -113,7 +113,7 @@ export function PlumiPopoverContent({
         className={`fixed z-50 rounded-3xl border border-ai-border bg-surface-bright shadow-2xl overflow-hidden text-on-surface flex flex-col ${positionClass}`}
       >
         {/* 1. Fixed Pure Botanical Header */}
-        <div className="px-4 py-3.5 bg-ai-container border-b border-ai-border flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 bg-ai-container border-b border-ai-border flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-14 h-14 rounded-2xl bg-surface-bright border border-ai-border/70 flex items-center justify-center shrink-0 p-1 shadow-2xs">
               <PlumoraMascot mood={scenario.mood} size="md" tone="light" className="!w-12 !h-12" />
@@ -141,7 +141,7 @@ export function PlumiPopoverContent({
         </div>
 
         {/* 2. Single Scrollable Body (no double scrollbar, no backdrop blur) */}
-        <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-0 px-5 py-4 space-y-3.5 overflow-y-auto overscroll-contain">
           {showStatusBadges && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               {showGoalPill && (
@@ -151,7 +151,7 @@ export function PlumiPopoverContent({
               )}
               {isFatigued && (
                 <span className="px-2.5 py-0.5 rounded-full bg-ai-sunlit-bg border border-ai-sunlit-border text-ai-sunlit-text font-medium">
-                  Đang giảm tải ZPD
+                  Đang giảm tải nhịp học
                 </span>
               )}
               {needsReviewCount > 0 && (
@@ -344,7 +344,7 @@ export function PlumiPopoverContent({
                 data-testid="plumi-why-toggle-btn"
                 aria-expanded={whyOpen}
                 onClick={() => setWhyOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 -ml-2.5 rounded-lg text-xs font-semibold text-primary hover:bg-primary-container/50 transition-colors cursor-pointer"
               >
                 <span>Vì sao Plumi chọn bước này?</span>
                 {whyOpen ? (
@@ -375,7 +375,9 @@ export function PlumiPopoverContent({
               data-testid="plumi-skip-placement-btn"
               onClick={() => {
                 onClose()
-                onSkipPlacement?.(action.target_domain_slug ?? domainSlug)
+                onSkipPlacement?.(
+                  scenario.isSeAdaptive ? 'se_adaptive' : (action.target_domain_slug ?? domainSlug),
+                )
                 onNavigateNextStep(
                   action.concept_slug,
                   action.learning_mode,
@@ -454,7 +456,21 @@ export function PlumiPopoverContent({
             </button>
           )}
 
-          {(scenarioId === 'completed' || (activeView !== 'domains' && !isFocus)) && (
+          {isFocus && activeView !== 'onboarding_discover' && (
+            <button
+              type="button"
+              data-testid="plumi-focus-exit-roadmap-btn"
+              onClick={() => {
+                onClose()
+                onOpenRoadmap(scenario.isSeAdaptive ? 'se_adaptive' : domainSlug)
+              }}
+              className="w-full py-1 text-center text-xs font-medium text-on-surface-variant hover:text-ai-ink cursor-pointer"
+            >
+              Về bản đồ lộ trình
+            </button>
+          )}
+
+          {(scenarioId === 'completed' || activeView === 'onboarding_discover' || (activeView !== 'domains' && !isFocus)) && (
             <button
               type="button"
               onClick={() => {

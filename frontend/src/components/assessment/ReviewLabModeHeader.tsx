@@ -1,5 +1,6 @@
 import { Activity, AlertTriangle, GitBranch, GitPullRequest, Server, Terminal, User } from 'lucide-react'
 import type { CodeChallengeOut } from '../../types'
+import { getReviewLabCopy } from '../../utils/reviewLabCopy'
 import { InlineMarkdownText } from '../ui/MarkdownRenderer'
 
 interface ReviewLabModeHeaderProps {
@@ -17,6 +18,26 @@ export function ReviewLabModeHeader({
 }: ReviewLabModeHeaderProps) {
   const cfg = challenge.lab_config ?? {}
   const isIncident = challenge.lab_type === 'incident_triage'
+  const guideStepsBlock = (
+    <div
+      data-testid="review-lab-guide-steps"
+      className="rounded-xl border border-primary/25 bg-surface-bright px-3.5 py-2.5 space-y-2"
+    >
+      <p className="text-[11px] font-bold text-primary">Hướng dẫn 3 bước hoàn thành</p>
+      <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {getReviewLabCopy(challenge.lab_type).guideSteps.map((stepText, idx) => (
+          <li key={stepText} className="flex items-start gap-2">
+            <span className="w-5 h-5 rounded-full bg-brand text-on-brand font-mono text-[11px] font-bold shrink-0 flex items-center justify-center">
+              {idx + 1}
+            </span>
+            <span className="text-xs font-medium text-on-surface leading-snug">
+              {stepText.replace(/^\d+\.\s*/, '')}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
 
   if (isIncident) {
     const severity = readStr(cfg.incident_severity) ?? 'SEV-1'
@@ -83,6 +104,7 @@ export function ReviewLabModeHeader({
             </div>
           </div>
         )}
+        {guideStepsBlock}
       </div>
     )
   }
@@ -141,6 +163,7 @@ export function ReviewLabModeHeader({
           ))}
         </div>
       )}
+      {guideStepsBlock}
     </div>
   )
 }

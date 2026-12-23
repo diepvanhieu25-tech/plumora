@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any
 
@@ -266,6 +267,18 @@ class ExpertCopilotDraftRequest(BaseModel):
     notes: str | None = Field(default=None, max_length=1000)
     lab_type: str = Field(default="code_fix", pattern="^(code_fix|pr_review|incident_triage)$")
     language: str = Field(default="python", pattern="^(python|javascript|sql)$")
+    regenerate_pillar: str | None = Field(
+        default=None, pattern="^(playbook|diagram|questions|lab)$"
+    )
+    existing_draft: dict[str, Any] | None = None
+    pillar_instruction: str | None = Field(default=None, max_length=600)
+
+    @field_validator("existing_draft")
+    @classmethod
+    def _validate_existing_draft_size(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
+        if v is not None and len(json.dumps(v, ensure_ascii=False).encode("utf-8")) > 262_144:
+            raise ValueError("existing_draft exceeds maximum allowed size (256 KB)")
+        return v
 
 
 class ExpertDiagramPatchRequest(BaseModel):

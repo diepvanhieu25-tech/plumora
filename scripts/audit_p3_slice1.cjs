@@ -153,16 +153,19 @@ async function main() {
       throw new Error('INV-UI-01 violation: Unicode emoji detected on Multi-Domain Hub');
     }
 
-    // 3. Open Step 2 Adaptive Placement on Frontend & submit step
-    await page.goto(`${baseUrl}/domains/frontend/placement`, { waitUntil: 'domcontentloaded' });
+    // 3. Hub (!hasActiveGoal) -> Click Frontend card -> Confirm in GoalChangeModal -> Adaptive Placement
+    await page.getByTestId('domain-card-frontend').locator('button').first().click();
+    await page.getByTestId('goal-change-modal').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('confirm-goal-change-btn').click();
     await page.getByTestId('scr10-adaptive-placement').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('input[name="placement-opt"]').first().waitFor({ state: 'visible' });
     await page.locator('input[name="placement-opt"]').first().check();
     await page.getByRole('button', { name: /Kiểm tra đáp án/i }).click();
+    await page.waitForTimeout(400);
     await page.getByTestId('header-home-logo-btn').click();
     await page.getByTestId('scr09-multi-domain-hub').waitFor({ state: 'visible', timeout: 10000 });
 
-    // 4. Open Frontend Roadmap -> verify clean de-demoed UI, single Plumi orchestrator & 390px mobile 0px overflow
+    // 4. Open Frontend Roadmap (active goal already set) -> verify clean de-demoed UI, single Plumi orchestrator & 390px mobile 0px overflow
     await page.getByTestId('domain-card-frontend').locator('button').first().click();
     await page.getByTestId('scr11-multi-domain-roadmap').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('kg-node-fe-dom-events').waitFor({ state: 'visible' });

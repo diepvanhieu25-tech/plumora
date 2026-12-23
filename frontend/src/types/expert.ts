@@ -190,6 +190,8 @@ export interface ExpertConceptDeprecateResponse {
   published_event_id: string
 }
 
+export type CopilotPillarId = 'playbook' | 'diagram' | 'questions' | 'lab'
+
 export interface ExpertCopilotDraftResponse {
   source: string
   status: string
@@ -197,6 +199,7 @@ export interface ExpertCopilotDraftResponse {
   latency_ms: number
   requires_expert_review: boolean
   fallback_reason?: string | null
+  regenerated_pillar?: CopilotPillarId | null
   draft: {
     concept_slug: string
     title: string

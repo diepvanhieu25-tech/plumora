@@ -1,9 +1,13 @@
-import { useState } from 'react'
-import { CheckCircle2, Code2, Cpu, FileQuestion, Play, Wrench } from 'lucide-react'
-import type { ExpertCopilotDraftResponse } from '../../types/expert'
+import { useEffect, useState } from 'react'
+import { CheckCircle2, Code2, Cpu, FileQuestion, Loader2, Play, RefreshCw, Wrench } from 'lucide-react'
+import type { CopilotPillarId, ExpertCopilotDraftResponse } from '../../types/expert'
 import type { DiagramDsl } from '../../types/learnerV2'
 import { ArchitectureMotionPlayer } from '../learner/ArchitectureMotionPlayer'
 import { MarkdownRenderer } from '../ui/MarkdownRenderer'
+import {
+  CopilotLabInlineEditor,
+  CopilotQuestionsInlineEditor,
+} from './CopilotStagingAssessLabEditors'
 
 export interface CopilotApplyOptions {
   applyPlaybook: boolean
@@ -11,8 +15,6 @@ export interface CopilotApplyOptions {
   applyQuestions: boolean
   applyLab: boolean
 }
-
-type StagingTab = 'playbook' | 'diagram' | 'questions' | 'lab'
 
 function toRenderableDsl(
   raw: Record<string, unknown> | undefined,
@@ -63,31 +65,60 @@ export function CopilotStagingPreviewTabs({
   draft,
   pillars,
   onChangePillars,
+  onUpdateDraft,
+  regeneratingPillar = null,
+  onRegeneratePillar,
 }: {
   draft: ExpertCopilotDraftResponse['draft']
   pillars: CopilotApplyOptions
   onChangePillars: (next: CopilotApplyOptions) => void
+  onUpdateDraft?: (
+    updater: (prev: ExpertCopilotDraftResponse['draft']) => ExpertCopilotDraftResponse['draft'],
+  ) => void
+  regeneratingPillar?: CopilotPillarId | null
+  onRegeneratePillar?: (pillar: CopilotPillarId, instruction?: string) => void
 }) {
-  const [activeTab, setActiveTab] = useState<StagingTab>('playbook')
-  const [rawMarkdownView, setRawMarkdownView] = useState(false)
+  const [activeTab, setActiveTab] = useState<CopilotPillarId>('playbook')
+  const [playbookPreview, setPlaybookPreview] = useState(false)
+  const [showDiagramJson, setShowDiagramJson] = useState(false)
+  const [diagramJsonText, setDiagramJsonText] = useState(() =>
+    JSON.stringify(draft.diagram_dsl_json ?? {}, null, 2),
+  )
+  const [diagramJsonErr, setDiagramJsonErr] = useState<string | null>(null)
+  const [instruction, setInstruction] = useState('')
+
+  useEffect(() => {
+    setDiagramJsonText(JSON.stringify(draft.diagram_dsl_json ?? {}, null, 2))
+    setDiagramJsonErr(null)
+  }, [draft.concept_slug, draft.diagram_dsl_json])
 
   const renderableDsl = toRenderableDsl(draft.diagram_dsl_json, draft.title)
   const microChecks = Array.isArray(draft.diagram_dsl_json?.micro_checks)
     ? (draft.diagram_dsl_json.micro_checks as Array<Record<string, unknown>>)
     : []
   const lab = (draft.engineering_lab ?? {}) as Record<string, unknown>
-  const labCfg = (lab.lab_config && typeof lab.lab_config === 'object'
-    ? lab.lab_config
-    : {}) as Record<string, unknown>
   const labType = String(lab.lab_type ?? 'code_fix')
   const isReviewLab = labType === 'pr_review' || labType === 'incident_triage'
 
-  const tabs: Array<{ id: StagingTab; label: string; icon: typeof FileQuestion }> = [
+  const mdTrim = draft.lesson_markdown.trim()
+  const mdWords = mdTrim ? mdTrim.split(/\s+/).length : 0
+  const mdH2 = mdTrim
+    .split('\n')
+    .filter((ln) => ln.trim().startsWith('## ')).length
+  const playbookReady = mdTrim.length >= 300 && mdWords >= 60 && mdH2 >= 3
+
+  const tabs: Array<{ id: CopilotPillarId; label: string; icon: typeof FileQuestion }> = [
     { id: 'playbook', label: 'Playbook', icon: CheckCircle2 },
     { id: 'diagram', label: 'Sơ đồ Preview', icon: Cpu },
     { id: 'questions', label: `5 Câu hỏi (${draft.questions.length})`, icon: FileQuestion },
     { id: 'lab', label: 'Lab', icon: isReviewLab ? Wrench : Code2 },
   ]
+
+  const patchDraft = (
+    updater: (prev: ExpertCopilotDraftResponse['draft']) => ExpertCopilotDraftResponse['draft'],
+  ) => {
+    onUpdateDraft?.(updater)
+  }
 
   return (
     <div className="space-y-3" data-testid="copilot-staging-workspace">
@@ -121,39 +152,121 @@ export function CopilotStagingPreviewTabs({
         })}
       </div>
 
+      {onRegeneratePillar && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-low/50 p-2.5">
+          <input
+            type="text"
+            maxLength={600}
+            data-testid="copilot-pillar-instruction-input"
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            placeholder="Gợi ý tinh chỉnh trụ cột hiện tại (tùy chọn)..."
+            className="flex-1 min-w-[200px] rounded-lg border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs text-on-surface"
+          />
+          <button
+            type="button"
+            disabled={Boolean(regeneratingPillar)}
+            data-testid="copilot-regen-pillar-btn"
+            onClick={() => onRegeneratePillar(activeTab, instruction.trim() || undefined)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-surface-bright hover:bg-primary-container/35 px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-45 cursor-pointer shrink-0"
+          >
+            {regeneratingPillar === activeTab ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {regeneratingPillar === activeTab ? 'Đang sinh lại...' : 'Sinh lại trụ cột này'}
+            </span>
+          </button>
+        </div>
+      )}
+
       {activeTab === 'playbook' && (
         <div className="space-y-3" data-testid="copilot-panel-playbook">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-on-surface">
-              Nội dung Playbook ({draft.lesson_markdown.length} ký tự)
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span
+              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold border ${
+                playbookReady
+                  ? 'border-primary/30 bg-primary-container/40 text-on-primary-container'
+                  : 'border-ai-sunlit-border/50 bg-ai-sunlit-bg text-ai-sunlit-text'
+              }`}
+            >
+              {mdTrim.length}/300 ký tự · {mdWords}/60 từ · {mdH2}/3 mục ##
             </span>
             <button
               type="button"
-              onClick={() => setRawMarkdownView((v) => !v)}
+              onClick={() => setPlaybookPreview((v) => !v)}
               className="rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant cursor-pointer"
             >
-              {rawMarkdownView ? 'Xem định dạng Markdown' : 'Xem Markdown thô'}
+              {playbookPreview ? 'Chỉnh sửa trực tiếp' : 'Xem trước Markdown'}
             </button>
           </div>
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-outline-variant bg-surface-bright p-3.5 text-xs">
-            {rawMarkdownView ? (
-              <pre className="whitespace-pre-wrap font-mono text-on-surface">{draft.lesson_markdown}</pre>
-            ) : (
+          {playbookPreview ? (
+            <div className="max-h-72 overflow-y-auto rounded-xl border border-outline-variant bg-surface-bright p-4 text-xs">
               <MarkdownRenderer markdown={draft.lesson_markdown} />
-            )}
-          </div>
+            </div>
+          ) : (
+            <textarea
+              rows={10}
+              data-testid="copilot-edit-playbook"
+              aria-label="Chỉnh sửa nội dung Playbook"
+              value={draft.lesson_markdown}
+              onChange={(e) =>
+                patchDraft((prev) => ({ ...prev, lesson_markdown: e.target.value }))
+              }
+              className="w-full rounded-xl border border-outline-variant bg-surface-bright p-3.5 font-mono text-xs text-on-surface focus:border-primary focus:outline-none"
+            />
+          )}
           {microChecks.length > 0 && (
-            <div className="space-y-2 rounded-lg border border-outline-variant bg-surface-bright p-3">
+            <div className="space-y-2 rounded-xl border border-outline-variant bg-surface-bright p-3">
               <div className="text-xs font-semibold text-on-surface">
                 Micro-Checks đi kèm ({microChecks.length} câu)
               </div>
               {microChecks.map((mc, idx) => (
-                <div key={String(mc.id ?? idx)} className="rounded-md bg-background p-2.5 text-[11px] space-y-1">
-                  <div className="font-semibold text-on-surface">
-                    #{idx + 1}. {String(mc.prompt ?? mc.question ?? '')}
-                  </div>
-                  <div className="font-mono text-primary">
-                    Đáp án đúng: {String(mc.correct_key ?? mc.correct_option_key ?? 'A')}
+                <div key={String(mc.id ?? idx)} className="rounded-lg bg-background p-2.5 text-[11px] space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-primary shrink-0">#{idx + 1}</span>
+                    <input
+                      type="text"
+                      value={String(mc.prompt ?? mc.question ?? '')}
+                      onChange={(e) =>
+                        patchDraft((prev) => {
+                          const list = Array.isArray(prev.diagram_dsl_json?.micro_checks)
+                            ? [...(prev.diagram_dsl_json.micro_checks as Array<Record<string, unknown>>)]
+                            : []
+                          list[idx] = { ...list[idx], prompt: e.target.value }
+                          return {
+                            ...prev,
+                            diagram_dsl_json: { ...prev.diagram_dsl_json, micro_checks: list },
+                          }
+                        })
+                      }
+                      className="flex-1 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-on-surface"
+                    />
+                    <select
+                      aria-label={`Đáp án Micro-Check ${idx + 1}`}
+                      value={String(mc.correct_key ?? mc.correct_option_key ?? 'A')}
+                      onChange={(e) =>
+                        patchDraft((prev) => {
+                          const list = Array.isArray(prev.diagram_dsl_json?.micro_checks)
+                            ? [...(prev.diagram_dsl_json.micro_checks as Array<Record<string, unknown>>)]
+                            : []
+                          list[idx] = { ...list[idx], correct_key: e.target.value }
+                          return {
+                            ...prev,
+                            diagram_dsl_json: { ...prev.diagram_dsl_json, micro_checks: list },
+                          }
+                        })
+                      }
+                      className="rounded border border-outline-variant bg-surface-bright px-1.5 py-1 font-mono text-primary"
+                    >
+                      {Object.keys((mc.options as Record<string, string>) ?? { A: '', B: '', C: '', D: '' }).map(
+                        (k) => (
+                          <option key={k} value={k}>{k}</option>
+                        ),
+                      )}
+                    </select>
                   </div>
                 </div>
               ))}
@@ -163,7 +276,18 @@ export function CopilotStagingPreviewTabs({
       )}
 
       {activeTab === 'diagram' && (
-        <div className="space-y-2" data-testid="copilot-panel-diagram">
+        <div className="space-y-2.5" data-testid="copilot-panel-diagram">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-on-surface">Xem trước Sơ đồ Kiến trúc SVG</span>
+            <button
+              type="button"
+              data-testid="copilot-toggle-diagram-json-btn"
+              onClick={() => setShowDiagramJson((v) => !v)}
+              className="rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant cursor-pointer"
+            >
+              {showDiagramJson ? 'Ẩn JSON Sơ đồ' : 'Chỉnh sửa JSON Sơ đồ'}
+            </button>
+          </div>
           {renderableDsl ? (
             <ArchitectureMotionPlayer dsl={renderableDsl} />
           ) : (
@@ -171,94 +295,53 @@ export function CopilotStagingPreviewTabs({
               Sơ đồ DSL chưa đủ nút để hiển thị xem trước.
             </div>
           )}
-        </div>
-      )}
-
-      {activeTab === 'questions' && (
-        <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1" data-testid="copilot-panel-questions">
-          {draft.questions.map((rawQ, idx) => {
-            const q = rawQ as Record<string, unknown>
-            const opts = (q.options as Record<string, string> | null) ?? null
-            const rub = (q.rubric as Record<string, unknown> | null) ?? null
-            const criteria = Array.isArray(rub?.criteria)
-              ? (rub.criteria as Array<Record<string, unknown>>)
-              : []
-            return (
-              <div
-                key={idx}
-                className="rounded-lg border border-outline-variant bg-surface-bright p-3 text-xs space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-bold text-primary">
-                    Tầng {String(q.depth_tier ?? idx + 1)} · {String(q.task_type ?? '')}
-                  </span>
-                  {Boolean(q.correct_option_key) && (
-                    <span className="rounded bg-primary-container px-2 py-0.5 font-mono text-[11px] font-semibold text-on-primary-container">
-                      Đáp án: {String(q.correct_option_key)}
-                    </span>
-                  )}
-                </div>
-                <p className="font-medium text-on-surface">{String(q.prompt ?? '')}</p>
-                {opts && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-on-surface-variant">
-                    {Object.entries(opts).map(([k, v]) => (
-                      <div key={k} className="rounded bg-background px-2 py-1">
-                        <strong>{k}:</strong> {v}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {criteria.length > 0 && (
-                  <div className="space-y-1 pt-1 border-t border-outline-variant/60 text-[11px]">
-                    {criteria.map((c, cIdx) => (
-                      <div key={cIdx} className="flex items-center justify-between gap-2">
-                        <span className="text-on-surface-variant">{String(c.name ?? '')}</span>
-                        <span className="font-mono text-primary font-semibold shrink-0">
-                          {Math.round(Number(c.weight ?? 0) * 100)}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {activeTab === 'lab' && (
-        <div className="max-h-80 space-y-2.5 overflow-y-auto rounded-lg border border-outline-variant bg-surface-bright p-3.5 text-xs" data-testid="copilot-panel-lab">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-on-surface">{String(lab.title ?? 'Engineering Lab')}</span>
-            <span className="rounded-full bg-surface-container-low border border-outline-variant px-2 py-0.5 font-mono text-[11px]">
-              {labType} · {String(lab.language ?? 'python')}
-            </span>
-          </div>
-          <p className="text-on-surface-variant leading-relaxed">{String(lab.prompt ?? '')}</p>
-          {isReviewLab && Array.isArray(labCfg.artifact_lines) ? (
-            <pre className="overflow-x-auto rounded-lg bg-obsidian p-2.5 font-mono text-[11px] text-obsidian-text">
-              {(labCfg.artifact_lines as string[]).join('\n')}
-            </pre>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <div className="text-[11px] font-semibold text-outline mb-1">Starter Code (Có lỗi)</div>
-                <pre className="overflow-x-auto rounded-lg bg-obsidian p-2 font-mono text-[11px] text-obsidian-text">
-                  {String(lab.buggy_starter_code ?? '')}
-                </pre>
-              </div>
-              <div>
-                <div className="text-[11px] font-semibold text-outline mb-1">Solution Code (Chuẩn)</div>
-                <pre className="overflow-x-auto rounded-lg bg-obsidian p-2 font-mono text-[11px] text-obsidian-accent">
-                  {String(lab.solution_code ?? '')}
-                </pre>
-              </div>
+          {showDiagramJson && (
+            <div className="space-y-1.5">
+              <textarea
+                rows={9}
+                data-testid="copilot-edit-diagram-json"
+                aria-label="JSON Sơ đồ kiến trúc Copilot"
+                value={diagramJsonText}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setDiagramJsonText(val)
+                  try {
+                    const parsed = JSON.parse(val)
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                      setDiagramJsonErr(null)
+                      patchDraft((prev) => ({ ...prev, diagram_dsl_json: parsed as Record<string, unknown> }))
+                    } else {
+                      setDiagramJsonErr('JSON phải là object.')
+                    }
+                  } catch {
+                    setDiagramJsonErr('Cú pháp JSON chưa hợp lệ — đang giữ bản sơ đồ gần nhất.')
+                  }
+                }}
+                className="w-full rounded-xl bg-obsidian border border-obsidian-border p-3 font-mono text-[11px] text-obsidian-ink"
+              />
+              {diagramJsonErr && (
+                <p className="text-[11px] text-error font-medium">{diagramJsonErr}</p>
+              )}
             </div>
           )}
         </div>
       )}
 
-      <div className="rounded-lg border border-outline-variant bg-surface-bright p-3 space-y-2">
+      {activeTab === 'questions' && (
+        <CopilotQuestionsInlineEditor
+          questions={draft.questions}
+          onChangeQuestions={(next) => patchDraft((prev) => ({ ...prev, questions: next }))}
+        />
+      )}
+
+      {activeTab === 'lab' && (
+        <CopilotLabInlineEditor
+          lab={lab}
+          onChangeLab={(next) => patchDraft((prev) => ({ ...prev, engineering_lab: next }))}
+        />
+      )}
+
+      <div className="rounded-xl border border-outline-variant bg-surface-bright p-3 space-y-2">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface">
           <Play className="h-3 w-3 text-primary" aria-hidden="true" />
           <span>Chọn các trụ cột muốn áp dụng từ bản nháp này:</span>

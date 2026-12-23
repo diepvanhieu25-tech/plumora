@@ -288,7 +288,8 @@ describe('Plumora v11.5 Learn Soft Bento UI (Options 1A, 2A, 3A, 4, 5, 6A)', () 
     expect(portal.getAttribute('data-portal')).toBe('learner')
     expect(portal.innerHTML).not.toContain('backdrop-blur')
     const popover = screen.getByTestId('plumi-companion-popover')
-    expect(popover.className).toContain('max-h-[min(640px,calc(100dvh-96px))]')
+    expect(popover.className).toContain('max-h-[min(660px,calc(100dvh-96px))]')
+    expect(popover.className).toContain('w-[min(520px,calc(100vw-24px))]')
     expect(popover.textContent).toContain('Plumi · Điều phối')
     expect(popover.textContent).not.toContain('AI Adaptive')
     expect(popover.innerHTML).not.toContain('max-h-[38%]')
@@ -355,7 +356,9 @@ describe('Plumora v11.5 Learn Soft Bento UI (Options 1A, 2A, 3A, 4, 5, 6A)', () 
 
     const discoveryPage = screen.getByTestId('onboarding-discovery-page')
     expect(discoveryPage.innerHTML).toContain('pl-bento-dark-hero')
-    expect(screen.getByTestId('start-discovery-quiz-btn')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('intro-start-discovery-btn'))
+    expect(screen.getByTestId('plumi-discovery-dialogue')).toBeInTheDocument()
+    expect(screen.getByTestId('survey-next-step-btn')).toBeInTheDocument()
 
     rerender(
       <AdaptivePlacementPage

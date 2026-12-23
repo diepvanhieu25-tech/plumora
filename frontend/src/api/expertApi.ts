@@ -319,6 +319,9 @@ export async function apiExpertCopilotDraftConcept(payload: {
   lab_type?: 'code_fix' | 'pr_review' | 'incident_triage'
   language?: 'python' | 'javascript' | 'sql'
   notes?: string
+  regenerate_pillar?: 'playbook' | 'diagram' | 'questions' | 'lab'
+  existing_draft?: ExpertCopilotDraftResponse['draft']
+  pillar_instruction?: string
 }): Promise<ExpertCopilotDraftResponse> {
   return requestJson(
     '/api/v2/expert/copilot/draft-concept',

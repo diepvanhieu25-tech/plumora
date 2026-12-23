@@ -1,181 +1,430 @@
+import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight, Compass, Cpu, Database, Layout, Server, ShieldCheck } from 'lucide-react'
 import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { CircleNotch } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { Clock } from '@phosphor-icons/react/dist/csr/Clock'
-import { Compass } from '@phosphor-icons/react/dist/csr/Compass'
+import { SkipForward } from '@phosphor-icons/react/dist/csr/SkipForward'
+import { PlumoraMascot } from '../ui/PlumoraMascot'
+import { ProgressBar } from '../ui/ProgressBar'
 import { SlideActionButton } from '../ui/SlideActionButton'
-import { DomainClusterArt } from './DomainClusterArt'
 
-const INTEREST_OPTIONS = [
-  { id: 'backend', label: 'Backend & Hệ thống API', desc: 'HTTP, Database, Caching, Security' },
-  { id: 'frontend', label: 'Frontend & Kiến trúc Web', desc: 'DOM, State, Performance, XSS/CSRF' },
-  { id: 'data_engineering', label: 'Data Engineering & Pipeline', desc: 'SQL nâng cao, Warehouse, ETL' },
-  { id: 'testing_qa', label: 'Testing / QA & Độ tin cậy', desc: 'Contract Test, Load/Chaos, SLO' },
-  { id: 'devops', label: 'DevOps & Hạ tầng Container', desc: 'Linux, Docker, CI/CD, Observability' },
-  { id: 'unsure_core', label: 'Chưa rõ — Nền tảng SE toàn diện', desc: 'Trục SDLC cốt lõi cho người mới' },
+export type ChallengeReadinessLevel = 'steady' | 'balanced' | 'deep_dive'
+
+const TRACK_CHOICES: Array<{
+  key: string
+  title: string
+  hint: string
+  icon: typeof Layout
+}> = [
+  {
+    key: 'ui_craft',
+    title: 'Xây giao diện & trải nghiệm người dùng',
+    hint: 'Sản phẩm nhìn thấy và chạm vào trực tiếp trên trình duyệt',
+    icon: Layout,
+  },
+  {
+    key: 'backend_logic',
+    title: 'Xây logic nghiệp vụ, API & cơ sở dữ liệu',
+    hint: 'Bộ máy xử lý chịu tải đứng sau mọi ứng dụng',
+    icon: Cpu,
+  },
+  {
+    key: 'data_pipeline',
+    title: 'Xử lý đường ống & phân tích dữ liệu lớn',
+    hint: 'Biến dữ liệu thô thành báo cáo và hệ thống tin cậy',
+    icon: Database,
+  },
+  {
+    key: 'infra_ops',
+    title: 'Vận hành máy chủ, container & tự động hóa',
+    hint: 'Giữ toàn bộ hệ thống chạy ổn định 24/7',
+    icon: Server,
+  },
+  {
+    key: 'quality_reliability',
+    title: 'Săn lỗi, kiểm thử tự động & đảm bảo chất lượng',
+    hint: 'Chốt chặn tin cậy trước khi sản phẩm ra mắt',
+    icon: ShieldCheck,
+  },
+  {
+    key: 'unsure_core',
+    title: 'Chưa rõ mảng nào — muốn chắc nền tảng chung trước',
+    hint: 'Plumi sẽ gợi ý lộ trình toàn diện từ gốc để bạn dễ định hướng',
+    icon: Compass,
+  },
 ]
 
-const EXPERIENCE_OPTIONS: Array<{ id: 'beginner' | 'fresher' | 'junior_plus'; label: string }> = [
-  { id: 'beginner', label: 'Sinh viên / Mới chuyển ngành' },
-  { id: 'fresher', label: 'Fresher (0–1 năm kinh nghiệm)' },
-  { id: 'junior_plus', label: 'Junior+ (Đào sâu kiến trúc)' },
+const CHALLENGE_OPTIONS: Array<{
+  id: ChallengeReadinessLevel
+  label: string
+  desc: string
+  reaction: string
+}> = [
+  {
+    id: 'steady',
+    label: 'Vững chắc từng bước',
+    desc: 'Ưu tiên chủ đề dễ tiếp cận để tự tin và thấy kết quả sớm',
+    reaction: 'Tuyệt vời! Plumi sẽ ưu tiên bước đệm chắc chắn trước khi tăng dần độ khó.',
+  },
+  {
+    id: 'balanced',
+    label: 'Cân bằng nền & sâu',
+    desc: 'Học chắc nền tảng cốt lõi rồi mở dần các bài thực chiến khó hơn',
+    reaction: 'Rất hợp lý! Nhịp học này giúp bạn đi xa mà không bị quá tải.',
+  },
+  {
+    id: 'deep_dive',
+    label: 'Sẵn sàng thử thách sâu',
+    desc: 'Kiên trì theo đuổi mảng hạ tầng hoặc dữ liệu dù bắt đầu từ nền mới',
+    reaction: 'Tinh thần đáng nể! Plumi vẫn mở các lộ trình thử thách kèm ước tính thời gian rõ ràng.',
+  },
 ]
 
 const WEEKLY_OPTIONS = [
-  { minutes: 120, label: '2 giờ / tuần' },
-  { minutes: 240, label: '4 giờ / tuần' },
-  { minutes: 420, label: '7 giờ / tuần' },
+  { minutes: 120, label: '2 giờ / tuần', desc: 'Nhẹ nhàng ~20 phút mỗi ngày' },
+  { minutes: 240, label: '4 giờ / tuần', desc: 'Nhịp ổn định, tiến bộ rõ từng tuần' },
+  { minutes: 420, label: '7 giờ / tuần', desc: 'Tăng tốc ~1 giờ mỗi ngày' },
+]
+
+const EXPERIENCE_OPTIONS: Array<{
+  id: 'beginner' | 'fresher' | 'junior_plus'
+  label: string
+  desc: string
+  badge: string
+}> = [
+  {
+    id: 'beginner',
+    label: 'Mới bắt đầu hoàn toàn',
+    desc: 'Chưa từng làm dự án phần mềm hoặc mới tìm hiểu sơ lược.',
+    badge: 'Gợi ý ngay, không cần làm test',
+  },
+  {
+    id: 'fresher',
+    label: 'Đã có nền cơ bản (Sinh viên / Fresher)',
+    desc: 'Đã học qua lập trình, web hoặc cơ sở dữ liệu cơ bản.',
+    badge: '+5 câu kiểm tra nhanh',
+  },
+  {
+    id: 'junior_plus',
+    label: 'Đã làm dự án thực tế (Junior+)',
+    desc: 'Quen với xây dựng API, giao diện, CI/CD hoặc kiểm thử.',
+    badge: '+5 câu kiểm tra nhanh',
+  },
 ]
 
 interface DiscoverySurveyPanelProps {
-  interests: string[]
+  primaryTrack: string
+  challengeReadiness: ChallengeReadinessLevel
   experience: 'beginner' | 'fresher' | 'junior_plus'
   weeklyMinutes: number
+  initialStep?: 0 | 1 | 2 | 3
   busy: boolean
-  onToggleInterest: (id: string) => void
+  onSelectPrimaryTrack: (key: string) => void
+  onChangeChallengeReadiness: (value: ChallengeReadinessLevel) => void
   onChangeExperience: (value: 'beginner' | 'fresher' | 'junior_plus') => void
   onChangeWeeklyMinutes: (minutes: number) => void
+  onFinishBeginner: () => void
   onStartQuiz: () => void
+  onSkip?: () => void
 }
 
-/** Stage 1 Discovery Survey: custom IT cluster marks & unified tactile pill controls. */
+/** Single-flow adaptive Plumi Q&A (4 crisp 1-question-per-screen prompts; branches cleanly on Q4). */
 export function DiscoverySurveyPanel({
-  interests,
+  primaryTrack,
+  challengeReadiness,
   experience,
   weeklyMinutes,
+  initialStep = 0,
   busy,
-  onToggleInterest,
+  onSelectPrimaryTrack,
+  onChangeChallengeReadiness,
   onChangeExperience,
   onChangeWeeklyMinutes,
+  onFinishBeginner,
   onStartQuiz,
+  onSkip,
 }: DiscoverySurveyPanelProps) {
-  return (
-    <div key="disc-survey" className="pl-step-enter pl-bento-shell p-5 sm:p-7 space-y-6">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm sm:text-[15px] font-headline font-semibold text-on-surface">
-            1. Bạn quan tâm nhất tới hướng Kỹ sư Phần mềm nào?
-          </h2>
-          <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low text-[11px] font-medium text-on-surface-variant">
-            Chọn tối đa 2
-          </span>
-        </div>
+  const [step, setStep] = useState<0 | 1 | 2 | 3>(initialStep)
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {INTEREST_OPTIONS.map((opt) => {
-            const selected = interests.includes(opt.id)
+  useEffect(() => {
+    setStep(initialStep)
+  }, [initialStep])
+
+  const activeChallenge =
+    CHALLENGE_OPTIONS.find((c) => c.id === challengeReadiness) ?? CHALLENGE_OPTIONS[1]
+  const totalShownSteps = experience === 'beginner' ? 4 : 9
+  const canAdvance = step === 0 ? Boolean(primaryTrack) : true
+
+  const mascotMood =
+    step === 0
+      ? primaryTrack
+        ? 'celebrating'
+        : 'guiding'
+      : step === 1
+        ? challengeReadiness === 'deep_dive'
+          ? 'celebrating'
+          : 'supporting'
+        : 'guiding'
+
+  const plumiPrompt =
+    step === 0
+      ? 'Khi cùng nhóm làm một sản phẩm phần mềm, phần việc nào khiến bạn hào hứng nhất?'
+      : step === 1
+        ? 'Khi gặp một mảng kỹ thuật mới hoặc hơi khoai, bạn muốn đi theo nhịp học nào?'
+        : step === 2
+          ? 'Mỗi tuần bạn có thể dành khoảng bao nhiêu thời gian cho việc học?'
+          : 'Câu cuối của phần hỏi nhanh — hiện tại bạn đang ở mức nào trong lập trình / kỹ thuật phần mềm?'
+
+  return (
+    <div
+      key="disc-survey"
+      data-testid="plumi-discovery-dialogue"
+      className="pl-step-enter pl-bento-shell p-5 sm:p-7 space-y-6 max-w-4xl mx-auto"
+    >
+      {/* Unified Plumi Speech Bubble & Progress */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row items-start gap-4 rounded-2xl bg-primary-container/40 border border-primary/20 p-4 sm:p-5">
+          <div className="w-16 h-16 rounded-2xl bg-surface-bright border border-primary/20 flex items-center justify-center shrink-0 shadow-2xs">
+            <PlumoraMascot mood={mascotMood} size="md" className="!w-14 !h-14" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-primary">Plumi · Trợ lý định hướng</span>
+              <span
+                data-testid="survey-dialogue-step-badge"
+                className="px-2.5 py-0.5 rounded-full bg-surface-bright border border-outline-variant text-[11px] font-mono font-semibold text-on-surface-variant tabular-nums"
+              >
+                Câu {step + 1}/{totalShownSteps}
+              </span>
+            </div>
+            <p className="text-sm sm:text-base font-medium text-on-surface leading-relaxed">
+              {plumiPrompt}
+            </p>
+          </div>
+        </div>
+        <ProgressBar ratio={(step + 1) / totalShownSteps} heightClass="h-1.5" />
+      </div>
+
+      {/* Q1: Single-select product work preference */}
+      {step === 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-step-enter">
+          {TRACK_CHOICES.map((item) => {
+            const Icon = item.icon
+            const selected = primaryTrack === item.key
             return (
               <button
-                key={opt.id}
+                key={item.key}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => onToggleInterest(opt.id)}
-                className={`text-left p-4 rounded-2xl border transition-[background-color,border-color,transform] duration-150 hover:-translate-y-[1px] cursor-pointer flex items-start gap-3 ${
+                data-testid={`discovery-track-card-${item.key}`}
+                onClick={() => onSelectPrimaryTrack(item.key)}
+                className={`text-left p-4 rounded-2xl border flex items-start gap-3 transition-colors cursor-pointer ${
                   selected
-                    ? 'bg-primary-container/50 border-primary ring-2 ring-primary/20 shadow-xs'
+                    ? 'bg-primary-container/50 border-primary ring-2 ring-primary/15'
                     : 'bg-surface-bright border-outline-variant hover:border-brand/45'
                 }`}
               >
-                <DomainClusterArt slug={opt.id} variant="pad" size="sm" />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-start justify-between gap-1.5">
-                    <span className="text-xs font-semibold text-on-surface leading-snug">
-                      {opt.label}
+                <span
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    selected ? 'bg-brand text-on-brand' : 'bg-surface-container-low text-primary'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-semibold text-on-surface leading-snug">
+                      {item.title}
                     </span>
                     {selected && (
                       <CheckCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" weight="fill" aria-hidden="true" />
                     )}
                   </div>
-                  <p className="text-[11px] text-on-surface-variant leading-snug">{opt.desc}</p>
+                  <span className="block text-[11px] text-on-surface-variant leading-snug">
+                    {item.hint}
+                  </span>
                 </div>
               </button>
             )
           })}
         </div>
-      </div>
+      )}
 
-      {/* Unified Selection System for Section 2 & Section 3 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-1">
-        <div className="space-y-2.5">
-          <h2 className="text-sm font-headline font-semibold text-on-surface">
-            2. Mức kinh nghiệm hiện tại
-          </h2>
-          <div className="space-y-2">
-            {EXPERIENCE_OPTIONS.map((opt) => {
-              const selected = experience === opt.id
+      {/* Q2: Pace & persistence preference */}
+      {step === 1 && (
+        <div className="space-y-4 pl-step-enter">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {CHALLENGE_OPTIONS.map((c) => {
+              const active = challengeReadiness === c.id
               return (
                 <button
-                  key={opt.id}
+                  key={c.id}
                   type="button"
-                  aria-pressed={selected}
-                  onClick={() => onChangeExperience(opt.id)}
-                  className={`w-full text-left px-4 py-3 rounded-2xl border text-xs font-semibold cursor-pointer transition-[background-color,border-color] duration-150 flex items-center justify-between gap-2 ${
-                    selected
-                      ? 'bg-brand text-on-brand border-brand'
-                      : 'bg-surface-bright text-on-surface border-outline-variant hover:border-brand/45'
+                  aria-pressed={active}
+                  data-testid={`challenge-readiness-${c.id}`}
+                  onClick={() => onChangeChallengeReadiness(c.id)}
+                  className={`text-left p-4 rounded-2xl border transition-colors cursor-pointer space-y-1.5 ${
+                    active
+                      ? 'bg-primary-container/55 border-primary ring-2 ring-primary/15'
+                      : 'bg-surface-bright border-outline-variant hover:border-brand/45'
                   }`}
                 >
-                  <span>{opt.label}</span>
-                  {selected && <CheckCircle className="w-4 h-4 text-on-brand shrink-0" weight="fill" aria-hidden="true" />}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-semibold text-on-surface">{c.label}</span>
+                    {active && <CheckCircle className="w-4 h-4 text-primary shrink-0" weight="fill" aria-hidden="true" />}
+                  </div>
+                  <p className="text-[11px] text-on-surface-variant leading-relaxed">{c.desc}</p>
                 </button>
               )
             })}
           </div>
-        </div>
-
-        <div className="space-y-2.5">
-          <h2 className="text-sm font-headline font-semibold text-on-surface">
-            3. Quỹ thời gian học mỗi tuần
-          </h2>
-          <div className="space-y-2">
-            {WEEKLY_OPTIONS.map((opt) => {
-              const selected = weeklyMinutes === opt.minutes
-              return (
-                <button
-                  key={opt.minutes}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => onChangeWeeklyMinutes(opt.minutes)}
-                  className={`w-full text-left px-4 py-3 rounded-2xl border text-xs font-semibold cursor-pointer transition-[background-color,border-color] duration-150 flex items-center justify-between gap-2 ${
-                    selected
-                      ? 'bg-brand text-on-brand border-brand'
-                      : 'bg-surface-bright text-on-surface border-outline-variant hover:border-brand/45'
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  {selected ? (
-                    <CheckCircle className="w-4 h-4 text-on-brand shrink-0" weight="fill" aria-hidden="true" />
-                  ) : (
-                    <Clock className="w-4 h-4 text-outline shrink-0" weight="regular" aria-hidden="true" />
-                  )}
-                </button>
-              )
-            })}
+          <div className="rounded-2xl bg-surface-container-low/80 border border-outline-variant/80 px-4 py-3 text-xs text-on-surface-variant">
+            <strong className="text-primary">Plumi:</strong> {activeChallenge.reaction}
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="pt-4 border-t border-outline-variant/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <span className="text-xs text-on-surface-variant">
-          {interests.length === 0
-            ? 'Chọn ít nhất 1 định hướng quan tâm ở mục 1 để bắt đầu bài chẩn đoán.'
-            : `Đã chọn ${interests.length} định hướng ưu tiên · ~3 phút hoàn thành.`}
-        </span>
-        <SlideActionButton
-          variant="brand"
-          disabled={busy || interests.length === 0}
-          onClick={onStartQuiz}
-          testId="start-discovery-quiz-btn"
-          leadingIcon={
-            busy ? (
-              <CircleNotch className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-            ) : (
-              <Compass className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />
+      {/* Q3: Weekly time budget */}
+      {step === 2 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pl-step-enter">
+          {WEEKLY_OPTIONS.map((w) => {
+            const active = weeklyMinutes === w.minutes
+            return (
+              <button
+                key={w.minutes}
+                type="button"
+                aria-pressed={active}
+                data-testid={`weekly-minutes-${w.minutes}`}
+                onClick={() => onChangeWeeklyMinutes(w.minutes)}
+                className={`text-left p-5 rounded-2xl border transition-colors cursor-pointer space-y-2 ${
+                  active
+                    ? 'bg-primary-container/55 border-primary ring-2 ring-primary/15'
+                    : 'bg-surface-bright border-outline-variant hover:border-brand/45'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                      active ? 'bg-brand text-on-brand' : 'bg-surface-container-low text-primary'
+                    }`}
+                  >
+                    <Clock className="w-4 h-4" weight="regular" aria-hidden="true" />
+                  </span>
+                  {active && <CheckCircle className="w-4 h-4 text-primary shrink-0" weight="fill" aria-hidden="true" />}
+                </div>
+                <div className="text-sm font-semibold text-on-surface">{w.label}</div>
+                <p className="text-xs text-on-surface-variant leading-snug">{w.desc}</p>
+              </button>
             )
-          }
-          className="px-6 py-3 text-xs sm:text-sm"
-        >
-          Bắt đầu 10 câu Chẩn đoán Nhanh (3 phút)
-        </SlideActionButton>
+          })}
+        </div>
+      )}
+
+      {/* Q4: Experience level (branches cleanly between instant suggestion vs +5 quick questions) */}
+      {step === 3 && (
+        <div className="grid grid-cols-1 gap-3 pl-step-enter">
+          {EXPERIENCE_OPTIONS.map((opt) => {
+            const active = experience === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                data-testid={`discovery-exp-${opt.id}`}
+                onClick={() => onChangeExperience(opt.id)}
+                className={`text-left p-4 sm:p-5 rounded-2xl border transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  active
+                    ? 'bg-primary-container/50 border-primary ring-2 ring-primary/15'
+                    : 'bg-surface-bright border-outline-variant hover:border-brand/45'
+                }`}
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-on-surface">{opt.label}</span>
+                    {active && <CheckCircle className="w-4 h-4 text-primary shrink-0" weight="fill" aria-hidden="true" />}
+                  </div>
+                  <p className="text-xs text-on-surface-variant leading-relaxed">{opt.desc}</p>
+                </div>
+                <span
+                  className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${
+                    opt.id === 'beginner'
+                      ? 'bg-primary-container text-on-primary-container'
+                      : 'bg-surface-container-low text-on-surface-variant border border-outline-variant'
+                  }`}
+                >
+                  {opt.badge}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Dialogue navigation footer */}
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-outline-variant/75">
+        <div className="flex items-center gap-2">
+          {step > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              data-testid="survey-prev-step-btn"
+              onClick={() => setStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2 | 3) : 0))}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface cursor-pointer transition-colors disabled:opacity-50"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Câu trước</span>
+            </button>
+          )}
+          {onSkip && (
+            <button
+              type="button"
+              disabled={busy}
+              data-testid="survey-skip-discovery-btn"
+              onClick={onSkip}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low cursor-pointer transition-colors disabled:opacity-50"
+            >
+              <SkipForward className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+              <span>Bỏ qua bước này</span>
+            </button>
+          )}
+        </div>
+
+        {step < 3 ? (
+          <SlideActionButton
+            variant="brand"
+            disabled={!canAdvance || busy}
+            onClick={() => setStep((s) => (s < 3 ? ((s + 1) as 0 | 1 | 2 | 3) : 3))}
+            testId="survey-next-step-btn"
+            trailingIcon={<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+            className="w-full sm:w-auto px-6 py-2.5 text-sm"
+          >
+            Tiếp tục
+          </SlideActionButton>
+        ) : experience === 'beginner' ? (
+          <SlideActionButton
+            variant="brand"
+            disabled={busy}
+            onClick={onFinishBeginner}
+            testId="start-discovery-quiz-btn"
+            leadingIcon={busy ? <CircleNotch className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" /> : undefined}
+            trailingIcon={<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+            className="w-full sm:w-auto px-6 py-2.5 text-sm"
+          >
+            {busy ? 'Đang phân tích...' : 'Xem gợi ý lộ trình ngay'}
+          </SlideActionButton>
+        ) : (
+          <SlideActionButton
+            variant="brand"
+            disabled={busy}
+            onClick={onStartQuiz}
+            testId="start-discovery-quiz-btn"
+            leadingIcon={busy ? <CircleNotch className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" /> : undefined}
+            trailingIcon={<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+            className="w-full sm:w-auto px-6 py-2.5 text-sm"
+          >
+            {busy ? 'Đang chuẩn bị...' : 'Tiếp tục 5 câu kiểm tra nhanh'}
+          </SlideActionButton>
+        )}
       </div>
     </div>
   )

@@ -9,7 +9,10 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.modules.content.expert_schemas import ExpertCopilotDraftRequest
-from app.modules.content.services.copilot_validator import validate_copilot_llm_bundle
+from app.modules.content.services.copilot_validator import (
+    validate_copilot_llm_bundle,
+    validate_copilot_single_pillar,
+)
 from app.shared.llm_gateway import SharedLlmGatewayAdapter
 
 
@@ -316,11 +319,80 @@ def _build_deterministic_draft(payload: ExpertCopilotDraftRequest) -> dict[str, 
     }
 
 
+_PILLAR_KEY_MAP: dict[str, str] = {
+    "playbook": "lesson_markdown",
+    "diagram": "diagram_dsl_json",
+    "questions": "questions",
+    "lab": "engineering_lab",
+}
+
+
+def _merge_existing_draft(
+    fallback_draft: dict[str, Any],
+    existing_draft: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Merge safe fields from existing_draft onto fallback_draft while enforcing lifecycle_status='draft'."""
+    merged = dict(fallback_draft)
+    if isinstance(existing_draft, dict):
+        for key in (
+            "concept_slug",
+            "title",
+            "sdlc_cluster",
+            "tier",
+            "lesson_markdown",
+            "diagram_dsl_json",
+            "questions",
+            "engineering_lab",
+        ):
+            if key in existing_draft and existing_draft[key] is not None:
+                merged[key] = existing_draft[key]
+    merged["lifecycle_status"] = "draft"
+    return merged
+
+
+def _build_single_pillar_prompt(pillar: str, payload: ExpertCopilotDraftRequest) -> str:
+    """Build a focused single-pillar JSON prompt for targeted regeneration."""
+    if pillar == "playbook":
+        return (
+            "You are a Senior Software Engineering Curriculum Architect. "
+            "Return ONLY valid JSON with key 'lesson_markdown' (string, exactly 5 top-level '## ' headings '## 1.'..'## 5.' — never use '###' for section titles — in Vietnamese, "
+            "350-500 words, production reliability & trade-offs). Never include markdown fences."
+        )
+    if pillar == "diagram":
+        return (
+            "You are a Senior Software Engineering Curriculum Architect. "
+            "Return ONLY valid JSON with key 'diagram_dsl_json' (object with title, nodes (>=2), edges (>=1), "
+            "steps [{step, active_nodes, caption}], failure_scenario {trigger_label, failed_node, impact, mitigation}, "
+            "micro_checks (array of 2 MCQs with id, prompt, options A-D, correct_key, explanation)). "
+            "Never include markdown fences."
+        )
+    if pillar == "questions":
+        return (
+            "You are a Senior Software Engineering Curriculum Architect. "
+            "Return ONLY valid JSON with key 'questions' (array of 5 objects covering depth_tier 1..5, each with exact keys: "
+            "depth_tier, task_type ('mcq' T1-T2; 'troubleshooting' T3; 'constraint_shifting' T4; 'teach_back' T5), "
+            "prompt, options ({A,B,C,D} for mcq else null), correct_option_key ('A'|'B'|'C'|'D' for mcq else null), "
+            "rubric (null for mcq; for T3-T5 object {criteria: [{name, weight (sum 1.0), required_keywords: [strings]}], reference_explanation})). "
+            "Never include markdown fences."
+        )
+    lab_hint = (
+        "buggy_starter_code, solution_code, test_cases"
+        if payload.lab_type == "code_fix"
+        else "lab_config {artifact_lines (>=4 non-empty lines), buggy_lines (1-based ints), "
+        "root_cause_options (>=2 {id,label}), correct_causes (subset ids), rubric_criteria (weights sum 1.0)}"
+    )
+    return (
+        "You are a Senior Software Engineering Curriculum Architect. "
+        f"Return ONLY valid JSON with key 'engineering_lab' (object with title, language='{payload.language}', "
+        f"lab_type='{payload.lab_type}', prompt, {lab_hint}). Never include markdown fences."
+    )
+
+
 def draft_concept_with_copilot(
     db: Session,
     payload: ExpertCopilotDraftRequest,
 ) -> dict[str, Any]:
-    """Generate a structured Draft concept bundle via SharedLlmGateway with strict validation & fallback."""
+    """Generate a full Draft concept bundle or regenerate a single pillar via SharedLlmGateway."""
     timeout_s = float(os.environ.get("PLUMORA_LLM_COPILOT_TIMEOUT_S", "45.0"))
     max_tok = int(os.environ.get("PLUMORA_LLM_COPILOT_MAX_TOKENS", "8192"))
     effort = os.environ.get("PLUMORA_LLM_COPILOT_REASONING_EFFORT", "low").strip() or None
@@ -332,6 +404,62 @@ def draft_concept_with_copilot(
         model_override=model_ov,
     )
     fallback_draft = _build_deterministic_draft(payload)
+    regen_pillar = payload.regenerate_pillar
+
+    if regen_pillar is not None:
+        target_key = _PILLAR_KEY_MAP[regen_pillar]
+        draft = _merge_existing_draft(fallback_draft, payload.existing_draft)
+        playbook_excerpt = ""
+        if isinstance(payload.existing_draft, dict) and isinstance(
+            payload.existing_draft.get("lesson_markdown"), str
+        ):
+            playbook_excerpt = payload.existing_draft["lesson_markdown"][:600]
+        user_payload = {
+            "domain_slug": payload.domain_slug,
+            "sdlc_cluster": payload.sdlc_cluster,
+            "title": payload.title,
+            "tier": payload.tier,
+            "lab_type": payload.lab_type,
+            "language": payload.language,
+            "notes": payload.notes or "Focus on production reliability and trade-offs.",
+            "regenerate_pillar": regen_pillar,
+            "pillar_instruction": (payload.pillar_instruction or "").strip(),
+            "context_excerpt": playbook_excerpt,
+        }
+        resp = gateway.call_json(
+            caller_feature="expert_copilot",
+            system_prompt=_build_single_pillar_prompt(regen_pillar, payload),
+            user_payload=user_payload,
+            db=db,
+        )
+        source = "deterministic_fallback"
+        fallback_reason: str | None = resp.error
+        if resp.ok and isinstance(resp.payload, dict):
+            validated, schema_err = validate_copilot_single_pillar(
+                resp.payload,
+                pillar=regen_pillar,
+                expected_lab_type=payload.lab_type,
+            )
+            if validated is not None:
+                draft[target_key] = validated[target_key]
+                source = "llm"
+                fallback_reason = None
+            else:
+                draft[target_key] = fallback_draft[target_key]
+                fallback_reason = schema_err or f"LLM returned invalid {regen_pillar} pillar schema"
+        else:
+            draft[target_key] = fallback_draft[target_key]
+        draft["lifecycle_status"] = "draft"
+        return {
+            "source": source,
+            "status": resp.status,
+            "model_name": resp.model_name,
+            "latency_ms": resp.latency_ms,
+            "requires_expert_review": True,
+            "fallback_reason": fallback_reason,
+            "regenerated_pillar": regen_pillar,
+            "draft": draft,
+        }
 
     lab_schema_hint = (
         f"engineering_lab (object with title, language='{payload.language}', lab_type='{payload.lab_type}', prompt, "
@@ -344,10 +472,13 @@ def draft_concept_with_copilot(
     )
     system_prompt = (
         "You are a Senior Software Engineering Curriculum Architect. "
-        "Return ONLY valid JSON with keys: lesson_markdown (string, 5 sections in Vietnamese), "
+        "Return ONLY valid JSON with keys: lesson_markdown (string, exactly 5 top-level '## ' headings '## 1.'..'## 5.' — never use '###' for section titles — in Vietnamese), "
         "diagram_dsl_json (object with title, nodes (>=2), edges (>=1), steps [{step, active_nodes, caption}], "
         "failure_scenario {trigger_label, failed_node, impact, mitigation}, micro_checks (array of 2 MCQs with id, prompt, options A-D, correct_key, explanation)), "
-        "questions (array of 5 items covering depth_tier 1..5: T1-T2 MCQ, T3 troubleshooting, T4 constraint_shifting, T5 teach_back, each T3-T5 with rubric weights summing to 1.0), "
+        "questions (array of 5 objects covering depth_tier 1..5, each with exact keys: "
+        "depth_tier (1..5), task_type ('mcq' for T1-T2; 'troubleshooting' T3; 'constraint_shifting' T4; 'teach_back' T5), "
+        "prompt (string), options ({A,B,C,D} for mcq else null), correct_option_key ('A'|'B'|'C'|'D' for mcq else null), "
+        "rubric (null for mcq; for T3-T5 object {criteria: [{name, weight (sum 1.0), required_keywords: [strings]}], reference_explanation})), "
         f"{lab_schema_hint}. Keep lesson_markdown concise (350-450 words) and strings compact so full valid JSON fits cleanly. Never include markdown fences."
     )
     user_payload = {
@@ -368,7 +499,7 @@ def draft_concept_with_copilot(
     )
 
     source = "deterministic_fallback"
-    fallback_reason: str | None = resp.error
+    fallback_reason = resp.error
     draft = dict(fallback_draft)
     if resp.ok and isinstance(resp.payload, dict):
         validated, schema_err = validate_copilot_llm_bundle(
@@ -392,5 +523,6 @@ def draft_concept_with_copilot(
         "latency_ms": resp.latency_ms,
         "requires_expert_review": True,
         "fallback_reason": fallback_reason,
+        "regenerated_pillar": None,
         "draft": draft,
     }

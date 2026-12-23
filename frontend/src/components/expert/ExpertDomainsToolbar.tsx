@@ -7,7 +7,9 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Settings2,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react'
 import type { DagCycleAnalysis } from '../../hooks/useDagTopologyEditor'
 import type { StudioSubTab } from '../../hooks/useExpertCmsWorkspace'
@@ -33,6 +35,8 @@ interface ExpertDomainsToolbarProps {
   onSaveGraph: () => void
   onOpenCreateDomain: () => void
   onOpenManageDomain?: () => void
+  selectedDomainIsDraft?: boolean
+  onRequestDeleteDraftDomain?: () => void
 }
 
 export function ExpertDomainsToolbar({
@@ -54,6 +58,8 @@ export function ExpertDomainsToolbar({
   onSaveGraph,
   onOpenCreateDomain,
   onOpenManageDomain,
+  selectedDomainIsDraft = false,
+  onRequestDeleteDraftDomain,
 }: ExpertDomainsToolbarProps) {
   const tabListRef = useRef<HTMLDivElement | null>(null)
   const [pillRect, setPillRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
@@ -131,10 +137,24 @@ export function ExpertDomainsToolbar({
               type="button"
               onClick={onOpenManageDomain}
               data-testid="expert-open-manage-domain-btn"
-              title="Sửa thông tin hoặc xóa lĩnh vực nháp"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Cài đặt thông tin lĩnh vực hoặc xóa lĩnh vực nháp"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>Sửa ngành</span>
+              <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Cài đặt ngành</span>
+            </button>
+          )}
+
+          {selectedDomainIsDraft && onRequestDeleteDraftDomain && (
+            <button
+              type="button"
+              onClick={onRequestDeleteDraftDomain}
+              data-testid="expert-toolbar-delete-draft-btn"
+              title="Xóa vĩnh viễn lĩnh vực nháp này"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-error/35 bg-surface-bright hover:bg-error-container text-xs font-semibold text-error transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Xóa nháp</span>
             </button>
           )}
 

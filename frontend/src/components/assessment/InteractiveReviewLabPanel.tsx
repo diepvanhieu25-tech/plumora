@@ -19,8 +19,10 @@ import { validateExplanation } from '../../utils/explanationValidation'
 import {
   buildRestoredReviewResult,
   getReviewLabCopy,
+  type PersistedReviewSubmission,
   REVIEW_TOKEN_COLOR_CLASS,
 } from '../../utils/reviewLabCopy'
+export type { PersistedReviewSubmission }
 import { generateSubmissionId } from '../../utils/submission'
 import { tokenizeCodeLine } from '../../utils/syntaxTokenizer'
 import { InlineMarkdownText } from '../ui/MarkdownRenderer'
@@ -35,9 +37,13 @@ interface InteractiveReviewLabPanelProps {
   isPracticeMode?: boolean
   openedAtMs: number
   hasCompletionState?: boolean
+  persistedReview?: PersistedReviewSubmission | null
   onOpenOutcomeView?: () => void
   onBackToRoadmap?: () => void
-  onSubmitted: (res: EngineeringLabReviewSubmitResponse) => void
+  onSubmitted: (
+    res: EngineeringLabReviewSubmitResponse,
+    submission?: PersistedReviewSubmission,
+  ) => void
   onNotify?: (message: string, type?: ToastType) => void
   onSwitchToCodeMode?: () => void
 }
@@ -50,6 +56,7 @@ export function InteractiveReviewLabPanel({
   isPracticeMode = false,
   openedAtMs,
   hasCompletionState,
+  persistedReview = null,
   onOpenOutcomeView,
   onBackToRoadmap,
   onSubmitted,
@@ -86,24 +93,18 @@ export function InteractiveReviewLabPanel({
   )
 
   const [selectedLines, setSelectedLines] = useState<number[]>(() =>
-    !isPracticeMode && challenge.already_passed && challenge.last_passed_review
-      ? [...(challenge.last_passed_review.selected_lines ?? [])]
-      : [],
+    !isPracticeMode && persistedReview ? [...persistedReview.selectedLines] : (!isPracticeMode && challenge.already_passed && challenge.last_passed_review ? [...(challenge.last_passed_review.selected_lines ?? [])] : []),
   )
   const [selectedCauses, setSelectedCauses] = useState<string[]>(() =>
-    !isPracticeMode && challenge.already_passed && challenge.last_passed_review
-      ? [...(challenge.last_passed_review.selected_causes ?? [])]
-      : [],
+    !isPracticeMode && persistedReview ? [...persistedReview.selectedCauses] : (!isPracticeMode && challenge.already_passed && challenge.last_passed_review ? [...(challenge.last_passed_review.selected_causes ?? [])] : []),
   )
   const [explanation, setExplanation] = useState<string>(() =>
-    !isPracticeMode && challenge.already_passed && challenge.last_passed_review
-      ? challenge.last_passed_review.review_explanation ?? ''
-      : '',
+    !isPracticeMode && persistedReview ? persistedReview.explanation : (!isPracticeMode && challenge.already_passed && challenge.last_passed_review ? challenge.last_passed_review.review_explanation ?? '' : ''),
   )
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [reviewResult, setReviewResult] = useState<EngineeringLabReviewSubmitResponse | null>(
-    restoredReview,
+    () => (!isPracticeMode && persistedReview ? persistedReview.reviewResult : restoredReview),
   )
   const feedbackRef = useRef<HTMLDivElement | null>(null)
   const shouldScrollFeedbackRef = useRef(false)
@@ -116,19 +117,24 @@ export function InteractiveReviewLabPanel({
   }, [reviewResult])
 
   useEffect(() => {
-    if (!isPracticeMode && challenge.already_passed && challenge.last_passed_review) {
-      setSelectedLines([...(challenge.last_passed_review.selected_lines ?? [])])
-      setSelectedCauses([...(challenge.last_passed_review.selected_causes ?? [])])
-      setExplanation(challenge.last_passed_review.review_explanation ?? '')
-      setReviewResult(buildRestoredReviewResult(challenge))
-    } else if (isPracticeMode) {
+    if (isPracticeMode) {
       setSelectedLines([])
       setSelectedCauses([])
       setExplanation('')
       setReviewResult(null)
+    } else if (persistedReview) {
+      setSelectedLines([...persistedReview.selectedLines])
+      setSelectedCauses([...persistedReview.selectedCauses])
+      setExplanation(persistedReview.explanation)
+      setReviewResult(persistedReview.reviewResult)
+    } else if (challenge.already_passed && challenge.last_passed_review) {
+      setSelectedLines([...(challenge.last_passed_review.selected_lines ?? [])])
+      setSelectedCauses([...(challenge.last_passed_review.selected_causes ?? [])])
+      setExplanation(challenge.last_passed_review.review_explanation ?? '')
+      setReviewResult(buildRestoredReviewResult(challenge))
     }
     setSubmitError(null)
-  }, [challenge, isPracticeMode])
+  }, [challenge, isPracticeMode, persistedReview])
 
   const expCheck = useMemo(() => validateExplanation(explanation), [explanation])
   const isReviewLocked = isLocked || submitting || Boolean(reviewResult?.passed)
@@ -183,7 +189,12 @@ export function InteractiveReviewLabPanel({
       )
       shouldScrollFeedbackRef.current = true
       setReviewResult(res)
-      onSubmitted(res)
+      onSubmitted(res, {
+        selectedLines: [...selectedLines],
+        selectedCauses: [...selectedCauses],
+        explanation: explanation.trim(),
+        reviewResult: res,
+      })
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Lỗi khi chấm bài thực hành kỹ thuật'
       setSubmitError(msg)
@@ -244,13 +255,6 @@ export function InteractiveReviewLabPanel({
         )}
       </div>
 
-      {/* Step Guide Banner */}
-      <div className="px-4 py-2.5 bg-surface-container-low/40 text-[11px] text-on-surface-variant flex flex-wrap gap-x-4 gap-y-1">
-        {copy.guideSteps.map((stepText) => (
-          <span key={stepText}>{stepText}</span>
-        ))}
-      </div>
-
       {/* Step 1: Clickable numbered code lines (PR Diff vs Incident Inspector) */}
       <div className="p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -259,11 +263,19 @@ export function InteractiveReviewLabPanel({
               ? `Bước 1: Khoanh vùng dòng cấu hình / sự cố nghi vấn (${selectedLines.length} dòng đã chọn)`
               : `Bước 1: Đánh dấu dòng mã cần Request Changes trong PR Diff (${selectedLines.length} dòng đã chọn)`}
           </h3>
-          {selectedLines.length > 0 && (
-            <span className="text-[11px] font-mono text-primary font-semibold tabular-nums">
-              Dòng: {selectedLines.join(', ')}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {!isIncidentMode && diffAddedLines.size > 0 && (
+              <span data-testid="pr-diff-added-legend" className="inline-flex items-center gap-1 text-[11px] text-on-surface-variant">
+                <span className="w-2 h-2 rounded-full bg-info-ink inline-block" aria-hidden="true" />
+                <span>Dòng <strong className="font-mono text-info-ink">+</strong> là mã mới thêm trong PR</span>
+              </span>
+            )}
+            {selectedLines.length > 0 && (
+              <span className="text-[11px] font-mono text-primary font-semibold tabular-nums">
+                Dòng: {selectedLines.join(', ')}
+              </span>
+            )}
+          </div>
         </div>
 
         <div
@@ -280,15 +292,15 @@ export function InteractiveReviewLabPanel({
             const isMissed = reviewResult?.line_feedback.missed.includes(lineNo)
 
             let rowStyle = isDiffAdded
-              ? 'bg-primary/10 hover:bg-primary/20 text-obsidian-ink border-l-[3px] border-l-primary'
+              ? 'bg-info-ink/15 hover:bg-info-ink/25 text-obsidian-ink border-l-[3px] border-l-syntax-function'
               : 'hover:bg-white/[0.04] text-obsidian-ink border-l-[3px] border-l-transparent'
             if (isSelected) {
               rowStyle = isIncidentMode
                 ? 'bg-error/20 text-on-brand border-l-[3px] border-l-error'
-                : 'bg-accent/15 text-on-brand border-l-[3px] border-l-accent'
+                : 'bg-tertiary/20 text-on-brand border-l-[3px] border-l-tertiary-fixed'
             }
             if (isMatched) {
-              rowStyle = 'bg-primary/25 text-on-brand border-l-[3px] border-l-accent'
+              rowStyle = 'bg-primary/30 text-on-brand border-l-[3px] border-l-obsidian-accent'
             } else if (isExtra) {
               rowStyle = 'bg-error/25 text-on-brand border-l-[3px] border-l-error'
             } else if (isMissed) {
@@ -312,7 +324,7 @@ export function InteractiveReviewLabPanel({
                   <span
                     aria-hidden="true"
                     className={`w-3 shrink-0 text-center select-none font-bold ${
-                      isDiffAdded ? 'text-obsidian-accent' : 'text-obsidian-muted/50'
+                      isDiffAdded ? 'text-syntax-function' : 'text-obsidian-muted/50'
                     }`}
                   >
                     {isDiffAdded ? '+' : ' '}
@@ -364,7 +376,7 @@ export function InteractiveReviewLabPanel({
                     className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                       isIncidentMode
                         ? 'bg-error text-on-error'
-                        : 'bg-accent text-on-accent'
+                        : 'bg-tertiary text-on-tertiary'
                     }`}
                   >
                     {isIncidentMode ? 'Dấu vết lỗi' : 'Review'}

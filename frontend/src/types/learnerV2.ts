@@ -65,6 +65,7 @@ export interface UserLearningPathResponse {
 export interface ActiveLearningPathResponse {
   has_active_goal: boolean
   active_path: UserLearningPathResponse | null
+  se_placement_completed?: boolean
 }
 
 export interface UnlockedConceptRef {

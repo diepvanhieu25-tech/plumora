@@ -145,42 +145,132 @@ def send_verification_email(
     *,
     to_email: str,
     display_name: str,
-    verify_url: str,
+    verify_url: str | None = None,
+    otp_code: str | None = None,
     app_settings: Settings | None = None,
 ) -> tuple[bool, str]:
-    """Send Botanical-styled Plumora account verification email."""
-    subject = "Xác thực địa chỉ email — Plumora Learning"
-    text_body = (
-        f"Xin chào {display_name},\n\n"
-        f"Cảm ơn bạn đã đăng ký tài khoản học tập tại Plumora.\n"
-        f"Vui lòng mở liên kết dưới đây trong vòng 30 phút để kích hoạt tài khoản:\n"
-        f"{verify_url}\n\n"
-        f"Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này.\n"
-        f"— Đội ngũ Plumora Learning"
+    """Send transactional table-based HTML verification email (pure 6-digit OTP when provided)."""
+    use_otp_only = bool(otp_code)
+    subject = (
+        f"Mã xác thực {otp_code} — Plumora Learning"
+        if use_otp_only
+        else "Xác thực địa chỉ email — Plumora Learning"
     )
+    if use_otp_only:
+        text_body = (
+            f"Xin chào {display_name},\n\n"
+            f"Cảm ơn bạn đã đăng ký tài khoản tại Plumora Learning.\n\n"
+            f"Mã xác thực 6 số của bạn: {otp_code}\n"
+            f"Hãy nhập trực tiếp mã này trên màn hình xác thực của Plumora (hiệu lực 30 phút, chỉ dùng 1 lần).\n\n"
+            f"Nếu bạn không thực hiện đăng ký này, hãy bỏ qua email.\n"
+            f"— Đội ngũ Plumora Learning"
+        )
+    else:
+        text_body = (
+            f"Xin chào {display_name},\n\n"
+            f"Cảm ơn bạn đã đăng ký tài khoản tại Plumora Learning.\n\n"
+            f"Mở liên kết dưới đây trong vòng 30 phút để kích hoạt tài khoản:\n"
+            f"{verify_url or ''}\n\n"
+            f"Nếu bạn không thực hiện đăng ký này, hãy bỏ qua email.\n"
+            f"— Đội ngũ Plumora Learning"
+        )
     safe_name = html.escape(display_name)
-    safe_url = html.escape(verify_url, quote=True)
+    safe_url = html.escape(verify_url or "", quote=True)
+    safe_otp = html.escape(otp_code) if otp_code else ""
+    preheader = (
+        f"Mã xác thực Plumora của bạn là {safe_otp} (hiệu lực 30 phút)."
+        if safe_otp
+        else "Xác thực email để kích hoạt tài khoản Plumora Learning của bạn."
+    )
+    action_block = (
+        f"""
+        <tr>
+          <td style="padding:0 0 8px 0;" align="center">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#F0FDF4;border:1px dashed #15803D;border-radius:14px;">
+              <tr>
+                <td align="center" style="padding:22px 16px;">
+                  <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#166534;margin-bottom:8px;">
+                    Mã xác thực 6 số của bạn
+                  </div>
+                  <div style="font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:8px;color:#14532D;line-height:1.2;">
+                    {safe_otp}
+                  </div>
+                  <div style="font-size:12px;line-height:1.5;color:#166534;margin-top:10px;">
+                    Nhập trực tiếp 6 chữ số này trên màn hình xác thực của Plumora để vào học ngay.
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>"""
+        if safe_otp
+        else f"""
+        <tr>
+          <td style="padding:8px 0 12px 0;" align="center">
+            <a href="{safe_url}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#15803D;color:#FFFFFF;font-weight:600;font-size:13px;text-decoration:none;">
+              Xác thực địa chỉ email
+            </a>
+          </td>
+        </tr>"""
+    )
     html_body = f"""<!doctype html>
-<html lang="vi"><body style="margin:0;padding:24px;background:#F6F8F5;font-family:Inter,Arial,sans-serif;color:#14241B;">
-  <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid #D8E2D8;border-radius:16px;padding:28px;">
-    <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#15803D;margin-bottom:8px;">
-      PLUMORA LEARNING
-    </div>
-    <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:#14241B;">
-      Chào mừng {safe_name} đến với Plumora!
-    </h1>
-    <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#3F5247;">
-      Chỉ còn một bước nữa để kích hoạt tài khoản và bắt đầu lộ trình Kỹ sư Phần mềm thích ứng cá nhân hóa của bạn.
-    </p>
-    <a href="{safe_url}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#15803D;color:#FFFFFF;font-weight:700;font-size:14px;text-decoration:none;">
-      Xác thực Email &amp; Bắt đầu học
-    </a>
-    <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#57534E;">
-      Liên kết có hiệu lực trong <strong>30 phút</strong> và chỉ dùng 1 lần. Nếu nút không hoạt động, hãy sao chép đường dẫn sau:<br/>
-      <span style="word-break:break-all;color:#15803D;">{safe_url}</span>
-    </p>
-  </div>
-</body></html>"""
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#F1F5F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0F172A;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{preheader}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F5F3;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:18px;overflow:hidden;">
+          <tr>
+            <td style="background:#14532D;padding:22px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="font-size:14px;font-weight:800;letter-spacing:0.06em;color:#FFFFFF;">
+                    PLUMORA LEARNING
+                  </td>
+                  <td align="right" style="font-size:12px;font-weight:600;color:#BBF7D0;">
+                    Xác thực tài khoản
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding:0 0 12px 0;">
+                    <h1 style="margin:0;font-size:20px;line-height:1.35;font-weight:700;color:#0F172A;">
+                      Chào mừng {safe_name} đến với Plumora
+                    </h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0 0 20px 0;font-size:14px;line-height:1.6;color:#475569;">
+                    Chỉ còn một bước nữa để kích hoạt tài khoản và bắt đầu lộ trình học tập được cá nhân hóa dành riêng cho bạn.
+                  </td>
+                </tr>
+                {action_block}
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:16px 28px;">
+              <div style="font-size:12px;line-height:1.5;color:#64748B;">
+                {"Mã xác thực" if use_otp_only else "Liên kết xác thực"} có hiệu lực trong <strong style="color:#0F172A;">30 phút</strong> và chỉ dùng <strong style="color:#0F172A;">1 lần</strong>. Nếu bạn không yêu cầu đăng ký tại Plumora, vui lòng bỏ qua email này.
+              </div>
+              <div style="font-size:11px;color:#94A3B8;margin-top:8px;">
+                &copy; Plumora Learning · Nền tảng học Kỹ sư Phần mềm thích ứng
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
     return get_email_sender(app_settings, to_email=to_email).send_email(
         to_email=to_email,
         subject=subject,

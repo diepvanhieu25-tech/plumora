@@ -68,10 +68,19 @@ export function ReviewLabFeedbackCard({
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-on-surface-variant">
               <span>Chú giải dòng:</span>
-              <span className="text-primary font-semibold">Xanh = Đúng</span>
-              <span className="text-error font-semibold">Đỏ = Chọn thừa</span>
+              <span className="inline-flex items-center gap-1 text-primary font-semibold">
+                <span className="w-2 h-2 rounded-full bg-primary inline-block" aria-hidden="true" />
+                <span>Xanh lá = Chấm đúng</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-error font-semibold">
+                <span className="w-2 h-2 rounded-full bg-error inline-block" aria-hidden="true" />
+                <span>Đỏ = Chọn thừa</span>
+              </span>
               {reviewResult.passed && (
-                <span className="text-tertiary font-semibold">Vàng cam = Bỏ sót</span>
+                <span className="inline-flex items-center gap-1 text-tertiary font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-tertiary inline-block" aria-hidden="true" />
+                  <span>Vàng cam = Bỏ sót</span>
+                </span>
               )}
             </div>
           </div>
@@ -94,7 +103,7 @@ export function ReviewLabFeedbackCard({
             onClick={onBackToRoadmap}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:border-brand text-on-surface text-xs font-semibold cursor-pointer transition-colors"
           >
-            <span>Quay lại lộ trình</span>
+            <span>Về bản đồ lộ trình</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}

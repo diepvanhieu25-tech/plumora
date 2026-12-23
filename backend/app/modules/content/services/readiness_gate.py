@@ -25,6 +25,7 @@ from app.modules.content.services.domain_graph import _flush_content_caches_afte
 from app.modules.content.services.readiness_validators import (
     evaluate_node_diagram_readiness,
     evaluate_node_lab_readiness,
+    evaluate_node_playbook_readiness,
 )
 from app.modules.content.services.shadow_check import run_shadow_topology_check
 from app.shared.events.outbox import record_outbox_event_in_tx
@@ -140,7 +141,9 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
     ready_count = 0
 
     for n in active_nodes:
-        has_playbook = len((n.lesson_markdown or "").strip()) >= 40
+        has_playbook, playbook_missing_msg = evaluate_node_playbook_readiness(
+            n.lesson_markdown, n.diagram_dsl_json
+        )
         has_diagram = evaluate_node_diagram_readiness(n.diagram_dsl_json)
         tiers = tiers_by_slug.get(n.concept_slug, set())
         has_questions = len(tiers) == 5
@@ -150,8 +153,8 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
 
         # Strict 5-pillar Readiness Gate: all 5 pillars are mandatory before Learn release
         node_missing: list[str] = []
-        if not has_playbook:
-            node_missing.append("Playbook (< 40 ký tự)")
+        if not has_playbook and playbook_missing_msg:
+            node_missing.append(playbook_missing_msg)
         if not has_diagram:
             node_missing.append("Sơ đồ Kiến trúc Động (DSL)")
         if not has_questions:

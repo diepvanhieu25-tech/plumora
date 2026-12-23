@@ -54,39 +54,57 @@ export function ConceptJourneyStepper({
       : []),
   ]
 
+  const currentIdx = steps.findIndex((s) => s.id === currentStep)
+
   if (variant === 'inline') {
     return (
       <nav aria-label="Tiến trình 3 bước của chủ đề" data-testid="concept-journey-stepper">
-        <ol className="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-full bg-surface-container-low border border-outline-variant">
-          {steps.map((step) => {
+        <ol className="inline-flex flex-wrap items-center">
+          {steps.map((step, idx) => {
             const isCurrent = step.id === currentStep
             const clickable = Boolean(onSelectStep && step.unlocked && !isCurrent)
 
             return (
-              <li key={step.id}>
+              <li key={step.id} className="inline-flex items-center">
                 <button
                   type="button"
                   disabled={!clickable}
+                  aria-current={isCurrent ? 'step' : undefined}
                   onClick={() => clickable && onSelectStep?.(step.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-colors whitespace-nowrap ${
                     isCurrent
-                      ? 'bg-brand text-on-brand font-semibold'
+                      ? 'bg-surface-bright border border-brand/35 text-on-surface font-semibold shadow-2xs'
                       : step.done
-                        ? 'bg-surface-bright text-primary font-semibold'
-                        : 'bg-transparent text-outline'
+                        ? 'bg-transparent text-primary font-medium'
+                        : 'bg-transparent text-outline font-medium'
                   } ${clickable ? 'cursor-pointer hover:text-on-surface' : 'cursor-default'}`}
                 >
-                  <span className="font-mono text-[11px]">
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-[11px] font-bold shrink-0 transition-colors ${
+                      isCurrent || step.done
+                        ? 'bg-brand text-on-brand'
+                        : 'bg-surface-container-low border border-outline-variant text-outline'
+                    }`}
+                  >
                     {step.done && !isCurrent ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 inline" aria-hidden="true" />
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     ) : !step.unlocked ? (
-                      <Lock className="w-3 h-3 inline" aria-hidden="true" />
+                      <Lock className="w-3 h-3" aria-hidden="true" />
                     ) : (
-                      `${step.num}.`
+                      step.num
                     )}
                   </span>
                   <span>{step.label}</span>
                 </button>
+                {idx < steps.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    data-testid={`concept-stepper-connector-${step.id}`}
+                    className={`mx-1.5 sm:mx-2 h-0.5 w-5 sm:w-8 rounded-full transition-colors ${
+                      step.done || idx < currentIdx ? 'bg-brand' : 'bg-outline-variant'
+                    }`}
+                  />
+                )}
               </li>
             )
           })}
@@ -155,7 +173,10 @@ export function ConceptJourneyStepper({
               {idx < steps.length - 1 && (
                 <span
                   aria-hidden="true"
-                  className="hidden md:block w-5 h-px bg-outline-variant shrink-0"
+                  data-testid={`concept-stepper-connector-${step.id}`}
+                  className={`hidden md:block w-5 sm:w-7 h-0.5 rounded-full shrink-0 transition-colors ${
+                    step.done || idx < currentIdx ? 'bg-brand' : 'bg-outline-variant'
+                  }`}
                 />
               )}
             </li>

@@ -21,18 +21,17 @@ const WEEKLY_PRESETS = [
 export function ColdStartGoalWizard({
   blueprints,
   onStartDiagnostic,
-  onOpenRoadmap,
 }: ColdStartGoalWizardProps) {
-  const [selectedSlug, setSelectedSlug] = useState<string>(blueprints[0]?.slug ?? '')
+  const [selectedSlug, setSelectedSlug] = useState<string>('')
   const [weeklyMinutes, setWeeklyMinutes] = useState<number>(240)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (blueprints.length === 0) return null
 
-  const activeBp = blueprints.find((b) => b.slug === selectedSlug) ?? blueprints[0]
+  const activeBp = blueprints.find((b) => b.slug === selectedSlug) ?? null
 
-  async function handleApply(nextAction: 'diagnostic' | 'roadmap') {
+  async function handleApply() {
     if (!activeBp || saving) return
     setSaving(true)
     setError(null)
@@ -43,11 +42,8 @@ export function ColdStartGoalWizard({
         target_concept_slugs: activeBp.goal_nodes,
         weekly_minutes: weeklyMinutes,
       })
-      if (nextAction === 'diagnostic') {
-        onStartDiagnostic(activeBp.primary_domain_slug)
-      } else {
-        onOpenRoadmap(activeBp.primary_domain_slug)
-      }
+      const isSe = activeBp.path_mode === 'se_adaptive' || activeBp.slug === 'fresher-se-core'
+      onStartDiagnostic(isSe ? 'se_adaptive' : activeBp.primary_domain_slug)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể khởi tạo lộ trình mục tiêu')
     } finally {
@@ -98,7 +94,7 @@ export function ColdStartGoalWizard({
             key={bp.slug}
             variant="compact"
             blueprint={bp}
-            selected={bp.slug === activeBp.slug}
+            selected={Boolean(activeBp && bp.slug === activeBp.slug)}
             onSelect={() => setSelectedSlug(bp.slug)}
           />
         ))}
@@ -108,33 +104,28 @@ export function ColdStartGoalWizard({
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-surface-container">
         <p className="text-xs text-on-surface-variant">
-          Cụm khởi điểm đề xuất:{' '}
-          <strong className="text-on-surface">
-            {activeBp.path_mode === 'se_adaptive' || activeBp.slug === 'fresher-se-core'
-              ? 'SE Toàn diện · 5 cụm'
-              : getClusterDisplayName(activeBp.primary_domain_slug)}
-          </strong>{' '}
-          • Mục tiêu:{' '}
-          <strong className="text-primary">{activeBp.title}</strong>
+          {activeBp ? (
+            <>
+              Cụm khởi điểm đề xuất:{' '}
+              <strong className="text-on-surface">
+                {activeBp.path_mode === 'se_adaptive' || activeBp.slug === 'fresher-se-core'
+                  ? 'SE Toàn diện · 5 cụm'
+                  : getClusterDisplayName(activeBp.primary_domain_slug)}
+              </strong>{' '}
+              • Mục tiêu: <strong className="text-primary">{activeBp.title}</strong>
+            </>
+          ) : (
+            <span>Vui lòng chọn 1 mục tiêu ở trên để bắt đầu định vị năng lực đầu vào.</span>
+          )}
         </p>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void handleApply('roadmap')}
-            data-testid="wizard-open-roadmap-btn"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-bright border border-outline-variant hover:border-brand text-on-surface text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-          >
-            <Compass className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            <span>Mở Lộ trình ngay</span>
-          </button>
           <SlideActionButton
-            disabled={saving}
-            onClick={() => void handleApply('diagnostic')}
+            disabled={saving || !activeBp}
+            onClick={() => void handleApply()}
             testId="wizard-start-diagnostic-btn"
             className="px-5 py-2.5 text-xs"
           >
-            {saving ? 'Đang thiết lập...' : 'Chẩn đoán Năng lực Đầu vào'}
+            {saving ? 'Đang thiết lập...' : 'Xác nhận & Định vị Đầu vào'}
           </SlideActionButton>
         </div>
       </div>
