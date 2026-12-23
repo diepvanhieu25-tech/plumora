@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { AlertTriangle, Settings2, Trash2, X } from 'lucide-react'
+import { Loader2, Settings2, Trash2 } from 'lucide-react'
 import type { DomainListItem } from '../../types/learnerV2'
+import {
+  BO_FIELD_INPUT_CLS,
+  BO_FIELD_LABEL_CLS,
+  BO_FIELD_TEXTAREA_CLS,
+  BackOfficeFormModal,
+} from '../ui/BackOfficeFormModal'
 import { SafetyConfirmModal } from '../ui/SafetyConfirmModal'
 
 interface DomainManageModalProps {
@@ -35,15 +40,6 @@ export function DomainManageModal({
     setError(null)
     setConfirmDeleteOpen(false)
   }, [isOpen, domain])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving && !deleting && !confirmDeleteOpen) onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, saving, deleting, confirmDeleteOpen, onClose])
 
   if (!isOpen || !domain) return null
 
@@ -80,121 +76,111 @@ export function DomainManageModal({
     }
   }
 
-  const modalContent = (
-    <div
-      data-portal="backoffice"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="manage-domain-title"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-inverse-surface/45 p-4 backdrop-blur-[1px]"
-      onClick={() => {
-        if (!saving && !deleting) onClose()
-      }}
-      data-testid="manage-domain-modal"
-    >
-        <div
-          className="w-full max-w-md rounded-2xl border border-outline-variant bg-surface-bright shadow-2xl overflow-hidden"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between border-b border-outline-variant px-5 py-3.5">
-            <h3 id="manage-domain-title" className="text-sm font-bold text-on-surface flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-primary" aria-hidden="true" />
-              <span>Quản lý Lĩnh vực · {domain.slug}</span>
-            </h3>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Đóng quản lý lĩnh vực"
-              className="rounded-lg p-1 text-outline hover:bg-surface-container-low cursor-pointer"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-
-          <form onSubmit={handleSave} className="p-5 space-y-4">
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-lg border border-error/35 bg-error-container px-3 py-2 text-xs font-semibold text-error"
-              >
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs">
-              <span className="text-outline">Trạng thái phát hành:</span>
-              <span className={`font-semibold ${isPublished ? 'text-primary' : 'text-ai-sunlit-text'}`}>
-                {isPublished ? 'Đã xuất bản (Learn)' : 'Bản nháp (Draft)'}
-              </span>
-            </div>
-
-            <label className="block text-xs font-medium text-on-surface-variant">
-              Tên hiển thị tiếng Việt
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                data-testid="manage-domain-title-input"
-                className="mt-1 w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs text-on-surface"
-                required
-              />
-            </label>
-
-            <label className="block text-xs font-medium text-on-surface-variant">
-              Mô tả lĩnh vực
-              <textarea
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                data-testid="manage-domain-desc-input"
-                className="mt-1 w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs text-on-surface resize-y"
-              />
-            </label>
-
-            <div className="pt-2 border-t border-outline-variant/70 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={isPublished || saving || deleting}
-                data-testid="delete-draft-domain-btn"
-                title={
-                  isPublished
-                    ? 'Không thể xóa lĩnh vực đã xuất bản lên Learn'
-                    : 'Xóa vĩnh viễn lĩnh vực nháp này'
-                }
-                onClick={() => setConfirmDeleteOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-error/35 bg-surface-bright hover:bg-error-container text-error px-3 py-1.5 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isPublished ? 'Đã xuất bản (Khóa xóa)' : 'Xóa lĩnh vực nháp'}</span>
-              </button>
-
-              <div className="flex items-center gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-xl border border-outline-variant px-3.5 py-1.5 text-xs font-semibold text-on-surface-variant cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || title.trim().length < 2}
-                  data-testid="save-domain-meta-btn"
-                  className="rounded-xl bg-primary hover:bg-primary-dim text-on-primary px-4 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
-                >
-                  {saving ? 'Đang lưu...' : 'Lưu thông tin'}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
-  )
-
   return (
     <>
-      {typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent}
+      <BackOfficeFormModal
+        isOpen={isOpen && !confirmDeleteOpen}
+        onClose={onClose}
+        submitting={saving || deleting}
+        testId="manage-domain-modal"
+        titleId="manage-domain-title"
+        title={`Quản lý Lĩnh vực · ${domain.slug}`}
+        subtitle="Cập nhật tên hiển thị tiếng Việt và mô tả ngắn cho lộ trình."
+        icon={<Settings2 className="h-[18px] w-[18px]" aria-hidden="true" />}
+        tone="neutral"
+        errorMessage={error}
+        onSubmit={(e) => void handleSave(e)}
+        footerRight={
+          <>
+            <button
+              type="button"
+              disabled={saving || deleting}
+              onClick={onClose}
+              className="h-9 px-4 rounded-xl border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-semibold text-on-surface-variant disabled:opacity-45 cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={saving || deleting || title.trim().length < 2}
+              data-testid="save-domain-meta-btn"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-primary hover:bg-primary-dim text-on-primary text-xs font-semibold disabled:opacity-45 cursor-pointer"
+            >
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+              <span>{saving ? 'Đang lưu...' : 'Lưu thông tin'}</span>
+            </button>
+          </>
+        }
+      >
+        <div className="flex items-center justify-between rounded-xl border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-xs">
+          <span className="text-on-surface-variant">Trạng thái phát hành</span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+              isPublished
+                ? 'bg-primary-container text-primary'
+                : 'bg-tertiary-container text-tertiary'
+            }`}
+          >
+            {isPublished ? 'Đã xuất bản (Learn)' : 'Bản nháp (Draft)'}
+          </span>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="manage-domain-title-input" className={BO_FIELD_LABEL_CLS}>
+            Tên hiển thị tiếng Việt <span className="text-error">*</span>
+          </label>
+          <input
+            id="manage-domain-title-input"
+            type="text"
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            data-testid="manage-domain-title-input"
+            className={BO_FIELD_INPUT_CLS}
+            required
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="manage-domain-desc-input" className={BO_FIELD_LABEL_CLS}>
+            Mô tả lĩnh vực
+          </label>
+          <textarea
+            id="manage-domain-desc-input"
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            data-testid="manage-domain-desc-input"
+            className={BO_FIELD_TEXTAREA_CLS}
+          />
+        </div>
+
+        <div className="rounded-xl border border-error/25 bg-error-container/35 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-on-surface">Vùng nguy hiểm</p>
+            <p className="text-[11px] text-on-surface-variant mt-0.5">
+              {isPublished
+                ? 'Lĩnh vực đã xuất bản lên Learn nên đã khóa thao tác xóa.'
+                : 'Xóa vĩnh viễn lĩnh vực nháp và toàn bộ chủ đề nháp bên trong.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isPublished || saving || deleting}
+            data-testid="delete-draft-domain-btn"
+            title={
+              isPublished
+                ? 'Không thể xóa lĩnh vực đã xuất bản lên Learn'
+                : 'Xóa vĩnh viễn lĩnh vực nháp này'
+            }
+            onClick={() => setConfirmDeleteOpen(true)}
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-error/35 bg-surface-bright hover:bg-error-container text-error px-3 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isPublished ? 'Đã xuất bản (Khóa xóa)' : 'Xóa lĩnh vực nháp'}</span>
+          </button>
+        </div>
+      </BackOfficeFormModal>
 
       <SafetyConfirmModal
         isOpen={confirmDeleteOpen}

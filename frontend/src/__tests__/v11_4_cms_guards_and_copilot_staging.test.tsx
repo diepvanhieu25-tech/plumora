@@ -328,9 +328,9 @@ describe('Plumora v11.4 Pha 3 — CMS isDirty Guards, Confirmation Modals & Copi
     })
     const navSpy = vi.fn()
     render(<CohortAnalyticsPage onNavigate={navSpy} />)
-    await waitFor(() => expect(screen.getAllByText('Sửa Bài giảng').length).toBeGreaterThan(0))
-    fireEvent.click(screen.getAllByText('Sửa Bài giảng')[0])
-    expect(navSpy).toHaveBeenCalledWith('expert_domains', {
+    await waitFor(() => expect(screen.getAllByText('Playbook').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getAllByText('Playbook')[0])
+    expect(navSpy).toHaveBeenCalledWith('expert_playbook', {
       domainSlug: 'backend',
       conceptSlug: 'net-internet',
       cmsSubTab: 'playbook',

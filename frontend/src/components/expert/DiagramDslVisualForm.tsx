@@ -177,45 +177,59 @@ export function DiagramDslVisualForm({
             <Plus className="h-3.5 w-3.5" /> Thêm Edge
           </button>
         </div>
-        {edges.map((ed, idx) => (
-          <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
-            <input
-              type="text"
-              value={ed.from}
-              onChange={(e) =>
-                patch({ edges: edges.map((item, i) => (i === idx ? { ...item, from: e.target.value } : item)) })
-              }
-              placeholder="from"
-              className="col-span-2 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
-            />
-            <input
-              type="text"
-              value={ed.to}
-              onChange={(e) =>
-                patch({ edges: edges.map((item, i) => (i === idx ? { ...item, to: e.target.value } : item)) })
-              }
-              placeholder="to"
-              className="col-span-2 rounded border border-outline-variant bg-surface-bright px-2 py-1 font-mono text-[11px]"
-            />
-            <input
-              type="text"
-              value={ed.label ?? ''}
-              onChange={(e) =>
-                patch({ edges: edges.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item)) })
-              }
-              placeholder="Nhãn luồng"
-              className="col-span-7 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
-            />
-            <button
-              type="button"
-              onClick={() => patch({ edges: edges.filter((_, i) => i !== idx) })}
-              className="col-span-1 text-error cursor-pointer flex justify-center"
-              aria-label={`Xóa edge ${idx + 1}`}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
+        {edges.map((ed, idx) => {
+          const fromOptions = nodes.some((n) => n.id === ed.from) || !ed.from ? nodes : [{ id: ed.from, label: `${ed.from} (ngoài danh sách)` }, ...nodes]
+          const toOptions = nodes.some((n) => n.id === ed.to) || !ed.to ? nodes : [{ id: ed.to, label: `${ed.to} (ngoài danh sách)` }, ...nodes]
+          return (
+            <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+              <select
+                aria-label={`Nguồn edge ${idx + 1}`}
+                value={ed.from}
+                onChange={(e) =>
+                  patch({ edges: edges.map((item, i) => (i === idx ? { ...item, from: e.target.value } : item)) })
+                }
+                className="col-span-3 rounded border border-outline-variant bg-surface-bright px-1.5 py-1 font-mono text-[11px] cursor-pointer"
+              >
+                {fromOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.id}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={`Đích edge ${idx + 1}`}
+                value={ed.to}
+                onChange={(e) =>
+                  patch({ edges: edges.map((item, i) => (i === idx ? { ...item, to: e.target.value } : item)) })
+                }
+                className="col-span-3 rounded border border-outline-variant bg-surface-bright px-1.5 py-1 font-mono text-[11px] cursor-pointer"
+              >
+                {toOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.id}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={ed.label ?? ''}
+                onChange={(e) =>
+                  patch({ edges: edges.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item)) })
+                }
+                placeholder="Nhãn luồng"
+                className="col-span-5 rounded border border-outline-variant bg-surface-bright px-2 py-1 text-[11px]"
+              />
+              <button
+                type="button"
+                onClick={() => patch({ edges: edges.filter((_, i) => i !== idx) })}
+                className="col-span-1 text-error cursor-pointer flex justify-center"
+                aria-label={`Xóa edge ${idx + 1}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )
+        })}
       </div>
 
       {/* Animation Steps */}
@@ -239,29 +253,37 @@ export function DiagramDslVisualForm({
         </div>
         {steps.map((st, idx) => (
           <div key={idx} className="rounded-lg border border-outline-variant/80 bg-surface-bright p-2.5 space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-primary shrink-0">#{idx + 1}</span>
-              <input
-                type="text"
-                value={st.active_nodes.join(', ')}
-                onChange={(e) =>
-                  patch({
-                    steps: steps.map((item, i) =>
-                      i === idx
-                        ? {
-                            ...item,
-                            active_nodes: e.target.value
-                              .split(',')
-                              .map((x) => x.trim())
-                              .filter(Boolean),
-                          }
-                        : item,
-                    ),
-                  })
-                }
-                placeholder="active_nodes (vd: client, service)"
-                className="flex-1 min-w-0 rounded border border-outline-variant bg-background px-2 py-1 font-mono text-[11px]"
-              />
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="font-mono font-bold text-primary shrink-0 mr-1">Bước #{idx + 1}</span>
+                {nodes.map((nodeOpt) => {
+                  const active = st.active_nodes.includes(nodeOpt.id)
+                  return (
+                    <button
+                      key={nodeOpt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        const nextActive = active
+                          ? st.active_nodes.filter((x) => x !== nodeOpt.id)
+                          : [...st.active_nodes, nodeOpt.id]
+                        patch({
+                          steps: steps.map((item, i) =>
+                            i === idx ? { ...item, active_nodes: nextActive } : item,
+                          ),
+                        })
+                      }}
+                      className={`px-2 py-0.5 rounded-md border font-mono text-[10px] cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-primary text-on-primary border-primary font-semibold'
+                          : 'bg-background text-on-surface-variant border-outline-variant hover:border-primary/50'
+                      }`}
+                    >
+                      {nodeOpt.id}
+                    </button>
+                  )
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => patch({ steps: steps.filter((_, i) => i !== idx) })}

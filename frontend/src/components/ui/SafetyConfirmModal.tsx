@@ -16,6 +16,7 @@ interface SafetyConfirmModalProps {
   minReasonLength?: number
   errorMessage?: string | null
   isSubmitting?: boolean
+  confirmTestId?: string
   onConfirm: (reason: string) => void
   onCancel: () => void
 }
@@ -34,6 +35,7 @@ export function SafetyConfirmModal({
   minReasonLength = 5,
   errorMessage = null,
   isSubmitting = false,
+  confirmTestId,
   onConfirm,
   onCancel,
 }: SafetyConfirmModalProps) {
@@ -49,13 +51,18 @@ export function SafetyConfirmModal({
 
   useEffect(() => {
     if (!isOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
         onCancel()
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
   }, [isOpen, isSubmitting, onCancel])
 
   if (!isOpen) return null
@@ -78,9 +85,9 @@ export function SafetyConfirmModal({
         if (e.target === e.currentTarget && !isSubmitting) onCancel()
       }}
     >
-      <div className="w-full max-w-md bg-white rounded-xl border border-outline-variant shadow-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-surface-container flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+      <div className="w-full max-w-md bg-surface-bright rounded-2xl border border-outline-variant shadow-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 isDanger
@@ -94,7 +101,7 @@ export function SafetyConfirmModal({
                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               )}
             </div>
-            <h2 id="safety-confirm-title" className="text-sm sm:text-base font-bold text-on-surface">
+            <h2 id="safety-confirm-title" className="text-[15px] font-semibold text-on-surface">
               {title}
             </h2>
           </div>
@@ -103,15 +110,15 @@ export function SafetyConfirmModal({
             type="button"
             disabled={isSubmitting}
             onClick={onCancel}
-            className="p-1.5 rounded-lg text-outline hover:bg-surface-container cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-low disabled:opacity-40 cursor-pointer"
             aria-label="Đóng hộp thoại"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
-          <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">{description}</p>
+        <div className="px-6 py-5 space-y-4">
+          <p className="text-xs sm:text-[13px] text-on-surface-variant leading-relaxed">{description}</p>
 
           {errorMessage && (
             <div
@@ -126,7 +133,7 @@ export function SafetyConfirmModal({
 
           {requireReason && (
             <div className="space-y-1.5">
-              <label htmlFor="safety-confirm-reason" className="block text-xs font-bold text-on-surface">
+              <label htmlFor="safety-confirm-reason" className="block text-xs font-semibold text-on-surface">
                 {reasonLabel}
               </label>
               <textarea
@@ -135,7 +142,7 @@ export function SafetyConfirmModal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={reasonPlaceholder}
-                className="w-full rounded-xl border border-outline-variant bg-surface p-3 text-xs text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="w-full rounded-xl border border-outline-variant bg-surface-bright p-3 text-[13px] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
               <p className="text-[11px] text-outline">
                 Tối thiểu {minReasonLength} ký tự ({reason.trim().length}/{minReasonLength})
@@ -144,20 +151,21 @@ export function SafetyConfirmModal({
           )}
         </div>
 
-        <div className="px-5 py-3.5 bg-surface-container-low border-t border-surface-container flex items-center justify-end gap-2.5">
+        <div className="px-6 py-3.5 bg-surface-container-low/80 border-t border-outline-variant flex items-center justify-end gap-2.5">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={onCancel}
-            className="px-4 py-2 rounded-xl bg-white border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
+            className="h-9 px-4 rounded-xl bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer transition-colors"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
+            data-testid={confirmTestId}
             disabled={!canConfirm || isSubmitting}
             onClick={() => onConfirm(reason.trim())}
-            className={`px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm disabled:opacity-45 cursor-pointer transition-colors ${
+            className={`h-9 px-4 rounded-xl text-xs font-semibold text-on-primary shadow-sm disabled:opacity-45 cursor-pointer transition-colors ${
               isDanger ? 'bg-error hover:bg-error-dim' : 'bg-tertiary hover:bg-tertiary-dim'
             }`}
           >

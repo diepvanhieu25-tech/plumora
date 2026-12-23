@@ -238,7 +238,7 @@ export function ExpertDagCanvas({
 
                           <div className="relative pointer-events-none flex items-center justify-between gap-2 text-[11px] font-mono text-outline pt-2 border-t border-outline-variant/60 tabular-nums">
                             <span>
-                              In {node.prerequisites.length} · Out {outDegreeMap[node.slug] ?? 0} · {coveredTiers}/5 đề
+                              {node.prerequisites.length} tiên quyết · Mở {outDegreeMap[node.slug] ?? 0} bài · {coveredTiers}/5 đề
                               {node.has_code_challenge ? ' · Lab' : ''}
                             </span>
 

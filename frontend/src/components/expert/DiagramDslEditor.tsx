@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, CheckCircle2, Code2, Cpu, Eye, EyeOff, LayoutGrid, Save } from 'lucide-react'
 import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import type { DiagramDsl } from '../../types/learnerV2'
+import { buildCanonicalFallbackDsl } from '../../utils/diagramDefaults'
 import { ArchitectureMotionPlayer } from '../learner/ArchitectureMotionPlayer'
 import { SafetyConfirmModal } from '../ui/SafetyConfirmModal'
 import { DiagramDslVisualForm } from './DiagramDslVisualForm'
@@ -15,40 +16,6 @@ interface DiagramDslEditorProps {
   onSelectConcept?: (slug: string) => void
   onSaveDiagram: (conceptSlug: string, dsl: Record<string, unknown>) => Promise<void>
   onApplyDraftLocally?: (conceptSlug: string, dsl: Record<string, unknown>) => void
-}
-
-function buildCanonicalFallbackDsl(conceptSlug: string): Record<string, unknown> {
-  return {
-    title: `Luồng Kiến trúc: ${conceptSlug}`,
-    nodes: [
-      { id: 'client', label: 'Client / Caller', role: 'client' },
-      { id: 'service', label: 'Core Service', role: 'service' },
-      { id: 'store', label: 'State / Storage', role: 'database' },
-    ],
-    edges: [
-      { from: 'client', to: 'service', label: '1. Gửi request' },
-      { from: 'service', to: 'store', label: '2. Đọc / Ghi trạng thái' },
-    ],
-    steps: [
-      {
-        step: 1,
-        active_nodes: ['client', 'service'],
-        caption: 'Client khởi tạo yêu cầu gửi qua tầng xử lý trung tâm.',
-      },
-      {
-        step: 2,
-        active_nodes: ['service', 'store'],
-        caption: 'Service kiểm tra bất biến và đồng bộ trạng thái bền vững.',
-      },
-    ],
-    failure_scenario: {
-      trigger_label: 'Giả lập sự cố timeout tại tầng lưu trữ',
-      failed_node: 'store',
-      impact: 'Tăng độ trễ p95 và nguy cơ tắc nghẽn luồng xử lý.',
-      mitigation: 'Áp dụng timeout cứng, circuit breaker & fallback an toàn.',
-    },
-    micro_checks: [],
-  }
 }
 
 function toPreviewDsl(

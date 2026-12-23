@@ -225,7 +225,11 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
     fireEvent.change(screen.getByLabelText(/Tên lĩnh vực/i), {
       target: { value: 'Kỹ thuật Hệ thống Phân tán' },
     })
-    expect((screen.getByLabelText(/Mã định danh/i) as HTMLInputElement).value).toBe(
+    expect(screen.getByTestId('create-domain-slug-preview')).toHaveTextContent(
+      'ky-thuat-he-thong-phan-tan',
+    )
+    fireEvent.click(screen.getByTestId('toggle-edit-domain-slug-btn'))
+    expect((document.getElementById('create-domain-slug') as HTMLInputElement).value).toBe(
       'ky-thuat-he-thong-phan-tan',
     )
     fireEvent.click(screen.getByTestId('create-domain-submit-btn'))
@@ -250,8 +254,9 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
     fireEvent.change(screen.getByLabelText(/Tên chủ đề/i), {
       target: { value: 'Hàng đợi Kafka' },
     })
-    expect((screen.getByLabelText(/Mã chủ đề/i) as HTMLInputElement).value).toBe('hang-doi-kafka')
-    fireEvent.change(screen.getByLabelText(/Mã chủ đề/i), {
+    expect(screen.getByTestId('create-concept-slug-preview')).toHaveTextContent('hang-doi-kafka')
+    fireEvent.click(screen.getByTestId('toggle-edit-concept-slug-btn'))
+    fireEvent.change(document.getElementById('create-concept-slug') as HTMLInputElement, {
       target: { value: 'net-internet' },
     })
     fireEvent.click(screen.getByTestId('create-concept-submit-btn'))
@@ -259,7 +264,7 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
     expect(onCreateConcept).not.toHaveBeenCalled()
   })
 
-  it('BackOfficeAlertCenter surfaces auto-audit alerts & persistent session errors with 1-click jump', () => {
+  it('BackOfficeAlertCenter surfaces DB-backed alerts with 1-click jump and no duplicate session logs tab', () => {
     const onNavigateNotification = vi.fn()
     render(
       <BackOfficeAlertCenter
@@ -284,37 +289,23 @@ describe('Back-Office Overhaul UX & Functional Invariants', () => {
             updated_at: '2026-12-07T02:00:00Z',
           },
         ]}
-        sessionEvents={[
-          {
-            id: 'e1',
-            tone: 'error',
-            message: 'Lỗi lưu Playbook thử nghiệm',
-            createdAt: '02:30:00',
-            unread: true,
-          },
-        ]}
         scanning={false}
         lastScannedAt="02:30"
-        badgeCount={2}
+        badgeCount={1}
         onNavigateNotification={onNavigateNotification}
         onMarkNotificationRead={vi.fn()}
         onOpenAllNotifications={vi.fn()}
-        onMarkEventsRead={vi.fn()}
-        onClearEvents={vi.fn()}
       />,
     )
 
-    expect(screen.getByTestId('bo-alert-badge')).toHaveTextContent('2')
+    expect(screen.getByTestId('bo-alert-badge')).toHaveTextContent('1')
     fireEvent.click(screen.getByTestId('bo-alert-bell-btn'))
     expect(screen.getByTestId('bo-alert-popover')).toBeInTheDocument()
+    expect(screen.queryByTestId('bo-alert-tab-logs')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Mở xử lý/i }))
     expect(onNavigateNotification).toHaveBeenCalledWith(
       expect.objectContaining({ domain_slug: 'backend', concept_slug: 'design_pattern' }),
     )
-
-    fireEvent.click(screen.getByTestId('bo-alert-bell-btn'))
-    fireEvent.click(screen.getByTestId('bo-alert-tab-logs'))
-    expect(screen.getByText('Lỗi lưu Playbook thử nghiệm')).toBeInTheDocument()
   })
 
   it('ExpertDomainsPage unifies 5 CMS tabs including Questions and Code Lab', async () => {

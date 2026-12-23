@@ -37,9 +37,7 @@ export function AiTrainingTab({
   const validKlTarget = Number.isFinite(klTargetMax) && klTargetMax >= 0.005 && klTargetMax <= 0.05
   const insufficientBuffer = validBatchSize && bufferCount < batchSize
   const targetBatch = validBatchSize ? batchSize : 128
-  const capacityMax = Math.max(targetBatch * 1.35, bufferCount, 16)
-  const fillWidthPct = Math.min(100, Math.round((bufferCount / capacityMax) * 1000) / 10)
-  const thresholdMarkerPct = Math.min(94, Math.max(12, Math.round((targetBatch / capacityMax) * 1000) / 10))
+  const fillWidthPct = Math.min(100, Math.round((bufferCount / Math.max(targetBatch, 1)) * 1000) / 10)
   const batchDelta = bufferCount - targetBatch
 
   const validationError = !validBatchSize
@@ -81,7 +79,14 @@ export function AiTrainingTab({
               <div>
                 <h2 className="text-sm font-bold text-on-surface flex items-center gap-1.5">
                   <span>Tinh chỉnh AI từ dữ liệu thật</span>
-                  <InfoTooltip text="Gom các lượt tương tác học tập hợp lệ theo batch để tạo phiên bản Candidate mới có giới hạn độ lệch chính sách KL Max." />
+                  <InfoTooltip
+                    mode="click"
+                    icon="info"
+                    label="Cách hoạt động tinh chỉnh Online RL"
+                    title="Tinh chỉnh micro-batch an toàn"
+                    text="Gom các lượt tương tác học tập hợp lệ (đã loại trừ Demo/QA) theo từng lô để huấn luyện phiên bản Candidate mới có giới hạn độ lệch chính sách KL Max."
+                    testId="online-rl-info-tip"
+                  />
                 </h2>
                 <p className="text-xs font-mono text-outline mt-0.5">
                   Sẵn sàng: <strong className="text-on-surface">{bufferCount}</strong> / {targetBatch} mẫu
@@ -104,28 +109,27 @@ export function AiTrainingTab({
               </span>
             </div>
 
-            {/* Bespoke Horizontal Threshold Capacity Meter */}
-            <div className="rounded-xl bg-surface-container-low p-3.5 space-y-2">
-              <div className="relative h-3 w-full rounded-full bg-surface-container overflow-visible">
+            {/* Clear 0 -> Threshold Progress Meter (no artificial 1.35x display cap) */}
+            <div className="rounded-xl bg-surface-container-low p-3.5 space-y-2" data-testid="online-rl-batch-meter">
+              <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                <span className="text-on-surface font-semibold">
+                  Đã tích lũy {bufferCount}/{targetBatch} mẫu
+                </span>
+                <span className={insufficientBuffer ? 'text-secondary font-semibold' : 'text-primary font-semibold'}>
+                  {Math.min(100, Math.round(fillWidthPct))}%
+                </span>
+              </div>
+              <div className="h-2.5 w-full rounded-full bg-surface-container overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-[width] duration-300 ${
                     insufficientBuffer ? 'bg-secondary' : 'bg-primary'
                   }`}
                   style={{ width: `${fillWidthPct}%` }}
                 />
-                <div
-                  className="absolute -top-1.5 -bottom-1.5 w-0.5 bg-on-surface rounded-full"
-                  style={{ left: `${thresholdMarkerPct}%` }}
-                  title={`Ngưỡng kích thước lô: ${targetBatch} mẫu`}
-                >
-                  <span className="absolute -top-4 -translate-x-1/2 whitespace-nowrap font-mono text-[9px] font-bold text-on-surface">
-                    Ngưỡng {targetBatch}
-                  </span>
-                </div>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-mono text-outline pt-0.5">
+              <div className="flex items-center justify-between text-[10px] font-mono text-outline">
                 <span>0 mẫu</span>
-                <span>Tối đa hiển thị: {Math.round(capacityMax)} mẫu</span>
+                <span>Ngưỡng chạy lô: {targetBatch} mẫu</span>
               </div>
             </div>
           </div>
@@ -149,8 +153,9 @@ export function AiTrainingTab({
               />
             </div>
             <div>
-              <label htmlFor="kl-target-input" className="block text-xs font-bold mb-1">
-                Giới hạn độ lệch (0.005–0.05)
+              <label htmlFor="kl-target-input" className="flex items-center gap-1 text-xs font-bold mb-1">
+                <span>Giới hạn độ lệch (KL Max)</span>
+                <InfoTooltip text="Giới hạn mức thay đổi chiến lược AI sau mỗi lần học thêm (0.005–0.05). Mặc định 0.02 để tránh gợi ý lệch hướng đột ngột." />
               </label>
               <input
                 id="kl-target-input"

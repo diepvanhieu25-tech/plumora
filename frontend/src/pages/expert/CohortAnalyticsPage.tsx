@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  History,
-  Layers,
-  ShieldAlert,
-  Users,
-} from 'lucide-react'
+import { AlertTriangle, History, Layers, ShieldAlert, Users } from 'lucide-react'
 import { apiExpertGetCohortAnalytics, apiGetDomains } from '../../api'
 import { CohortCompetencyChart } from '../../components/expert/CohortCompetencyChart'
 import { CohortConceptMatrixTable } from '../../components/expert/CohortConceptMatrixTable'
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
+import { BackOfficeKpiCard } from '../../components/ui/BackOfficeKpiCard'
+import { InfoTooltip } from '../../components/ui/InfoTooltip'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import { getCached, setCached } from '../../utils/backofficeCache'
@@ -53,32 +48,36 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
     })()
   }, [studio])
 
-  const loadAnalytics = useCallback(async (domainSlug: string, silent = false) => {
-    const cacheKey = `cohort:${domainSlug}`
-    const cached = !silent ? getCached<CohortAnalyticsResponse>(cacheKey) : null
-    if (cached) {
-      setAnalytics(cached)
-      setLoading(false)
-      setError(null)
-    } else if (!silent) {
-      setLoading(true)
-      setError(null)
-    }
-    try {
-      const data = await apiExpertGetCohortAnalytics(domainSlug)
-      setCached(cacheKey, data)
-      setAnalytics(data)
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích nhóm học viên'
-      if (!silent && !cached) {
-        setError(msg)
-        onNotify?.(msg, 'error')
-        setAnalytics(null)
+  const loadAnalytics = useCallback(
+    async (domainSlug: string, silent = false) => {
+      const cacheKey = `cohort:${domainSlug}`
+      const cached = !silent ? getCached<CohortAnalyticsResponse>(cacheKey) : null
+      if (cached) {
+        setAnalytics(cached)
+        setLoading(false)
+        setError(null)
+      } else if (!silent) {
+        setLoading(true)
+        setError(null)
       }
-    } finally {
-      if (!silent) setLoading(false)
-    }
-  }, [onNotify])
+      try {
+        const data = await apiExpertGetCohortAnalytics(domainSlug)
+        setCached(cacheKey, data)
+        setAnalytics(data)
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Không thể tải dữ liệu phân tích lớp học'
+        if (!silent && !cached) {
+          setError(msg)
+          onNotify?.(msg, 'error')
+          setAnalytics(null)
+        }
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [onNotify],
+  )
 
   const filteredConcepts = useMemo(() => {
     const list = analytics?.concepts ?? []
@@ -101,17 +100,15 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
     { intervalMs: 30_000, enabled: Boolean(selectedDomain) },
   )
 
-  const bottlenecks = useMemo(() => {
-    if (!analytics) return []
-    return [...analytics.concepts]
-      .filter((c) => c.bottleneck_events > 0)
-      .sort((a, b) => b.bottleneck_events - a.bottleneck_events)
-  }, [analytics])
+  const bottlenecksCount = useMemo(
+    () => (analytics?.concepts ?? []).filter((c) => c.bottleneck_events > 0).length,
+    [analytics],
+  )
 
-  const totalDeepOrMastery = useMemo(() => {
-    if (!analytics) return 0
-    return analytics.concepts.reduce((sum, c) => sum + c.deep_count + c.mastery_count, 0)
-  }, [analytics])
+  const totalDeepOrMastery = useMemo(
+    () => (analytics?.concepts ?? []).reduce((sum, c) => sum + c.deep_count + c.mastery_count, 0),
+    [analytics],
+  )
 
   function jumpToConceptStudio(
     conceptSlug: string,
@@ -131,8 +128,16 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
       data-testid="backoffice-cohort-analytics"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs font-medium text-outline">
-          Dữ liệu theo dõi 30 ngày gần nhất và cảnh báo suy giảm trí nhớ Ebbinghaus
+        <div className="flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+          <span>Tổng quan tiến độ &amp; điểm nghẽn lớp học</span>
+          <InfoTooltip
+            mode="click"
+            icon="info"
+            label="Cách đọc dữ liệu lớp học"
+            title="Mục đích & cách đọc chỉ số"
+            text="Theo dõi tỷ lệ nắm vững 4 bậc (Cơ bản 25%, Áp dụng 50%, Hiểu sâu 75%, Làm chủ 100%), nguy cơ quên bài Ebbinghaus và các chủ đề gây nghẽn của học viên thật (đã lọc Demo/QA) để ưu tiên cải thiện học liệu."
+            testId="cohort-info-tip"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto min-w-0">
@@ -170,177 +175,68 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
         </div>
       )}
 
-      {/* Summary Metric Cards */}
+      {/* 4 Nature-Inspired SaaS KPI Cards */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-28 rounded-xl bg-surface-bright border border-outline-variant animate-pulse" />
+            <div
+              key={i}
+              className="h-[152px] rounded-[18px] bg-surface-bright border border-kpi-border animate-pulse"
+            />
           ))}
         </div>
       ) : (
         analytics && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="pl-bo-spotlight p-5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs text-on-brand-muted">
-                  <span className="font-medium">Học viên đang hoạt động</span>
-                  <span className="w-8 h-8 rounded-lg bg-brand-soft border border-brand-border text-accent flex items-center justify-center shrink-0">
-                    <Users className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                </div>
-                <div className="text-2xl font-semibold font-mono text-on-brand tabular-nums">
-                  <AnimatedCounter value={analytics.total_active_learners} />
-                </div>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+              <BackOfficeKpiCard
+                variant="spotlight"
+                label="Học viên đang hoạt động"
+                value={<AnimatedCounter value={analytics.total_active_learners} />}
+                helper="Học viên có tiến độ học thật"
+                icon={Users}
+              />
 
-              <div className="pl-surface-card p-5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                  <span className="font-medium">Hiểu bản chất / Làm chủ</span>
-                  <span className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
-                    <Layers className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                </div>
-                <div className="text-2xl font-semibold font-mono text-primary tabular-nums">
-                  <AnimatedCounter value={totalDeepOrMastery} />
-                </div>
-              </div>
+              <BackOfficeKpiCard
+                tone="emerald"
+                label="Đạt Hiểu sâu / Làm chủ"
+                value={<AnimatedCounter value={totalDeepOrMastery} />}
+                helper="Lượt đạt mức nắm vững >= 75%"
+                icon={Layers}
+              />
 
-              <div className="pl-surface-card p-5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                  <span className="font-medium">Điểm nghẽn Sư phạm</span>
-                  <span className="w-8 h-8 rounded-lg bg-error-container text-error flex items-center justify-center shrink-0">
-                    <ShieldAlert className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                </div>
-                <div className={`text-2xl font-semibold font-mono tabular-nums ${bottlenecks.length > 0 ? 'text-error' : 'text-on-surface'}`}>
-                  <AnimatedCounter value={bottlenecks.length} />
-                </div>
-              </div>
+              <BackOfficeKpiCard
+                tone={bottlenecksCount > 0 ? 'error' : 'water'}
+                label="Chủ đề đang gây nghẽn"
+                value={<AnimatedCounter value={bottlenecksCount} />}
+                helper="Học viên chưa đạt >= 75% (30 ngày)"
+                icon={ShieldAlert}
+              />
 
-              <div className="pl-surface-card p-5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                  <span className="font-medium">Cảnh báo Suy giảm Trí nhớ</span>
-                  <span className="w-8 h-8 rounded-lg bg-tertiary-container text-tertiary flex items-center justify-center shrink-0">
-                    <History className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                </div>
-                <div className={`text-2xl font-semibold font-mono tabular-nums ${analytics.total_needs_review_nodes > 0 ? 'text-tertiary' : 'text-on-surface'}`}>
-                  <AnimatedCounter value={analytics.total_needs_review_nodes} />
-                </div>
-              </div>
+              <BackOfficeKpiCard
+                tone="earth"
+                label="Lượt cần ôn Ebbinghaus"
+                value={<AnimatedCounter value={analytics.total_needs_review_nodes} />}
+                helper="Trí nhớ giảm dưới ngưỡng ổn định"
+                icon={History}
+              />
             </div>
 
+            {/* Block 1: Visual Competency Heatmap / Risk Chart */}
             <div className="pl-surface-card p-6">
               <CohortCompetencyChart concepts={filteredConcepts} />
             </div>
 
-            {/* Bottleneck Tier Detector */}
-            <div className="pl-surface-card p-6 space-y-3">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-error" aria-hidden="true" />
-                  <h2 className="text-sm font-bold text-on-surface">
-                    Bộ Phát hiện Điểm nghẽn Sư phạm (Bottleneck Tier Detector)
-                  </h2>
-                </div>
-                <span className="text-[11px] font-mono text-outline">
-                  Cửa sổ 30 ngày gần nhất · ceiling_reached chưa đạt &ge; 75%
-                </span>
-              </div>
-
-              {bottlenecks.length === 0 ? (
-                <div className="p-4 rounded-xl bg-primary-container/50 border border-primary/30 text-xs text-on-primary-container">
-                  Chưa ghi nhận khái niệm nào có tỷ lệ chạm trần hiểu biết bất thường trong lĩnh vực này.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {bottlenecks.slice(0, 6).map((b) => (
-                    <div
-                      key={b.concept_slug}
-                      className="p-4 rounded-xl bg-error-container/60 border border-error/35 flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-error">
-                            {b.concept_slug}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-error text-white text-[10px] font-bold">
-                            {b.bottleneck_events} lượt nghẽn
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-on-surface">{b.title}</p>
-                        <p className="text-[11px] text-on-surface-variant">
-                          Tầng nghẽn phổ biến nhất:{' '}
-                          <strong className="font-mono text-error">
-                            Tầng {b.bottleneck_tier ?? 1}
-                          </strong>
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => jumpToConceptStudio(b.concept_slug, 'expert_domains', 'playbook')}
-                          className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-bright border border-outline-variant hover:border-primary text-[11px] font-semibold text-on-surface cursor-pointer"
-                        >
-                          <span>Sửa Bài giảng</span>
-                          <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => jumpToConceptStudio(b.concept_slug, 'expert_questions')}
-                          className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dim text-[11px] font-semibold text-white cursor-pointer"
-                        >
-                          <span>Mở Đề 5 Tầng</span>
-                          <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
+            {/* Block 2: Consolidated Actionable Matrix (merges Bottleneck Detector + Failure Hotspots) */}
             <CohortConceptMatrixTable
               concepts={filteredConcepts}
+              failureHotspots={analytics.failure_hotspots}
               totalDomainConcepts={analytics.concepts.length}
               conceptQuery={conceptQuery}
               onConceptQueryChange={setConceptQuery}
-              onJumpToConceptStudio={(slug) => jumpToConceptStudio(slug, 'expert_domains', 'playbook')}
+              onEditPlaybook={(slug) => jumpToConceptStudio(slug, 'expert_playbook', 'playbook')}
+              onEditQuestions={(slug) => jumpToConceptStudio(slug, 'expert_questions', 'questions')}
             />
-
-            {analytics.failure_hotspots && analytics.failure_hotspots.length > 0 && (
-              <div
-                className="pl-surface-card p-6 space-y-3"
-                data-testid="cohort-failure-hotspots"
-              >
-                <h2 className="text-sm font-semibold text-on-surface">
-                  Điểm nghẽn Học liệu (Item Difficulty &amp; Failure Hotspots)
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  {analytics.failure_hotspots.map((h) => (
-                    <div
-                      key={h.concept_slug}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/60 bg-background p-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-bold text-on-surface truncate">{h.title}</div>
-                        <div className="text-[11px] text-outline">
-                          Áp lực trượt: <strong>{(h.fail_pressure * 100).toFixed(0)}%</strong> • Suy giảm nhớ:{' '}
-                          <strong>{(h.decay_rate * 100).toFixed(0)}%</strong>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => jumpToConceptStudio(h.concept_slug, 'expert_questions')}
-                        className="shrink-0 rounded-lg bg-surface-bright border border-outline-variant px-2.5 py-1 font-semibold text-primary hover:bg-primary-container/50 cursor-pointer"
-                      >
-                        Sửa đề
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </>
         )
       )}

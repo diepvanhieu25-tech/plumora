@@ -38,6 +38,10 @@ export type ActiveView =
   | 'depth_probe'
   | 'code_sandbox'
   | 'expert_domains'
+  | 'expert_readiness'
+  | 'expert_blueprints'
+  | 'expert_playbook'
+  | 'expert_diagram'
   | 'expert_questions'
   | 'expert_code'
   | 'expert_cohort'
@@ -61,7 +65,7 @@ export interface ToastNotification {
 }
 
 export function defaultViewForRole(role?: LearnerUser['role']): ActiveView {
-  if (role === 'admin') return 'admin_online_rl'
+  if (role === 'admin') return 'admin_rl_observability'
   if (role === 'expert') return 'expert_domains'
   return 'domains'
 }

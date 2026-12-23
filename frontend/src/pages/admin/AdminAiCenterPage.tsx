@@ -21,14 +21,16 @@ export type AiCenterTab = 'overview' | 'training' | 'registry'
 
 export interface AdminAiCenterPageProps {
   initialTab?: AiCenterTab
+  onChangeTab?: (tab: AiCenterTab) => void
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 export function AdminAiCenterPage({
   initialTab = 'overview',
+  onChangeTab,
   onNotify,
 }: AdminAiCenterPageProps) {
-  const [activeTab, setActiveTab] = useState<AiCenterTab>(initialTab)
+  const [activeTab, setActiveTabState] = useState<AiCenterTab>(initialTab)
   const [domainFilter, setDomainFilter] = useState('')
   const [analytics, setAnalytics] = useState<AdminRlAnalyticsResponse | null>(null)
   const [status, setStatus] = useState<OnlineRlStatusResponse | null>(null)
@@ -37,8 +39,16 @@ export function AdminAiCenterPage({
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
-    setActiveTab(initialTab)
+    setActiveTabState(initialTab)
   }, [initialTab])
+
+  const handleSelectTab = useCallback(
+    (next: AiCenterTab) => {
+      setActiveTabState(next)
+      onChangeTab?.(next)
+    },
+    [onChangeTab],
+  )
 
   const loadAll = useCallback(
     async (silent = false) => {
@@ -107,11 +117,11 @@ export function AdminAiCenterPage({
         <SubTabBar<AiCenterTab>
           ariaLabel="Khu vực Trung tâm AI Khuyến nghị"
           activeTab={activeTab}
-          onChange={setActiveTab}
+          onChange={handleSelectTab}
           tabs={[
             {
               id: 'overview',
-              label: 'Hiệu quả & Kiểm thử',
+              label: 'Hiệu quả AI',
               testId: 'bo-ai-tab-overview',
             },
             {
@@ -208,7 +218,6 @@ export function AdminAiCenterPage({
             analytics={analytics}
             domainFilter={domainFilter}
             onDomainFilterChange={setDomainFilter}
-            onNotify={onNotify}
           />
         )}
 
@@ -218,7 +227,7 @@ export function AdminAiCenterPage({
             bufferSummary={bufferSummary}
             loading={loading}
             onTrained={handleMutatedReload}
-            onOpenRegistryTab={() => setActiveTab('registry')}
+            onOpenRegistryTab={() => handleSelectTab('registry')}
             onNotify={onNotify}
           />
         )}
@@ -227,6 +236,7 @@ export function AdminAiCenterPage({
           <AiRegistryTab
             status={status}
             loading={loading}
+            availableDomains={analytics?.available_domains}
             onChanged={handleMutatedReload}
             onNotify={onNotify}
           />

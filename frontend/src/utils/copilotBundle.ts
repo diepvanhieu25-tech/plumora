@@ -264,6 +264,44 @@ export async function fetchCrossDomainConcepts(
   return groups.flat()
 }
 
+export async function persistNewDraftConcept(
+  domainSlug: string,
+  input: { slug: string; title: string; tier: number; isShared: boolean },
+) {
+  const freshGraph = await apiExpertGetDomainGraph(domainSlug)
+  const serverNodes = freshGraph.nodes
+  const existingSlugs = new Set([
+    ...serverNodes.map((n) => n.slug),
+    ...(freshGraph.archived_nodes ?? []).map((n) => n.slug),
+  ])
+  if (existingSlugs.has(input.slug)) {
+    throw new Error(`Chủ đề '${input.slug}' đã tồn tại hoặc đã lưu trữ trong '${domainSlug}'.`)
+  }
+  const edges = serverNodes.flatMap((n) =>
+    n.prerequisites.map((p) => ({ concept_slug: n.slug, prereq_slug: p })),
+  )
+  const payloadNodes = [
+    ...serverNodes.map((n) => ({
+      slug: n.slug,
+      title: n.title,
+      tier: n.tier,
+      is_shared: n.is_shared,
+      sdlc_cluster: n.sdlc_cluster,
+      lesson_markdown: n.lesson_markdown,
+      diagram_dsl_json: n.diagram_dsl_json ?? undefined,
+    })),
+    {
+      slug: input.slug,
+      title: input.title,
+      tier: input.tier,
+      is_shared: input.isShared,
+      sdlc_cluster: domainSlug,
+      lesson_markdown: `## ${input.title}\n\n### 1. Bản chất & Mục tiêu\nNhập nội dung bài giảng tại đây.\n`,
+    },
+  ]
+  return apiExpertUpdateGraph(domainSlug, { nodes: payloadNodes, edges })
+}
+
 export async function saveExpertDraftGraph(
   domainSlug: string,
   nodes: EditableGraphNode[],

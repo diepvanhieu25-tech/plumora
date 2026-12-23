@@ -65,7 +65,7 @@ describe('Back-Office Consolidated Studio & Admin AI Center (SCR-15..SCR-18)', (
     expect(btn.disabled).toBe(false)
 
     // Invalid KL (> 0.05) surfaces explicit validation message and disables button
-    const klInput = screen.getByLabelText(/Giới hạn độ lệch/i) as HTMLInputElement
+    const klInput = document.getElementById('kl-target-input') as HTMLInputElement
     fireEvent.change(klInput, { target: { value: '0.1' } })
     expect(btn.disabled).toBe(true)
     expect(screen.getByText(/0.005 đến 0.05/)).toBeInTheDocument()

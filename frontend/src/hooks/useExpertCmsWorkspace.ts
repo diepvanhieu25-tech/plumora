@@ -24,6 +24,7 @@ import {
   fetchCrossDomainConcepts,
   formatCopilotSummary,
   mapExpertDomainsToListItems,
+  persistNewDraftConcept,
   runCopilotApplyWorkflow,
   saveExpertDraftGraph,
 } from '../utils/copilotBundle'
@@ -39,6 +40,20 @@ export type StudioSubTab =
   | 'diagram'
   | 'questions'
   | 'code'
+
+const CMS_TAB_TO_VIEW: Record<StudioSubTab, BackOfficeView> = {
+  graph: 'expert_domains',
+  governance: 'expert_readiness',
+  blueprints: 'expert_blueprints',
+  playbook: 'expert_playbook',
+  diagram: 'expert_diagram',
+  questions: 'expert_questions',
+  code: 'expert_code',
+}
+
+function isStudioSubTab(tab: StudioSubTab): boolean {
+  return tab === 'playbook' || tab === 'diagram' || tab === 'questions' || tab === 'code'
+}
 
 export interface UseExpertCmsWorkspaceParams {
   initialTab?: StudioSubTab
@@ -62,30 +77,29 @@ export function useExpertCmsWorkspace({
   const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalSelectedDomain
 
   const [activeSubTab, setActiveSubTabState] = useState<StudioSubTab>(initialTab)
+  const activeSubTabRef = useRef<StudioSubTab>(activeSubTab)
+  activeSubTabRef.current = activeSubTab
   const prevInitialTabRef = useRef<StudioSubTab>(initialTab)
-  const pendingSubTabRef = useRef<StudioSubTab | null>(null)
-  const setActiveSubTab = useCallback((tab: StudioSubTab) => {
-    pendingSubTabRef.current = tab
-    setActiveSubTabState(tab)
-  }, [])
+  const setActiveSubTab = useCallback(
+    (tab: StudioSubTab) => {
+      const proceed = () => {
+        setActiveSubTabState(tab)
+        onNavigate(CMS_TAB_TO_VIEW[tab], {
+          domainSlug: loadedDomainRef.current || selectedDomain,
+          conceptSlug: selectedConceptRef.current || undefined,
+        })
+      }
+      if (studioRef.current) studioRef.current.requestGuardedAction(proceed)
+      else proceed()
+    },
+    [onNavigate, selectedDomain],
+  )
   useEffect(() => {
     if (prevInitialTabRef.current !== initialTab) {
       prevInitialTabRef.current = initialTab
-      if (
-        initialTab === 'graph' &&
-        (pendingSubTabRef.current === 'diagram' ||
-          pendingSubTabRef.current === 'governance' ||
-          pendingSubTabRef.current === 'blueprints')
-      ) {
-        pendingSubTabRef.current = null
-        return
-      }
-      pendingSubTabRef.current = null
       setActiveSubTabState(initialTab)
-    } else if (initialTab === 'playbook' && activeSubTab !== 'playbook') {
-      setActiveSubTabState('playbook')
     }
-  }, [initialTab, activeSubTab])
+  }, [initialTab])
   const [graphVersion, setGraphVersion] = useState<number>(1)
   const [loadingGraph, setLoadingGraph] = useState(false)
   const [readiness, setReadiness] = useState<ExpertDomainReadinessResponse | null>(null)
@@ -104,18 +118,7 @@ export function useExpertCmsWorkspace({
   const [publishingConcept, setPublishingConcept] = useState(false)
 
   const editor = useDagTopologyEditor()
-  const {
-    nodes,
-    selectedNode,
-    isDirty,
-    cycleAnalysis,
-    loadFromServer,
-    selectNode,
-    addNode,
-    updateNode,
-    syncNodeSnapshot,
-    commitSnapshot,
-  } = editor
+  const { nodes, selectedNode, isDirty, cycleAnalysis, loadFromServer, selectNode, updateNode, syncNodeSnapshot, commitSnapshot } = editor
 
   const reportSuccess = useCallback(
     (msg: string) => {
@@ -204,10 +207,21 @@ export function useExpertCmsWorkspace({
 
   const handleSelectNode = useCallback(
     (slug: string) => {
-      syncConceptContext(slug)
-      selectNode(slug)
+      const proceed = () => {
+        syncConceptContext(slug)
+        selectNode(slug)
+        if (isStudioSubTab(activeSubTabRef.current)) {
+          onNavigate(CMS_TAB_TO_VIEW[activeSubTabRef.current], {
+            domainSlug: loadedDomainRef.current || selectedDomain,
+            conceptSlug: slug,
+          })
+        }
+      }
+      if (studioRef.current && isStudioSubTab(activeSubTabRef.current)) {
+        studioRef.current.requestGuardedAction(proceed)
+      } else proceed()
     },
-    [selectNode],
+    [onNavigate, selectNode, selectedDomain],
   )
 
   useEffect(() => {
@@ -254,7 +268,7 @@ export function useExpertCmsWorkspace({
 
   useEffect(() => {
     if (!loadedDomainRef.current || selectedDomain === loadedDomainRef.current) return
-    void loadDomainGraph(selectedDomain, selectedConceptRef.current || null)
+    void loadDomainGraph(selectedDomain, studioRef.current?.selectedConceptSlug || null)
   }, [selectedDomain, loadDomainGraph])
 
   useEffect(() => {
@@ -299,8 +313,14 @@ export function useExpertCmsWorkspace({
 
   function handleSelectDomain(slug: string) {
     const proceed = () => {
+      const nextTab: StudioSubTab = isStudioSubTab(activeSubTabRef.current) ? 'graph' : activeSubTabRef.current
+      if (nextTab !== activeSubTabRef.current) setActiveSubTabState(nextTab)
+      selectedConceptRef.current = ''
+      lastExternalSlugRef.current = null
+      studioRef.current?.setSelectedConceptSlug('')
       setSelectedDomain(slug)
       setStatusMsg(null)
+      onNavigate(CMS_TAB_TO_VIEW[nextTab], { domainSlug: slug, conceptSlug: undefined })
       void loadDomainGraph(slug, null)
     }
     if (studio) studio.requestGuardedAction(proceed)
@@ -351,33 +371,22 @@ export function useExpertCmsWorkspace({
     reportSuccess(`Đã xóa vĩnh viễn lĩnh vực nháp '${slug}'.`)
   }
 
-  function handleAddNode(input: {
-    slug: string
-    title: string
-    tier: number
-    isShared: boolean
-  }): boolean {
-    const cleanSlug = input.slug.trim()
-    if (!cleanSlug || !input.title.trim()) return false
-    if (nodes.some((n) => n.slug === cleanSlug)) {
-      setErrorMsg(`Khái niệm '${cleanSlug}' đã tồn tại trong đồ thị.`)
-      return false
-    }
+  async function handleAddNode(input: { slug: string; title: string; tier: number; isShared: boolean }): Promise<boolean> {
+    const cleanSlug = input.slug.trim(), cleanTitle = input.title.trim()
+    if (!cleanSlug || !cleanTitle) return false
+    if (nodes.some((n) => n.slug === cleanSlug)) { setErrorMsg(`Khái niệm '${cleanSlug}' đã tồn tại trong đồ thị.`); return false }
     setErrorMsg(null)
-    addNode({
-      slug: cleanSlug,
-      title: input.title.trim(),
-      tier: input.tier,
-      is_shared: input.isShared,
-      lifecycle_status: 'draft',
-      lesson_markdown: `## ${input.title.trim()}\n\n### 1. Bản chất & Mục tiêu\nNhập nội dung bài giảng tại đây.\n`,
-      diagram_dsl_json: null,
-      prerequisites: [],
-      question_counts_by_tier: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
-      has_code_challenge: false,
-    })
-    syncConceptContext(cleanSlug)
-    return true
+    try {
+      const res = await persistNewDraftConcept(selectedDomain, { slug: cleanSlug, title: cleanTitle, tier: input.tier, isShared: input.isShared })
+      invalidateCache('cms-'); syncConceptContext(cleanSlug)
+      await loadDomainGraph(selectedDomain, cleanSlug, true)
+      onAuditTrigger?.()
+      reportSuccess(`Đã tạo chủ đề Nháp '${cleanSlug}' (graph v${res.graph_version}). Bạn có thể mở Studio biên soạn ngay cả 4 bước.`)
+      return true
+    } catch (err) {
+      reportError(err instanceof Error ? err.message : 'Không thể tạo chủ đề nháp lên máy chủ')
+      throw err
+    }
   }
 
   async function handleQuickSavePlaybook(slug: string, markdown: string) {

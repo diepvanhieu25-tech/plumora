@@ -180,12 +180,12 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
           <div className="space-y-3">
             <div className="rounded-2xl bg-background border border-outline-variant p-4 space-y-2 overflow-x-auto">
               <div className="min-w-[640px] space-y-1.5">
-                <div className="grid grid-cols-[minmax(190px,1.5fr)_repeat(6,minmax(62px,1fr))] gap-2 px-2 pb-1 text-[11px] font-semibold text-on-surface-variant">
-                  <span>Khái niệm</span>
-                  <span className="text-center">Surface</span>
-                  <span className="text-center">Applied</span>
-                  <span className="text-center">Deep</span>
-                  <span className="text-center">Mastery</span>
+                <div className="grid grid-cols-[minmax(190px,1.5fr)_repeat(6,minmax(68px,1fr))] gap-2 px-2 pb-1 text-[11px] font-semibold text-on-surface-variant">
+                  <span>Chủ đề</span>
+                  <span className="text-center">Cơ bản (25%)</span>
+                  <span className="text-center">Áp dụng (50%)</span>
+                  <span className="text-center">Hiểu sâu (75%)</span>
+                  <span className="text-center">Làm chủ (100%)</span>
                   <span className="text-center">Cần ôn</span>
                   <span className="text-center">Nghẽn</span>
                 </div>
@@ -196,7 +196,7 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                     <div
                       key={c.concept_slug}
                       onMouseEnter={() => setHoveredSlug(c.concept_slug)}
-                      className={`grid grid-cols-[minmax(190px,1.5fr)_repeat(6,minmax(62px,1fr))] gap-2 items-center px-2 py-1 rounded-xl transition-colors ${
+                      className={`grid grid-cols-[minmax(190px,1.5fr)_repeat(6,minmax(68px,1fr))] gap-2 items-center px-2 py-1 rounded-xl transition-colors ${
                         isFocused ? 'bg-white shadow-2xs' : 'hover:bg-white/70'
                       }`}
                     >

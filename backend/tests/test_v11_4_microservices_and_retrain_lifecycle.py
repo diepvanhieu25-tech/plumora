@@ -194,3 +194,85 @@ def test_retrain_recommended_reason_and_auto_clear_on_shadow_pass_and_activate()
             model_registry.activate_candidate_model(db, row.id, reason="Test clear on activate")
             db.refresh(row)
             assert row.retrain_recommended is False
+
+
+def test_backoffice_notifications_unread_count_excludes_info_severity(
+    monkeypatch: Any,
+) -> None:
+    """AC-V11.7-01: draft CMS gaps emit severity='info' and do not inflate unread_count badge."""
+    info_id = uuid.uuid4()
+    warn_id = uuid.uuid4()
+    now = datetime.now(UTC)
+    monkeypatch.setattr(
+        backoffice_notifications,
+        "fetch_cms_readiness_gaps_internal",
+        lambda _db: [
+            {
+                "domain_slug": "backend",
+                "concept_slug": "draft-c",
+                "title": "Draft concept",
+                "missing_items": ["Lab"],
+                "lifecycle_status": "draft",
+            }
+        ],
+    )
+    with SessionLocal() as db:
+        cands, ok = backoffice_notifications._build_live_alert_candidates(db)
+        assert ok is True
+        draft_cand = next(c for c in cands if c["dedupe_key"] == "cms:gap:backend:draft-c")
+        assert draft_cand["severity"] == "info"
+
+        db.add_all(
+            [
+                BackOfficeNotificationModel(
+                    id=info_id,
+                    dedupe_key=None,
+                    category="cms_readiness",
+                    severity="info",
+                    title="[backend] Draft in progress",
+                    message="Draft concept missing lab",
+                    target_role="all",
+                    target_view="expert_domains",
+                    created_at=now,
+                    updated_at=now,
+                ),
+                BackOfficeNotificationModel(
+                    id=warn_id,
+                    dedupe_key=None,
+                    category="cms_readiness",
+                    severity="warning",
+                    title="[backend] Published gap",
+                    message="Published concept missing rubric",
+                    target_role="all",
+                    target_view="expert_domains",
+                    created_at=now,
+                    updated_at=now,
+                ),
+            ]
+        )
+        db.commit()
+        try:
+            res = backoffice_notifications.sync_and_list_backoffice_notifications(
+                db, role="expert"
+            )
+            ids = {n["id"] for n in res["notifications"]}
+            assert str(info_id) in ids
+            assert str(warn_id) in ids
+            expected_actionable = sum(
+                1
+                for n in res["notifications"]
+                if n["read_at"] is None and n["severity"] in ("critical", "warning")
+            )
+            assert res["unread_count"] == expected_actionable
+        finally:
+            db.execute(
+                delete(BackOfficeNotificationModel).where(
+                    BackOfficeNotificationModel.id.in_([info_id, warn_id])
+                )
+            )
+            db.execute(
+                delete(BackOfficeNotificationModel).where(
+                    BackOfficeNotificationModel.dedupe_key == "cms:gap:backend:draft-c"
+                )
+            )
+            db.commit()

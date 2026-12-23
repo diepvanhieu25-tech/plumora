@@ -211,7 +211,6 @@ export function ExpertDomainsPage({
             onClick={() => {
               restoreNodes(undoDeleteSnapshot.nodes, undoDeleteSnapshot.slug)
               setUndoDeleteSnapshot(null)
-              cms.reportSuccess(`Đã hoàn tác xóa chủ đề nháp '${undoDeleteSnapshot.slug}'.`)
             }}
             className="inline-flex items-center gap-1 rounded-lg border border-ai-sunlit-border bg-surface-bright px-3 py-1 font-bold text-on-surface hover:bg-surface-container-low cursor-pointer"
           >

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AiOverviewTab } from '../components/admin/AiOverviewTab'
 import { AiTrainingBufferPanel } from '../components/admin/AiTrainingBufferPanel'
-import { CounterfactualDualInspector } from '../components/admin/CounterfactualDualInspector'
+import { PedagogicalSanityCard } from '../components/admin/PedagogicalSanityCard'
 import { parseRoute } from '../core/router'
 import { resolveNotificationTarget } from '../hooks/useBackOfficeAlerts'
 
@@ -31,7 +31,7 @@ describe('Plumora v11.2 Back-Office Parity & Cleanup', () => {
           domainFilter=""
           onDomainFilterChange={() => {}}
         />
-        <CounterfactualDualInspector availableDomains={['backend', 'se_adaptive']} />
+        <PedagogicalSanityCard availableDomains={['backend', 'se_adaptive']} />
       </>,
     )
 
@@ -56,8 +56,8 @@ describe('Plumora v11.2 Back-Office Parity & Cleanup', () => {
     )
 
     expect(screen.getByTestId('buffer-non-demo-count')).toHaveTextContent('18')
-    expect(screen.getByText('4')).toBeInTheDocument()
-    expect(screen.getByText('0.875')).toBeInTheDocument()
+    expect(screen.getByText(/Đã loại 4 mẫu Demo\/QA/)).toBeInTheDocument()
+    expect(screen.getByText('87.5%')).toBeInTheDocument()
   })
 
   it('routes playbook readiness alerts to playbook CMS sub-tab and uses clean cohort/removed infra routes', () => {
@@ -82,7 +82,7 @@ describe('Plumora v11.2 Back-Office Parity & Cleanup', () => {
         updated_at: '2026-12-15T10:00:00Z',
       }),
     ).toEqual({
-      view: 'expert_domains',
+      view: 'expert_playbook',
       cmsSubTab: 'playbook',
       domainSlug: 'backend',
       conceptSlug: 'net-internet',

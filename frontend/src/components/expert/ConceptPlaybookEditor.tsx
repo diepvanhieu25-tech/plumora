@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BookOpen, Columns2, Eye, FileEdit } from 'lucide-react'
 import type { EditableGraphNode } from '../../hooks/useDagTopologyEditor'
 import type { DiagramMicroCheck } from '../../types/learnerV2'
+import { buildCanonicalFallbackDsl } from '../../utils/diagramDefaults'
 import { MarkdownRenderer } from '../ui/MarkdownRenderer'
 import { PlaybookMicroChecksEditor } from './PlaybookMicroChecksEditor'
 
@@ -132,7 +133,7 @@ export function ConceptPlaybookEditor({
             data-testid="playbook-microcheck-no-diagram-hint"
             className="rounded-lg border border-ai-sunlit-border/50 bg-ai-sunlit-bg px-3 py-2 text-xs text-ai-sunlit-text"
           >
-            Chủ đề chưa có Sơ đồ DSL hợp lệ (bước 2). Hãy thiết kế &amp; lưu Sơ đồ Kiến trúc ở tab <strong>2. Sơ đồ DSL</strong> trước khi gắn câu hỏi Micro-Check, tránh tạo sơ đồ rỗng.
+            Chủ đề chưa có Sơ đồ DSL. Khi bạn bấm <strong>Thêm câu kiểm nhanh</strong>, hệ thống sẽ tự khởi tạo khung Sơ đồ mặc định đi kèm — bấm <strong>Lưu Playbook</strong> để lưu lên máy chủ (có thể chỉnh chi tiết sơ đồ ở Bước 2).
           </div>
         )}
         <PlaybookMicroChecksEditor
@@ -143,12 +144,14 @@ export function ConceptPlaybookEditor({
           }
           onChangeMicroChecks={(nextChecks) => {
             const currentDsl = selectedNode.diagram_dsl_json
-            if (!currentDsl || !Array.isArray(currentDsl.nodes) || currentDsl.nodes.length === 0) {
-              return
-            }
+            const hasValidNodes =
+              currentDsl && Array.isArray(currentDsl.nodes) && currentDsl.nodes.length > 0
+            const baseDsl = hasValidNodes
+              ? currentDsl
+              : buildCanonicalFallbackDsl(selectedNode.slug)
             onUpdateNode(selectedNode.slug, {
               diagram_dsl_json: {
-                ...currentDsl,
+                ...baseDsl,
                 micro_checks: nextChecks,
               },
             })

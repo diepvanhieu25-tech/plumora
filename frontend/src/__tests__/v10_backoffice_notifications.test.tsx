@@ -201,7 +201,7 @@ describe('Plumora v10.0 SLICE-2B Back-Office Notifications', () => {
     await waitFor(() => {
       expect(notifApi.apiMarkBackOfficeNotificationRead).toHaveBeenCalledWith('n-cms-1')
       expect(onNavigate).toHaveBeenCalledWith(
-        'expert_domains',
+        'expert_diagram',
         expect.objectContaining({
           domainSlug: 'backend',
           conceptSlug: 'http-protocol',
@@ -222,15 +222,12 @@ describe('Plumora v10.0 SLICE-2B Back-Office Notifications', () => {
     render(
       <BackOfficeAlertCenter
         notifications={SAMPLE_NOTIFS}
-        sessionEvents={[]}
         scanning={false}
         lastScannedAt="02:00"
         badgeCount={1}
         onNavigateNotification={vi.fn()}
         onMarkNotificationRead={vi.fn()}
         onOpenAllNotifications={onOpenAll}
-        onMarkEventsRead={vi.fn()}
-        onClearEvents={vi.fn()}
       />,
     )
 

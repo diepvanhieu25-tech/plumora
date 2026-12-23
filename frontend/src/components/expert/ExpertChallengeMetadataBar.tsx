@@ -111,6 +111,14 @@ export function ExpertChallengeMetadataBar({
           </button>
         </div>
       )}
+      {!selectedChallengeId && (
+        <div
+          data-testid="lab-editor-mode-badge"
+          className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-container text-primary text-[11px] font-semibold"
+        >
+          Đang soạn phiên bản mới
+        </div>
+      )}
 
       <div className={`grid grid-cols-1 sm:grid-cols-2 ${topGridCols} gap-3`}>
         {!embedded && (

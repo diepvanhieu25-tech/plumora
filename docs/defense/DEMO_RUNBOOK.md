@@ -55,9 +55,9 @@ curl -s http://localhost:3000/api/v1/health
 
 ## 4. Cổng Quản trị AI & Hệ thống (`Admin`, 3 phút)
 
-1. Đăng nhập `admin` / `PlumoraDemo#2026` tại `/backoffice/login`.
-2. **Trung tâm AI Khuyến nghị (`/backoffice/mlops/online-rl`):**
-   - **Tab `Hiệu quả & Kiểm thử`:** Nhấn **Kiểm tra 5 nguyên tắc sư phạm** -> trả **`5/5 Đạt`** trên `gnn_ppo_v6_1_base` (bao gồm `placement_cleared_depth50_probe_guard`) và kéo thanh giả lập `+30 ngày`.
-   - **Tab `Cập nhật AI (Online RL)`:** Giải thích lọc `(graph_version, content_version)`, loại bỏ `demo` và `KL <= 0.02`.
-   - **Tab `Kiểm duyệt & Phiên bản`:** Xem `gnn_ppo_v6_1_base` đang chạy (`Critic R² = [0.9582, 0.9654, 0.9738]`, `97.0%` / `99.6%` Zero-Shot), giữ `gnn_ppo_v6_base` cho **1-Click Rollback** và chức năng dọn model `BLOCKED`.
+1. Đăng nhập `admin` / `PlumoraDemo#2026` tại `/backoffice/login` (mặc định mở `/backoffice/mlops/observability`).
+2. **Trung tâm AI Khuyến nghị (`/backoffice/mlops/*`):**
+   - **Tab `Hiệu quả AI` (`/observability`):** Xem KPI thẻ vòng cung góc trên-phải, phân bổ chế độ học trên Donut Chart và Top Chủ đề được ưu tiên.
+   - **Tab `Cập nhật AI (Online RL)` (`/online-rl`):** Giải thích thanh tiến độ ngưỡng lô, lọc `(graph_version, content_version)`, loại bỏ `demo`/`qa_internal` và `KL <= 0.02`.
+   - **Tab `Kiểm duyệt & Phiên bản` (`/model-registry`):** Nhấn **Kiểm tra 5 nguyên tắc sư phạm** -> trả **`5/5 Đạt`** trên `gnn_ppo_v6_1_base` (bao gồm `placement_cleared_depth50_probe_guard`); xem `gnn_ppo_v6_1_base` đang chạy (`Critic R² = [0.9582, 0.9654, 0.9738]`, `97.0%` / `99.6%` Zero-Shot), giữ `gnn_ppo_v6_base` cho **1-Click Rollback** và chức năng dọn model `BLOCKED`.
 3. **Tài khoản RBAC (`/backoffice/admin/users`) & Pilot Study (`/backoffice/admin/pilot`):** Trình diễn thu hồi tức thì (`Ghost-JWT Revocation`) khi khóa/xóa tài khoản và xuất file Pilot CSV/JSON đã trung hòa công thức (CWE-1236).

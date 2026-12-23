@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CounterfactualDualInspector } from '../components/admin/CounterfactualDualInspector'
+import { PedagogicalSanityCard } from '../components/admin/PedagogicalSanityCard'
 import { ReadinessMatrixTable } from '../components/expert/ReadinessMatrixTable'
 import { AdminPilotStudyPage } from '../pages/admin/AdminPilotStudyPage'
 import { AdminUsersRbacPage } from '../pages/admin/AdminUsersRbacPage'
@@ -142,16 +142,16 @@ describe('Plumora v5.0 Stage 2 Back-Office UI', () => {
     expect(screen.getByTestId('expert-publish-domain-btn')).not.toBeDisabled()
   })
 
-  it('runs 3 pedagogical sanity checks inside CounterfactualDualInspector', async () => {
+  it('runs pedagogical sanity checks inside PedagogicalSanityCard', async () => {
     render(
-      <CounterfactualDualInspector
+      <PedagogicalSanityCard
         availableDomains={['backend', 'frontend', 'devops', 'data_engineering', 'testing_qa']}
       />,
     )
     fireEvent.click(screen.getByTestId('admin-run-sanity-checks-btn'))
     await waitFor(() => {
       expect(screen.getByTestId('admin-sanity-results')).toBeInTheDocument()
-      expect(screen.getByText(/3\/3 Đạt/i)).toBeInTheDocument()
+      expect(screen.getByText(/3\/3 nguyên tắc đạt chuẩn/i)).toBeInTheDocument()
     })
   })
 

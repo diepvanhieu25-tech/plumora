@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   type BackOfficeNotificationItem,
   apiDismissBackOfficeNotification,
@@ -9,14 +9,6 @@ import {
 import type { BackOfficeView } from '../types/expert'
 import type { StudioSubTab } from './useExpertCmsWorkspace'
 import { useAutoRefresh } from './useAutoRefresh'
-
-export interface BackOfficeSessionEvent {
-  id: string
-  tone: 'success' | 'error' | 'info'
-  message: string
-  createdAt: string
-  unread: boolean
-}
 
 export interface NotificationNavTarget {
   view: BackOfficeView
@@ -44,23 +36,26 @@ export function resolveNotificationTarget(n: BackOfficeNotificationItem): Notifi
       return { view: 'expert_code', cmsSubTab: 'code', domainSlug, conceptSlug }
     }
     if (n.target_tab === 'diagram') {
-      return { view: 'expert_domains', cmsSubTab: 'diagram', domainSlug, conceptSlug }
+      return { view: 'expert_diagram', cmsSubTab: 'diagram', domainSlug, conceptSlug }
     }
     if (n.target_tab === 'playbook') {
-      return { view: 'expert_domains', cmsSubTab: 'playbook', domainSlug, conceptSlug }
+      return { view: 'expert_playbook', cmsSubTab: 'playbook', domainSlug, conceptSlug }
     }
     if (n.target_tab === 'governance') {
-      return { view: 'expert_domains', cmsSubTab: 'governance', domainSlug, conceptSlug }
+      return { view: 'expert_readiness', cmsSubTab: 'governance', domainSlug, conceptSlug }
     }
     return { view: 'expert_domains', cmsSubTab: 'graph', domainSlug, conceptSlug }
   }
   return { view: 'expert_domains', domainSlug, conceptSlug }
 }
 
+function isActionableUnread(item: BackOfficeNotificationItem): boolean {
+  return !item.read_at && (item.severity === 'critical' || item.severity === 'warning')
+}
+
 export function useBackOfficeAlerts({ auditTrigger }: { auditTrigger: number }) {
   const [notifications, setNotifications] = useState<BackOfficeNotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
-  const [sessionEvents, setSessionEvents] = useState<BackOfficeSessionEvent[]>([])
   const [scanning, setScanning] = useState(false)
   const [lastScannedAt, setLastScannedAt] = useState<string | null>(null)
   const mountedRef = useRef(true)
@@ -105,14 +100,15 @@ export function useBackOfficeAlerts({ auditTrigger }: { auditTrigger: number }) 
   notificationsRef.current = notifications
 
   const markRead = useCallback(async (notificationId: string) => {
-    const wasUnread = notificationsRef.current.some((n) => n.id === notificationId && !n.read_at)
+    const target = notificationsRef.current.find((n) => n.id === notificationId)
+    const decrementsBadge = Boolean(target && isActionableUnread(target))
     try {
       const updated = await apiMarkBackOfficeNotificationRead(notificationId)
       if (!mountedRef.current) return
       setNotifications((prev) =>
         prev.map((item) => (item.id === notificationId ? updated : item)),
       )
-      if (wasUnread) {
+      if (decrementsBadge) {
         setUnreadCount((prev) => Math.max(0, prev - 1))
       }
     } catch {
@@ -133,12 +129,13 @@ export function useBackOfficeAlerts({ auditTrigger }: { auditTrigger: number }) 
   }, [])
 
   const dismissNotification = useCallback(async (notificationId: string) => {
-    const wasUnread = notificationsRef.current.some((i) => i.id === notificationId && !i.read_at)
+    const target = notificationsRef.current.find((i) => i.id === notificationId)
+    const decrementsBadge = Boolean(target && isActionableUnread(target))
     try {
       await apiDismissBackOfficeNotification(notificationId)
       if (!mountedRef.current) return
       setNotifications((prev) => prev.filter((item) => item.id !== notificationId))
-      if (wasUnread) {
+      if (decrementsBadge) {
         setUnreadCount((c) => Math.max(0, c - 1))
       }
     } catch {
@@ -146,48 +143,15 @@ export function useBackOfficeAlerts({ auditTrigger }: { auditTrigger: number }) 
     }
   }, [])
 
-  const pushSessionEvent = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
-    if (!message.trim()) return
-    const item: BackOfficeSessionEvent = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      tone,
-      message,
-      createdAt: new Date().toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }),
-      unread: tone === 'error',
-    }
-    setSessionEvents((prev) => [item, ...prev].slice(0, 30))
-  }, [])
-
-  const markSessionEventsRead = useCallback(() => {
-    setSessionEvents((prev) => prev.map((e) => (e.unread ? { ...e, unread: false } : e)))
-  }, [])
-
-  const clearSessionEvents = useCallback(() => {
-    setSessionEvents([])
-  }, [])
-
-  const unreadErrorCount = useMemo(
-    () => sessionEvents.filter((e) => e.unread).length,
-    [sessionEvents],
-  )
-
   return {
     notifications,
     unreadCount,
-    sessionEvents,
     scanning,
     lastScannedAt,
-    badgeCount: unreadCount + unreadErrorCount,
+    badgeCount: unreadCount,
     refreshNotifications,
     markRead,
     markAllRead,
     dismissNotification,
-    pushSessionEvent,
-    markSessionEventsRead,
-    clearSessionEvents,
   }
 }
