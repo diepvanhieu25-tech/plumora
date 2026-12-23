@@ -19,7 +19,7 @@ export interface ParsedRoute {
 }
 
 export function defaultPathForRole(role?: LearnerUser['role']): string {
-  if (role === 'admin') return '/backoffice/mlops/online-rl'
+  if (role === 'admin') return '/backoffice/mlops/observability'
   if (role === 'expert') return '/backoffice/studio/domains'
   return '/domains'
 }
@@ -63,7 +63,7 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
     return { portal: 'expert', view: 'expert_domains', isLoginPath: true, isRegisterPath: false }
   }
   if (clean === '/admin/login') {
-    return { portal: 'admin', view: 'admin_online_rl', isLoginPath: true, isRegisterPath: false }
+    return { portal: 'admin', view: 'admin_rl_observability', isLoginPath: true, isRegisterPath: false }
   }
   if (clean === '/expert/login') {
     return { portal: 'expert', view: 'expert_domains', isLoginPath: true, isRegisterPath: false }
@@ -99,9 +99,57 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
     clean.startsWith('/backoffice/admin/') ||
     clean.startsWith('/admin/')
   ) {
-    return { portal: 'admin', view: 'admin_online_rl', isLoginPath: false, isRegisterPath: false }
+    return { portal: 'admin', view: 'admin_rl_observability', isLoginPath: false, isRegisterPath: false }
   }
 
+  const safeDecode = (raw: string): string => {
+    try {
+      return decodeURIComponent(raw)
+    } catch {
+      return raw
+    }
+  }
+
+  const studioConceptMatch = clean.match(
+    /^\/backoffice\/studio\/domains\/([^/]+)\/concepts\/([^/]+)\/(playbook|diagram|questions|lab)$/,
+  )
+  if (studioConceptMatch) {
+    const step = studioConceptMatch[3]
+    const view: ActiveView =
+      step === 'diagram'
+        ? 'expert_diagram'
+        : step === 'questions'
+          ? 'expert_questions'
+          : step === 'lab'
+            ? 'expert_code'
+            : 'expert_playbook'
+    return {
+      portal: 'expert',
+      view,
+      isLoginPath: false,
+      isRegisterPath: false,
+      domainSlug: safeDecode(studioConceptMatch[1]),
+      conceptSlug: safeDecode(studioConceptMatch[2]),
+    }
+  }
+  const studioReadinessMatch = clean.match(/^\/backoffice\/studio\/domains\/([^/]+)\/readiness$/)
+  if (studioReadinessMatch) {
+    return {
+      portal: 'expert',
+      view: 'expert_readiness',
+      isLoginPath: false,
+      isRegisterPath: false,
+      domainSlug: safeDecode(studioReadinessMatch[1]),
+    }
+  }
+  if (clean === '/backoffice/studio/blueprints') {
+    return {
+      portal: 'expert',
+      view: 'expert_blueprints',
+      isLoginPath: false,
+      isRegisterPath: false,
+    }
+  }
   const studioDomainMatch = clean.match(/^\/backoffice\/studio\/domains\/([^/]+)$/)
   if (studioDomainMatch) {
     return {
@@ -109,7 +157,7 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
       view: 'expert_domains',
       isLoginPath: false,
       isRegisterPath: false,
-      domainSlug: decodeURIComponent(studioDomainMatch[1]),
+      domainSlug: safeDecode(studioDomainMatch[1]),
     }
   }
   if (
@@ -322,10 +370,18 @@ export function pathForView(
       return params?.domainSlug
         ? `/backoffice/studio/domains/${domain}`
         : '/backoffice/studio/domains'
+    case 'expert_readiness':
+      return `/backoffice/studio/domains/${domain}/readiness`
+    case 'expert_blueprints':
+      return '/backoffice/studio/blueprints'
+    case 'expert_playbook':
+      return `/backoffice/studio/domains/${domain}/concepts/${concept}/playbook`
+    case 'expert_diagram':
+      return `/backoffice/studio/domains/${domain}/concepts/${concept}/diagram`
     case 'expert_questions':
-      return '/backoffice/studio/questions'
+      return `/backoffice/studio/domains/${domain}/concepts/${concept}/questions`
     case 'expert_code':
-      return '/backoffice/studio/code-challenges'
+      return `/backoffice/studio/domains/${domain}/concepts/${concept}/lab`
     case 'expert_cohort':
       return '/backoffice/cohort'
     case 'backoffice_notifications':

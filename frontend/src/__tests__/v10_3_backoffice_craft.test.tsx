@@ -57,7 +57,10 @@ describe('Plumora v10.3 Back-Office Craft, Whole-Card Click & SWR Cache', () => 
     expect(header).not.toBeNull()
     expect(header?.className).toContain('rounded-2xl')
     expect(header?.textContent).not.toContain('Quản trị viên /')
-    expect(screen.getByTestId('active-username')).toHaveTextContent('admin')
+    expect(screen.getByTestId('bo-account-badge')).toHaveTextContent('Quản trị Hệ thống')
+    expect(screen.getByTestId('bo-account-badge')).toHaveTextContent('Quản trị viên')
+    expect(screen.getByTestId('bo-account-badge').getAttribute('title')).toContain('@admin')
+    expect(screen.queryByTestId('bo-account-menu-trigger')).toBeNull()
   })
 
   it('supports clicking anywhere on an AiRegistryTab model card without losing Delete isolation', async () => {

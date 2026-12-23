@@ -207,7 +207,7 @@ export function ExpertGovernancePanel({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-on-surface transition-colors px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 <Activity className="h-3.5 w-3.5 text-primary" />
-                <span>Shadow Topology Check (30 ep)</span>
+                <span>Kiểm tra tương thích AI (30 kịch bản)</span>
               </button>
               <InfoTooltip
                 text="Mô phỏng nhanh 30 lộ trình học viên trên cấu trúc DAG hiện tại bằng chính sách GNN-PPO đang chạy để kiểm tra tỷ lệ hợp lệ trước khi tái huấn luyện (chỉ đọc)."

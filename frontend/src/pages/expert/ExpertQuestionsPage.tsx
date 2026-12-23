@@ -115,7 +115,7 @@ export function ExpertQuestionsPage({
   )
 
   const resetToNewQuestion = useCallback(
-    (tier: number) => {
+    (tier: number, shouldFocus = false) => {
       const meta = DEPTH_TIER_META.find((m) => m.tier === tier) ?? DEPTH_TIER_META[2]
       const emptyCriteria = defaultRubricRows()
       const emptyMcq = { A: '', B: '', C: '', D: '' }
@@ -141,6 +141,11 @@ export function ExpertQuestionsPage({
           refExp: '',
         }),
       )
+      if (shouldFocus && typeof document !== 'undefined') {
+        window.setTimeout(() => {
+          document.getElementById('scr16-prompt-textarea')?.focus()
+        }, 0)
+      }
     },
     [studioSetDepthTier],
   )
@@ -324,13 +329,13 @@ export function ExpertQuestionsPage({
       if (editingId) {
         const res = await apiExpertUpdateQuestion(editingId, payload)
         const msg = `Đã cập nhật câu hỏi thành công (v${res.version}).`
-        setStatusMsg(msg)
-        onNotify?.(msg, 'success')
+        if (onNotify) onNotify(msg, 'success')
+        else setStatusMsg(msg)
       } else {
         const res = await apiExpertCreateQuestion(conceptSlug, payload)
         const msg = `Đã tạo câu hỏi mới thành công (v${res.version}).`
-        setStatusMsg(msg)
-        onNotify?.(msg, 'success')
+        if (onNotify) onNotify(msg, 'success')
+        else setStatusMsg(msg)
         setEditingId(res.item_id)
       }
       setBaselineSnapshot(currentSnapshot)
@@ -357,8 +362,8 @@ export function ExpertQuestionsPage({
         resetToNewQuestion(depthTier)
       }
       const msg = 'Đã xóa câu hỏi khỏi ngân hàng đề đang hoạt động.'
-      setStatusMsg(msg)
-      onNotify?.(msg, 'success')
+      if (onNotify) onNotify(msg, 'success')
+      else setStatusMsg(msg)
       await loadQuestions(conceptSlug)
       onDataMutated?.()
     } catch (err) {
@@ -407,7 +412,7 @@ export function ExpertQuestionsPage({
           questions={filteredTierQuestions}
           loading={loadingQuestions}
           editingId={editingId}
-          onCreateNew={() => guardQuestionAction(() => resetToNewQuestion(depthTier))}
+          onCreateNew={() => guardQuestionAction(() => resetToNewQuestion(depthTier, true))}
           onSelectQuestion={(q) => guardQuestionAction(() => loadQuestionIntoEditor(q))}
           onRequestDelete={(id) => {
             setDeleteError(null)
@@ -438,7 +443,7 @@ export function ExpertQuestionsPage({
           statusMsg={statusMsg}
           errorMsg={errorMsg}
           onError={setErrorMsg}
-          onResetToNew={() => resetToNewQuestion(depthTier)}
+          onResetToNew={() => resetToNewQuestion(depthTier, true)}
           onSave={() => void handleSave()}
           buildRubricPayload={buildRubricPayload}
           dryRunResetKey={`${conceptSlug}:${editingId ?? 'new'}:${depthTier}`}

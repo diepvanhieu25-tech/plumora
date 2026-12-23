@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiExpertListDomains } from '../api/expertApi'
 import { apiGetDomains } from '../api/learnerV2Api'
 import {
@@ -21,8 +21,22 @@ export function BackOfficeStudioProvider({
   const [selectedDomainSlug, setSelectedDomainSlugState] = useState(initialDomainSlug)
   const [selectedConceptSlug, setSelectedConceptSlugState] = useState(initialConceptSlug)
   const [selectedDepthTier, setSelectedDepthTier] = useState(3)
-  const [isDirty, setIsDirty] = useState(false)
+  const [isDirty, setIsDirtyState] = useState(false)
+  const isDirtyRef = useRef(false)
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
+
+  const setIsDirty = useCallback((dirty: boolean) => {
+    isDirtyRef.current = dirty
+    setIsDirtyState(dirty)
+  }, [])
+
+  useEffect(() => {
+    setSelectedDomainSlugState(initialDomainSlug)
+  }, [initialDomainSlug])
+
+  useEffect(() => {
+    setSelectedConceptSlugState(initialConceptSlug)
+  }, [initialConceptSlug])
 
   const refreshDomains = useCallback(async (): Promise<DomainListItem[]> => {
     setLoadingDomains(true)
@@ -71,20 +85,18 @@ export function BackOfficeStudioProvider({
     setSelectedConceptSlugState(slug)
   }, [])
 
-  const requestGuardedAction = useCallback(
-    (action: () => void) => {
-      if (!isDirty) {
-        action()
-        return
-      }
-      setPendingAction(() => action)
-    },
-    [isDirty],
-  )
+  const requestGuardedAction = useCallback((action: () => void) => {
+    if (!isDirtyRef.current) {
+      action()
+      return
+    }
+    setPendingAction(() => action)
+  }, [])
 
   const confirmDiscard = useCallback(() => {
     const fn = pendingAction
-    setIsDirty(false)
+    isDirtyRef.current = false
+    setIsDirtyState(false)
     setPendingAction(null)
     if (fn) fn()
   }, [pendingAction])
@@ -123,6 +135,7 @@ export function BackOfficeStudioProvider({
       setSelectedConceptSlug,
       selectedDepthTier,
       isDirty,
+      setIsDirty,
       requestGuardedAction,
       pendingAction,
       confirmDiscard,

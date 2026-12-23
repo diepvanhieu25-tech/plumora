@@ -90,6 +90,18 @@ export function ExpertRubricEditorPanel({
   const [dryRunResult, setDryRunResult] = useState<ExpertRubricDryRunResponse | null>(null)
   const [copiedRef, setCopiedRef] = useState(false)
 
+  const disabledSaveReason = !prompt.trim()
+    ? 'Cần nhập nội dung câu hỏi (tối thiểu 5 ký tự).'
+    : taskType === 'mcq' && !isMcqValid
+      ? 'Cần điền đủ cả 4 phương án A, B, C, D.'
+      : taskType !== 'mcq' && !isWeightValid
+        ? `Tổng trọng số Rubric hiện là ${totalWeight} (cần đúng = 1.0).`
+        : taskType !== 'mcq' && !hasAllKeywords
+          ? 'Mỗi tiêu chí Rubric cần có tên và ít nhất 1 từ khóa bắt buộc.'
+          : taskType !== 'mcq' && !refExp.trim()
+            ? 'Cần nhập Đáp án mẫu chuẩn (Reference Answer).'
+            : null
+
   useEffect(() => {
     setDryRunResult(null)
     setCopiedRef(false)
@@ -125,10 +137,22 @@ export function ExpertRubricEditorPanel({
     <div className="lg:col-span-8 space-y-5">
       <div className="bg-surface-bright rounded-xl border border-outline-variant p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-outline-variant/60">
-          <h2 className="text-sm font-semibold text-on-surface">
-            {editingId ? 'Chỉnh sửa câu hỏi hiện có' : 'Soạn câu hỏi mới'} ·{' '}
-            <code className="font-mono text-primary">{conceptSlug}</code> (Tầng {depthTier})
-          </h2>
+          <div className="flex items-center flex-wrap gap-2">
+            <h2 className="text-sm font-semibold text-on-surface">
+              {editingId ? 'Chỉnh sửa câu hỏi hiện có' : 'Soạn câu hỏi mới'} ·{' '}
+              <code className="font-mono text-primary">{conceptSlug}</code> (Tầng {depthTier})
+            </h2>
+            <span
+              data-testid="question-editor-mode-badge"
+              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                editingId
+                  ? 'bg-secondary-container text-secondary'
+                  : 'bg-primary-container text-primary'
+              }`}
+            >
+              {editingId ? 'Đang sửa' : 'Chế độ tạo mới'}
+            </span>
+          </div>
           {editingId && (
             <button
               type="button"
@@ -440,20 +464,12 @@ export function ExpertRubricEditorPanel({
 
         {/* Save Footer */}
         <div className="pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-outline">
-            {isWeightValid && isMcqValid && hasAllKeywords
-              ? 'Cấu trúc câu hỏi hợp lệ để xuất bản.'
-              : 'Vui lòng điền đủ đề bài, phương án hoặc từ khóa Rubric (tổng trọng số = 1.0).'}
+          <span className={`text-xs ${disabledSaveReason ? 'text-ai-sunlit-text font-medium' : 'text-outline'}`}>
+            {disabledSaveReason ?? 'Cấu trúc câu hỏi hợp lệ để lưu lên máy chủ.'}
           </span>
           <button
             type="button"
-            disabled={
-              submitting ||
-              !prompt.trim() ||
-              !isWeightValid ||
-              !isMcqValid ||
-              !hasAllKeywords
-            }
+            disabled={submitting || Boolean(disabledSaveReason)}
             onClick={onSave}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dim disabled:opacity-45 text-on-primary text-xs font-bold cursor-pointer"
           >

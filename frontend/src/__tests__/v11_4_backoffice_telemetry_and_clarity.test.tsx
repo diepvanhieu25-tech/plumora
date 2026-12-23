@@ -5,7 +5,7 @@ import { AdminAiCenterPage } from '../pages/admin/AdminAiCenterPage'
 import { AdminPilotStudyPage } from '../pages/admin/AdminPilotStudyPage'
 import { AdminUsersRbacPage } from '../pages/admin/AdminUsersRbacPage'
 import { LearnerAuthPage } from '../pages/auth/LearnerAuthPage'
-import { CounterfactualDualInspector } from '../components/admin/CounterfactualDualInspector'
+import { PedagogicalSanityCard } from '../components/admin/PedagogicalSanityCard'
 import { SafetyAnalyticsCharts } from '../components/admin/SafetyAnalyticsCharts'
 import { RubricDryRunPanel } from '../components/expert/RubricDryRunPanel'
 
@@ -197,72 +197,26 @@ describe('Pha 2 WP-09 & WP-10: Cohort clarity, Retrain banner, KL chart, What-If
     expect(screen.getByText(/Ngưỡng an toàn <= 0\.020/)).toBeInTheDocument()
   })
 
-  it('provides What-If quick presets with Delta summary & enforces backend 75% pass threshold on RubricDryRunPanel', async () => {
-    vi.spyOn(adminApi, 'apiAdminListLearners').mockResolvedValue({
-      total: 1,
-      learners: [
-        {
-          id: 'learner-1',
-          username: 'real_u',
-          display_name: 'Real User',
-          cohort_type: 'pilot',
-          is_active: true,
-          goal_blueprints: ['backend'],
-          concepts_touched: 2,
-          concepts_mastered: 1,
-          avg_mastery: 0.5,
-          attempts_count: 4,
-          rl_decisions_count: 4,
-          zpd_feedback: { just_right: 2, too_hard: 0, too_easy: 0 },
-          created_at: '2026-12-18T00:00:00Z',
-        },
+  it('renders PedagogicalSanityCard inline checks & enforces backend 75% pass threshold on RubricDryRunPanel', async () => {
+    const sanitySpy = vi.spyOn(adminApi, 'apiAdminRunSanityChecks').mockResolvedValueOnce({
+      model_version: 'gnn_ppo_v6_1_base',
+      checkpoint_sha256: 'a'.repeat(64),
+      domain_slug: 'backend',
+      passed_count: 5,
+      total_checks: 5,
+      all_passed: true,
+      checked_at: '2026-12-23T00:00:00Z',
+      checks: [
+        { id: 'forgetting_monotonicity', title: 'Nhắc ôn theo thời gian quên', passed: true, evidence: { p_review_fresh: 0.1, p_review_after_30d: 0.8 } },
       ],
     })
-    const inspectSpy = vi
-      .spyOn(adminApi, 'apiAdminInspectPolicy')
-      .mockResolvedValueOnce({
-        domain_slug: 'backend',
-        user_id: 'learner-1',
-        simulated_time_offset_days: 0,
-        model_version: 'gnn_ppo_v6_1_base',
-        checkpoint_sha256: 'a'.repeat(64),
-        value_estimate_v: 40,
-        unmasked_valid: true,
-        selected_action: {
-          concept_slug: 'web-http',
-          node_idx: 0,
-          learning_mode: 'Learn_New',
-          policy_source: 'gnn_ppo_masked',
-          guardrail_applied: false,
-        },
-        nodes: [],
-      })
-      .mockResolvedValueOnce({
-        domain_slug: 'backend',
-        user_id: 'learner-1',
-        simulated_time_offset_days: 30,
-        model_version: 'gnn_ppo_v6_1_base',
-        checkpoint_sha256: 'a'.repeat(64),
-        value_estimate_v: 48,
-        unmasked_valid: true,
-        selected_action: {
-          concept_slug: 'net-internet',
-          node_idx: 1,
-          learning_mode: 'Spaced_Review',
-          policy_source: 'gnn_ppo_masked',
-          guardrail_applied: false,
-        },
-        nodes: [],
-      })
 
-    render(<CounterfactualDualInspector availableDomains={['backend', 'frontend']} />)
-    fireEvent.click(screen.getByTestId('whatif-preset-forgetting'))
+    render(<PedagogicalSanityCard availableDomains={['backend', 'frontend']} />)
+    fireEvent.click(screen.getByTestId('admin-run-sanity-checks-btn'))
     await waitFor(() => {
-      const delta = screen.getByTestId('whatif-delta-summary')
-      expect(delta.textContent).toContain('+8.00 (+20.0%)')
-      expect(delta.textContent).toContain('Hành động dịch chuyển')
+      expect(screen.getByTestId('admin-sanity-results').textContent).toContain('5/5 nguyên tắc đạt chuẩn')
     })
-    expect(inspectSpy).toHaveBeenCalledTimes(2)
+    expect(sanitySpy).toHaveBeenCalledWith({ domain_slug: 'backend' })
 
     const { rerender } = render(
       <RubricDryRunPanel

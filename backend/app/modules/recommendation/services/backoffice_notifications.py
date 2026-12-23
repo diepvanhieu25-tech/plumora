@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -166,19 +166,30 @@ def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], boo
         c_slug = str(gap["concept_slug"])
         missing = [str(m) for m in gap["missing_items"]]
         tab = _infer_cms_target_tab(missing)
+        is_draft = str(gap.get("lifecycle_status", "draft")) != "published"
+        action_step = "lab" if tab == "code" else tab
+        action_url = (
+            f"/backoffice/studio/domains/{d_slug}/concepts/{c_slug}/{action_step}"
+            if tab in ("playbook", "diagram", "questions", "code")
+            else f"/backoffice/studio/domains/{d_slug}"
+        )
         candidates.append(
             {
                 "dedupe_key": f"cms:gap:{d_slug}:{c_slug}",
                 "category": "cms_readiness",
-                "severity": "warning",
+                "severity": "info" if is_draft else "warning",
                 "title": f"[{d_slug}] Chủ đề '{gap['title']}' chưa đủ 5 trụ cột",
-                "message": f"Còn thiếu: {', '.join(missing)}. Bấm để mở đúng tab biên soạn.",
+                "message": (
+                    f"Bản nháp đang biên soạn — còn thiếu: {', '.join(missing)}."
+                    if is_draft
+                    else f"Còn thiếu: {', '.join(missing)}. Bấm để mở đúng tab biên soạn."
+                ),
                 "target_role": "all",
                 "target_view": "expert_domains",
                 "target_tab": tab,
                 "domain_slug": d_slug,
                 "concept_slug": c_slug,
-                "action_url": f"/backoffice/studio/domains/{d_slug}",
+                "action_url": action_url,
             }
         )
     return candidates, cms_sync_ok
@@ -258,7 +269,20 @@ def sync_and_list_backoffice_notifications(
         .limit(100)
     )
     rows = db.scalars(stmt).all()
-    unread_count = sum(1 for r in rows if r.read_at is None)
+    unread_count = int(
+        db.scalar(
+            select(func.count())
+            .select_from(BackOfficeNotificationModel)
+            .where(
+                BackOfficeNotificationModel.target_role.in_(allowed_roles),
+                BackOfficeNotificationModel.dismissed_at.is_(None),
+                BackOfficeNotificationModel.resolved_at.is_(None),
+                BackOfficeNotificationModel.read_at.is_(None),
+                BackOfficeNotificationModel.severity.in_(("critical", "warning")),
+            )
+        )
+        or 0
+    )
     filtered = [
         r
         for r in rows
@@ -335,6 +359,7 @@ def post_mark_all_notifications_read(
             BackOfficeNotificationModel.target_role.in_(allowed_roles),
             BackOfficeNotificationModel.read_at.is_(None),
             BackOfficeNotificationModel.dismissed_at.is_(None),
+            BackOfficeNotificationModel.resolved_at.is_(None),
         )
     ).all()
     for r in rows:

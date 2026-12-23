@@ -129,7 +129,8 @@ describe('Plumora v6.1 UI, Motion, Interactive Diagrams & Syntax Highlighting (D
 
     render(<AdminAiCenterPage initialTab="overview" />)
     await waitFor(() => {
-      expect(screen.getByTestId('admin-run-sanity-checks-btn')).toBeInTheDocument()
+      expect(screen.getByTestId('bo-ai-overview-panel')).toBeInTheDocument()
+      expect(screen.queryByTestId('admin-run-sanity-checks-btn')).toBeNull()
     })
     fireEvent.click(screen.getByTestId('bo-ai-tab-training'))
     await waitFor(() => {
@@ -138,6 +139,7 @@ describe('Plumora v6.1 UI, Motion, Interactive Diagrams & Syntax Highlighting (D
     fireEvent.click(screen.getByTestId('bo-ai-tab-registry'))
     await waitFor(() => {
       expect(screen.getByTestId('head-to-head-safety-scorecard')).toBeInTheDocument()
+      expect(screen.getByTestId('admin-run-sanity-checks-btn')).toBeInTheDocument()
     })
   })
 

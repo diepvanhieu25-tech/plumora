@@ -502,15 +502,12 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
     render(
       <BackOfficeAlertCenter
         notifications={[]}
-        sessionEvents={[]}
         scanning={false}
         lastScannedAt="04:00"
         badgeCount={0}
         onNavigateNotification={vi.fn()}
         onMarkNotificationRead={vi.fn()}
         onOpenAllNotifications={vi.fn()}
-        onMarkEventsRead={vi.fn()}
-        onClearEvents={vi.fn()}
       />,
     )
     fireEvent.click(screen.getByTestId('bo-alert-bell-btn'))

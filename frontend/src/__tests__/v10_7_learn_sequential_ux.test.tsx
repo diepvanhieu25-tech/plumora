@@ -363,6 +363,6 @@ describe('Plumora v10.7 Sequential Learning UX & Clarity', () => {
     }
     render(<SafetyAnalyticsCharts models={[mockModel]} selectedCandidate={mockModel} klMax={0.02} />)
     fireEvent.click(screen.getByRole('button', { name: 'Hiệu quả vs Prod' }))
-    expect(screen.getByText(/Mốc gốc \(Base = 1\.000\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Mốc chuẩn bản gốc = 1\.000/)).toBeInTheDocument()
   })
 })

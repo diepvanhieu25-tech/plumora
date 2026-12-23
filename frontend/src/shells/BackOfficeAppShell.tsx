@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react'
 import {
   AlertTriangle,
   BarChart3,
-  Bell,
   BookOpen,
   Cpu,
   FlaskConical,
@@ -10,6 +9,7 @@ import {
   Users,
 } from 'lucide-react'
 import type { BackOfficeNotificationItem } from '../api/backofficeNotificationsApi'
+import { BackOfficeAccountMenu } from '../components/ui/BackOfficeAccountMenu'
 import { BackOfficeAlertCenter } from '../components/ui/BackOfficeAlertCenter'
 import { SafetyConfirmModal } from '../components/ui/SafetyConfirmModal'
 import {
@@ -47,9 +47,19 @@ interface NavItemDef {
   testId: string
 }
 
+const CMS_VIEWS: BackOfficeView[] = [
+  'expert_domains',
+  'expert_readiness',
+  'expert_blueprints',
+  'expert_playbook',
+  'expert_diagram',
+  'expert_questions',
+  'expert_code',
+]
+
 const ADMIN_AI_NAV_ITEMS: NavItemDef[] = [
   {
-    view: 'admin_online_rl',
+    view: 'admin_rl_observability',
     matchViews: ['admin_rl_observability', 'admin_online_rl', 'admin_registry'],
     label: 'Trung tâm AI Khuyến nghị',
     icon: Cpu,
@@ -72,7 +82,7 @@ const ADMIN_AI_NAV_ITEMS: NavItemDef[] = [
 const CMS_COHORT_NAV_ITEMS: NavItemDef[] = [
   {
     view: 'expert_domains',
-    matchViews: ['expert_domains', 'expert_questions', 'expert_code'],
+    matchViews: CMS_VIEWS,
     label: 'Quản lý Học liệu (CMS)',
     icon: BookOpen,
     testId: 'bo-nav-cms',
@@ -83,19 +93,11 @@ const CMS_COHORT_NAV_ITEMS: NavItemDef[] = [
     icon: BarChart3,
     testId: 'bo-nav-cohort',
   },
-  {
-    view: 'backoffice_notifications',
-    label: 'Trung tâm Thông báo',
-    icon: Bell,
-    testId: 'bo-nav-notifications',
-  },
 ]
 
 function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView {
   if (
-    rawView === 'expert_domains' ||
-    rawView === 'expert_questions' ||
-    rawView === 'expert_code' ||
+    CMS_VIEWS.includes(rawView as BackOfficeView) ||
     rawView === 'expert_cohort' ||
     rawView === 'backoffice_notifications' ||
     rawView === 'admin_rl_observability' ||
@@ -104,24 +106,44 @@ function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView 
     rawView === 'admin_users' ||
     rawView === 'admin_pilot'
   ) {
-    return rawView
+    return rawView as BackOfficeView
   }
   if (rawView === 'cohort' || rawView === 'backoffice_cohort') {
     return 'expert_cohort'
   }
-  return role === 'admin' ? 'admin_online_rl' : 'expert_domains'
+  return role === 'admin' ? 'admin_rl_observability' : 'expert_domains'
 }
 
 function resolveAiCenterTab(view: BackOfficeView): AiCenterTab {
-  if (view === 'admin_rl_observability') return 'overview'
+  if (view === 'admin_online_rl') return 'training'
   if (view === 'admin_registry') return 'registry'
-  return 'training'
+  return 'overview'
+}
+
+function viewForAiCenterTab(tab: AiCenterTab): BackOfficeView {
+  if (tab === 'training') return 'admin_online_rl'
+  if (tab === 'registry') return 'admin_registry'
+  return 'admin_rl_observability'
 }
 
 function resolveCmsTab(view: BackOfficeView): StudioSubTab {
+  if (view === 'expert_readiness') return 'governance'
+  if (view === 'expert_blueprints') return 'blueprints'
+  if (view === 'expert_playbook') return 'playbook'
+  if (view === 'expert_diagram') return 'diagram'
   if (view === 'expert_questions') return 'questions'
   if (view === 'expert_code') return 'code'
   return 'graph'
+}
+
+function viewForCmsTab(tab: StudioSubTab): BackOfficeView {
+  if (tab === 'governance') return 'expert_readiness'
+  if (tab === 'blueprints') return 'expert_blueprints'
+  if (tab === 'playbook') return 'expert_playbook'
+  if (tab === 'diagram') return 'expert_diagram'
+  if (tab === 'questions') return 'expert_questions'
+  if (tab === 'code') return 'expert_code'
+  return 'expert_domains'
 }
 
 function BackOfficeShellInner({
@@ -136,29 +158,24 @@ function BackOfficeShellInner({
   const currentView = normalizeBackOfficeView(activeView, role)
   const studio = useBackOfficeStudio()
   const [auditTrigger, setAuditTrigger] = useState(0)
-  const [cmsOverrideTab, setCmsOverrideTab] = useState<StudioSubTab | null>(null)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
 
   const alertState = useBackOfficeAlerts({
     auditTrigger,
   })
-  const { pushSessionEvent } = alertState
 
   const handleNotify = useCallback(
     (msg: string, tone: 'success' | 'error' | 'info' = 'info') => {
-      pushSessionEvent(msg, tone)
       onNotify?.(msg, tone)
     },
-    [onNotify, pushSessionEvent],
+    [onNotify],
   )
 
   const bumpAudit = useCallback(() => {
     setAuditTrigger((n) => n + 1)
   }, [])
 
-  const isCmsView =
-    currentView === 'expert_domains' ||
-    currentView === 'expert_questions' ||
-    currentView === 'expert_code'
+  const isCmsView = CMS_VIEWS.includes(currentView)
   const isAiCenterView =
     currentView === 'admin_rl_observability' ||
     currentView === 'admin_online_rl' ||
@@ -169,12 +186,13 @@ function BackOfficeShellInner({
     params?: { domainSlug?: string; conceptSlug?: string; cmsSubTab?: StudioSubTab },
   ) {
     studio.requestGuardedAction(() => {
+      const nextView = params?.cmsSubTab ? viewForCmsTab(params.cmsSubTab) : targetView
+      const hasExplicitConcept = params !== undefined && 'conceptSlug' in params
       if (params?.domainSlug) studio.setSelectedDomainSlug(params.domainSlug)
-      if (params?.conceptSlug) studio.setSelectedConceptSlug(params.conceptSlug)
-      setCmsOverrideTab(params?.cmsSubTab ?? null)
-      onNavigate(targetView, {
+      if (hasExplicitConcept) studio.setSelectedConceptSlug(params.conceptSlug ?? '')
+      onNavigate(nextView, {
         domainSlug: params?.domainSlug ?? studio.selectedDomainSlug,
-        conceptSlug: params?.conceptSlug ?? studio.selectedConceptSlug,
+        conceptSlug: hasExplicitConcept ? params.conceptSlug : studio.selectedConceptSlug,
       })
     })
   }
@@ -226,14 +244,6 @@ function BackOfficeShellInner({
         }`}
       >
         <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        {item.view === 'backoffice_notifications' && alertState.badgeCount > 0 && (
-          <span
-            data-testid="bo-nav-notifications-badge"
-            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-error text-on-error text-[10px] font-mono font-bold flex items-center justify-center shrink-0"
-          >
-            {alertState.badgeCount > 99 ? '99+' : alertState.badgeCount}
-          </span>
-        )}
         <span
           role="tooltip"
           className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 translate-x-1 group-hover:translate-x-0 group-focus-visible:translate-x-0 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform] duration-150 z-50"
@@ -244,7 +254,9 @@ function BackOfficeShellInner({
     )
   }
 
-  const brandTooltipLabel = isAdmin ? 'Plumora Back-Office · Quản trị viên' : 'Plumora Back-Office · Chuyên gia'
+  const brandTooltipLabel = isAdmin
+    ? 'Plumora Back-Office · Quản trị viên'
+    : 'Plumora Back-Office · Chuyên gia'
 
   const portalGroupKey = isCmsView ? 'cms' : isAiCenterView ? 'ai_center' : currentView
 
@@ -254,105 +266,87 @@ function BackOfficeShellInner({
       className="min-h-screen bg-background text-on-surface flex flex-col lg:flex-row overflow-x-clip"
       data-testid="backoffice-app-shell"
     >
-      {/* MSU Green Slim Icon Rail */}
+      {/* MSU Green Slim Icon Rail (Workspaces + bottom single Bell & confirmed Logout) */}
       <aside
         aria-label="Thanh điều hướng Back-Office"
-        className="w-full lg:w-[64px] lg:m-3 lg:h-[calc(100vh-24px)] lg:sticky lg:top-3 bg-brand text-on-brand-muted lg:rounded-2xl shadow-xl flex flex-row lg:flex-col items-center justify-between px-3 py-2.5 lg:px-0 lg:py-4 shrink-0 z-30"
+        className="w-full lg:w-[64px] lg:m-3 lg:h-[calc(100vh-24px)] lg:sticky lg:top-3 bg-brand text-on-brand-muted lg:rounded-2xl shadow-xl flex flex-row lg:flex-col items-center justify-between lg:justify-start px-3 py-2.5 lg:px-0 lg:py-4 gap-2 sm:gap-3 lg:gap-4 shrink-0 z-30"
       >
-        <div className="flex flex-row lg:flex-col items-center gap-3 lg:gap-4">
-          <div className="relative group flex items-center justify-center lg:pb-3 lg:border-b lg:border-white/10 lg:w-10">
-            <span className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-xs">
-              <img
-                src="/logo_main.webp"
-                alt="Logo Plumora Back-Office"
-                className="w-7 h-7 object-contain shrink-0"
-              />
-            </span>
-            <span
-              role="tooltip"
-              className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50"
-            >
-              {brandTooltipLabel}
-            </span>
-          </div>
-
-          <nav aria-label="Điều hướng Back-Office" className="flex flex-row lg:flex-col items-center gap-2">
-            {isAdmin && (
-              <>
-                {ADMIN_AI_NAV_ITEMS.map(renderRailButtonContent)}
-                <div className="hidden lg:block w-7 h-px bg-white/10 my-1" aria-hidden="true" />
-              </>
-            )}
-            {CMS_COHORT_NAV_ITEMS.map(renderRailButtonContent)}
-          </nav>
+        <div className="relative group flex items-center justify-center lg:pb-3 lg:border-b lg:border-on-brand/15 lg:w-10 shrink-0">
+          <span className="w-10 h-10 rounded-xl bg-surface-bright flex items-center justify-center shadow-xs">
+            <img
+              src="/logo_main.webp"
+              alt="Logo Plumora Back-Office"
+              className="w-7 h-7 object-contain shrink-0"
+            />
+          </span>
+          <span
+            role="tooltip"
+            className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50"
+          >
+            {brandTooltipLabel}
+          </span>
         </div>
 
-        <div className="flex flex-row lg:flex-col items-center gap-2 lg:pt-3 lg:border-t lg:border-white/10 lg:w-10">
+        <nav aria-label="Điều hướng Back-Office" className="flex flex-row lg:flex-col items-center gap-1.5 sm:gap-2">
+          {isAdmin && (
+            <>
+              {ADMIN_AI_NAV_ITEMS.map(renderRailButtonContent)}
+              <div className="hidden lg:block w-7 h-px bg-on-brand/15 my-1" aria-hidden="true" />
+            </>
+          )}
+          {CMS_COHORT_NAV_ITEMS.map(renderRailButtonContent)}
+        </nav>
+
+        <div className="lg:mt-auto flex flex-row lg:flex-col items-center gap-1.5 sm:gap-2 lg:pt-3 lg:border-t lg:border-on-brand/15 shrink-0">
+          <BackOfficeAlertCenter
+            placement="rail"
+            notifications={alertState.notifications}
+            scanning={alertState.scanning}
+            lastScannedAt={alertState.lastScannedAt}
+            badgeCount={alertState.badgeCount}
+            isActivePage={currentView === 'backoffice_notifications'}
+            onNavigateNotification={handleNavigateNotification}
+            onMarkNotificationRead={(id) => void alertState.markRead(id)}
+            onOpenAllNotifications={() => handleGuardedNavigate('backoffice_notifications')}
+          />
           <button
             type="button"
-            onClick={() => studio.requestGuardedAction(() => {
-              void onLogout()
-            })}
             data-testid="logout-btn"
             aria-label="Đăng xuất khỏi Back-Office"
-            title={`Đăng xuất (${user.username})`}
-            className="relative group w-10 h-10 rounded-xl hover:bg-error/90 text-on-brand-muted hover:text-on-brand flex items-center justify-center bo-btn-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            title="Đăng xuất"
+            onClick={() => setLogoutConfirmOpen(true)}
+            className="relative group w-10 h-10 rounded-xl flex items-center justify-center text-on-brand-muted hover:bg-brand-soft hover:text-on-brand bo-btn-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <LogOut className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span
               role="tooltip"
               className="pointer-events-none hidden lg:block absolute left-full ml-3.5 top-1/2 -translate-y-1/2 translate-x-1 group-hover:translate-x-0 group-focus-visible:translate-x-0 px-3 py-1.5 rounded-lg bg-brand text-on-brand border border-brand-border text-xs font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform] duration-150 z-50"
             >
-              Đăng xuất ({user.username})
+              Đăng xuất
             </span>
           </button>
         </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-3 z-20 mx-4 sm:mx-6 lg:mx-7 mt-3 rounded-2xl bg-surface-bright/95 border border-outline-variant backdrop-blur-sm shadow-xs px-4 sm:px-5 min-h-[54px] py-2 flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-3 z-20 mx-4 sm:mx-6 lg:mx-7 mt-3 rounded-2xl bg-surface-bright/95 border border-outline-variant backdrop-blur-sm shadow-xs px-4 sm:px-5 min-h-[58px] py-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <h1 className="text-sm font-semibold text-on-surface tracking-tight truncate">
               {resolveBackOfficePageTitle(currentView)}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 ml-auto">
+          <div className="flex items-center gap-2.5 ml-auto min-w-0">
             {studio.isDirty && (
               <span
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-xs font-medium text-ai-sunlit-text"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ai-sunlit-bg border border-ai-sunlit-border/40 text-xs font-medium text-ai-sunlit-text"
                 data-testid="bo-dirty-indicator"
               >
                 <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Có thay đổi chưa lưu</span>
               </span>
             )}
-            <BackOfficeAlertCenter
-              notifications={alertState.notifications}
-              sessionEvents={alertState.sessionEvents}
-              scanning={alertState.scanning}
-              lastScannedAt={alertState.lastScannedAt}
-              badgeCount={alertState.badgeCount}
-              onNavigateNotification={handleNavigateNotification}
-              onMarkNotificationRead={(id) => void alertState.markRead(id)}
-              onOpenAllNotifications={() => handleGuardedNavigate('backoffice_notifications')}
-              onMarkEventsRead={alertState.markSessionEventsRead}
-              onClearEvents={alertState.clearSessionEvents}
-            />
-            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant text-xs">
-              <span className="font-mono font-medium text-on-surface" data-testid="active-username">
-                {user.username}
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold ${
-                  isAdmin
-                    ? 'bg-brand text-on-brand'
-                    : 'bg-primary-container text-on-primary-container border border-outline-variant'
-                }`}
-              >
-                {isAdmin ? 'Admin' : 'Expert'}
-              </span>
-            </div>
+            <BackOfficeAccountMenu user={user} />
           </div>
         </header>
 
@@ -360,7 +354,7 @@ function BackOfficeShellInner({
           <div key={portalGroupKey} className="bo-panel-enter">
             {isCmsView && (
               <ExpertDomainsPage
-                initialTab={cmsOverrideTab ?? resolveCmsTab(currentView)}
+                initialTab={resolveCmsTab(currentView)}
                 onNavigate={handleGuardedNavigate}
                 onNotify={handleNotify}
                 onAuditTrigger={bumpAudit}
@@ -384,6 +378,7 @@ function BackOfficeShellInner({
             {isAdmin && isAiCenterView && (
               <AdminAiCenterPage
                 initialTab={resolveAiCenterTab(currentView)}
+                onChangeTab={(tab) => onNavigate(viewForAiCenterTab(tab))}
                 onNotify={handleNotify}
               />
             )}
@@ -404,6 +399,26 @@ function BackOfficeShellInner({
         confirmLabel="Hủy thay đổi & Chuyển trang"
         onCancel={studio.pendingNavigationPrompt.cancel}
         onConfirm={studio.pendingNavigationPrompt.confirmDiscard}
+      />
+
+      <SafetyConfirmModal
+        isOpen={logoutConfirmOpen}
+        variant={studio.isDirty ? 'danger' : 'warning'}
+        title={studio.isDirty ? 'Có thay đổi chưa lưu — Đăng xuất?' : 'Xác nhận đăng xuất?'}
+        description={
+          studio.isDirty
+            ? 'Bạn đang có chỉnh sửa chưa lưu trong CMS. Đăng xuất bây giờ sẽ hủy bỏ các thay đổi này.'
+            : 'Phiên làm việc Back-Office sẽ kết thúc và bạn sẽ quay về trang đăng nhập.'
+        }
+        cancelLabel="Ở lại"
+        confirmLabel={studio.isDirty ? 'Hủy thay đổi & Đăng xuất' : 'Đăng xuất'}
+        confirmTestId="confirm-logout-btn"
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setLogoutConfirmOpen(false)
+          if (studio.isDirty) studio.setIsDirty(false)
+          void onLogout()
+        }}
       />
     </div>
   )

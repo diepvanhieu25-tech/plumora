@@ -80,10 +80,9 @@ describe('Plumora v10.1 Back-Office & CMS Overhaul', () => {
     )
 
     const panel = screen.getByTestId('domain-buffer-breakdown')
-    const swatches = panel.querySelectorAll('[data-domain-color]')
-    const colors = Array.from(swatches).map((el) => el.getAttribute('data-domain-color'))
-    expect(new Set(colors).size).toBe(5)
+    expect(panel.textContent).toContain('Phân bố mẫu thật theo 5 chuyên ngành')
     expect(panel.textContent).toContain('Độ phủ 5/5 chuyên ngành')
+    expect(panel.querySelector('[role="img"]')).not.toBeNull()
   })
 
   it('supports single model delete & cleanup-blocked in AiRegistryTab while shielding base/active models', async () => {

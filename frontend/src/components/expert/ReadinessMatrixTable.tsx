@@ -116,7 +116,7 @@ export function ReadinessMatrixTable({
             {publishing
               ? 'Đang xuất bản...'
               : readiness.is_published
-                ? 'Xuất bản lại (Bump Version)'
+                ? 'Cập nhật bản phát hành'
                 : 'Xuất bản lĩnh vực'}
           </button>
         </div>
@@ -126,7 +126,7 @@ export function ReadinessMatrixTable({
         <div className="rounded-xl border border-ai-sunlit-border/60 bg-ai-sunlit-bg p-3.5 text-xs text-ai-sunlit-text">
           <div className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle className="h-4 w-4 text-tertiary" aria-hidden="true" />
-            Còn thiếu học liệu trước khi mở cổng Xuất bản (422 DOMAIN_NOT_READY):
+            Còn thiếu học liệu trước khi mở cổng xuất bản lĩnh vực:
           </div>
           <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
             {readiness.missing_items.slice(0, 6).map((item) => (

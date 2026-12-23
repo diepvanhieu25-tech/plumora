@@ -289,11 +289,25 @@ async function main() {
 
     await page.getByTestId('backoffice-app-shell').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByTestId('admin-ai-center-page').waitFor({ state: 'visible', timeout: 10000 });
+    if (!page.url().includes('/backoffice/mlops/observability')) {
+      throw new Error(`Admin default URL must be /backoffice/mlops/observability (got ${page.url()})`);
+    }
+    if ((await page.getByTestId('bo-nav-notifications').count()) > 0) {
+      throw new Error('Duplicate sidebar notification button bo-nav-notifications must NOT exist');
+    }
+    await page.getByTestId('bo-alert-bell-btn').waitFor({ state: 'visible', timeout: 10000 });
+    if ((await page.getByTestId('admin-counterfactual-dual-inspector').count()) > 0) {
+      throw new Error('Legacy What-If inspector admin-counterfactual-dual-inspector must NOT exist');
+    }
+
+    await page.getByTestId('bo-ai-tab-training').click();
+    await page.waitForURL('**/backoffice/mlops/online-rl', { timeout: 10000 });
     await page.getByTestId('experience-buffer-inspector').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('bo-ai-tab-overview').click();
-    await page.getByTestId('admin-counterfactual-dual-inspector').waitFor({ state: 'visible', timeout: 10000 });
+
     await page.getByTestId('bo-ai-tab-registry').click();
+    await page.waitForURL('**/backoffice/mlops/model-registry', { timeout: 10000 });
     await page.getByTestId('head-to-head-safety-scorecard').waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByTestId('pedagogical-sanity-card').waitFor({ state: 'visible', timeout: 10000 });
 
     if ((await page.getByTestId('bo-nav-health').count()) > 0) {
       throw new Error('Infra/System Health nav item must NOT exist in streamlined Back-Office sidebar');
@@ -306,7 +320,10 @@ async function main() {
     await page.getByTestId('bo-nav-cohort').click();
     await page.getByTestId('backoffice-cohort-analytics').waitFor({ state: 'visible', timeout: 10000 });
 
+    await page.getByTestId('bo-account-badge').waitFor({ state: 'visible', timeout: 5000 });
     await page.getByTestId('logout-btn').click();
+    await page.getByTestId('confirm-logout-btn').waitFor({ state: 'visible', timeout: 5000 });
+    await page.getByTestId('confirm-logout-btn').click();
     await page.getByTestId('input-username').waitFor({ state: 'visible', timeout: 10000 });
 
     // 10. Verify Expert Studio via /backoffice/login

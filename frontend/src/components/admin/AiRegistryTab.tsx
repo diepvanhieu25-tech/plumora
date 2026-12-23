@@ -10,6 +10,7 @@ import type { ModelRegistryItem, OnlineRlStatusResponse } from '../../types/admi
 import { InfoTooltip } from '../ui/InfoTooltip'
 import { SafetyConfirmModal } from '../ui/SafetyConfirmModal'
 import { Benchmark4TierTable } from './Benchmark4TierTable'
+import { PedagogicalSanityCard } from './PedagogicalSanityCard'
 import { RlLearningCurveChart } from './RlLearningCurveChart'
 import { SafetyAnalyticsCharts } from './SafetyAnalyticsCharts'
 import { SafetyGateScorecard } from './SafetyGateScorecard'
@@ -19,11 +20,12 @@ const PAGE_SIZE = 6
 interface AiRegistryTabProps {
   status: OnlineRlStatusResponse | null
   loading: boolean
+  availableDomains?: string[]
   onChanged: () => Promise<void>
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
-export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegistryTabProps) {
+export function AiRegistryTab({ status, loading, availableDomains, onChanged, onNotify }: AiRegistryTabProps) {
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [verdictFilter, setVerdictFilter] = useState<'ALL' | 'PASSED' | 'BLOCKED'>('ALL')
   const [query, setQuery] = useState('')
@@ -358,6 +360,8 @@ export function AiRegistryTab({ status, loading, onChanged, onNotify }: AiRegist
         selectedCandidate={selectedCandidate}
         klMax={klMax}
       />
+
+      <PedagogicalSanityCard availableDomains={availableDomains} />
 
       {/* Collapsible Thesis Scientific Benchmark Section */}
       {status && (

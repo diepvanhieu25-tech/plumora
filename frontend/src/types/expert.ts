@@ -1,5 +1,9 @@
 export type BackOfficeView =
   | 'expert_domains'
+  | 'expert_readiness'
+  | 'expert_blueprints'
+  | 'expert_playbook'
+  | 'expert_diagram'
   | 'expert_questions'
   | 'expert_code'
   | 'expert_cohort'

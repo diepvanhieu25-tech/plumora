@@ -12,6 +12,8 @@ import {
   Users,
 } from 'lucide-react'
 import { apiAdminGetPilotSummary } from '../../api/adminApi'
+import { BackOfficeKpiCard } from '../../components/ui/BackOfficeKpiCard'
+import { InfoTooltip } from '../../components/ui/InfoTooltip'
 import { buildHeaders } from '../../api/httpClient'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { getCached, setCached } from '../../utils/backofficeCache'
@@ -94,7 +96,6 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      onNotify(`Đã tải xuống dữ liệu Pilot Study (${format.toUpperCase()}).`, 'success')
     } catch {
       onNotify('Lỗi mạng khi xuất dữ liệu Pilot Study.', 'error')
     }
@@ -132,8 +133,16 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
   return (
     <div className="space-y-5 text-on-surface" data-testid="admin-pilot-study-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs font-medium text-outline">
-          Hồ sơ học viên thực nghiệm (`cohort = pilot`)
+        <div className="flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+          <span>Hồ sơ học viên thực nghiệm (Pilot)</span>
+          <InfoTooltip
+            mode="click"
+            icon="info"
+            label="Giải thích phạm vi dữ liệu Pilot"
+            title="Phạm vi mẫu thực nghiệm"
+            text="Chỉ tổng hợp và xuất CSV/JSON từ tài khoản gắn nhãn cohort = pilot. Toàn bộ tài khoản Demo, QA nội bộ và Standard đều bị loại khỏi chỉ số Pilot."
+            testId="pilot-info-tip"
+          />
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -170,55 +179,39 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
 
       {summary && (
         <>
-          {/* MSU Green Spotlight KPI + 3 Harmonic Brand KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="pl-bo-spotlight p-5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-on-brand-muted">
-                <span className="font-medium">Người dùng Pilot thật</span>
-                <span className="w-8 h-8 rounded-lg bg-brand-soft border border-brand-border text-accent flex items-center justify-center shrink-0">
-                  <Users className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-2xl font-semibold font-mono text-on-brand tabular-nums">
-                {summary.pilot_users_count}
-              </div>
-            </div>
+          {/* 4 Nature-Inspired SaaS KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <BackOfficeKpiCard
+              variant="spotlight"
+              label="Người dùng Pilot thật"
+              value={summary.pilot_users_count}
+              helper="Tài khoản gắn nhãn thực nghiệm"
+              icon={Users}
+            />
 
-            <div className="pl-surface-card p-5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                <span className="font-medium">Mastery trung bình Pilot</span>
-                <span className="w-8 h-8 rounded-lg bg-surface-container-low text-brand flex items-center justify-center shrink-0">
-                  <Award className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-2xl font-semibold font-mono text-brand tabular-nums">
-                {(summary.avg_pilot_mastery * 100).toFixed(1)}%
-              </div>
-            </div>
+            <BackOfficeKpiCard
+              tone="emerald"
+              label="Mastery trung bình Pilot"
+              value={`${(summary.avg_pilot_mastery * 100).toFixed(1)}%`}
+              helper="Điểm nắm vững TB toàn nhóm Pilot"
+              icon={Award}
+            />
 
-            <div className="pl-surface-card p-5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                <span className="font-medium">Tổng lượt làm bài Pilot</span>
-                <span className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
-                  <ClipboardCheck className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-2xl font-semibold font-mono text-primary tabular-nums">
-                {summary.total_pilot_attempts}
-              </div>
-            </div>
+            <BackOfficeKpiCard
+              tone="water"
+              label="Tổng lượt làm bài Pilot"
+              value={summary.total_pilot_attempts}
+              helper="Bao gồm 5 tầng & Engineering Lab"
+              icon={ClipboardCheck}
+            />
 
-            <div className="pl-surface-card p-5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                <span className="font-medium">Tổng gợi ý AI (Pilot)</span>
-                <span className="w-8 h-8 rounded-lg bg-ai-sunlit-bg text-ai-sunlit-text border border-ai-sunlit-border/50 flex items-center justify-center shrink-0">
-                  <Compass className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-2xl font-semibold font-mono text-on-surface tabular-nums">
-                {summary.total_pilot_rl_decisions}
-              </div>
-            </div>
+            <BackOfficeKpiCard
+              tone="earth"
+              label="Tổng gợi ý AI (Pilot)"
+              value={summary.total_pilot_rl_decisions}
+              helper="Lượt gợi ý GNN-PPO đã ghi nhận"
+              icon={Compass}
+            />
           </div>
 
           {/* Floating Row-Card Pilot Case Studies Table */}

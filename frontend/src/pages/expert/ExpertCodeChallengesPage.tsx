@@ -172,7 +172,7 @@ export function ExpertCodeChallengesPage({
     )
   }, [])
 
-  const resetToNewChallenge = useCallback((lang: CodeLanguage = 'python') => {
+  const resetToNewChallenge = useCallback((lang: CodeLanguage = 'python', shouldFocus = false) => {
     const nextStarter = defaultStarterForLanguage(lang)
     const nextSolution = defaultSolutionForLanguage(lang)
     const nextTests = [
@@ -214,6 +214,11 @@ export function ExpertCodeChallengesPage({
         testCases: nextTests,
       }),
     )
+    if (shouldFocus && typeof document !== 'undefined') {
+      window.setTimeout(() => {
+        document.getElementById('scr17-title-input')?.focus()
+      }, 0)
+    }
   }, [])
 
   const loadChallenges = useCallback(
@@ -332,11 +337,9 @@ export function ExpertCodeChallengesPage({
       })
       const msg = `Kiểm định thành công (chưa lưu DB): đạt ${res.passed_tests}/${res.total_tests} hạng mục (${res.runtime_ms}ms).`
       setStatusMsg(msg)
-      onNotify?.(msg, 'success')
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Lỗi chạy thử kiểm định (Dry-Run)'
       setErrorMsg(msg)
-      onNotify?.(msg, 'error')
       setVerificationResults(extractTestResultsFromError(err) as SandboxTestResultItem[])
     } finally {
       setDryRunning(false)
@@ -364,8 +367,8 @@ export function ExpertCodeChallengesPage({
         starterFailed: res.validation_run.starter_failed_at_least_one,
       })
       const msg = `Xuất bản Engineering Lab thành công (v${res.version}, ${res.validation_run.runtime_ms}ms).`
-      setStatusMsg(msg)
-      onNotify?.(msg, 'success')
+      if (onNotify) onNotify(msg, 'success')
+      else setStatusMsg(msg)
       setBaselineSnapshot(currentSnapshot)
       const refreshed = await apiExpertListCodeChallenges(conceptSlug)
       setExistingChallenges(refreshed.challenges)
@@ -388,8 +391,8 @@ export function ExpertCodeChallengesPage({
       await apiExpertArchiveCodeChallenge(conceptSlug, ch.id)
       setConfirmArchiveChallenge(null)
       const msg = `Đã lưu trữ bài Lab v${ch.version} cho '${conceptSlug}'.`
-      setStatusMsg(msg)
-      onNotify?.(msg, 'success')
+      if (onNotify) onNotify(msg, 'success')
+      else setStatusMsg(msg)
       await loadChallenges(conceptSlug, false)
       onDataMutated?.()
     } catch (err) {
@@ -440,7 +443,7 @@ export function ExpertCodeChallengesPage({
         existingChallenges={existingChallenges}
         selectedChallengeId={selectedChallengeId}
         onHydrateChallenge={(ch) => guardLabAction(() => hydrateFromChallenge(ch))}
-        onResetNew={() => guardLabAction(() => resetToNewChallenge(language))}
+        onResetNew={() => guardLabAction(() => resetToNewChallenge(language, true))}
         onRequestArchiveActive={(ch) => {
           setArchiveError(null)
           setConfirmArchiveChallenge(ch)

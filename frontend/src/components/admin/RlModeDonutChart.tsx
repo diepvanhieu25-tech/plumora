@@ -25,10 +25,17 @@ const MODE_GRADIENTS: Record<string, string> = {
 }
 
 const MODE_LABELS: Record<string, string> = {
-  Learn_New: 'Học bài mới (Learn)',
+  Learn_New: 'Học bài mới',
   Deep_Probe: 'Đào sâu 5 tầng',
   Code_Practice: 'Thực hành Code Lab',
   Spaced_Review: 'Ôn tập định kỳ',
+}
+
+const MODE_SHORT_LABELS: Record<string, string> = {
+  Learn_New: 'Học bài mới',
+  Deep_Probe: 'Đào sâu',
+  Code_Practice: 'Code Lab',
+  Spaced_Review: 'Ôn tập',
 }
 
 export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
@@ -50,8 +57,12 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
   })
 
   const hoveredSeg = hoveredMode ? segments.find((s) => s.mode === hoveredMode) : null
-  const activeCenterSeg = hoveredSeg ?? segments[0] ?? null
-  const centerPct = activeCenterSeg ? Math.round(activeCenterSeg.share_pct) : 0
+  const centerPrimary = hoveredSeg ? `${Math.round(hoveredSeg.share_pct)}%` : String(total)
+  const centerSecondary = hoveredSeg
+    ? (MODE_SHORT_LABELS[hoveredSeg.mode] ?? hoveredSeg.label)
+    : total > 0
+      ? 'lượt gợi ý'
+      : 'Chưa có'
 
   return (
     <div className="flex flex-col sm:flex-row items-center gap-6 pt-1">
@@ -142,11 +153,17 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-          <span className="font-mono text-lg font-bold text-on-surface tabular-nums leading-none">
-            {total > 0 ? `${centerPct}%` : '0%'}
+          <span
+            data-testid="rl-donut-center-value"
+            className="font-mono text-lg font-bold text-on-surface tabular-nums leading-none"
+          >
+            {centerPrimary}
           </span>
-          <span className="mt-1 text-[10px] font-medium text-outline truncate max-w-[78px]">
-            {hoveredSeg ? hoveredSeg.mode.replace('_', ' ') : total > 0 ? `Tổng ${total}` : 'Chưa có'}
+          <span
+            data-testid="rl-donut-center-label"
+            className="mt-1 text-[10px] font-medium text-outline truncate max-w-[82px]"
+          >
+            {centerSecondary}
           </span>
         </div>
       </div>

@@ -12,6 +12,7 @@ import {
 import type { DagCycleAnalysis } from '../../hooks/useDagTopologyEditor'
 import type { StudioSubTab } from '../../hooks/useExpertCmsWorkspace'
 import type { DomainListItem } from '../../types/learnerV2'
+import { InfoTooltip } from '../ui/InfoTooltip'
 
 interface ExpertDomainsToolbarProps {
   activeSubTab: StudioSubTab
@@ -92,7 +93,7 @@ export function ExpertDomainsToolbar({
   }> = [
     { id: 'graph', label: 'Bản đồ DAG', badge: nodesCount, testId: 'expert-subtab-graph', icon: GitBranch },
     { id: 'governance', label: 'Kiểm duyệt', badge: readinessSummary, testId: 'expert-subtab-governance', icon: ShieldCheck },
-    { id: 'blueprints', label: 'Khuôn mẫu Mục tiêu', testId: 'expert-subtab-blueprints', icon: Layers },
+    { id: 'blueprints', label: 'Lộ trình mục tiêu', testId: 'expert-subtab-blueprints', icon: Layers },
   ]
 
   return (
@@ -195,6 +196,22 @@ export function ExpertDomainsToolbar({
         {/* Right: Graph Actions (strictly scoped to Bản đồ DAG) */}
         {activeSubTab === 'graph' ? (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <InfoTooltip
+              mode="click"
+              icon="info"
+              align="right"
+              label="Xem quy trình xuất bản 4 bước"
+              title="Quy trình xuất bản học liệu (4 bước)"
+              testId="cms-workflow-info-tip"
+            >
+              <ol className="space-y-1 text-on-surface-variant list-decimal list-inside">
+                <li>Tạo chủ đề nháp (ẩn khỏi web Learn)</li>
+                <li>Mở Studio soạn 4 trụ cột (Playbook, Sơ đồ, Đề, Lab)</li>
+                <li>Kiểm duyệt đạt chuẩn 5/5</li>
+                <li>Xuất bản lên cổng Learn</li>
+              </ol>
+            </InfoTooltip>
+
             <button
               type="button"
               onClick={onOpenCopilot}
@@ -237,7 +254,23 @@ export function ExpertDomainsToolbar({
             </button>
           </div>
         ) : (
-          <div aria-hidden="true" className="hidden xl:block" />
+          <div className="flex justify-end shrink-0">
+            <InfoTooltip
+              mode="click"
+              icon="info"
+              align="right"
+              label="Xem quy trình xuất bản 4 bước"
+              title="Quy trình xuất bản học liệu (4 bước)"
+              testId="cms-workflow-info-tip"
+            >
+              <ol className="space-y-1 text-on-surface-variant list-decimal list-inside">
+                <li>Tạo chủ đề nháp (ẩn khỏi web Learn)</li>
+                <li>Mở Studio soạn 4 trụ cột (Playbook, Sơ đồ, Đề, Lab)</li>
+                <li>Kiểm duyệt đạt chuẩn 5/5</li>
+                <li>Xuất bản lên cổng Learn</li>
+              </ol>
+            </InfoTooltip>
+          </div>
         )}
       </div>
 

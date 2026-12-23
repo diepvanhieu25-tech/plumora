@@ -10,6 +10,7 @@ import {
   shouldAnimateChart,
 } from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
+import { InfoTooltip } from '../ui/InfoTooltip'
 
 const MODE_LABELS: Record<string, string> = {
   Learn_New: 'Học bài mới',
@@ -51,50 +52,59 @@ export function AiTrainingBufferPanel({
       data-testid="experience-buffer-inspector"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-          <Database className="w-4 h-4 text-primary" aria-hidden="true" />
-          <span>Kho Dữ liệu Huấn luyện Thật</span>
-        </h2>
-        {bufferSummary && (
-          <span className="text-xs font-mono text-outline">
-            Điểm thưởng TB: <strong className="text-on-surface">{bufferSummary.reward_stats.mean.toFixed(2)}</strong>
-          </span>
-        )}
+        <div>
+          <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
+            <Database className="w-4 h-4 text-primary" aria-hidden="true" />
+            <span>Kho Dữ liệu Huấn luyện Thật</span>
+          </h2>
+          <p className="text-[11px] text-outline mt-0.5">
+            Tổng hợp lượt tương tác thật của học viên để tinh chỉnh AI (tự động loại tài khoản Demo/QA).
+          </p>
+        </div>
       </div>
 
       {!bufferSummary || bufferSummary.total_transitions === 0 ? (
-        <div className="p-4 rounded-xl bg-background text-xs text-outline">
+        <div className="p-5 rounded-xl bg-background border border-dashed border-outline-variant text-xs text-outline">
           Chưa có mẫu tương tác nào. Khi học viên làm bài đánh giá 5 tầng hoặc Code Lab, dữ liệu sẽ tự động tích lũy tại đây.
         </div>
       ) : (
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-xl bg-surface-container-low">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl bg-surface-container-low space-y-1">
               <div className="text-[11px] text-outline">Mẫu học thật hợp lệ</div>
-              <div className="mt-1 text-xl font-bold font-mono text-primary" data-testid="buffer-non-demo-count">
+              <div className="text-xl font-bold font-mono text-primary tabular-nums" data-testid="buffer-non-demo-count">
                 {bufferSummary.non_demo_samples ?? bufferSummary.total_transitions}
               </div>
-            </div>
-            <div className="p-3.5 rounded-xl bg-surface-container-low">
-              <div className="text-[11px] text-outline">Khoảng điểm phản hồi</div>
-              <div className="mt-1 text-base font-bold font-mono text-on-surface">
-                {bufferSummary.reward_stats.min.toFixed(2)} .. {bufferSummary.reward_stats.max.toFixed(2)}
+              <div className="text-[10px] text-outline">
+                Đã loại {bufferSummary.excluded_demo_samples ?? 0} mẫu Demo/QA
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-surface-container-low col-span-2 sm:col-span-1">
-              <div className="text-[11px] text-outline">Lọc &amp; Behavior Prob TB</div>
-              <div className="mt-1 text-xs font-mono text-on-surface space-y-0.5">
-                <div>
-                  Loại Demo: <strong>{bufferSummary.excluded_demo_samples ?? 0}</strong>
-                </div>
-                <div>
-                  Prob TB:{' '}
-                  <strong>
-                    {bufferSummary.avg_behavior_prob != null
-                      ? bufferSummary.avg_behavior_prob.toFixed(3)
-                      : '--'}
-                  </strong>
-                </div>
+
+            <div className="p-3.5 rounded-xl bg-surface-container-low space-y-1">
+              <div className="text-[11px] text-outline">Điểm tiến bộ (Reward)</div>
+              <div className="text-base font-bold font-mono text-on-surface tabular-nums">
+                TB {bufferSummary.reward_stats.mean.toFixed(2)}
+              </div>
+              <div className="text-[10px] text-outline font-mono tabular-nums">
+                Từ {bufferSummary.reward_stats.min.toFixed(2)} đến {bufferSummary.reward_stats.max.toFixed(2)} · Âm: khó · Dương: tiến bộ
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-surface-container-low space-y-1">
+              <div className="text-[11px] text-outline flex items-center gap-1">
+                <span>Độ tin cậy gợi ý TB</span>
+                <InfoTooltip
+                  align="right"
+                  text="Xác suất trung bình mà mô hình AI gán cho gợi ý ban đầu; dùng để giữ ổn định bước cập nhật Online RL."
+                />
+              </div>
+              <div className="text-base font-bold font-mono text-on-surface tabular-nums">
+                {bufferSummary.avg_behavior_prob != null
+                  ? `${(bufferSummary.avg_behavior_prob * 100).toFixed(1)}%`
+                  : '--'}
+              </div>
+              <div className="text-[10px] text-outline">
+                Cơ sở kiểm soát bước học mới
               </div>
             </div>
           </div>
@@ -107,7 +117,11 @@ export function AiTrainingBufferPanel({
             const domainChartData = domainKeys.map((dom) => {
               const cnt = Number(bufferSummary.by_domain[dom] ?? 0)
               const pct = Math.round((cnt / totalSamples) * 1000) / 10
-              const palette = DOMAIN_PALETTE[dom] ?? { color: 'var(--color-outline)', tint: 'var(--color-surface-container-low)', label: dom }
+              const palette = DOMAIN_PALETTE[dom] ?? {
+                color: 'var(--color-outline)',
+                tint: 'var(--color-surface-container-low)',
+                label: dom,
+              }
               return { domain: dom, label: palette.label, count: cnt, pct, color: palette.color }
             })
             const coveredCount = CANONICAL_DOMAINS.filter(
@@ -117,9 +131,14 @@ export function AiTrainingBufferPanel({
             return (
               <div className="p-4 rounded-xl bg-surface-container-low space-y-3" data-testid="domain-buffer-breakdown">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-xs text-outline">
-                    Bộ đệm Dữ liệu thật theo 5 chuyên ngành
-                  </span>
+                  <div>
+                    <span className="font-semibold text-xs text-on-surface block">
+                      Phân bố mẫu thật theo 5 chuyên ngành
+                    </span>
+                    <span className="text-[11px] text-outline">
+                      Di chuột vào thanh để xem số mẫu và tỷ lệ phần trăm từng ngành.
+                    </span>
+                  </div>
                   <span
                     className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold ${
                       coveredCount >= 5
@@ -151,7 +170,12 @@ export function AiTrainingBufferPanel({
                         axisLine={false}
                         tickLine={false}
                         width={118}
-                        tick={{ ...CHART_AXIS_TICK, fontFamily: 'Be Vietnam Pro, sans-serif', fill: 'var(--color-on-surface)', fontWeight: 600 }}
+                        tick={{
+                          ...CHART_AXIS_TICK,
+                          fontFamily: 'Be Vietnam Pro, sans-serif',
+                          fill: 'var(--color-on-surface)',
+                          fontWeight: 600,
+                        }}
                       />
                       <Tooltip
                         wrapperStyle={{ zIndex: 30 }}
@@ -188,24 +212,11 @@ export function AiTrainingBufferPanel({
                   </ResponsiveContainer>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-outline-variant/60 text-[11px]">
-                  {domainChartData.map((d) => (
-                    <span
-                      key={d.domain}
-                      data-domain-color={d.color}
-                      className="inline-flex items-center gap-1.5 font-medium text-on-surface-variant"
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: d.color }}
-                      />
-                      <span>{d.label}:</span>
-                      <strong className="font-mono text-on-surface tabular-nums">
-                        {d.count} ({d.pct}%)
-                      </strong>
-                    </span>
-                  ))}
-                </div>
+                {coveredCount < 5 && (
+                  <p className="text-[11px] text-outline">
+                    Các ngành chưa có cột dữ liệu sẽ tự động được lấp đầy khi học viên hoàn thành bài 5 tầng hoặc Code Lab ở ngành đó.
+                  </p>
+                )}
               </div>
             )
           })()}
@@ -221,16 +232,28 @@ export function AiTrainingBufferPanel({
             const modeRows = modeKeys.map((mode) => {
               const cnt = Number(bufferSummary.by_mode[mode] ?? 0)
               const pct = Math.round((cnt / totalMode) * 1000) / 10
-              return { mode, label: MODE_LABELS[mode] ?? mode, count: cnt, pct, color: MODE_COLORS[mode] ?? 'var(--color-outline)' }
+              return {
+                mode,
+                label: MODE_LABELS[mode] ?? mode,
+                count: cnt,
+                pct,
+                color: MODE_COLORS[mode] ?? 'var(--color-outline)',
+              }
             })
             return (
               <div className="p-4 rounded-xl bg-surface-container-low space-y-3">
-                <span className="font-medium text-xs text-outline block">Phân bố theo chế độ học</span>
+                <span className="font-semibold text-xs text-on-surface block">
+                  Phân bố theo chế độ học
+                </span>
                 <div className="h-2.5 w-full rounded-full bg-surface-container overflow-hidden flex gap-0.5 bo-bar-grow">
                   {modeRows
                     .filter((r) => r.count > 0)
                     .map((r) => (
-                      <div key={r.mode} style={{ width: `${r.pct}%`, backgroundColor: r.color }} title={`${r.label}: ${r.count} (${r.pct}%)`} />
+                      <div
+                        key={r.mode}
+                        style={{ width: `${r.pct}%`, backgroundColor: r.color }}
+                        title={`${r.label}: ${r.count} (${r.pct}%)`}
+                      />
                     ))}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Compass, Plus, Save, Trash2 } from 'lucide-react'
 import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import type { ExpertGoalBlueprintItem, ExpertGoalBlueprintPayload } from '../../types/expert'
@@ -20,14 +20,17 @@ interface GoalBlueprintEditorProps {
   onDeleteBlueprint?: (slug: string) => Promise<void>
 }
 
+function serializeBpSnapshot(state: {
+  editingSlug: string | null; slug: string; title: string; targetRole: string;
+  primaryDomainSlug: string; pathMode: 'focused_domain' | 'se_adaptive';
+  isPublished: boolean; description: string; weeklyMinutes: number; selectedGoals: string[];
+}): string {
+  return JSON.stringify(state)
+}
+
 export function GoalBlueprintEditor({
-  blueprints,
-  availableConcepts,
-  allDomains,
-  allConcepts,
-  currentDomainSlug,
-  onSaveBlueprint,
-  onDeleteBlueprint,
+  blueprints, availableConcepts, allDomains, allConcepts,
+  currentDomainSlug, onSaveBlueprint, onDeleteBlueprint,
 }: GoalBlueprintEditorProps) {
   const studio = useOptionalBackOfficeStudio()
   const [editingSlug, setEditingSlug] = useState<string | null>(null)
@@ -46,20 +49,14 @@ export function GoalBlueprintEditor({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const slugInputRef = useRef<HTMLInputElement>(null)
 
   const defaultSnapshot = useMemo(
     () =>
-      JSON.stringify({
-        editingSlug: null,
-        slug: '',
-        title: '',
-        targetRole: 'Software Engineer',
-        primaryDomainSlug: currentDomainSlug,
-        pathMode: 'focused_domain',
-        isPublished: true,
-        description: '',
-        weeklyMinutes: 180,
-        selectedGoals: [],
+      serializeBpSnapshot({
+        editingSlug: null, slug: '', title: '', targetRole: 'Software Engineer',
+        primaryDomainSlug: currentDomainSlug, pathMode: 'focused_domain',
+        isPublished: true, description: '', weeklyMinutes: 180, selectedGoals: [],
       }),
     [currentDomainSlug],
   )
@@ -67,17 +64,9 @@ export function GoalBlueprintEditor({
 
   const currentSnapshot = useMemo(
     () =>
-      JSON.stringify({
-        editingSlug,
-        slug,
-        title,
-        targetRole,
-        primaryDomainSlug,
-        pathMode,
-        isPublished,
-        description,
-        weeklyMinutes,
-        selectedGoals,
+      serializeBpSnapshot({
+        editingSlug, slug, title, targetRole, primaryDomainSlug,
+        pathMode, isPublished, description, weeklyMinutes, selectedGoals,
       }),
     [editingSlug, slug, title, targetRole, primaryDomainSlug, pathMode, isPublished, description, weeklyMinutes, selectedGoals],
   )
@@ -146,22 +135,19 @@ export function GoalBlueprintEditor({
     setSelectedGoals(nextGoals)
     setFormError(null)
     setBaselineSnapshot(
-      JSON.stringify({
-        editingSlug: null,
-        slug: '',
-        title: '',
-        targetRole: 'Software Engineer',
-        primaryDomainSlug: currentDomainSlug,
-        pathMode: 'focused_domain',
-        isPublished: true,
-        description: '',
-        weeklyMinutes: 180,
-        selectedGoals: nextGoals,
+      serializeBpSnapshot({
+        editingSlug: null, slug: '', title: '', targetRole: 'Software Engineer',
+        primaryDomainSlug: currentDomainSlug, pathMode: 'focused_domain',
+        isPublished: true, description: '', weeklyMinutes: 180, selectedGoals: nextGoals,
       }),
     )
   }
 
-  const startCreate = () => guardAction(applyResetState)
+  const startCreate = () =>
+    guardAction(() => {
+      applyResetState()
+      window.setTimeout(() => slugInputRef.current?.focus(), 0)
+    })
 
   const startEdit = (bp: ExpertGoalBlueprintItem) =>
     guardAction(() => {
@@ -178,17 +164,11 @@ export function GoalBlueprintEditor({
       setSelectedGoals(bp.goal_nodes)
       setFormError(null)
       setBaselineSnapshot(
-        JSON.stringify({
-          editingSlug: bp.slug,
-          slug: bp.slug,
-          title: bp.title,
-          targetRole: bp.target_role,
-          primaryDomainSlug: bp.primary_domain_slug,
-          pathMode: nextMode,
-          isPublished: bp.is_published,
-          description: bp.description,
-          weeklyMinutes: bp.default_weekly_minutes,
-          selectedGoals: bp.goal_nodes,
+        serializeBpSnapshot({
+          editingSlug: bp.slug, slug: bp.slug, title: bp.title, targetRole: bp.target_role,
+          primaryDomainSlug: bp.primary_domain_slug, pathMode: nextMode,
+          isPublished: bp.is_published, description: bp.description,
+          weeklyMinutes: bp.default_weekly_minutes, selectedGoals: bp.goal_nodes,
         }),
       )
     })
@@ -258,10 +238,10 @@ export function GoalBlueprintEditor({
           <Compass className="h-5 w-5 text-secondary" />
           <div>
             <h3 className="text-base font-semibold text-on-surface">
-              Khuôn mẫu mục tiêu SE (Goal Blueprints &amp; IS_GOAL_PATH)
+              Lộ trình mục tiêu SE (Goal Blueprints)
             </h3>
             <p className="text-xs text-outline">
-              Chọn các nút đích đa ngành để hệ thống tự tính bao đóng tiên quyết tối thiểu cho GNN-PPO.
+              Chọn các chủ đề đích để hệ thống tự gom toàn bộ bài tiên quyết cần học cho học viên.
             </p>
           </div>
         </div>
@@ -330,6 +310,18 @@ export function GoalBlueprintEditor({
           onSubmit={handleSubmit}
           className="space-y-3 rounded-lg border border-outline-variant bg-background p-4 lg:col-span-7"
         >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/60">
+            <span
+              data-testid="blueprint-form-mode-badge"
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                editingSlug
+                  ? 'bg-secondary-container text-secondary'
+                  : 'bg-primary-container text-primary'
+              }`}
+            >
+              {editingSlug ? `Đang chỉnh sửa: ${editingSlug}` : 'Chế độ tạo lộ trình mới'}
+            </span>
+          </div>
           {formError && (
             <div
               role="alert"
@@ -345,6 +337,7 @@ export function GoalBlueprintEditor({
             <label className="block text-xs font-medium text-on-surface-variant">
               Mã Blueprint (a-z, 0-9, -, _)
               <input
+                ref={slugInputRef}
                 type="text"
                 value={slug}
                 disabled={editingSlug !== null}
@@ -422,7 +415,7 @@ export function GoalBlueprintEditor({
             </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
               <label className="block text-xs font-medium text-on-surface-variant">
-                Chế độ Lộ trình (path_mode)
+                Chế độ lộ trình
                 <select
                   aria-label="Chế độ lộ trình Blueprint"
                   value={pathMode}
@@ -431,8 +424,8 @@ export function GoalBlueprintEditor({
                   }
                   className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-bright px-2.5 py-1.5 text-xs text-on-surface"
                 >
-                  <option value="focused_domain">Focused Domain</option>
-                  <option value="se_adaptive">SE Adaptive (5 cụm)</option>
+                  <option value="focused_domain">Chuyên sâu 1 ngành</option>
+                  <option value="se_adaptive">Thích ứng SE (5 cụm)</option>
                 </select>
               </label>
               <label className="flex items-center gap-2 py-1.5 text-xs font-medium text-on-surface cursor-pointer">
@@ -501,11 +494,17 @@ export function GoalBlueprintEditor({
                 <span>Xóa Blueprint</span>
               </button>
             ) : (
-              <span />
+              <span className="text-[11px] text-outline">
+                {selectedGoals.length === 0
+                  ? 'Hãy chọn ít nhất 1 chủ đề đích để bật nút Lưu.'
+                  : !slug.trim() || !title.trim()
+                    ? 'Cần nhập đầy đủ Mã và Tên lộ trình mục tiêu.'
+                    : ''}
+              </span>
             )}
             <button
               type="submit"
-              disabled={saving || selectedGoals.length === 0}
+              disabled={saving || selectedGoals.length === 0 || !slug.trim() || !title.trim()}
               data-testid="save-blueprint-btn"
               className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary px-4 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
             >

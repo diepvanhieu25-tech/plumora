@@ -1,22 +1,24 @@
-import { Activity, BarChart3, CheckCircle2, Compass, Target } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Activity, BarChart3, BookOpen, CheckCircle2, Target } from 'lucide-react'
+import { apiExpertGetDomainGraph } from '../../api/expertApi'
 import type { AdminRlAnalyticsResponse } from '../../types/admin'
+import { getCached, setCached } from '../../utils/backofficeCache'
 import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
-import { CounterfactualDualInspector } from './CounterfactualDualInspector'
+import { BackOfficeKpiCard } from '../ui/BackOfficeKpiCard'
+import { InfoTooltip } from '../ui/InfoTooltip'
 import { RlModeDonutChart } from './RlModeDonutChart'
 
 interface AiOverviewTabProps {
   analytics: AdminRlAnalyticsResponse | null
   domainFilter: string
   onDomainFilterChange: (domainSlug: string) => void
-  onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
 }
 
 export function AiOverviewTab({
   analytics,
   domainFilter,
   onDomainFilterChange,
-  onNotify,
 }: AiOverviewTabProps) {
   const domains = analytics?.available_domains ?? [
     'backend',
@@ -25,13 +27,87 @@ export function AiOverviewTab({
     'data_engineering',
     'testing_qa',
   ]
+  const [titleMap, setTitleMap] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    let active = true
+    const cacheKey = 'ai-overview:concept-titles'
+    const cached = getCached<Record<string, string>>(cacheKey)
+    if (cached) {
+      setTitleMap(cached)
+      return
+    }
+    const targetDomains = domains.filter((d) => d !== 'se_adaptive')
+    void Promise.all(
+      targetDomains.map((slug) =>
+        apiExpertGetDomainGraph(slug)
+          .then((g) => g.nodes.map((n) => [n.slug, n.title] as const))
+          .catch(() => [] as ReadonlyArray<readonly [string, string]>),
+      ),
+    ).then((groups) => {
+      if (!active) return
+      const map: Record<string, string> = {}
+      for (const pairs of groups) {
+        for (const [slug, title] of pairs) {
+          map[slug] = title
+        }
+      }
+      if (Object.keys(map).length > 0) {
+        setCached(cacheKey, map)
+        setTitleMap(map)
+      }
+    })
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [domains.join(',')])
+
   const topConcepts = (analytics?.top_concepts ?? []).slice(0, 6)
   const totalRecs = Math.max(1, analytics?.total_recommendations ?? 0)
   const maxConceptCount = Math.max(1, ...topConcepts.map((c) => c.count))
 
+  const zpdDist = analytics?.zpd_distribution
+  const fb = zpdDist?.from_pilot_feedback
+  const out = zpdDist?.from_outcomes
+  const effectiveZpdRate =
+    zpdDist?.effective_zpd_rate !== undefined
+      ? zpdDist.effective_zpd_rate
+      : fb && (fb.total ?? 0) > 0
+        ? fb.just_right_rate
+        : out && (out.total ?? 0) > 0
+          ? out.zpd_hit_rate
+          : (out?.zpd_hit_rate ?? null)
+  const effectiveZpdSource =
+    zpdDist?.effective_source ??
+    (fb && (fb.total ?? 0) > 0
+      ? 'pilot_feedback'
+      : out && (out.total ?? 0) > 0
+        ? 'outcomes'
+        : out?.zpd_hit_rate != null
+          ? 'outcomes'
+          : 'none')
+  const zpdHelper =
+    effectiveZpdSource === 'pilot_feedback' && fb
+      ? `Phản hồi học viên: ${fb.just_right ?? 0}/${fb.total ?? 0} vừa sức`
+      : effectiveZpdSource === 'outcomes' && out && (out.total ?? 0) > 0
+        ? `Theo kết quả học: ${out.just_right ?? 0}/${out.total ?? 0} cụm`
+        : 'Chưa có đủ lượt đánh giá'
+
   return (
     <div className="space-y-5" data-testid="bo-ai-overview-panel">
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+          <span>Chất lượng gợi ý AI trên học viên thật</span>
+          <InfoTooltip
+            mode="click"
+            icon="info"
+            label="Cách đo chất lượng gợi ý AI"
+            title="Phạm vi dữ liệu giám sát"
+            text="Tổng hợp toàn bộ quyết định gợi ý GNN-PPO trên học viên thật (đã tự động loại trừ tài khoản Demo và QA nội bộ)."
+            testId="ai-overview-info-tip"
+          />
+        </div>
         <select
           aria-label="Lọc chuyên ngành"
           value={domainFilter}
@@ -49,45 +125,35 @@ export function AiOverviewTab({
 
       {analytics && (
         <>
-          {/* MSU Green Spotlight KPI + 3 Harmonic Brand KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="pl-bo-spotlight p-5 space-y-2.5 bo-card-interactive">
-              <div className="flex items-center justify-between text-xs text-on-brand-muted">
-                <span className="font-medium">Tổng lượt gợi ý AI</span>
-                <span className="w-8 h-8 rounded-lg bg-brand-soft border border-brand-border text-accent flex items-center justify-center shrink-0">
-                  <Activity className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-2xl font-semibold font-mono text-on-brand tabular-nums">
-                <AnimatedCounter value={analytics.total_recommendations} />
-              </div>
-            </div>
+          {/* 4 Nature-Inspired SaaS KPI Cards (Forest Green + Water Blue + Earth Brown) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <BackOfficeKpiCard
+              variant="spotlight"
+              label="Tổng lượt gợi ý AI"
+              value={<AnimatedCounter value={analytics.total_recommendations} />}
+              helper="Lượt GNN-PPO đề xuất cho học viên"
+              icon={Activity}
+            />
 
-            <div className="pl-surface-card p-5 space-y-2.5 bo-card-interactive">
-              <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                <span className="font-medium">Đúng điều kiện tiên quyết</span>
-                <span className="w-8 h-8 rounded-lg bg-primary-container text-primary flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-2xl font-semibold font-mono text-primary tabular-nums">
+            <BackOfficeKpiCard
+              tone="emerald"
+              label="Đúng điều kiện tiên quyết"
+              value={
                 <AnimatedCounter
                   value={(analytics.unmasked_policy_accuracy ?? 1) * 100}
                   decimals={1}
                   suffix="%"
                 />
-              </div>
-            </div>
+              }
+              helper="Mục tiêu >= 95% · Trước lớp lọc"
+              icon={CheckCircle2}
+            />
 
-            <div className="pl-surface-card p-5 space-y-2.5 bo-card-interactive">
-              <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                <span className="font-medium">Học viên làm theo gợi ý</span>
-                <span className="w-8 h-8 rounded-lg bg-surface-container-low text-brand flex items-center justify-center shrink-0">
-                  <Compass className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-2xl font-semibold font-mono text-brand tabular-nums">
-                {analytics.follow_through_rate != null ? (
+            <BackOfficeKpiCard
+              tone="water"
+              label="Học viên làm theo gợi ý"
+              value={
+                analytics.follow_through_rate != null ? (
                   <AnimatedCounter
                     value={analytics.follow_through_rate * 100}
                     decimals={1}
@@ -95,106 +161,76 @@ export function AiOverviewTab({
                   />
                 ) : (
                   '--'
-                )}
-              </div>
-            </div>
-
-            <div className="pl-surface-card p-5 space-y-2.5 bo-card-interactive">
-              <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                <span className="font-medium">Gợi ý vừa sức (ZPD)</span>
-                <span className="w-8 h-8 rounded-lg bg-tertiary-container text-tertiary flex items-center justify-center shrink-0">
-                  <Target className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </div>
-              {(() => {
-                const zpdDist = analytics.zpd_distribution
-                const fb = zpdDist?.from_pilot_feedback
-                const out = zpdDist?.from_outcomes
-                const effectiveRate =
-                  zpdDist?.effective_zpd_rate !== undefined
-                    ? zpdDist.effective_zpd_rate
-                    : fb && (fb.total ?? 0) > 0
-                      ? fb.just_right_rate
-                      : out && (out.total ?? 0) > 0
-                        ? out.zpd_hit_rate
-                        : (out?.zpd_hit_rate ?? null)
-                const effectiveSource =
-                  zpdDist?.effective_source ??
-                  (fb && (fb.total ?? 0) > 0
-                    ? 'pilot_feedback'
-                    : out && (out.total ?? 0) > 0
-                      ? 'outcomes'
-                      : out?.zpd_hit_rate != null
-                        ? 'outcomes'
-                        : 'none')
-                const subtitle =
-                  effectiveSource === 'pilot_feedback' && fb
-                    ? `Phản hồi học viên: ${fb.just_right ?? 0}/${fb.total ?? 0} vừa sức`
-                    : effectiveSource === 'outcomes' && out && (out.total ?? 0) > 0
-                      ? `Theo kết quả học: ${out.just_right ?? 0}/${out.total ?? 0} cụm`
-                      : effectiveRate == null
-                        ? 'Chưa có đủ lượt đánh giá'
-                        : null
-
-                return (
-                  <div className="space-y-1">
-                    <div
-                      data-testid="ai-overview-zpd-value"
-                      className="text-2xl font-semibold font-mono text-tertiary tabular-nums"
-                    >
-                      {effectiveRate != null ? (
-                        <AnimatedCounter
-                          value={effectiveRate * 100}
-                          decimals={1}
-                          suffix="%"
-                        />
-                      ) : (
-                        '--'
-                      )}
-                    </div>
-                    {subtitle && (
-                      <p className="text-[11px] text-outline">{subtitle}</p>
-                    )}
-                  </div>
                 )
-              })()}
-            </div>
+              }
+              helper={
+                analytics.follow_through_rate != null
+                  ? 'Tỷ lệ mở đúng bài AI đề xuất'
+                  : 'Chưa đủ lượt để tính tỷ lệ'
+              }
+              icon={BookOpen}
+            />
+
+            <BackOfficeKpiCard
+              tone="earth"
+              label="Gợi ý vừa sức (ZPD)"
+              valueTestId="ai-overview-zpd-value"
+              value={
+                effectiveZpdRate != null ? (
+                  <AnimatedCounter value={effectiveZpdRate * 100} decimals={1} suffix="%" />
+                ) : (
+                  '--'
+                )
+              }
+              helper={zpdHelper}
+              icon={Target}
+            />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-5 pl-surface-card p-6 space-y-4">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-secondary" aria-hidden="true" />
-                <h2 className="text-sm font-semibold">Phân bổ Chế độ học AI Đề xuất</h2>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-secondary" aria-hidden="true" />
+                  <h2 className="text-sm font-semibold text-on-surface">
+                    Phân bổ Chế độ học AI Đề xuất
+                  </h2>
+                </div>
+                <p className="text-[11px] text-outline">
+                  Di chuột vào từng phần hoặc dòng để xem tỷ trọng chi tiết.
+                </p>
               </div>
               {analytics.by_mode.length === 0 ? (
-                <p className="text-xs text-outline">Chưa có dữ liệu đề xuất nào.</p>
+                <p className="text-xs text-outline py-6 text-center">
+                  Chưa có dữ liệu đề xuất nào trong phạm vi lọc.
+                </p>
               ) : (
                 <RlModeDonutChart items={analytics.by_mode} />
               )}
             </div>
 
             <div className="lg:col-span-7 pl-surface-card p-6 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Target className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                  <div>
-                    <h2 className="text-sm font-bold text-on-surface">
-                      Top Chủ đề được AI Ưu tiên Gợi ý
-                    </h2>
-                    <p className="text-[11px] text-outline">
-                      Xếp hạng mật độ đề xuất trên {analytics.total_recommendations} lượt gần nhất
-                    </p>
-                  </div>
+              <div className="flex items-center gap-2">
+                <Target className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                <div>
+                  <h2 className="text-sm font-bold text-on-surface">
+                    Top Chủ đề được AI Ưu tiên Gợi ý
+                  </h2>
+                  <p className="text-[11px] text-outline">
+                    Xếp hạng mật độ đề xuất trên {analytics.total_recommendations} lượt gần nhất
+                  </p>
                 </div>
               </div>
               {topConcepts.length === 0 ? (
-                <p className="text-xs text-outline">Chưa có dữ liệu chủ đề.</p>
+                <p className="text-xs text-outline py-6 text-center">
+                  Chưa có dữ liệu chủ đề trong phạm vi lọc.
+                </p>
               ) : (
                 <div className="space-y-2.5">
                   {topConcepts.map((c, idx) => {
                     const share = c.share_pct ?? Math.round((c.count / totalRecs) * 1000) / 10
                     const relWidth = Math.max(8, Math.round((c.count / maxConceptCount) * 100))
+                    const displayTitle = titleMap[c.concept_slug] ?? c.concept_slug
                     const rankBadgeClass =
                       idx === 0
                         ? 'bg-on-surface text-surface-bright'
@@ -215,12 +251,19 @@ export function AiOverviewTab({
                             >
                               #{idx + 1}
                             </span>
-                            <span className="font-mono font-semibold text-on-surface truncate">
-                              {c.concept_slug}
-                            </span>
+                            <div className="min-w-0">
+                              <div className="font-semibold text-on-surface truncate">
+                                {displayTitle}
+                              </div>
+                              {titleMap[c.concept_slug] && (
+                                <div className="font-mono text-[10px] text-outline truncate">
+                                  {c.concept_slug}
+                                </div>
+                              )}
+                            </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                            <span className="font-bold text-on-surface">{c.count}</span>
+                            <span className="font-bold text-on-surface">{c.count} lượt</span>
                             <span className="px-2 py-0.5 rounded-full bg-surface-bright border border-outline-variant text-[11px] font-semibold text-secondary">
                               {share}%
                             </span>
@@ -241,8 +284,6 @@ export function AiOverviewTab({
           </div>
         </>
       )}
-
-      <CounterfactualDualInspector availableDomains={domains} onNotify={onNotify} />
     </div>
   )
 }
