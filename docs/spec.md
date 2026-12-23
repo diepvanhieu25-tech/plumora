@@ -1,6 +1,6 @@
-# Đặc tả Hành vi & Hợp đồng Hệ thống (`Plumora v11.0`)
+# Đặc tả Hành vi & Hợp đồng Hệ thống (`Plumora v11.7`)
 
-Phiên bản hiện hành: **`11.0.0`** — **APPROVED & VERIFIED (`D-73`)**. Tham chiếu: [intent.md](intent.md), [design.md](design.md), [ui-design-system.md](ui-design-system.md), [decisions.md](decisions.md), [RL_PLAN.md](research/RL_PLAN.md).
+Phiên bản hiện hành: **`11.7.0`** — **APPROVED & VERIFIED (`D-80`)**. Tham chiếu: [intent.md](intent.md), [design.md](design.md), [ui-design-system.md](ui-design-system.md), [decisions.md](decisions.md), [RL_PLAN.md](research/RL_PLAN.md).
 
 ---
 
@@ -8,11 +8,11 @@ Phiên bản hiện hành: **`11.0.0`** — **APPROVED & VERIFIED (`D-73`)**. Th
 
 | Vai trò (`role`) | Cổng đăng nhập | Quyền hạn cốt lõi | Chặn truy cập trái phép (`401`/`403`) |
 | :--- | :--- | :--- | :--- |
-| **`learner`** | `/login`, `/register`, Google/GitHub OAuth (`portal="learner"`) | Khảo sát Discovery, Adaptive Placement, học Playbook, Đào sâu 5 tầng, Engineering Lab, Ôn tập *Ebbinghaus* và xem khuyến nghị `GNN-PPO` của chính `current_user.id`. | Cấm gọi `/api/v2/expert/*`, `/api/v2/admin/*`, `/api/v2/backoffice/*` hoặc truy cập dữ liệu user khác (`403`/`404`). |
-| **`expert`** | `/backoffice/login` (`portal="expert"`) | Biên soạn 2-Space CMS (DAG, SVG DSL, Playbook, Câu hỏi 5 tầng/Rubric, Engineering Labs, Goal Blueprints), chạy `AI Copilot`, `Readiness Gate`, `Shadow Check` và xem Cohort Analytics + `/backoffice/notifications`. | Không được sửa lịch sử điểm học viên hay gọi `/api/v2/admin/*` (`activate`, `rollback`, xóa user). |
-| **`admin`** | `/backoffice/login` (`portal="admin"`) | Toàn quyền **Trung tâm AI Khuyến nghị** (Counterfactual What-If, `5/5` Sanity Checks, `Safe Online RL`, `Activate`/`1-Click Rollback`, xóa model `BLOCKED`), quản lý Users/RBAC (`Ghost-JWT Revocation`), xuất dữ liệu Pilot Study (CSV/JSON chống CWE-1236) và toàn quyền CMS/Cohort. | Tự bảo vệ chống tự khóa/xóa chính tài khoản admin đang đăng nhập (`409`/`422`). |
+| **`learner`** | `/login`, `/register`, Google/GitHub OAuth (`portal="learner"`) | Khảo sát Discovery, Adaptive Placement (hoặc `placement/skip`), học Playbook, Đào sâu 5 tầng, Engineering Lab (kèm `lab-history`), Ôn tập *Ebbinghaus* và xem khuyến nghị `GNN-PPO` của chính `current_user.id`. | Cấm gọi `/api/v2/expert/*`, `/api/v2/admin/*`, `/api/v2/backoffice/*` hoặc truy cập dữ liệu user khác (`403`/`404`). |
+| **`expert`** | `/backoffice/login` (`portal="expert"`) | Biên soạn 2-Space CMS URL-driven (DAG, SVG DSL, Playbook, Câu hỏi 5 tầng/Rubric, Engineering Labs, Goal Blueprints), chạy `AI Copilot`, `Readiness Gate`, `Shadow Check` và xem Cohort Analytics + Popover Chuông Rail (`/backoffice/notifications`). | Không được sửa lịch sử điểm học viên hay gọi `/api/v2/admin/*` (`activate`, `rollback`, xóa user). |
+| **`admin`** | `/backoffice/login` (`portal="admin"`) | Toàn quyền **Trung tâm AI Khuyến nghị** (3 tab URL-driven: Hiệu quả AI `/observability`, `Safe Online RL` `/online-rl`, Quản lý phiên bản `/model-registry` gồm **`5/5` Sanity Checks** & `Activate`/`1-Click Rollback`, xóa model `BLOCKED`), quản lý Users/RBAC (`Ghost-JWT Revocation`), xuất dữ liệu Pilot Study (CSV/JSON chống CWE-1236) và toàn quyền CMS/Cohort. | Tự bảo vệ chống tự khóa/xóa chính tài khoản admin đang đăng nhập (`409`/`422`). |
 
-- **Xác thực sạch:** `Argon2id` password hash, `HttpOnly` cookie + `JWT Bearer (HS256)` có `jti`, thu hồi ngay lập tức theo user bằng Redis key `plumora:revoked_user:{user_id}` (*Ghost-JWT Revocation* trả `401`). Đăng ký mới (Email & OAuth) tự động gán `cohort_type` qua `DEFAULT_LEARNER_COHORT=pilot` (có hỗ trợ `PILOT_INVITE_CODE`). Môi trường dev chỉ seed sẵn `expert` và `admin`.
+- **Xác thực sạch:** `Argon2id` password hash, `HttpOnly` cookie + `JWT Bearer (HS256)` có `jti`, thu hồi ngay lập tức theo user bằng Redis key `plumora:revoked_user:{user_id}` (*Ghost-JWT Revocation* trả `401`, fail-closed `503` cho quyền cao & mutation khi Redis lỗi). Đăng ký mới (Email & OAuth) tự động gán `cohort_type` qua `DEFAULT_LEARNER_COHORT=standard` (hỗ trợ tùy chọn `PILOT_INVITE_CODE` cho `pilot` và cô lập `qa_internal`). Môi trường dev chỉ seed sẵn `expert` và `admin`.
 
 ---
 
@@ -191,7 +191,7 @@ Phiên bản hiện hành: **`11.0.0`** — **APPROVED & VERIFIED (`D-73`)**. Th
 | :--- | :--- | :--- |
 | `AC-V11.7-01` | `WP-01` | Back-Office chỉ còn **1 nút thông báo duy nhất** (`bo-alert-bell-btn`) đặt ở chân thanh Rail cùng **nút Đăng xuất có modal xác nhận 1 bước** (`confirm-logout-btn`), gỡ `bo-nav-notifications`; Popover bỏ tab `Nhật ký phiên`; chấm đỏ chỉ đếm cảnh báo `critical`/`warning` chưa đọc (`0` migration DB). |
 | `AC-V11.7-02` | `WP-01` | Top Header góc phải hiển thị `BackOfficeAccountMenu` dạng **badge tĩnh** (`bo-account-badge`) dùng **icon theo vai trò** (`ShieldCheck` Admin / `GraduationCap` Expert), Tên hiển thị & Vai trò tiếng Việt (hiển thị cả trên Mobile `390px`). |
-| `AC-V11.7-03` | `WP-01` | Toàn bộ 16 thẻ KPI ở 4 trang (`AiOverviewTab`, `CohortAnalyticsPage`, `UsersRbacKpiStrip`, `AdminPilotStudyPage`) dùng chung `BackOfficeKpiCard` hệ màu **Forest Green (`#103B2E`) + Emerald (`#27845C`) + Water Blue (`#3986B8`) + Earth Brown (`#A77C52`)** qua CSS variables, bo `20px`, icon Lucide trong hộp pastel mềm, organic inline SVG corner shape, đáp ứng 4/2/1 cột. |
+| `AC-V11.7-03` | `WP-01` | Toàn bộ 16 thẻ KPI ở 4 trang (`AiOverviewTab`, `CohortAnalyticsPage`, `UsersRbacKpiStrip`, `AdminPilotStudyPage`) dùng chung `BackOfficeKpiCard` hệ màu **Forest Green (`#103B2E`) + Emerald (`#27845C`) + Water Blue (`#3986B8`) + Earth Brown (`#A77C52`)** qua CSS variables, bo `18px`, gọn `154px` (`28–32px` tabular numerals, mô tả 1 dòng `truncate`), icon Lucide trong hộp pastel mềm, organic inline SVG corner shape, đáp ứng 4/2/1 cột. |
 | `AC-V11.7-04` | `WP-01` | Toast sạch: không bắn Toast cho `Dry-Run`, `Sanity Checks`, `Export CSV/JSON` thành công và `Undo` cục bộ; lưu thành công không hiện đồng thời cả Banner xanh lẫn Toast xanh; lỗi kiểm tra form hiện inline bền vững. |
 | `AC-V11.7-05` | `WP-02` | `AdminAiCenterPage` đồng bộ URL thật khi đổi tab (`/observability`, `/online-rl`, `/model-registry`); Admin đăng nhập mặc định vào `/backoffice/mlops/observability`; F5 và Back/Forward giữ đúng tab. |
 | `AC-V11.7-06` | `WP-02` | Biểu đồ & KPI AI Center rõ nghĩa: tâm `RlModeDonutChart` mặc định hiển thị Tổng số lượt (hover mới hiện `%`); Top Chủ đề hiển thị tên tiếng Việt; thanh bộ đệm `AiTrainingTab` hiển thị `0 → Ngưỡng lô` (bỏ con số giả `173`); `AiTrainingBufferPanel` Việt hóa `Độ tin cậy gợi ý TB` & `Điểm tiến bộ (Reward)`; `SafetyAnalyticsCharts` bỏ đồng hồ bán nguyệt lặp & gắn nhãn vùng an toàn/bị chặn. |

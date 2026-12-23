@@ -1,6 +1,6 @@
-# Định hướng Sản phẩm Plumora (`v11.0`)
+# Định hướng Sản phẩm Plumora (`v11.7`)
 
-Phiên bản hiện hành: **`Plumora v11.0` (`D-73`)** — đã hoàn tất **Gate 1–4** trên nhánh chính `main` (`7c814e3`). Ngữ cảnh gốc ban đầu xem tại [project-direction.md](brief/project-direction.md); các quyết định đang hiệu lực xem tại [decisions.md](decisions.md).
+Phiên bản hiện hành: **`Plumora v11.7` (`D-80`)** — đã hoàn tất **Gate 1–4** và merge vào nhánh chính `main` (`9008b61`, PR `#15`). Ngữ cảnh gốc ban đầu xem tại [project-direction.md](brief/project-direction.md); các quyết định đang hiệu lực xem tại [decisions.md](decisions.md).
 
 ---
 
@@ -11,17 +11,17 @@ Xây dựng nền tảng quản lý học tập và khuyến nghị lộ trình 
 - **Xác định đúng năng lực thực chất & chống học vẹt:** Phân tách đánh giá theo đồ thị tri thức có điều kiện tiên quyết (**DAG 4 tầng**), kết hợp kiểm tra lý thuyết có xác thực server (*Playbook Quick Check*), đào sâu 5 tầng (*What $\rightarrow$ How $\rightarrow$ Pitfalls $\rightarrow$ Trade-offs $\rightarrow$ Internals*), chấm tự luận theo Rubric (*LLM + Deterministic fallback*), và phòng Lab thực hành cô lập thời đại AI (`code_fix`, `pr_review`, `incident_triage`).
 - **Cá nhân hóa lộ trình tuần tự & chống quên dài hạn:** Kết hợp mô hình đồ thị **Zero-Torch `GNN-PPO v6.1` (`14-dim`)**, suy giảm trí nhớ *Ebbinghaus* ($R(t) = e^{-\Delta t/S}$) và rào chắn sư phạm (*ZPD Fatigue Guardrail*, *Placement `<= 50%`*, *Tier-5 Lab Gate*) để điều phối `(concept_slug, learning_mode)` phù hợp từng cá nhân theo thời gian thực.
 - **Tách bạch rạch ròi vai trò & đảm bảo an toàn ML vận hành:**
-  - **`Learner`:** Tự đăng ký (`/register` hoặc Google/GitHub OAuth), hoàn thành chẩn đoán mục tiêu, học tuần tự Playbook $\rightarrow$ 5-Depth Focus Studio $\rightarrow$ Split-Pane Engineering Lab $\rightarrow$ Ôn tập *Ebbinghaus*.
-  - **`Expert`:** Biên soạn & xuất bản Knowledge Graph, Playbooks, Sơ đồ kiến trúc SVG DSL, Ngân hàng 5 tầng, Engineering Labs & Goal Blueprints trong **2-Space CMS** (kèm `AI Authoring Copilot`, `Readiness Gate` & `Shadow Topology Check`).
-  - **`Admin`:** Giám sát **Trung tâm AI Khuyến nghị** (Counterfactual What-If + `5/5` Sanity Checks, `Safe Micro-batch Online RL` có `Safety Evaluation Gate` & `1-Click Rollback`), quản lý RBAC, `Ghost-JWT Revocation` và xuất dữ liệu nghiên cứu *Pilot Study*.
+  - **`Learner`:** Tự đăng ký (`/register` hoặc Google/GitHub OAuth), hoàn thành chẩn đoán mục tiêu (hoặc `placement/skip` bền vững), học tuần tự Playbook (kèm TOC ScrollSpy) $\rightarrow$ 5-Depth Focus Studio $\rightarrow$ Split-Pane Engineering Lab (kèm `lab-history`) $\rightarrow$ Ôn tập *Ebbinghaus*.
+  - **`Expert`:** Biên soạn & xuất bản Knowledge Graph, Playbooks, Sơ đồ kiến trúc SVG DSL, Ngân hàng 5 tầng, Engineering Labs & Goal Blueprints trong **2-Space CMS** (URL-driven, kèm `AI Authoring Copilot`, `Readiness Gate` & `Shadow Topology Check`).
+  - **`Admin`:** Giám sát **Trung tâm AI Khuyến nghị** (3 tab URL-driven: Hiệu quả AI `/observability`, `Safe Micro-batch Online RL` `/online-rl` có `Safety Evaluation Gate`, và Quản lý phiên bản `/model-registry` tích hợp **`5/5` Sanity Checks** & `1-Click Rollback`), quản lý RBAC, `Ghost-JWT Revocation` và xuất dữ liệu nghiên cứu *Pilot Study*.
 
 ---
 
-## 2. Phạm vi & Ranh giới Kiến trúc Hiện tại (`v11.0`)
+## 2. Phạm vi & Ranh giới Kiến trúc Hiện tại (`v11.7`)
 
 - **Đồ thị Tri thức SE Thống nhất (`master_se_dag.json`):** `33` khái niệm lõi trên **5 cụm chuyên ngành** (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`, tổng `47` ánh xạ và `6` Core Spine `is_shared = true`), `6` Goal Blueprints (gồm `fresher-se-core` chạy chế độ **`se_adaptive`** toàn 5 cụm) và đồ thị giữ ngoài **`heldout_cloud_security_10`** (10 nút) cho *Zero-Shot Transfer*.
-- **Kiến trúc Runtime Docker Compose:** `4` Microservices FastAPI độc lập (`user-auth`, `content-kg`, `assessment-grader`, `recommendation-ai`) + `API Gateway` (`:8000`) + `db-migrate-seed` (`Alembic 0001`–`0006`) + `PostgreSQL 16` (`4` Schema & Role cô lập) + `Redis 7` (`Feature Cache`, `Streams`, `Ghost-JWT`) + `Nginx React 19 SPA` (`:3000`). Thư mục `k8s/` giữ ở mức *Experimental Production Blueprint*.
-- **Không sử dụng tài khoản demo học viên trên UI/Seed:** Học viên luôn tự đăng ký hoặc đăng nhập OAuth (`DEFAULT_LEARNER_COHORT=pilot`); môi trường dev chỉ seed sẵn `expert` và `admin` phục vụ kiểm thử Back-Office.
+- **Kiến trúc Runtime Docker Compose:** `4` Microservices FastAPI độc lập (`user-auth`, `content-kg`, `assessment-grader`, `recommendation-ai`) + `API Gateway` (`:8000`) + `db-migrate-seed` (`Alembic 0001`–`0007`) + `PostgreSQL 16` (`4` Schema & Role cô lập) + `Redis 7` (`Feature Cache`, `Streams`, `Ghost-JWT`) + `Nginx React 19 SPA` (`:3000`). Thư mục `k8s/` giữ ở mức *Experimental Production Blueprint*.
+- **Không sử dụng tài khoản demo học viên trên UI/Seed:** Học viên luôn tự đăng ký hoặc đăng nhập OAuth (`DEFAULT_LEARNER_COHORT=standard`, hỗ trợ tùy chọn `PILOT_INVITE_CODE` & `qa_internal`); môi trường dev chỉ seed sẵn `expert` và `admin` phục vụ kiểm thử Back-Office.
 
 ---
 

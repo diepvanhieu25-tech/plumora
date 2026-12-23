@@ -30,7 +30,7 @@ Phiên bản hiện hành: **`11.7.0`** — **Vibrant Emerald `#15803D` Bento (L
   - Tách `## 5.` khỏi Markdown render chính vào block phản tư `#playbook-sec-5` duy nhất (không trùng tiêu đề), kèm `PlaybookQuickCheckPanel.tsx` chấm tại server.
 - **5-Depth Focus Studio (`DepthProbePage.tsx`):** Thanh `ConceptModeBanner` 1 dòng thống nhất; bố cục **1 cột tập trung** cho MCQ & tổng kết (dùng `bg-primary` rõ nét), **Split-Pane `5/7` (45/55)** cho Tự luận với 1 danh sách tiêu chí Rubric cộng dồn duy nhất (`rubric-cumulative-checklist`) và nút thoát ở header bar (`abandon-assessment-btn`), kèm `DepthProbeRemediationCard` khi chạm trần.
 - **Split-Pane Code Lab & Inline Outcome (`CodeSandboxPage.tsx`):** Khoá chiều cao viewport (`lg:h-[calc(100vh-160px)]`), tách nút **`Chạy thử`** (read-only, phím tắt `Ctrl+Enter`) với **`Nộp bài`** (`useStagedTestRunner`), tô sáng cú pháp PR diff (`InteractiveReviewLabPanel.tsx`), và chuyển sang màn hình kết quả nội tuyến **`LabOutcomeView.tsx`** (đã gỡ bỏ popup `LabCompletionModal`).
-- **Back-Office 2-Space CMS & AI Center (`v11.7`, `D-80`):** Tách riêng **Domain Workspace** (Toolbar 1 hàng, thẻ DAG 3 dòng, Kiểm duyệt, Goal Blueprints) với **Concept Focus Studio** (Sidebar tiến độ `224px` 4 trụ cột + `AI Copilot`, mỗi view/step có URL riêng); **AI Center 3 tab URL-driven** (`/observability` mặc định, `/online-rl`, `/model-registry` gồm `PedagogicalSanityCard` `5/5 Đạt`, đã gỡ `CounterfactualDualInspector`); **16/16 KPI card** dùng `BackOfficeKpiCard` hệ màu **Forest Green (`#103B2E`) + Emerald (`#27845C`) + Water Blue (`#3986B8`) + Earth Brown (`#A77C52`)** (CSS variables, bo `20px`, inline organic SVG corner shapes, icon Lucide trong hộp pastel mềm, lưới 4/2/1 cột); **Chuông duy nhất & Đăng xuất xác nhận 1 bước nằm ở chân thanh Rail**, Header chỉ hiển thị **badge tĩnh icon theo vai trò + tên + chức danh**; ghi chú quy trình gom vào `InfoTooltip mode="click"`; 5 modal nhập liệu chuẩn hóa qua **`BackOfficeFormModal`** (3 tầng `h-10`, preview `slug` + `"Sửa mã"`, ẩn/hiện mật khẩu, tách Vùng nguy hiểm).
+- **Back-Office 2-Space CMS & AI Center (`v11.7`, `D-80`):** Tách riêng **Domain Workspace** (Toolbar 1 hàng, thẻ DAG 3 dòng, Kiểm duyệt, Goal Blueprints) với **Concept Focus Studio** (Sidebar tiến độ `224px` 4 trụ cột + `AI Copilot`, mỗi view/step có URL riêng); **AI Center 3 tab URL-driven** (`/observability` mặc định, `/online-rl`, `/model-registry` gồm `PedagogicalSanityCard` `5/5 Đạt`, đã gỡ `CounterfactualDualInspector`); **16/16 KPI card** dùng `BackOfficeKpiCard` hệ màu **Forest Green (`#103B2E`) + Emerald (`#27845C`) + Water Blue (`#3986B8`) + Earth Brown (`#A77C52`)** (CSS variables, bo `18px`, gọn `154px`, số `28–32px` tabular, mô tả 1 dòng `truncate`, inline organic SVG corner shapes, icon Lucide trong hộp pastel mềm, lưới 4/2/1 cột); **Chuông duy nhất & Đăng xuất xác nhận 1 bước nằm ở chân thanh Rail**, Header chỉ hiển thị **badge tĩnh icon theo vai trò + tên + chức danh**; ghi chú quy trình gom vào `InfoTooltip mode="click"`; 5 modal nhập liệu chuẩn hóa qua **`BackOfficeFormModal`** (3 tầng `h-10`, preview `slug` + `"Sửa mã"`, ẩn/hiện mật khẩu, tách Vùng nguy hiểm).
 - **Flush Corner-Arc Domain Cards, Plumi Auto-Peek, Playbook TOC ScrollSpy & 3-Tier Completion Cards (`v11.6`, `D-79`):**
   - **`DomainHubCard` (`3+2`, Inverted Active Card) & Centered Two-Pod Rail:** Giữ lưới `3+2` đồng nhất (`lg:grid-cols-3`, đã bỏ nhánh `horizontal` thừa), bỏ viền dày `border-2 border-brand`; thẻ chuyên ngành đang theo nổi bật nhờ vùng thông tin dưới xanh đậm `bg-brand-deep` (chữ trắng, CTA trắng, chấm nhấn `#FBBF24`, thanh tiến độ vàng), 4 thẻ còn lại giữ `#F1F5F3`; nhãn mã chuyên ngành tăng cỡ bám góc trên-trái (`top-0 left-0 px-4 py-2 min-w-[54px] rounded-br-[22px] text-[13px]`) và `x/y vững` bám góc trên-phải (`top-0 right-0 px-3.5 py-2 rounded-bl-[22px] text-xs`). Thanh `LearnerFloatingRail` là **Two-Pod Floating Dock căn giữa dọc màn hình** (`sticky top-16 h-[calc(100dvh-64px)] justify-center`, `gap-4` giữa 2 pod, `py-4` / `gap-3` giữa các icon).
   - **Plumi Suggestion Beacon & Auto-Peek Bubble (`PlumiCompanionDock`):** Khi có đề xuất chưa đọc ngoài Focus Mode, hiển thị vòng halo `.pl-plumi-beacon` (tắt ở `prefers-reduced-motion`), chấm chỉ báo và bong bóng tự hé mở `6.5s` (`plumi-peek-bubble`) ghi nhớ theo `nudge.key` trong `sessionStorage`; mở popover hoặc bấm `×` sẽ tắt tín hiệu chưa đọc, và tooltip `"Trợ lý Plumi"` tự ẩn khi peek đang mở.
@@ -41,27 +41,27 @@ Phiên bản hiện hành: **`11.7.0`** — **Vibrant Emerald `#15803D` Bento (L
 
 ---
 
-## 4. Sơ đồ Luồng Trải nghiệm 3 Vai trò (`DIAG-UX-FLOW` — `v11.0`)
+## 4. Sơ đồ Luồng Trải nghiệm 3 Vai trò (`DIAG-UX-FLOW` — `v11.7`)
 
 ```mermaid
 flowchart TD
     Public(["Public Showcase: / · /how-it-works · /curriculum · /about"]) --> AuthCheck{"Cổng Truy cập?"}
 
     AuthCheck -- "Học viên (/login · /register · OAuth)" --> Discover["/onboarding/discover\nKhảo sát & FitScore Blueprints"]
-    Discover --> Hub["/domains — Multi-Domain Hub\n1 Active Goal · ActiveMissionHero"]
-    Hub -->|"Định vị <= 50%"| Place["/domains/:domain/placement\nBật placement_cleared"]
+    Discover --> Hub["/domains — Multi-Domain Hub\nVibrant Emerald Bento · 3+2 Grid · ActiveMissionHero"]
+    Hub -->|"Định vị <= 50% hoặc Skip"| Place["/domains/:domain/placement\nBật placement_cleared / status=skipped"]
     Hub --> Roadmap
-    Place --> Roadmap["/domains/:domain/roadmap\nGNN-PPO v6.1 + Planned Path + Quick ZPD"]
+    Place --> Roadmap["/domains/:domain/roadmap\nGNN-PPO v6.1 + Plumi Auto-Peek + Quick ZPD"]
 
-    Roadmap --> Playbook["Chặng 1: Playbook 5 Khối\nSVG Canvas + #playbook-sec-5 + Quick Check >=80%"]
+    Roadmap --> Playbook["Chặng 1: Playbook 5 Khối + TOC ScrollSpy\nSVG Canvas + #playbook-sec-5 + Quick Check >=80%"]
     Playbook --> Probe["Chặng 2: 5-Depth Focus Studio\nMCQ 1 cột · Tự luận Split-Pane 3 lượt + Remediation"]
-    Probe -->|"Depth >= 75% AND Tier 5"| Lab["Chặng 3: Split-Pane Engineering Lab\n15 code_fix · 10 pr_review · 8 incident_triage\nChạy thử (Run) -> Nộp bài (Submit) -> LabOutcomeView"]
+    Probe -->|"Depth >= 75% AND Tier 5"| Lab["Chặng 3: Dark Forest IDE (#0D1B17)\n15 code_fix · 10 pr_review · 8 incident_triage\nChạy thử (Run) -> Nộp bài (Submit) -> LabOutcomeView & History"]
     Lab --> Roadmap
 
     AuthCheck -- "Chuyên gia / Quản trị (/backoffice/login)" --> BORoute{"Vai trò Back-Office?"}
-    BORoute -- "expert | admin" --> CMS["2-Space CMS (/backoffice/studio/domains)\nDomain Workspace -> Concept Focus Studio + AI Copilot"]
-    BORoute -- "expert | admin" --> Cohort["Cohort 30d (/backoffice/cohort)"]
-    BORoute -- "expert | admin" --> Notif["Alert Center (/backoffice/notifications)"]
-    BORoute -- "admin only" --> AICenter["AI Center (/backoffice/mlops/online-rl)\nOverview (5/5 Checks) · Online RL · Registry/Rollback"]
+    BORoute -- "expert | admin" --> CMS["2-Space CMS (URL-Driven)\n/backoffice/studio/domains/:domain -> Concept Focus Studio"]
+    BORoute -- "expert | admin" --> Cohort["Cohort 30d (/backoffice/cohort)\n2 khối tinh gọn + Ưu tiên cải thiện"]
+    BORoute -- "expert | admin" --> Notif["Chuông Rail (Popover) & /backoffice/notifications\nĐăng xuất xác nhận 1 bước ở chân Rail"]
+    BORoute -- "admin only" --> AICenter["AI Center (URL-Driven)\n/observability (mặc định) · /online-rl · /model-registry (5/5 Checks)"]
     BORoute -- "admin only" --> AdminOps["Users RBAC (Ghost-JWT) & Pilot CSV/JSON"]
 ```

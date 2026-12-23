@@ -27,12 +27,12 @@
 
 Plumora (*inspired by the Plumule*) models Software Engineering mastery as a gated prerequisite **Directed Acyclic Graph (DAG)** rather than an unstructured playlist, pairing strict sequential mastery invariants (`INV-SEQ-01..05`) with a Zero-Torch Graph PPO policy and isolated code/review engineering labs.
 
-| Pillar | What Plumora v11.2 Delivers |
+| Pillar | What Plumora v11.7 Delivers |
 | :--- | :--- |
 | **Unified 5-Cluster SE Knowledge Graph** | **33 core SE concepts** across `backend`, `frontend`, `devops`, `data_engineering`, and `testing_qa` (**47 domain-concept mappings**, 4 DAG tiers), **6 Goal Blueprints** (including cross-cluster `fresher-se-core` in `se_adaptive` mode), and a held-out **10-node Cloud Security graph** (`heldout_cloud_security_10`) for Zero-Shot transfer evaluation. |
-| **AI-Era Curriculum & Isolated Labs** | **33 Enterprise 5-Block Playbooks** (with keywords and primary engineering references), **33 interactive SVG architecture diagrams** (`ArchitectureMotionPlayer`), **275 depth items** (**110 balanced MCQs** `<= 35%` per option + **165 rubric-graded essays**), and **33 isolated Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) in Python/JS/SQL (`128MB` RAM, `<= 3000ms`), separating read-only **`Run`** (`/code-sandbox/run`) from persisted **`Submit`** + inline `LabOutcomeView`. |
+| **AI-Era Curriculum & Isolated Labs** | **33 Enterprise 5-Block Playbooks** (with keywords, primary engineering references, and sticky **TOC ScrollSpy**), **33 interactive SVG architecture diagrams** (`ArchitectureMotionPlayer`), **275 depth items** (**110 balanced MCQs** `<= 35%` per option + **165 rubric-graded essays**), and **33 isolated Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) in Python/JS/SQL (`128MB` RAM, `<= 3000ms`), separating read-only **`Run`** (`/code-sandbox/run`) from persisted **`Submit`**, submission history (`/lab-history`), and inline `LabOutcomeView`. |
 | **Graph RL (`GNN-PPO v6.1`) & Safety Guards** | Shared Zero-Torch `plumora_rl` kernel (`rl/src/plumora_rl/`) with **14-dim node features**, row-normalized graph propagation $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$, **Ebbinghaus memory decay** $R(t) = e^{-\Delta t/S}$, **ZPD Fatigue Safety Guardrail**, `gnn_ppo_v6_1_base.zip` trained across `3 seeds × 350k` steps (**8/8 Hard Exit Gates**, **5/5 Sanity Checks PASS**), plus `gnn_ppo_v6_base.zip` preserved for 1-Click Rollback. |
-| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + non-root Nginx React 19 SPA**, backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation (including instant revocation on role demotion), Google/GitHub OAuth, **Modern Calm Light + Dark Slate IDE** Learn (**Plumi** single-orchestrator companion) & Back-Office workspaces, Botanical Forest Public Showcase, and clean split-screen Auth flows. |
+| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + non-root Nginx React 19 SPA**, backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation (fail-closed on privileged mutations & instant revocation on role demotion), Google/GitHub OAuth, Crisp Emerald **Public Showcase** (`#FFFFFF` + `#14532D`), **Vibrant Emerald `#15803D` Bento Learn** (Two-Pod Centered Rail, **Plumi** Auto-Peek, `placement/skip`, **Dark Forest IDE `#0D1B17`**, 3-Tier Completion Cards), and **Back-Office `v11.7`** (URL-driven 2-Space CMS & 3-tab AI Center, 16 compact **Forest/Emerald/Water/Earth** KPI cards, Rail single Bell + 1-step confirmed Logout, static Role-Icon Header, Click `InfoTooltip`, unified 3-tier `BackOfficeFormModal`). |
 
 ---
 
@@ -44,27 +44,27 @@ Plumora (*inspired by the Plumule*) models Software Engineering mastery as a gat
       <a href="docs/assets/showcase/01-learner-playbook-svg.png">
         <img src="docs/assets/showcase/01-learner-playbook-svg.png" alt="Interactive SVG Architecture Canvas and Enterprise Playbook" width="100%" />
       </a>
-      <p align="center"><sub><strong>Interactive SVG Architecture Canvas &amp; Enterprise Playbook</strong> — Clickable nodes, animated data flow, 5-block curriculum, and server-graded Quick Concept Check.</sub></p>
+      <p align="center"><sub><strong>Interactive SVG Architecture Canvas, Enterprise Playbook &amp; TOC ScrollSpy</strong> — Clickable nodes, animated data flow, sticky reading progress, 5-block curriculum, and server-graded Quick Concept Check.</sub></p>
     </td>
     <td width="50%" valign="top">
       <a href="docs/assets/showcase/02-learner-code-lab-ide.png">
         <img src="docs/assets/showcase/02-learner-code-lab-ide.png" alt="Split-Pane Engineering Lab IDE" width="100%" />
       </a>
-      <p align="center"><sub><strong>Split-Pane Engineering Lab IDE (<code>INV-SEQ-05</code>)</strong> — Viewport-locked Dark Slate IDE (<code>#0F172A</code>), dual <code>Run</code> vs <code>Submit</code> workflow, and Tier-5 prerequisite lock banner.</sub></p>
+      <p align="center"><sub><strong>Split-Pane Engineering Lab IDE (<code>INV-SEQ-05</code>)</strong> — Viewport-locked Dark Forest IDE (<code>#0D1B17</code>), dual <code>Run</code> vs <code>Submit</code> workflow, submission history tab, and Tier-5 prerequisite lock banner.</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <a href="docs/assets/showcase/03-backoffice-ai-center.png">
-        <img src="docs/assets/showcase/03-backoffice-ai-center.png" alt="Back-Office AI Center with 5/5 Pedagogical Sanity Checks" width="100%" />
+        <img src="docs/assets/showcase/03-backoffice-ai-center.png" alt="Back-Office AI Recommendation Center Overview" width="100%" />
       </a>
-      <p align="center"><sub><strong>Back-Office AI Center &amp; Counterfactual Inspector</strong> — Live <code>gnn_ppo_v6_1_base</code> policy diagnostics with <strong>5/5 Pedagogical Sanity Checks PASS</strong> and Safe Micro-batch Online RL.</sub></p>
+      <p align="center"><sub><strong>Back-Office AI Recommendation Center (<code>/observability</code>)</strong> — Compact Forest/Emerald/Water/Earth KPI cards, live <code>gnn_ppo_v6_1_base</code> telemetry, Donut mode distribution, Top Concepts, and slim Emerald Rail dock.</sub></p>
     </td>
     <td width="50%" valign="top">
       <a href="docs/assets/showcase/04-backoffice-cms-dag.png">
         <img src="docs/assets/showcase/04-backoffice-cms-dag.png" alt="Back-Office 2-Space Content Studio DAG Workspace" width="100%" />
       </a>
-      <p align="center"><sub><strong>2-Space Expert Content Studio (Domain Workspace)</strong> — 4-tier DAG editor, cross-domain shared concept parity, governance readiness matrix, and Concept Focus Studio.</sub></p>
+      <p align="center"><sub><strong>2-Space Expert Content Studio (<code>/backoffice/studio/domains/backend</code>)</strong> — URL-driven 4-tier DAG editor, 1-row toolbar with click <code>InfoTooltip</code>, cross-domain shared concept parity, and Concept Focus Studio.</sub></p>
     </td>
   </tr>
 </table>
@@ -112,23 +112,23 @@ flowchart LR
     Login --> Notif
 
     subgraph CMS["2-Space Content Studio — Expert & Admin"]
-        S1["Domain Workspace (/backoffice/studio/domains)\nDAG Map • Readiness Governance • Goal Blueprints"] --> S2["Concept Focus Studio\nPlaybook • SVG DSL • 5-Depth Items • Lab Config • AI Copilot"]
+        S1["Domain Workspace (/backoffice/studio/domains/:domain)\nDAG Map • Readiness Governance • Goal Blueprints"] --> S2["Concept Focus Studio (URL-Driven)\nPlaybook • SVG DSL • 5-Depth Items • Lab Config • AI Copilot"]
     end
 
     subgraph Cohort["Cohort Analytics — Expert & Admin"]
-        C1["/backoffice/cohort\n4-Tier Mastery Heatmap • Bottlenecks • Ebbinghaus Curve"]
+        C1["/backoffice/cohort\n4-Tier Competency Chart • Priority Concept Table"]
     end
 
     subgraph AICenter["AI Recommendation Center — Admin Only"]
-        M1["/backoffice/mlops/online-rl\nOverview & 5 Sanity Checks • Safe Online RL • Registry & 1-Click Rollback"]
+        M1["/backoffice/mlops/observability (default)\nOverview • Safe Online RL (/online-rl) • Model Registry + 5/5 Sanity Checks (/model-registry)"]
     end
 
     subgraph Gov["Users, RBAC & Pilot Study — Admin Only"]
         G1["/backoffice/admin/users • /backoffice/admin/pilot\nGhost-JWT Revocation • Pilot Cohort Export (CSV/JSON)"]
     end
 
-    subgraph Notif["Alert Center — Expert & Admin"]
-        N1["/backoffice/notifications\nDB-backed Alerts & Deep Links"]
+    subgraph Notif["Alert Center (Rail Bell) — Expert & Admin"]
+        N1["Rail Bell Popover & /backoffice/notifications\nDB-backed Alerts & Deep Links"]
     end
 ```
 
@@ -144,8 +144,8 @@ flowchart TB
 
     subgraph Frontend_SPA["React 19 + TypeScript + Vite 6 + Tailwind v4 @theme"]
         PUB["Public Showcase: /, /how-it-works, /curriculum, /about"]
-        WC["Web Client (Modern Calm): /login, /register, /domains/*"]
-        BO["Back-Office (Charcoal Rail): /backoffice/*"]
+        WC["Web Client (Vibrant Emerald Bento): /login, /register, /domains/*"]
+        BO["Back-Office (Slim Brand Rail): /backoffice/*"]
     end
 
     Nginx -->|"Static SPA + Proxy /api"| GW["API Gateway :8000 (Rate Limit + X-Request-ID)"]
@@ -265,14 +265,14 @@ plumora/
 ├── rl/            # Zero-Torch plumora_rl kernel, GNN-PPO v6.1 trainer, 8 Hard Gates & artifacts
 ├── scripts/       # 7-gate CI runner, Chromium E2E audits & thesis SVG chart generator
 ├── k8s/           # Experimental production Kubernetes manifests
-└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-73), RL Reports & Runbooks
+└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-80), RL Reports & Runbooks
 ```
 
 ### Environment Configuration (Optional External LLM & OAuth)
 Copy `.env.example` to `.env` to customize local settings:
-- **External Rubric Grader (Optional):** Set `PLUMORA_LLM_API_KEY` (OpenAI-compatible endpoint, default `gemini-3.8-flash`, `8.0s` timeout via `SharedLlmGatewayAdapter`). Leave blank to use the deterministic offline `DeterministicRubricGrader` fallback automatically.
+- **External Rubric Grader & Copilot (Optional):** Set `PLUMORA_LLM_API_KEY` (OpenAI-compatible endpoint, default `gemini-3.8-flash` via `SharedLlmGatewayAdapter`, with Deterministic Pre-Gate, 24h Redis caching, Grader `15.0s` / Copilot `45.0s` timeouts, and shared Redis daily quota). Leave blank to use the deterministic offline `DeterministicRubricGrader` fallback automatically.
 - **RL Checkpoint Selection:** Defaults to `RL_CHECKPOINT_PATH=rl/artifacts/gnn_ppo_v6_1_base.zip` and `RL_MANIFEST_PATH=rl/artifacts/manifest_v6_1.json`.
-- **Cohort Assignment:** Defaults to `DEFAULT_LEARNER_COHORT=pilot` (configurable with `PILOT_INVITE_CODE` for email & Google/GitHub OAuth registrations).
+- **Cohort Assignment:** Defaults to `DEFAULT_LEARNER_COHORT=standard` (supports optional `PILOT_INVITE_CODE` for `pilot` signups and `qa_internal` isolation for email & Google/GitHub OAuth registrations).
 
 ### Seeded Development Staff Accounts
 Demo learner quick-fill buttons and demo learner accounts have been permanently removed; learners register via `/register` or OAuth. Internal Back-Office accounts are seeded with local dev password `PlumoraDemo#2026`:
@@ -293,21 +293,21 @@ Demo learner quick-fill buttons and demo learner accounts have been permanently 
 ./scripts/ci_check.sh
 ```
 
-- **Verified Test & Quality Suite (Plumora `v11.3`):**
-  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`179` backend + `24` RL source files clean), `tsc --noEmit` (`0` errors).
-  - **Automated Suites:** **`196` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0`–`v11.3` security/parity/rubric guards, RL parity, Safe Online RL), **`26` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`131` Frontend Vitest unit tests** (`29` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`25/25` `audit_v11_1_learn_e2e.cjs` + Dual-Portal `audit_p3_slice1.cjs` + Back-Office Studio `v11.3` check + Negative-Control probe)**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
+- **Verified Test & Quality Suite (Plumora `v11.7`):**
+  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`194` backend + `25` RL source files clean), `tsc --noEmit` (`0` errors).
+  - **Automated Suites:** **`232` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0`–`v11.7` security/parity/rubric/notification guards, RL parity, Safe Online RL), **`28` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`189` Frontend Vitest unit tests** (`39` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`audit_p3_slice1.cjs` + Negative-Control probe + live desktop/tablet/mobile visual audits)**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
 
 <details>
 <summary><strong>Full Project Documentation Index (docs/)</strong></summary>
 
 | Document | Scope & Authority |
 | :--- | :--- |
-| [docs/README.md](docs/README.md) | Authoritative documentation map (`v11.2`) |
-| [docs/intent.md](docs/intent.md) | Product intent, scope boundaries & quantitative KPIs |
-| [docs/spec.md](docs/spec.md) | Behavioral specs, `INV-SEQ` invariants & domain contracts |
+| [docs/README.md](docs/README.md) | Authoritative documentation map (`v11.7`) |
+| [docs/intent.md](docs/intent.md) | Product intent, scope boundaries & quantitative KPIs (`v11.7`) |
+| [docs/spec.md](docs/spec.md) | Behavioral specs, `INV-SEQ` invariants & `AC-V11`–`AC-V11.7` contracts |
 | [docs/design.md](docs/design.md) | Hexagonal architecture, 4-schema ERD (Alembic `0001`–`0007`) & Redis Streams |
-| [docs/ui-design-system.md](docs/ui-design-system.md) | Visual tokens, Modern Calm Light/Dark Slate IDE & UI architecture |
-| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.3`, `D-01`–`D-76`) & Gate 1–4 approvals |
+| [docs/ui-design-system.md](docs/ui-design-system.md) | Visual tokens (`v11.7.0`), Vibrant Emerald Bento, Dark Forest IDE & Back-Office KPI |
+| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.7`, `D-01`–`D-80`) & Gate 1–4 approvals |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | 14-dim `UnifiedSEStudentSimulatorEnv`, Maskable `GNN-PPO v6.1` & Online RL spec |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Training history, 8 Hard Exit Gates, ablations & Zero-Shot evaluation |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Defense demonstration & live walkthrough runbook |
