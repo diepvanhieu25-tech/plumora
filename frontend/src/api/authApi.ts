@@ -81,6 +81,29 @@ export async function apiVerifyEmail(
   return data
 }
 
+export async function apiVerifyEmailOtp(
+  email: string,
+  otpCode: string,
+): Promise<{ verified: boolean; user: LearnerUser; access_token: string; next_path: string }> {
+  const data = await requestJson<{
+    verified: boolean
+    user: LearnerUser
+    access_token: string
+    next_path: string
+  }>(
+    '/api/v1/auth/verify-email',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email, otp_code: otpCode }),
+    },
+    'Mã xác thực 6 số không đúng hoặc đã hết hạn.',
+  )
+  if (data.access_token) {
+    setAuthToken(data.access_token)
+  }
+  return data
+}
+
 export async function apiResendVerification(
   email: string,
 ): Promise<{ sent: boolean; email_masked?: string; resend_cooldown_s: number; message: string }> {

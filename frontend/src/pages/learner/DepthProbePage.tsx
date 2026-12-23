@@ -97,7 +97,7 @@ export function DepthProbePage({
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false)
-  const [showAbandonModal, setShowAbandonModal] = useState(false)
+  const [confirmModalMode, setConfirmModalMode] = useState<'abandon' | 'back_exit' | null>(null)
   const [abandoning, setAbandoning] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -267,7 +267,7 @@ export function DepthProbePage({
 
   async function handleConfirmAbandon() {
     if (!sessionId) {
-      setShowAbandonModal(false)
+      setConfirmModalMode(null)
       onBackToRoadmap()
       return
     }
@@ -284,11 +284,11 @@ export function DepthProbePage({
       onProgressMutated?.()
       setStepItem(null)
       setMcqFeedback(null)
-      setShowAbandonModal(false)
+      setConfirmModalMode(null)
     } catch (err) {
       if (!mountedRef.current) return
       setError(err instanceof Error ? err.message : 'Không thể dừng phiên đánh giá')
-      setShowAbandonModal(false)
+      setConfirmModalMode(null)
     } finally {
       if (mountedRef.current) setAbandoning(false)
     }
@@ -296,6 +296,8 @@ export function DepthProbePage({
 
   const canSubmit = isMcq ? Boolean(selectedOption) : writtenExplanation.trim().length >= 25
   const isSpacedReview = sessionMode === 'spaced_review'
+  const isMidSession = !loading && Boolean(stepItem) && sessionStatus === 'active' && !alreadyCompletedMode
+  const handleRequestBack = () => (isMidSession ? setConfirmModalMode('back_exit') : onBackToRoadmap())
 
   const questionCard = stepItem ? (
     <div key={stepItem.question_id} className="pl-step-enter">
@@ -318,7 +320,7 @@ export function DepthProbePage({
         showInlineRubric={false}
         showAbandonButton={false}
         onContinueAfterMcq={handleContinueAfterMcq}
-        onRequestAbandon={() => setShowAbandonModal(true)}
+        onRequestAbandon={() => setConfirmModalMode('abandon')}
         onSubmit={() => void handleSubmit()}
       />
     </div>
@@ -333,7 +335,7 @@ export function DepthProbePage({
       <ConceptWorkspaceBar
         backLabel="Quay lại"
         backAriaLabel={`Quay lại lộ trình ${getDomainDisplayName(domainSlug)}`}
-        onBack={onBackToRoadmap}
+        onBack={handleRequestBack}
         domainTitle={getDomainDisplayName(domainSlug)}
         conceptLabel={conceptTitle}
         currentStep="depth_probe"
@@ -352,7 +354,7 @@ export function DepthProbePage({
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => setShowAbandonModal(true)}
+                onClick={() => setConfirmModalMode('abandon')}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-brand text-xs font-medium transition-colors cursor-pointer disabled:opacity-45"
                 data-testid="abandon-assessment-btn"
               >
@@ -515,21 +517,16 @@ export function DepthProbePage({
       />
 
       <SafetyConfirmModal
-        isOpen={showAbandonModal}
-        title={isPracticeRetake ? 'Dừng phiên Tự luyện lại?' : 'Kết thúc & Chốt kết quả sớm?'}
-        description={
-          isPracticeRetake
-            ? 'Điểm Đào sâu 5/5 tầng và quyền mở Thực hành Lab bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn.'
-            : stepsCompletedInSession < 2
-              ? `Bạn mới hoàn thành ${stepsCompletedInSession}/2 bước tối thiểu nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó (không trừ hay cộng điểm).`
-              : `Bạn đã hoàn thành ${stepsCompletedInSession} bước. Nếu kết thúc ngay, hệ thống sẽ chốt mốc năng lực ở Tầng đã vượt qua cao nhất và đóng phiên hiện tại.`
-        }
-        confirmLabel={isPracticeRetake ? 'Xác nhận dừng tự luyện' : 'Xác nhận kết thúc sớm'}
+        isOpen={confirmModalMode !== null}
+        title={confirmModalMode === 'back_exit' ? (isSpacedReview ? 'Rời trạm ôn tập đang làm dở?' : 'Rời phiên Kiểm tra Đào sâu đang làm dở?') : (isPracticeRetake ? 'Dừng phiên Tự luyện lại?' : 'Kết thúc & Chốt kết quả sớm?')}
+        description={confirmModalMode === 'back_exit' ? (isPracticeRetake ? 'Phiên tự luyện chưa hoàn tất. Điểm Đào sâu 5/5 tầng bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn. Bạn có chắc muốn quay về bản đồ lộ trình?' : isSpacedReview ? 'Bạn chưa nộp câu trả lời ôn tập. Nếu rời đi ngay bây giờ, độ bền ghi nhớ của chủ đề sẽ chưa được làm mới.' : `Bạn đang làm dở Tầng ${stepItem?.depth_tier ?? 1}/5. Bài viết nháp hiện tại được giữ trên trình duyệt, nhưng phiên kiểm tra sẽ tạm dừng nếu bạn rời đi lúc này.`) : (isPracticeRetake ? 'Điểm Đào sâu 5/5 tầng và quyền mở Thực hành Lab bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn.' : stepsCompletedInSession < 2 ? `Bạn mới hoàn thành ${stepsCompletedInSession}/2 bước tối thiểu nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó (không trừ hay cộng điểm).` : `Bạn đã hoàn thành ${stepsCompletedInSession} bước. Nếu kết thúc ngay, hệ thống sẽ chốt mốc năng lực ở Tầng đã vượt qua cao nhất và đóng phiên hiện tại.`)}
+        confirmLabel={confirmModalMode === 'back_exit' ? 'Rời khỏi & Về lộ trình' : (isPracticeRetake ? 'Xác nhận dừng tự luyện' : 'Xác nhận kết thúc sớm')}
+        confirmTestId={confirmModalMode === 'back_exit' ? 'depth-probe-confirm-back-btn' : undefined}
         cancelLabel="Tiếp tục làm bài"
         variant="warning"
-        isSubmitting={abandoning}
-        onConfirm={() => void handleConfirmAbandon()}
-        onCancel={() => setShowAbandonModal(false)}
+        isSubmitting={confirmModalMode === 'abandon' ? abandoning : false}
+        onConfirm={() => { if (confirmModalMode === 'back_exit') { setConfirmModalMode(null); onBackToRoadmap() } else { void handleConfirmAbandon() } }}
+        onCancel={() => setConfirmModalMode(null)}
       />
     </section>
   )

@@ -322,7 +322,7 @@ describe('Plumora v10.7 Sequential Learning UX & Clarity', () => {
         onStartPlacement={vi.fn()}
       />,
     )
-    await screen.findByText(/Lộ trình SE Toàn diện đang mở/i)
+    await screen.findByText(/đã bao gồm trong SE Toàn diện/i)
     expect(screen.queryByText(/Ngoài mục tiêu hiện tại/)).toBeNull()
 
     vi.spyOn(adminApi, 'apiAdminListUsers').mockResolvedValue({

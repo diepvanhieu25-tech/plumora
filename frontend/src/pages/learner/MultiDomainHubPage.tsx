@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
-import { apiGetActiveLearningPath, apiGetDomains, apiGetGoalBlueprints, apiPutLearningPath } from '../../api'
+import { apiGetActiveLearningPath, apiGetDomains, apiGetGoalBlueprints } from '../../api'
 import { ActiveMissionHero } from '../../components/learner/ActiveMissionHero'
-import { ColdStartGoalWizard } from '../../components/learner/ColdStartGoalWizard'
 import { DomainHubCard } from '../../components/learner/DomainHubCard'
 import { GoalChangeModal } from '../../components/learner/GoalChangeModal'
 import { HubBentoKpiStrip } from '../../components/learner/HubBentoKpiStrip'
 import { HubReviewScheduleCard, type HubDomainFilter } from '../../components/learner/HubReviewScheduleCard'
+import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useStaggerGrid } from '../../hooks/useMotion'
@@ -25,6 +25,7 @@ interface MultiDomainHubPageProps {
   initialActivePathRes?: ActiveLearningPathResponse | null
   initialRec?: V2RecommendationResponse | null
   onSelectDomainRoadmap: (domainSlug: string) => void
+  onOpenSeRoadmap?: () => void
   onStartPlacement: (domainSlug: string) => void
   onStartDiscovery?: () => void
   onStartReview?: (domainSlug: string, conceptSlug: string) => void
@@ -42,6 +43,7 @@ export function MultiDomainHubPage({
   initialActivePathRes = null,
   initialRec = null,
   onSelectDomainRoadmap,
+  onOpenSeRoadmap,
   onStartPlacement,
   onStartDiscovery,
   onStartReview,
@@ -50,7 +52,6 @@ export function MultiDomainHubPage({
   onNotify,
 }: MultiDomainHubPageProps) {
   const [filterMode, setFilterMode] = useState<DomainFilter>('all')
-  const [wizardOpen, setWizardOpen] = useState(false)
   const [goalModalOpen, setGoalModalOpen] = useState(false)
   const [switchTargetDomain, setSwitchTargetDomain] = useState<string | null>(null)
   const [manualRefreshTick, setManualRefreshTick] = useState(0)
@@ -133,15 +134,17 @@ export function MultiDomainHubPage({
   }, [domains, domainsData, hasActiveGoal, isSeAdaptive, activePath?.domain_slug])
 
   const visibleDomains = useMemo(() => {
-    const filtered = domains.filter((d) => {
-      if (filterMode === 'active_goal') {
-        return Boolean(hasActiveGoal && (isSeAdaptive || activePath?.domain_slug === d.slug))
-      }
-      if (filterMode === 'other') {
-        return !hasActiveGoal || (!isSeAdaptive && activePath?.domain_slug !== d.slug)
-      }
-      return true
-    })
+    const filtered = isSeAdaptive
+      ? domains
+      : domains.filter((d) => {
+          if (filterMode === 'active_goal') {
+            return Boolean(hasActiveGoal && activePath?.domain_slug === d.slug)
+          }
+          if (filterMode === 'other') {
+            return !hasActiveGoal || activePath?.domain_slug !== d.slug
+          }
+          return true
+        })
     if (!activePath?.domain_slug) return filtered
     return [...filtered].sort((a, b) => {
       if (a.slug === activePath.domain_slug) return -1
@@ -150,20 +153,11 @@ export function MultiDomainHubPage({
     })
   }, [domains, filterMode, hasActiveGoal, isSeAdaptive, activePath?.domain_slug])
 
-  async function handleSelectUncommittedDomain(domainSlug: string) {
+  function handleDomainCardClick(domainSlug: string) {
     if (!hasActiveGoal) {
-      const matchingBp = blueprints.find((b) => b.primary_domain_slug === domainSlug)
-      try {
-        await apiPutLearningPath(domainSlug, {
-          goal_type: matchingBp ? 'target_concept' : 'full_domain',
-          goal_blueprint_slug: matchingBp?.slug ?? null,
-          target_concept_slugs: matchingBp?.goal_nodes ?? [],
-          weekly_minutes: matchingBp?.default_weekly_minutes ?? 180,
-        })
-        onProgressMutated?.()
-      } catch {
-        // Navigate cleanly even if initial goal upsert fails transiently
-      }
+      setSwitchTargetDomain(domainSlug)
+      setGoalModalOpen(true)
+      return
     }
     onSelectDomainRoadmap(domainSlug)
   }
@@ -233,7 +227,6 @@ export function MultiDomainHubPage({
                 onStartDiscovery={onStartDiscovery}
                 onStartReview={onStartReview}
                 onNavigateNextStep={onNavigateNextStep}
-                onToggleGoals={() => setWizardOpen((v) => !v)}
                 onOpenGoalChange={(preferredDomainSlug) => {
                   setSwitchTargetDomain(preferredDomainSlug ?? null)
                   setGoalModalOpen(true)
@@ -243,23 +236,15 @@ export function MultiDomainHubPage({
                   onProgressMutated?.()
                 }}
                 onNotify={onNotify}
-                goalsOpen={wizardOpen}
                 goalCount={blueprints.length}
               />
             </div>
           </div>
 
-          {!hasActiveGoal && wizardOpen && blueprints.length > 0 && (
-            <ColdStartGoalWizard
-              blueprints={blueprints}
-              onStartDiagnostic={onStartPlacement}
-              onOpenRoadmap={onSelectDomainRoadmap}
-            />
-          )}
-
           {blueprints.length > 0 && (
             <GoalChangeModal
               open={goalModalOpen}
+              mode={hasActiveGoal ? 'change' : 'select_initial'}
               blueprints={blueprints}
               currentDomainSlug={activePath?.domain_slug}
               currentBlueprintSlug={activePath?.goal_blueprint_slug}
@@ -272,7 +257,16 @@ export function MultiDomainHubPage({
               onSaved={(savedPath) => {
                 setManualRefreshTick((t) => t + 1)
                 onProgressMutated?.()
-                if (switchTargetDomain && savedPath.domain_slug) {
+                const isSavedSe =
+                  savedPath.path_mode === 'se_adaptive' ||
+                  savedPath.goal_blueprint_slug === 'fresher-se-core'
+                if (!hasActiveGoal) {
+                  onStartPlacement(isSavedSe ? 'se_adaptive' : savedPath.domain_slug)
+                  return
+                }
+                if (isSavedSe) {
+                  onOpenSeRoadmap?.()
+                } else if (switchTargetDomain && savedPath.domain_slug) {
                   onSelectDomainRoadmap(savedPath.domain_slug)
                 }
               }}
@@ -280,45 +274,81 @@ export function MultiDomainHubPage({
           )}
 
           <div className="space-y-4">
+            {isSeAdaptive && onOpenSeRoadmap && (
+              <div
+                data-testid="hub-se-adaptive-banner"
+                className="pl-bento-spotlight text-on-brand p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-on-brand/12 border border-on-brand/20 text-on-brand">
+                      <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
+                      <span>Mục tiêu đang theo · 2 Pha</span>
+                    </span>
+                    {activePath && (
+                      <span className="font-mono text-on-brand-muted tabular-nums">
+                        {activePath.goal_nodes_mastered}/{activePath.goal_nodes_total} chủ đề · {Math.round(activePath.progress_pct)}%
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="font-headline text-lg sm:text-xl font-semibold tracking-tight text-on-brand leading-snug">
+                    {activeBlueprint?.title ?? 'Lộ trình Kỹ sư Phần mềm Toàn diện'}
+                  </h2>
+                  <p className="text-xs text-on-brand-muted leading-relaxed">
+                    Tập trung học 6 nền tảng Core Spine và đào sâu 5 cụm chuyên ngành trên trang lộ trình riêng.
+                  </p>
+                </div>
+                <SlideActionButton
+                  variant="lime"
+                  onClick={onOpenSeRoadmap}
+                  testId="hub-open-se-roadmap-btn"
+                  className="px-5 py-2.5 text-xs sm:text-sm shrink-0"
+                >
+                  Tiếp tục Lộ trình SE Toàn diện
+                </SlideActionButton>
+              </div>
+            )}
+
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
               <div className="space-y-1">
                 <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-on-surface">
-                  {domains.length} Chuyên ngành SE · {stats.totalNodes} chủ đề cốt lõi
+                  {isSeAdaptive
+                    ? `${domains.length} Chuyên ngành chuyên sâu (đã bao gồm trong SE Toàn diện)`
+                    : `${domains.length} Chuyên ngành SE · ${stats.totalNodes} chủ đề cốt lõi`}
                 </h2>
                 <p className="text-xs text-on-surface-variant">
-                  {stats.totalMappings} lượt bài học ({stats.sharedMappings} liên thông).{' '}
                   {isSeAdaptive
-                    ? 'Lộ trình SE Toàn diện đang mở cho cả 5 cụm.'
-                    : hasActiveGoal
-                      ? 'Đang tập trung vào 1 mục tiêu chính.'
-                      : 'Chọn 1 chuyên ngành bên dưới để bắt đầu.'}
+                    ? 'Toàn bộ lộ trình 2 pha của bạn được điều phối tập trung ở trên. Chỉ chọn thẻ bên dưới nếu bạn muốn tách ra học riêng 1 chuyên ngành.'
+                    : `${stats.totalMappings} lượt bài học (${stats.sharedMappings} liên thông). ${hasActiveGoal ? 'Đang tập trung vào 1 mục tiêu chính.' : 'Chọn 1 chuyên ngành bên dưới để bắt đầu.'}`}
                 </p>
               </div>
 
-              {/* Filter Pills Grouped Directly Above Domain Grid */}
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc danh sách chuyên ngành">
-                {(
-                  [
-                    { id: 'all', label: 'Tất cả', count: domains.length, testId: 'filter-domains-all' },
-                    { id: 'active_goal', label: 'Mục tiêu đang theo', count: stats.activeGoalCount, testId: 'filter-domains-active' },
-                    { id: 'other', label: 'Chuyên ngành khác', count: stats.otherDomainsCount, testId: 'filter-domains-other' },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    data-testid={f.testId}
-                    onClick={() => setFilterMode(f.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      filterMode === f.id
-                        ? 'bg-brand text-on-brand'
-                        : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:border-brand hover:text-on-surface'
-                    }`}
-                  >
-                    {f.label} ({f.count})
-                  </button>
-                ))}
-              </div>
+              {/* Filter Pills Grouped Directly Above Domain Grid (hidden on SE Toàn diện to avoid misleading 5/0 counts) */}
+              {!isSeAdaptive && (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc danh sách chuyên ngành">
+                  {(
+                    [
+                      { id: 'all', label: 'Tất cả', count: domains.length, testId: 'filter-domains-all' },
+                      { id: 'active_goal', label: 'Mục tiêu đang theo', count: stats.activeGoalCount, testId: 'filter-domains-active' },
+                      { id: 'other', label: 'Chuyên ngành khác', count: stats.otherDomainsCount, testId: 'filter-domains-other' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      data-testid={f.testId}
+                      onClick={() => setFilterMode(f.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        filterMode === f.id
+                          ? 'bg-brand text-on-brand'
+                          : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:border-brand hover:text-on-surface'
+                      }`}
+                    >
+                      {f.label} ({f.count})
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {visibleDomains.length === 0 ? (
@@ -338,17 +368,19 @@ export function MultiDomainHubPage({
               <div ref={cardsGridRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {visibleDomains.map((d) => {
                   const isCurrentGoal =
-                    hasActiveGoal && (isSeAdaptive || activePath?.domain_slug === d.slug)
+                    hasActiveGoal && !isSeAdaptive && activePath?.domain_slug === d.slug
                   const isLockedByGoal =
-                    !isSeAdaptive && hasActiveGoal && activePath?.domain_slug !== d.slug
+                    isSeAdaptive || (hasActiveGoal && activePath?.domain_slug !== d.slug)
                   return (
                     <DomainHubCard
                       key={d.slug}
                       domain={d}
                       layout="vertical"
+                      hasActiveGoal={hasActiveGoal}
                       isActiveGoal={isCurrentGoal}
+                      isSeMember={isSeAdaptive}
                       isLockedByGoal={isLockedByGoal}
-                      onSelectDomainRoadmap={(slug) => void handleSelectUncommittedDomain(slug)}
+                      onSelectDomainRoadmap={(slug) => handleDomainCardClick(slug)}
                       onRequestSwitchGoal={(slug) => {
                         setSwitchTargetDomain(slug)
                         setGoalModalOpen(true)

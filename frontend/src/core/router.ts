@@ -57,6 +57,14 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
       isRegisterPath: false,
     }
   }
+  if (clean === '/se-roadmap') {
+    return {
+      portal: 'learner',
+      view: 'se_roadmap',
+      isLoginPath: false,
+      isRegisterPath: false,
+    }
+  }
 
   // Back-Office Auth & Routes (Canonical /backoffice/* + legacy /admin/* & /expert/* aliases)
   if (clean === '/backoffice/login') {
@@ -355,6 +363,8 @@ export function pathForView(
       return params?.blueprintSlug
         ? `/domains/${domain}/placement?blueprint=${encodeURIComponent(params.blueprintSlug)}`
         : `/domains/${domain}/placement`
+    case 'se_roadmap':
+      return '/se-roadmap'
     case 'domain_roadmap':
       return `/domains/${domain}/roadmap`
     case 'playbook':

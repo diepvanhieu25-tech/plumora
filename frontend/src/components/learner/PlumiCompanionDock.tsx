@@ -54,6 +54,7 @@ export interface PlumiCompanionDockProps {
   discoveryCompleted: boolean
   bootstrapSettled?: boolean
   placementCompleted?: boolean
+  sePlacementCompleted?: boolean
   learnedCount?: number
   needsReviewCount: number
   isLockedByOtherGoal?: boolean
@@ -79,6 +80,7 @@ export function PlumiCompanionDock({
   discoveryCompleted,
   bootstrapSettled = true,
   placementCompleted = true,
+  sePlacementCompleted = true,
   learnedCount = 1,
   needsReviewCount,
   isLockedByOtherGoal = false,
@@ -155,7 +157,7 @@ export function PlumiCompanionDock({
     if (!open) return
     const syncCoords = () => {
       if (placement === 'rail') {
-        setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 460))
+        setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 520))
       }
     }
     syncCoords()
@@ -193,6 +195,7 @@ export function PlumiCompanionDock({
     discoveryCompleted,
     bootstrapSettled,
     placementCompleted,
+    sePlacementCompleted,
     learnedCount,
     needsReviewCount,
     isLockedByOtherGoal,
@@ -235,12 +238,14 @@ export function PlumiCompanionDock({
 
   function handlePrimaryAction() {
     setOpen(false)
+    if (primaryActionType === 'dismiss') return
     if (primaryActionType === 'discovery') return onStartDiscovery()
     if (primaryActionType === 'choose_goal') {
       return onRequestSwitchGoal ? onRequestSwitchGoal() : onOpenHub()
     }
     if (primaryActionType === 'placement') {
-      return onStartPlacement ? onStartPlacement(domainSlug) : onOpenRoadmap(domainSlug)
+      const target = scenario.isSeAdaptive ? 'se_adaptive' : domainSlug
+      return onStartPlacement ? onStartPlacement(target) : onOpenRoadmap(target)
     }
     if (primaryActionType === 'open_active_goal_roadmap' && activePath) {
       return onOpenRoadmap(activePath.domain_slug)
@@ -282,7 +287,7 @@ export function PlumiCompanionDock({
       markNudgeRead(nudgeKey)
     }
     if (!open && isRail) {
-      setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 460))
+      setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 520))
     }
     setOpen((v) => !v)
   }
@@ -290,7 +295,7 @@ export function PlumiCompanionDock({
   const handleOpenFromPeek = () => {
     if (nudgeKey) markNudgeRead(nudgeKey)
     if (isRail) {
-      setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 460))
+      setRailCoords(computeRailSidePanelStyle(toggleBtnRef.current, 520))
     }
     setPeekHovered(false)
     setOpen(true)

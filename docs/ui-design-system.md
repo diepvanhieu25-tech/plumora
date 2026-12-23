@@ -1,6 +1,6 @@
-# Hệ thống Thiết kế Giao diện Plumora (`UI Design System v11.7`)
+# Hệ thống Thiết kế Giao diện Plumora (`UI Design System v11.8`)
 
-Phiên bản hiện hành: **`11.7.0`** — **Vibrant Emerald `#15803D` Bento (Learn/Public) & Back-Office `Forest Green + Water Blue + Earth Brown` KPI (`D-73`, `D-78`, `D-80`)**.
+Phiên bản hiện hành: **`11.8.0`** — **Vibrant Emerald `#15803D` Bento (Learn/Public), OTP 6 Số Thuần, Plumi Discovery 1 Luồng & Back-Office `v11.8` (`D-73`, `D-78`..`D-81`)**.
 
 ---
 
@@ -38,28 +38,36 @@ Phiên bản hiện hành: **`11.7.0`** — **Vibrant Emerald `#15803D` Bento (L
   - **Cấp 1 — Hoàn thành Bài tập / Chặng:** Thẻ trắng `pl-bento-card` với vòm góc xanh `#15803D` (hoặc `#B45309` khi dừng sớm/chưa đạt Tầng 5), 1 tiêu đề + 1 dải 2 chỉ số + 1 thanh hành động duy nhất (không lồng card lặp).
   - **Cấp 2 — Hoàn thành Chủ đề (`TopicCompletionCard`):** Bố cục 2 vùng (trên `#FFFFFF` vòm góc check + mascot/badge + 2 chỉ số lớn `tabular-nums`, dưới `#F1F5F3` chỉ hiển thị tên tiếng Việt của chủ đề mới mở khóa — không lộ `slug`).
   - **Cấp 3 — Hoàn thành Lĩnh vực 100% (`DomainMasteryCelebrationCard`):** Thẻ tôn vinh `#15803D→#166534` có chấm vàng `#FBBF24`, huy hiệu `learn-mastery-badge`, dải 3 chỉ số thành tích & tối đa 2 nút hành động.
+- **Nâng cấp UI/UX `v11.8` (`D-81`):**
+  - **Xác thực Email thuần OTP 6 số (`EmailVerificationPendingCard`):** Giao diện nhập 6 ô số duy nhất trên 1 tab (khôi phục qua `sessionStorage` sau F5, tự mở khi login `403 EMAIL_NOT_VERIFIED`, email HTML bảng `#14532D` chỉ chứa mã 6 số).
+  - **Onboarding 2 Nhánh & Hỏi đáp Plumi 1 Luồng (`DiscoveryIntroView`, `DiscoverySurveyPanel`, `DiscoveryResultsPanel`):** Gỡ bảng 5 dòng & thuật ngữ `"Holland"`/`"RIASEC"`/`"10 câu"`; 4 câu hỏi đơn chọn cùng Plumi (`beginner` ra thẳng Top 3 không radar 0%; `fresher`/`junior+` nối tiếp `Câu 5/9..9/9`).
+  - **Hub `/domains` & `/se-roadmap` 2 Pha:** `GoalChangeModal` tuần tự `mode="select_initial"` (footer xếp dọc trên mobile `390px`); khi đang học `SE Toàn diện`, `/domains` hiện Spotlight Card (`Tiếp tục Lộ trình SE Toàn diện`), ẩn bộ lọc `(5)/(0)` và gắn nhãn 5 thẻ `"Thuộc Pha 2 · SE Toàn diện"` + `"Học riêng ngành này"`; `/se-roadmap` tách rõ Pha 1 (6 Core Spine) & Pha 2 (5-Cluster Switcher).
+  - **Connected Linear Stepper, Playbook & `QuickZpdFeedbackBar` 2 Hàng:** Đường nối tiến trình trên `ConceptJourneyStepper` & `DepthProbeStepperBar`; `PlaybookReflectionCard` bỏ `<textarea>`, thêm thanh xanh *"Mức độ nắm vững"* & ẩn `RetentionMeter < 50%`; **`QuickZpdFeedbackBar`** chuyển sang **bố cục thẻ 2 hàng (`flex-col gap-3`)**: Hàng 1 tiêu đề + nút `Bỏ qua` tách góc phải, Hàng 2 lưới `grid-cols-3` chữ 1 dòng (`whitespace-nowrap`, `34px` ở cả `1280px` & `390px`), nền `bg-surface-bright` khi `compact`.
+  - **Thẻ Hoàn thành Thống nhất & Plumi `520px`:** Gom nút hành động vào footer thống nhất trên `LabOutcomeView` (`Xem lại bài làm` / `Về bản đồ lộ trình`, bỏ `"Chọn chuyên ngành khác"`) & `TopicCompletionCard`; hạ CTA sidebar trùng ở `LessonPlaybookPage`; mở rộng popover **Plumi** lên **`520px`** (desktop rail) / **`480px`** (topbar), `max-h-[min(660px,...)]`, thêm `'dismiss'` ở Focus/Discovery & gỡ `"ZPD"`.
+  - **AI Authoring Copilot Staging 2 Cột (`AiAuthoringCopilotDrawer`, `CopilotStagingPreviewTabs`, `CopilotStagingAssessLabEditors`):** Modal rộng 2 cột cho phép sửa inline 4 trụ cột, sinh lại từng trụ cột (`regenerate_pillar`), Dry-Run tại chỗ & lưu nháp 1-click; gỡ badge header trùng, đổi `"Sửa ngành"` -> `"Cài đặt ngành"` và hiện `"Xóa nháp"`.
 
 ---
 
-## 4. Sơ đồ Luồng Trải nghiệm 3 Vai trò (`DIAG-UX-FLOW` — `v11.7`)
+## 4. Sơ đồ Luồng Trải nghiệm 3 Vai trò (`DIAG-UX-FLOW` — `v11.8`)
 
 ```mermaid
 flowchart TD
     Public(["Public Showcase: / · /how-it-works · /curriculum · /about"]) --> AuthCheck{"Cổng Truy cập?"}
 
-    AuthCheck -- "Học viên (/login · /register · OAuth)" --> Discover["/onboarding/discover\nKhảo sát & FitScore Blueprints"]
-    Discover --> Hub["/domains — Multi-Domain Hub\nVibrant Emerald Bento · 3+2 Grid · ActiveMissionHero"]
-    Hub -->|"Định vị <= 50% hoặc Skip"| Place["/domains/:domain/placement\nBật placement_cleared / status=skipped"]
+    AuthCheck -- "Học viên (/login · /register · OAuth)" --> OTP["OTP 6 Số Thuần (1 Tab)\nsessionStorage F5 • 403 auto-open"]
+    OTP --> Discover["/onboarding/discover — 2 Nhánh\nChọn thẳng 1/6 Blueprint hoặc Plumi 4 câu (+5 câu nhanh)"]
+    Discover --> Hub["/domains — Multi-Domain Hub\nSE Spotlight Card • 3+2 Grid • GoalChangeModal tuần tự"]
+    Hub -->|"Định vị <= 50% (6 Core Spine) hoặc Skip"| Place["/domains/:domain/placement\nplacement_cleared / status=skipped"]
     Hub --> Roadmap
-    Place --> Roadmap["/domains/:domain/roadmap\nGNN-PPO v6.1 + Plumi Auto-Peek + Quick ZPD"]
+    Place --> Roadmap["/se-roadmap (2 Pha) hoặc /domains/:domain/roadmap\nGNN-PPO v6.1 + Plumi 520px Auto-Peek"]
 
-    Roadmap --> Playbook["Chặng 1: Playbook 5 Khối + TOC ScrollSpy\nSVG Canvas + #playbook-sec-5 + Quick Check >=80%"]
-    Playbook --> Probe["Chặng 2: 5-Depth Focus Studio\nMCQ 1 cột · Tự luận Split-Pane 3 lượt + Remediation"]
-    Probe -->|"Depth >= 75% AND Tier 5"| Lab["Chặng 3: Dark Forest IDE (#0D1B17)\n15 code_fix · 10 pr_review · 8 incident_triage\nChạy thử (Run) -> Nộp bài (Submit) -> LabOutcomeView & History"]
+    Roadmap --> Playbook["Chặng 1: Playbook 5 Khối + TOC ScrollSpy\nBỏ textarea mục 5 + Quick Check >=80%"]
+    Playbook --> Probe["Chặng 2: 5-Depth Focus Studio\nConnected Stepper • 3 lượt • QuickZpdFeedbackBar 2 hàng"]
+    Probe -->|"Depth >= 75% AND Tier 5"| Lab["Chặng 3: Dark Forest IDE (#0D1B17)\n15 code_fix · 10 pr_review · 8 incident_triage\nRun -> Submit -> LabOutcomeView (footer thống nhất)"]
     Lab --> Roadmap
 
     AuthCheck -- "Chuyên gia / Quản trị (/backoffice/login)" --> BORoute{"Vai trò Back-Office?"}
-    BORoute -- "expert | admin" --> CMS["2-Space CMS (URL-Driven)\n/backoffice/studio/domains/:domain -> Concept Focus Studio"]
+    BORoute -- "expert | admin" --> CMS["2-Space CMS (URL-Driven)\nDomain Workspace -> Concept Studio + AI Copilot Staging 2 cột"]
     BORoute -- "expert | admin" --> Cohort["Cohort 30d (/backoffice/cohort)\n2 khối tinh gọn + Ưu tiên cải thiện"]
     BORoute -- "expert | admin" --> Notif["Chuông Rail (Popover) & /backoffice/notifications\nĐăng xuất xác nhận 1 bước ở chân Rail"]
     BORoute -- "admin only" --> AICenter["AI Center (URL-Driven)\n/observability (mặc định) · /online-rl · /model-registry (5/5 Checks)"]

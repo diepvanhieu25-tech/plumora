@@ -125,7 +125,11 @@ def test_wp01_archived_node_excluded_from_get_graph_and_put_graph_succeeds() -> 
                 json={"slug": slug, "title": "Archive Test", "description": "Test"},
             ).status_code == 201
 
-            long_md = "## 1. Overview\n" + ("Detailed systems content for engineering readiness. " * 4)
+            long_md = (
+                "## 1. Overview\n" + ("Detailed systems content for engineering readiness and safety. " * 3)
+                + "\n\n## 2. Mechanics\n" + ("Internal data flows, invariants, and failure boundaries. " * 3)
+                + "\n\n## 3. Tradeoffs\n" + ("Production tradeoffs across latency, durability, and complexity. " * 3)
+            )
             assert client.put(
                 f"/api/v2/expert/domains/{slug}/graph",
                 headers=headers,
@@ -201,7 +205,11 @@ def test_wp01_put_graph_requires_edges_and_blocks_silent_edge_wipe() -> None:
                 headers=headers,
                 json={"slug": slug, "title": "Wipe Guard Domain", "description": "Test"},
             ).status_code == 201
-            long_md = "## 1. Overview\n" + ("Detailed systems content for engineering readiness. " * 4)
+            long_md = (
+                "## 1. Overview\n" + ("Detailed systems content for engineering readiness and safety. " * 3)
+                + "\n\n## 2. Mechanics\n" + ("Internal data flows, invariants, and failure boundaries. " * 3)
+                + "\n\n## 3. Tradeoffs\n" + ("Production tradeoffs across latency, durability, and complexity. " * 3)
+            )
             nodes_payload = [
                 {"slug": c1, "title": "Root Node", "tier": 1, "is_shared": False, "lesson_markdown": long_md},
                 {"slug": c2, "title": "Child Node", "tier": 2, "is_shared": False, "lesson_markdown": long_md},
@@ -289,7 +297,11 @@ def test_wp01_cms_guards_last_question_orphan_slug_lab_lines_and_weekly_minutes(
                 headers=headers,
                 json={"slug": slug, "title": "CMS Guard Domain", "description": "Guards"},
             ).status_code == 201
-            long_md = "## 1. Overview\n" + ("Engineering depth content here. " * 4)
+            long_md = (
+                "## 1. Overview\n" + ("Engineering depth content covering core principles clearly. " * 3)
+                + "\n\n## 2. Mechanics\n" + ("Internal data flows, invariants, and failure boundaries. " * 3)
+                + "\n\n## 3. Tradeoffs\n" + ("Production tradeoffs across latency, durability, and complexity. " * 3)
+            )
             assert client.put(
                 f"/api/v2/expert/domains/{slug}/graph",
                 headers=headers,

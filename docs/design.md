@@ -1,6 +1,6 @@
-# Tài liệu Thiết kế Hệ thống Plumora (`v11.7`)
+# Tài liệu Thiết kế Hệ thống Plumora (`v11.8`)
 
-Phiên bản hiện hành: **`11.7.0`** — **Back-Office UI/UX, URL-Driven Routing & CMS Overhaul (`D-73`..`D-80`)**.
+Phiên bản hiện hành: **`11.8.0`** — **OTP 6 Số Thuần, Plumi Discovery 1 Luồng, `/se-roadmap` 2 Pha, `QuickZpdFeedbackBar` 2 Hàng & AI Copilot Staging 2 Cột (`D-73`..`D-81`)**.
 Kiến trúc tuân thủ **Modular Clean Architecture (`<= 550 LOC/file`)**, **Hexagonal Ports & Adapters**, **3-Phase `SqlAlchemyUnitOfWork`**, **4 Isolated Microservices + API Gateway + PostgreSQL 16 (4 Schema & Role cô lập) + Redis 7 Streams**, và **Zero-Torch RL Kernel (`GNN-PPO v6.1`)**.
 
 ---
@@ -9,7 +9,7 @@ Kiến trúc tuân thủ **Modular Clean Architecture (`<= 550 LOC/file`)**, **H
 
 ```mermaid
 flowchart TB
-    User(["Người dùng: Learner / Expert / Admin"]) -->|"HTTP :3000"| Nginx["Nginx Non-Root Edge (:8080 -> :3000)\nStatic React 19 SPA + CSP + Chặn /api/v2/internal/* (403)"]
+    User(["Người dùng: Learner / Expert / Admin"]) -->|"HTTP :3000"| Nginx["Nginx Non-Root Edge (:8080 -> :3000)\nStatic React 19 SPA • /index.html no-store + 4 Headers\nChặn /api/v2/internal/* (403)"]
     Nginx -->|"Proxy /api"| GW["API Gateway (:8000)\nSliding-Window Rate Limit + X-Request-ID"]
 
     subgraph Microservices["4 Bounded Contexts — Hexagonal Ports & Adapters"]
@@ -25,7 +25,7 @@ flowchart TB
     GW --> RecAiSvc
 
     Sandbox["Isolated Sandbox Worker\nPython / JS / SQL · No-Net · Read-Only · RAM<=128MB · <=3000ms"]
-    LLM["SharedLlmGatewayAdapter\nOpenAI-compatible (8.0s) + DeterministicRubricGrader Fallback"]
+    LLM["SharedLlmGatewayAdapter\nGrader 15.0s / Copilot 45.0s + Pre-Gate & 24h Cache\n+ DeterministicRubricGrader Fallback"]
     RLCore["Shared Zero-Torch RL Kernel & Artifacts\nrl/src/plumora_rl/{domain,inference} + gnn_ppo_v6_1_base.zip (SHA-256)"]
 
     PG[("PostgreSQL 16 — 4 Isolated Schemas (Alembic 0001–0007)\nauth_svc | content_svc | assess_svc | rec_ai_svc")]
@@ -310,7 +310,7 @@ sequenceDiagram
 flowchart LR
     Client["Trình duyệt (Untrusted Input)\nWeb Client & Back-Office"] --> Edge["Nginx (:3000) + API Gateway (:8000)\n• Chặn /api/v2/internal/* -> 403\n• Chặn path traversal -> 400\n• Rate limit + Security Headers"]
 
-    Edge --> AuthGuard["Auth & RBAC Middleware\n• HttpOnly Cookie / JWT HS256 (jti)\n• Ghost-JWT check: plumora:revoked_user:{id}\n• Portal RBAC nghiêm ngặt (403)"]
+    Edge --> AuthGuard["Auth, OTP & RBAC Middleware\n• HttpOnly Cookie / JWT HS256 (jti)\n• OTP 6 số: HMAC-SHA256 muối rec_id + Redis Lua 5 lần/15p\n• Ghost-JWT check: plumora:revoked_user:{id}\n• Portal RBAC nghiêm ngặt (403)"]
 
     AuthGuard --> Services["4 Microservices + Internal Secret\n• X-Service-Token cho /api/v2/internal/*\n• Anti-spoiler DTO lọc lời giải trước nộp\n• CWE-1236 neutralization khi xuất CSV"]
 
@@ -343,21 +343,21 @@ flowchart TB
 
 ---
 
-## 8. Hợp đồng API Trọng yếu & Sự kiện `Redis Streams` (`v11.7`)
+## 8. Hợp đồng API Trọng yếu & Sự kiện `Redis Streams` (`v11.8`)
 
 | Nhóm / Endpoint chính | Vai trò | Hành vi / Hợp đồng |
 | :--- | :--- | :--- |
-| `POST /api/v1/auth/{register,login,logout}`, Google/GitHub OAuth | Công khai / Đã login | Trả JWT/Cookie (`portal`: `learner`/`expert`/`admin`), ghi `last_login_at`, kiểm tra `Ghost-JWT` (fail-closed `503` cho quyền cao & mutation khi Redis lỗi). |
-| `GET /api/v2/domains`, `GET /api/v2/domains/{slug}/roadmap` | `learner+` | Trả trạng thái DAG + Ebbinghaus $R(t)$ động + `placement_cleared` + `highest_verified_tier`. |
+| `POST /api/v1/auth/{register,login,logout,verify-email,resend-verification}`, Google/GitHub OAuth | Công khai / Đã login | Đăng ký Email gửi **OTP 6 số thuần** (HMAC-SHA256 muối `rec_id`, khóa Redis Lua 5 lần/15p `429 OTP_TOO_MANY_ATTEMPTS`, cooldown `SET NX` 60s, 0 migration DB); `403 EMAIL_NOT_VERIFIED` trả `details.{email, email_masked}`; JWT/Cookie + `Ghost-JWT` (fail-closed `503` cho quyền cao & mutation khi Redis lỗi). |
+| `GET /api/v2/domains`, `GET /api/v2/domains/{slug}/roadmap` | `learner+` | Trả trạng thái DAG + Ebbinghaus $R(t)$ động + `placement_cleared` + `highest_verified_tier` (phục vụ cả `/se-roadmap` 2 Pha). |
 | `GET /api/v2/learning-paths/fit-advisor` | `learner` | Xếp hạng 6 Goal Blueprints từ dữ liệu học thực tế, kích hoạt `should_suggest_pivot` khi chạm trần/trượt cụm liên tiếp. |
-| `POST /api/v2/onboarding/discover/*`, `POST /api/v2/domains/{slug}/placement/*` | `learner` | Khảo sát định hướng, Placement tối đa `5–6` câu (`PLACEMENT_DEPTH_CAP = 0.50`) và `POST /placement/skip` bền vững (`AssessmentSessionModel.status="skipped"`). |
+| `POST /api/v2/onboarding/discover/*`, `POST /api/v2/domains/{slug}/placement/*` | `learner` | Hỏi đáp thích ứng **4 câu / +5 câu MCQ nhanh** (`beginner` `answers: []`, chấm & chống trùng `question_id` phía server); Placement hỗ trợ **`se_adaptive` (6 Core Spine, `<= 50%` cap)** và `POST /placement/skip` bền vững (`AssessmentSessionModel.status="skipped"`). |
 | `POST /api/v2/concepts/{slug}/playbook/complete` | `learner` | Chấm Quick Check server $\ge 80\%$ (`422` + cooldown 20s nếu trượt), mở khóa 5-Depth. |
 | `POST /api/v2/concepts/{slug}/snooze-review` | `learner` | Hoãn nhắc ôn Ebbinghaus `24h` (`review_snoozed_until`, Alembic `0007`), trả `alternative_action` cạnh `Spaced_Review`. |
-| `POST /api/v2/assessments/{start, {id}/submit}` | `learner` | Đào sâu 5 tầng (3 lượt cộng dồn + Remediation) & `spaced_review`; chống spam `EXPLANATION_INVALID`; LLM Pre-Gate + Redis cache 24h. |
-| `POST /api/v2/concepts/{slug}/code-sandbox/run`<br>`GET /api/v2/concepts/{slug}/lab-history` | `learner` | `/run` **chỉ đọc** (`0` ghi DB, `0` Outbox), bị khóa khi `< Tier 5 / 75%`; `/lab-history` trả lịch sử nộp bài & khôi phục read-only. |
+| `POST /api/v2/assessments/{start, {id}/submit}` | `learner` | Đào sâu 5 tầng (3 lượt cộng dồn + Remediation) & `spaced_review`; chống spam `EXPLANATION_INVALID`; Pre-Gate không bypass LLM khi `det_score >= 0.95` + Redis cache 24h (Grader `15.0s`). |
+| `POST /api/v2/concepts/{slug}/code-sandbox/run`<br>`GET /api/v2/concepts/{slug}/lab-history` | `learner` | `/run` **chỉ đọc** (`0` ghi DB, `0` Outbox), bị khóa khi `< Tier 5 / 75%`; `/lab-history` trả lịch sử nộp bài & khôi phục read-only (gồm `last_passed_review`). |
 | `POST /api/v2/concepts/{slug}/code-sandbox/submit`<br>`POST /api/v2/concepts/{slug}/engineering-lab/review-submit` | `learner` | Chấm chính thức (Code hoặc PR Review/Incident Triage), ACID UoW + Outbox + lên `1.00 Mastery`. |
 | `POST /api/v2/recommendations` | `learner` | Suy luận Zero-Torch `GNN-PPO v6.1` + `ZPD Fatigue` + `Ebbinghaus Guardrail`, đọc feature cache Redis. |
-| `POST/PUT /api/v2/expert/*` (`domains`, `nodes`, `edges`, `questions`, `code-challenges`, `copilot`, `shadow-check`, `delete-impact`, `rubric/dry-run`) | `expert`, `admin` | Quản lý 2-Space CMS (URL-driven), Kahn DAG check (`422`), `Readiness Gate` (`422`), chặn xóa `published` (`409`), lưu thẳng `draft` khi thêm chủ đề. |
+| `POST/PUT /api/v2/expert/*` (`domains`, `nodes`, `edges`, `questions`, `code-challenges`, `copilot/draft-concept`, `shadow-check`, `delete-impact`, `rubric/dry-run`) | `expert`, `admin` | Quản lý 2-Space CMS (URL-driven), Kahn DAG check (`422`), `Readiness Gate` (gồm Playbook `>= 300` ký tự / `>= 60` từ / `>= 3` `##` + `micro_checks`), **`copilot/draft-concept`** hỗ trợ `regenerate_pillar` (`playbook \| diagram \| questions \| lab`, timeout `45.0s`), chặn xóa `published` (`409`), lưu thẳng `draft`. |
 | `GET/POST/DELETE /api/v2/admin/*` (`online-rl/status`, `micro-batch`, `policy-inspector/sanity-checks`, `models/*`, `users/*`, `pilot/*`) | `admin` | Theo dõi `v6.1` tại `/observability`, Safe Online RL tại `/online-rl`, Registry + `5/5` Sanity Checks (`PedagogicalSanityCard`) & `1-Click Rollback` tại `/model-registry`, quản lý Staff/Users + Ghost-JWT tức thì khi đổi `role`. |
 | `GET/POST /api/v2/backoffice/notifications` | `expert`, `admin` | Cảnh báo vận hành lưu bền vững tại `rec_ai_svc.backoffice_notifications` (SQL `func.count()` chỉ đếm `critical`/`warning` chưa đọc; `read-all` lọc `resolved_at.is_(None)`). |
 

@@ -131,7 +131,11 @@ def test_v6_active_learning_path_and_notifications_accuracy() -> None:
 
         active_empty = client.get("/api/v2/learning-paths/active", headers=headers)
         assert active_empty.status_code == 200
-        assert active_empty.json() == {"has_active_goal": False, "active_path": None}
+        assert active_empty.json() == {
+            "has_active_goal": False,
+            "active_path": None,
+            "se_placement_completed": False,
+        }
 
         put_res = client.put(
             "/api/v2/domains/backend/learning-path",

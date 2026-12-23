@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookOpen,
+  Bot,
   Check,
   Code2,
   Cpu,
@@ -35,6 +36,7 @@ interface ConceptAuthoringStepperProps {
   onPublishConcept?: (slug: string) => void
   onUnpublishConcept?: (slug: string) => void
   onSaveGraph?: () => void
+  onOpenCopilot?: () => void
   children?: ReactNode
 }
 
@@ -90,7 +92,7 @@ function getPillarStatusText(
 ): string {
   if (!isPersisted && id !== 'playbook') return 'Cần lưu đồ thị trước'
   if (!row) return 'Đang đồng bộ...'
-  if (id === 'playbook') return row.has_playbook ? 'Đã đạt >= 40 ký tự' : 'Cần >= 40 ký tự'
+  if (id === 'playbook') return row.has_playbook ? 'Đạt chuẩn Playbook' : 'Cần >= 300 ký tự & >= 3 mục ##'
   if (id === 'diagram') return row.has_diagram_dsl ? 'Đã có sơ đồ DSL' : 'Chưa tạo sơ đồ'
   if (id === 'questions') {
     const tiers = row.question_tiers_count ?? 0
@@ -112,6 +114,7 @@ export function ConceptAuthoringStepper({
   onPublishConcept,
   onUnpublishConcept,
   onSaveGraph,
+  onOpenCopilot,
   children,
 }: ConceptAuthoringStepperProps) {
   const showUnsavedGuard = Boolean(
@@ -182,6 +185,17 @@ export function ConceptAuthoringStepper({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenCopilot && (
+            <button
+              type="button"
+              data-testid="studio-open-copilot-btn"
+              onClick={onOpenCopilot}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary-container/30 hover:bg-primary-container/50 px-3 py-1.5 text-xs font-semibold text-on-primary-container cursor-pointer transition-colors"
+            >
+              <Bot className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+              <span>AI Copilot</span>
+            </button>
+          )}
           {!isPersistedOnServer && onSaveGraph && (
             <button
               type="button"

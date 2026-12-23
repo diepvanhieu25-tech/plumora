@@ -85,14 +85,22 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
                             "title": "Root Concept",
                             "tier": 1,
                             "is_shared": False,
-                            "lesson_markdown": "## Root Playbook\n" + ("Detailed engineering content. " * 4),
+                            "lesson_markdown": (
+                                "## 1. Tổng quan\n" + ("Detailed engineering fundamentals and system constraints. " * 3)
+                                + "\n\n## 2. Cơ chế hoạt động\n" + ("Operational mechanics, latency bounds, and failure modes. " * 3)
+                                + "\n\n## 3. Thực hành & Đánh đổi\n" + ("Practical tradeoffs across throughput, consistency, and safety. " * 3)
+                            ),
                         },
                         {
                             "slug": c_child,
                             "title": "Child Concept",
                             "tier": 2,
                             "is_shared": False,
-                            "lesson_markdown": "## Child Playbook\n" + ("Detailed engineering content. " * 4),
+                            "lesson_markdown": (
+                                "## 1. Tổng quan\n" + ("Detailed engineering fundamentals and system constraints. " * 3)
+                                + "\n\n## 2. Cơ chế hoạt động\n" + ("Operational mechanics, latency bounds, and failure modes. " * 3)
+                                + "\n\n## 3. Thực hành & Đánh đổi\n" + ("Practical tradeoffs across throughput, consistency, and safety. " * 3)
+                            ),
                         },
                     ],
                     "edges": [{"concept_slug": c_child, "prereq_slug": c_root}],
@@ -221,9 +229,9 @@ def test_expert_draft_readiness_shadow_check_and_publish_gate() -> None:
                 headers=headers,
                 json={
                     "nodes": [
-                        {"slug": c_root, "title": "Root Concept", "tier": 1, "is_shared": False, "lesson_markdown": "## Root Playbook\n" + ("Detailed engineering content. " * 4)},
-                        {"slug": c_child, "title": "Child Concept", "tier": 2, "is_shared": False, "lesson_markdown": "## Child Playbook\n" + ("Detailed engineering content. " * 4)},
-                        {"slug": c_extra, "title": "Draft Copilot Concept", "tier": 2, "is_shared": False, "lesson_markdown": "## Draft Only Playbook\n" + ("Detailed engineering content. " * 4)},
+                        {"slug": c_root, "title": "Root Concept", "tier": 1, "is_shared": False, "lesson_markdown": "## 1. Tổng quan\n" + ("Detailed engineering fundamentals and system constraints. " * 3) + "\n\n## 2. Cơ chế hoạt động\n" + ("Operational mechanics, latency bounds, and failure modes. " * 3) + "\n\n## 3. Thực hành & Đánh đổi\n" + ("Practical tradeoffs across throughput, consistency, and safety. " * 3)},
+                        {"slug": c_child, "title": "Child Concept", "tier": 2, "is_shared": False, "lesson_markdown": "## 1. Tổng quan\n" + ("Detailed engineering fundamentals and system constraints. " * 3) + "\n\n## 2. Cơ chế hoạt động\n" + ("Operational mechanics, latency bounds, and failure modes. " * 3) + "\n\n## 3. Thực hành & Đánh đổi\n" + ("Practical tradeoffs across throughput, consistency, and safety. " * 3)},
+                        {"slug": c_extra, "title": "Draft Copilot Concept", "tier": 2, "is_shared": False, "lesson_markdown": "## 1. Tổng quan\n" + ("Detailed engineering fundamentals and system constraints. " * 3) + "\n\n## 2. Cơ chế hoạt động\n" + ("Operational mechanics, latency bounds, and failure modes. " * 3) + "\n\n## 3. Thực hành & Đánh đổi\n" + ("Practical tradeoffs across throughput, consistency, and safety. " * 3)},
                     ],
                     "edges": [
                         {"concept_slug": c_child, "prereq_slug": c_root},

@@ -1,6 +1,6 @@
 import { Loader2, Sprout } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { apiGetMe, apiLogin, apiLogout, apiRegister } from './api'
+import { ApiDomainError, apiGetMe, apiLogin, apiLogout, apiRegister } from './api'
 import { Toast } from './components/ui/Toast'
 import { defaultPathForRole, loginPathForPortal } from './core/router'
 import { useRouter } from './hooks/useRouter'
@@ -20,6 +20,41 @@ import { LearnerAppShell } from './shells/LearnerAppShell'
 import { PublicShowcaseShell } from './shells/PublicShowcaseShell'
 import { defaultViewForRole } from './types'
 import type { ActiveView, LearnerUser, ToastNotification, ToastType } from './types'
+
+const PENDING_VERIF_STORAGE_KEY = 'plumora_pending_email_verification'
+
+function readPendingVerification(): VerificationPendingInfo | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage?.getItem(PENDING_VERIF_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<VerificationPendingInfo> | null
+    if (parsed && typeof parsed.email === 'string' && parsed.email.includes('@')) {
+      return {
+        email: parsed.email,
+        emailMasked: typeof parsed.emailMasked === 'string' ? parsed.emailMasked : parsed.email,
+        cooldownS: typeof parsed.cooldownS === 'number' ? parsed.cooldownS : 0,
+        deliveryProvider: parsed.deliveryProvider ?? null,
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null
+}
+
+function writePendingVerification(info: VerificationPendingInfo | null): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (info) {
+      window.sessionStorage?.setItem(PENDING_VERIF_STORAGE_KEY, JSON.stringify(info))
+    } else {
+      window.sessionStorage?.removeItem(PENDING_VERIF_STORAGE_KEY)
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface AppProps {
   initialUser?: LearnerUser | null
@@ -50,7 +85,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   })
   const [authError, setAuthError] = useState<string | null>(route.oauthError ?? null)
   const [verificationPending, setVerificationPending] =
-    useState<VerificationPendingInfo | null>(null)
+    useState<VerificationPendingInfo | null>(() => readPendingVerification())
   const [isLoading, setIsLoading] = useState(false)
   const [toasts, setToasts] = useState<ToastNotification[]>([])
   const lastToastAtRef = useRef<Record<string, number>>({})
@@ -75,6 +110,10 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   }, [])
 
   useEffect(() => {
+    writePendingVerification(verificationPending)
+  }, [verificationPending])
+
+  useEffect(() => {
     if (route.oauthError) {
       setAuthError(route.oauthError)
     }
@@ -90,6 +129,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
       try {
         const me = await apiGetMe()
         if (!mounted || !me) return
+        setVerificationPending(null)
         setUser(me)
         const role = me.role ?? 'learner'
         if (route.isLoginPath || route.isRegisterPath || window.location.pathname === '/') {
@@ -178,6 +218,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           isBackOfficeRoute ? route.portal : 'learner',
         )
         const role = authRes.user.role ?? 'learner'
+        setVerificationPending(null)
         setUser(authRes.user)
         pushPath(defaultPathForRole(role))
       } else {
@@ -196,11 +237,33 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           })
         } else {
           const role = regRes.user.role ?? 'learner'
+          setVerificationPending(null)
           setUser(regRes.user)
           pushPath(defaultPathForRole(role))
         }
       }
     } catch (err) {
+      if (
+        !isBackOfficeRoute &&
+        err instanceof ApiDomainError &&
+        err.errorCode === 'EMAIL_NOT_VERIFIED'
+      ) {
+        const d = (err.detail?.details ?? {}) as Record<string, unknown>
+        const email =
+          typeof d.email === 'string' && d.email.trim() ? d.email.trim() : usernameInput.trim()
+        const emailMasked =
+          typeof d.email_masked === 'string' && d.email_masked.trim()
+            ? d.email_masked.trim()
+            : email
+        setAuthError(null)
+        setVerificationPending({
+          email,
+          emailMasked,
+          cooldownS: 0,
+          deliveryProvider: null,
+        })
+        return
+      }
       setAuthError(err instanceof Error ? err.message : 'Xác thực thất bại')
     } finally {
       setIsLoading(false)
@@ -230,6 +293,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         <VerifyEmailPage
           token={route.verifyToken ?? ''}
           onVerified={(verifiedUser, nextPath) => {
+            setVerificationPending(null)
             setUser(verifiedUser)
             pushPath(nextPath || '/onboarding/discover')
           }}
@@ -307,6 +371,11 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           isLoading={isLoading}
           verificationPending={verificationPending}
           onClearVerificationPending={() => setVerificationPending(null)}
+          onEmailVerified={(verifiedUser, nextPath) => {
+            setVerificationPending(null)
+            setUser(verifiedUser)
+            pushPath(nextPath || '/onboarding/discover')
+          }}
           onSubmit={handleAuthSubmit}
           onBackHome={() => handlePublicNavigate('/')}
         />

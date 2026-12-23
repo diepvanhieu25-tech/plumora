@@ -47,7 +47,9 @@ export interface DomainHubCardProps {
   domain: DomainListItem
   layout?: 'vertical'
   className?: string
+  hasActiveGoal?: boolean
   isActiveGoal?: boolean
+  isSeMember?: boolean
   isLockedByGoal?: boolean
   onSelectDomainRoadmap: (domainSlug: string) => void
   onRequestSwitchGoal?: (domainSlug: string) => void
@@ -56,7 +58,9 @@ export interface DomainHubCardProps {
 export function DomainHubCard({
   domain: d,
   className = '',
+  hasActiveGoal = true,
   isActiveGoal = false,
+  isSeMember = false,
   isLockedByGoal = false,
   onSelectDomainRoadmap,
   onRequestSwitchGoal,
@@ -89,7 +93,7 @@ export function DomainHubCard({
       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface-bright hover:bg-surface-container border border-surface-container-high hover:border-brand text-on-surface text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors"
     >
       <Target className="w-3.5 h-3.5 text-brand" weight="regular" aria-hidden="true" />
-      <span>Đổi sang mục tiêu này</span>
+      <span>{isSeMember ? 'Học riêng ngành này' : 'Đổi sang mục tiêu này'}</span>
     </button>
   ) : isActiveGoal ? (
     <SlideActionButton
@@ -99,7 +103,7 @@ export function DomainHubCard({
     >
       Tiếp tục Mục tiêu
     </SlideActionButton>
-  ) : learnedCount > 0 ? (
+  ) : learnedCount > 0 && hasActiveGoal ? (
     <SlideActionButton
       onClick={() => onSelectDomainRoadmap(d.slug)}
       className="px-4 py-2 text-xs rounded-lg"
@@ -112,7 +116,7 @@ export function DomainHubCard({
       onClick={() => onSelectDomainRoadmap(d.slug)}
       className="group/btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface-bright border border-surface-container-high hover:border-brand hover:bg-brand hover:text-on-brand text-on-surface text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors duration-150"
     >
-      <span>Chọn mục tiêu &amp; Mở</span>
+      <span>{hasActiveGoal ? 'Chọn mục tiêu & Mở' : 'Chọn làm mục tiêu'}</span>
       <ArrowRight
         className="w-3.5 h-3.5 transition-transform duration-150 group-hover/btn:translate-x-0.5"
         aria-hidden="true"
@@ -219,12 +223,16 @@ export function DomainHubCard({
         }`}
       >
         <div className="space-y-2 min-w-0">
-          {(isActiveGoal || isLockedByGoal) && (
+          {(isActiveGoal || isSeMember || isLockedByGoal) && (
             <div>
               {isActiveGoal ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-on-brand/12 border border-on-brand/20 text-on-brand text-[10px] font-semibold">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
                   <span>Mục tiêu đang theo</span>
+                </span>
+              ) : isSeMember ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container/70 border border-primary/20 text-on-primary-container text-[10px] font-semibold">
+                  <span>Thuộc Pha 2 · SE Toàn diện</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-surface-bright border border-outline-variant text-on-surface-variant text-[10px] font-medium">

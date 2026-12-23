@@ -20,7 +20,7 @@
 
 ---
 
-**Điều hướng nhanh:** [Điểm nhấn v11.7](#điểm-nhấn-hệ-thống) · [Giao diện Thực tế](#trải-nghiệm-giao-diện-thực-tế) · [Luồng Nghiệp vụ](#luồng-nghiệp-vụ-tuần-tự-thực-tế) · [Kiến trúc Hệ thống](#kiến-trúc-hệ-thống-system-design) · [Kết quả RL v6.1](#kết-quả-đánh-giá-mô-hình-gnn-ppo-v61-trong-mô-phỏng) · [Khởi chạy Docker](#khởi-chạy-bằng-docker-compose) · [Kiểm thử & Tài liệu](#kiểm-tra-chất-lượng-tự-động--tài-liệu)
+**Điều hướng nhanh:** [Điểm nhấn v11.8](#điểm-nhấn-hệ-thống) · [Giao diện Thực tế](#trải-nghiệm-giao-diện-thực-tế) · [Luồng Nghiệp vụ](#luồng-nghiệp-vụ-tuần-tự-thực-tế) · [Kiến trúc Hệ thống](#kiến-trúc-hệ-thống-system-design) · [Kết quả RL v6.1](#kết-quả-đánh-giá-mô-hình-gnn-ppo-v61-trong-mô-phỏng) · [Khởi chạy Docker](#khởi-chạy-bằng-docker-compose) · [Kiểm thử & Tài liệu](#kiểm-tra-chất-lượng-tự-động--tài-liệu)
 
 ---
 
@@ -28,12 +28,12 @@
 
 Tên gọi **Plumora** bắt nguồn từ *Plumule* (chồi cây non) — biểu tượng của lộ trình học tập vững chắc từ gốc đến ngọn. Hệ thống mô hình hóa năng lực Kỹ sư Phần mềm trên **Đồ thị Có hướng Không chu trình (DAG)** có khóa tiên quyết chặt chẽ (`INV-SEQ-01..05`), kết hợp chính sách `GNN-PPO v6.1` không phụ thuộc PyTorch và phòng Lab thực hành cô lập.
 
-| Trụ cột | Năng lực Thực tế của `Plumora v11.7` |
+| Trụ cột | Năng lực Thực tế của `Plumora v11.8` |
 | :--- | :--- |
 | **Đồ thị Tri thức SE 5 Cụm** | Quản lý **33 khái niệm lõi** trải rộng trên **5 cụm chuyên ngành** (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`) với **47 ánh xạ chủ đề–cụm** (4 tầng DAG), **6 Goal Blueprints** (gồm lộ trình tổng hợp `fresher-se-core` chế độ `se_adaptive`), và đồ thị giữ ngoài **10 nút** (`heldout_cloud_security_10`) để kiểm chứng *Zero-Shot Transfer*. |
 | **Học liệu Thời đại AI & Phòng Lab Cô lập** | **33 Playbook Doanh nghiệp 5 khối** (kèm từ khóa tự học, nguồn tham khảo chính thống & **TOC ScrollSpy**), **33 sơ đồ kiến trúc SVG tương tác** (`ArchitectureMotionPlayer`), **275 câu hỏi đào sâu** (**110 trắc nghiệm cân bằng** `<= 35%` mỗi phương án + **165 tự luận chấm rubric**), và **33 Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) bằng Python/JS/SQL (`128MB` RAM, `<= 3000ms`), tách biệt **`Chạy thử`** chỉ đọc (`/code-sandbox/run`) với **`Nộp bài`**, lịch sử nộp bài (`/lab-history`) & `LabOutcomeView` nội tuyến. |
 | **Động cơ Thích ứng `GNN-PPO v6.1` & Rào chắn Sư phạm** | Dùng chung lõi toán học Zero-Torch `plumora_rl` (`rl/src/plumora_rl/`) với **14 đặc trưng/nút**, chuẩn hóa đồ thị $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$, **suy giảm trí nhớ *Ebbinghaus*** $R(t) = e^{-\Delta t/S}$, **ZPD Fatigue Safety Guardrail**, checkpoint `gnn_ppo_v6_1_base.zip` huấn luyện `3 seeds × 350,000` bước (**8/8 Hard Exit Gates**, **5/5 Sanity Checks Đạt**), đồng thời bảo toàn `gnn_ppo_v6_base.zip` để **1-Click Rollback**. |
-| **Kiến trúc Microservices & Giao diện Hiện đại** | Monorepo mô-đun triển khai thành **4 Microservices FastAPI cô lập + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + Frontend React 19 Nginx non-root**, **4 Schema & 4 Role PostgreSQL 16 riêng biệt**, **Redis 7 Streams** kèm *Ghost-JWT Revocation* (fail-closed khi lỗi Redis & thu hồi tức thì khi đổi quyền), Google/GitHub OAuth, **Public Showcase** Crisp Emerald (`#FFFFFF` + `#14532D`), **Learn Vibrant Emerald `#15803D` Bento** (Two-Pod Rail căn giữa, **Plumi** Auto-Peek, `placement/skip`, **Dark Forest IDE `#0D1B17`**, 3 cấp Card Hoàn thành), và **Back-Office `v11.7`** (URL-driven 2-Space CMS & AI Center 3 tab, 16 thẻ KPI **Forest/Emerald/Water/Earth**, Chuông duy nhất & Đăng xuất xác nhận 1 bước ở chân Rail, badge tĩnh icon theo vai trò, `InfoTooltip` nhấn để mở, `BackOfficeFormModal` 3 tầng). |
+| **Kiến trúc Microservices & Giao diện Hiện đại** | Monorepo mô-đun triển khai thành **4 Microservices FastAPI cô lập + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + Frontend React 19 Nginx non-root** (`/index.html` `no-store` + 4 security headers), **4 Schema & 4 Role PostgreSQL 16 riêng biệt**, **Redis 7 Streams** kèm *Ghost-JWT Revocation* (fail-closed khi lỗi Redis & thu hồi tức thì khi đổi quyền), **xác thực email thuần mã OTP 6 số** (HMAC-SHA256 muối `rec_id`, khóa Redis Lua 5 lần/15p, tự mở khi login `403`) & Google/GitHub OAuth, **Public Showcase** Crisp Emerald (`#FFFFFF` + `#14532D`), **Learn Vibrant Emerald `#15803D` Bento** (**Onboarding 2 nhánh / Plumi 1 luồng**, **`/se-roadmap` 2 Pha**, **SE Hub Spotlight**, Two-Pod Rail căn giữa, **Plumi `520px`** Auto-Peek, **`QuickZpdFeedbackBar` 2 hàng**, `placement/skip`, **Dark Forest IDE `#0D1B17`**, footer Hoàn thành thống nhất), và **Back-Office `v11.8`** (URL-driven 2-Space CMS kèm **AI Copilot Staging 2 cột + `regenerate_pillar`** & Playbook Readiness Gate, AI Center 3 tab, 16 thẻ KPI **Forest/Emerald/Water/Earth**, Chuông duy nhất & Đăng xuất xác nhận 1 bước ở chân Rail, badge tĩnh icon theo vai trò, `InfoTooltip` nhấn để mở, `BackOfficeFormModal` 3 tầng). |
 
 ---
 
@@ -82,13 +82,13 @@ Tên gọi **Plumora** bắt nguồn từ *Plumule* (chồi cây non) — biểu
 
 ```mermaid
 flowchart TD
-    Start(["Public Showcase / /login / /register / Google & GitHub OAuth"]) --> Discover["Bước 1: Onboarding Discovery & Goal Blueprint (/onboarding/discover)"]
-    Discover --> Hub["Trung tâm Chuyên ngành (/domains) — 1 Mục tiêu Đang theo"]
+    Start(["Public Showcase / /login / /register (OTP 6 số) / OAuth"]) --> Discover["Bước 1: Onboarding 2 Nhánh (/onboarding/discover)\nChọn thẳng 1/6 Blueprint hoặc Plumi 4 câu (+5 câu nhanh)"]
+    Discover --> Hub["Trung tâm Chuyên ngành (/domains) — SE Spotlight & Modal tuần tự"]
 
-    Hub -->|"Định vị Đầu vào (trần <= 50%)"| Place["Định vị Đầu vào (/domains/:domain/placement)"]
+    Hub -->|"Định vị Core Spine (trần <= 50%) hoặc Skip"| Place["Định vị Đầu vào (/domains/:domain/placement)"]
     Place -->|"placement_cleared mở nút con; vẫn phải làm Deep_Probe"| Roadmap
 
-    Hub -->|"Bắt đầu từ Tầng 1"| Roadmap["Bản đồ Lộ trình & Gợi ý GNN-PPO v6.1 (/domains/:domain/roadmap)"]
+    Hub -->|"Bắt đầu từ Tầng 1"| Roadmap["/se-roadmap (2 Pha) hoặc /domains/:domain/roadmap\nGNN-PPO v6.1 + Plumi 520px"]
     Roadmap -->|"Chặng 1: Learn_New"| Playbook["Playbook 5 Khối + Sơ đồ SVG + Quick Check Server"]
     Playbook -->|"INV-SEQ-01 (>= 80%): Surface 25%"| DepthProbe
 
@@ -266,7 +266,7 @@ plumora/
 ├── rl/            # Zero-Torch plumora_rl kernel, GNN-PPO v6.1, 8 Hard Gates & artifacts
 ├── scripts/       # Script chạy CI 7 cổng, kiểm thử Chromium E2E & tạo biểu đồ SVG luận văn
 ├── k8s/           # Manifest Kubernetes ở mức Experimental Production Blueprint
-└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-80), Báo cáo RL & Runbook
+└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-81), Báo cáo RL & Runbook
 ```
 
 ### Cấu hình Biến Môi trường (Chấm tự luận LLM & OAuth)
@@ -294,21 +294,21 @@ Các tài khoản demo học viên và nút điền nhanh demo đã được g�
 ./scripts/ci_check.sh
 ```
 
-- **Bộ kiểm thử tự động hiện có (`Plumora v11.7`):**
-  - **Kiểm tra Tĩnh & Bảo mật:** `ruff` (`0` lỗi), `eslint` (`0` lỗi/cảnh báo), `npm audit` (`0` lỗ hổng mức high), `mypy` (`194` file Backend + `25` file RL sạch lỗi), `tsc --noEmit` (`0` lỗi).
-  - **Bộ Test Chức năng & Kiến trúc:** **`232` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, guard bảo mật, parity, rubric & thông báo `v11.0`–`v11.7`, RL parity, Safe Online RL), **`28` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`189` Frontend Vitest unit tests** (`39` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`audit_p3_slice1.cjs` + Negative-Control probe + audit trực quan Desktop/Tablet/Mobile)**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
+- **Bộ kiểm thử tự động hiện có (`Plumora v11.8`):**
+  - **Kiểm tra Tĩnh & Bảo mật:** `ruff` (`0` lỗi), `eslint` (`0` lỗi/cảnh báo), `npm audit` (`0` lỗ hổng), `mypy` (`198` file Backend + `25` file RL sạch lỗi), `tsc --noEmit` (`0` lỗi).
+  - **Bộ Test Chức năng & Kiến trúc:** **`249` Backend pytest** (kiến trúc clean layer, giới hạn `<= 550` LOC/file, cô lập 4 schema, guard bảo mật, OTP, pre-gate, readiness & copilot `v11.0`–`v11.8`, RL parity, Safe Online RL), **`28` RL pytest** (parity PyTorch↔NumPy `<= 1e-5`, zero-Torch check, 5 sanity checks), **`213` Frontend Vitest unit tests** (`44` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`audit_p3_slice1.cjs` + Negative-Control probe + audit trực quan `1280px`/`390px`)**, Edge Security (`403`/`400`/`404`) và xác thực Kubernetes YAML.
 
 <details>
 <summary><strong>Danh mục Tài liệu Dự án Đầy đủ (docs/)</strong></summary>
 
 | Tài liệu | Phạm vi & Vai trò |
 | :--- | :--- |
-| [docs/README.md](docs/README.md) | Bản đồ tài liệu chuẩn hệ thống (`v11.7`) |
-| [docs/intent.md](docs/intent.md) | Mục tiêu sản phẩm, ranh giới kiến trúc & KPI (`v11.7`) |
-| [docs/spec.md](docs/spec.md) | Tiêu chí hành vi, bất biến tuần tự & hợp đồng `AC-V11`–`AC-V11.7` |
+| [docs/README.md](docs/README.md) | Bản đồ tài liệu chuẩn hệ thống (`v11.8`) |
+| [docs/intent.md](docs/intent.md) | Mục tiêu sản phẩm, ranh giới kiến trúc & KPI (`v11.8`) |
+| [docs/spec.md](docs/spec.md) | Tiêu chí hành vi, bất biến tuần tự & hợp đồng `AC-V11`–`AC-V11.8` |
 | [docs/design.md](docs/design.md) | Kiến trúc Hexagonal, ERD 4 Schema (Alembic `0001`–`0007`) & Redis Streams |
-| [docs/ui-design-system.md](docs/ui-design-system.md) | Hệ thống token giao diện (`v11.7.0`), Vibrant Emerald Bento, Dark Forest IDE & Back-Office KPI |
-| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.7`, `D-01`–`D-80`) & phê duyệt Gate 1–4 |
+| [docs/ui-design-system.md](docs/ui-design-system.md) | Hệ thống token giao diện (`v11.8.0`), Vibrant Emerald Bento, Dark Forest IDE & Back-Office KPI |
+| [docs/decisions.md](docs/decisions.md) | Bảng quyết định đang hiệu lực (`Plumora v11.8`, `D-01`–`D-81`) & phê duyệt Gate |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | Thiết kế `UnifiedSEStudentSimulatorEnv` 14 chiều, `GNN-PPO v6.1` & Online RL |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Báo cáo thực nghiệm 3 seeds, 8 Hard Gates, ablation & Zero-Shot |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Kịch bản trình diễn & bảo vệ đồ án |

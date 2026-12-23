@@ -65,20 +65,15 @@ export interface PlumiScenarioInput {
   discoveryCompleted: boolean
   bootstrapSettled?: boolean
   placementCompleted: boolean
+  sePlacementCompleted?: boolean
   learnedCount: number
   needsReviewCount: number
   isLockedByOtherGoal: boolean
 }
 
 export type PlumiPrimaryActionType =
-  | 'discovery'
-  | 'choose_goal'
-  | 'placement'
-  | 'navigate_rec'
-  | 'open_roadmap'
-  | 'open_active_goal_roadmap'
-  | 'switch_goal_next_track'
-  | 'open_hub'
+  | 'discovery' | 'choose_goal' | 'placement' | 'navigate_rec'
+  | 'open_roadmap' | 'open_active_goal_roadmap' | 'switch_goal_next_track' | 'open_hub' | 'dismiss'
 
 export interface PlumiScenarioModel {
   scenarioId: PlumiScenarioId
@@ -170,7 +165,7 @@ function getFocusGuidance(activeView: ActiveView, rec: V2RecommendationResponse 
   if (activeView === 'onboarding_discover') {
     return {
       headline: 'Chẩn đoán mục tiêu nghề nghiệp',
-      guidance: 'Chọn định hướng và trả lời 10 câu hỏi nhanh (khoảng 3 phút) để khởi tạo lộ trình phù hợp nhất.',
+      guidance: 'Trò chuyện 4 câu ngắn cùng Plumi (thêm 5 câu nhanh nếu bạn đã có nền) để khởi tạo lộ trình phù hợp nhất.',
     }
   }
   return {
@@ -248,6 +243,7 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
     discoveryCompleted,
     bootstrapSettled = true,
     placementCompleted,
+    sePlacementCompleted = true,
     learnedCount,
     needsReviewCount,
     isLockedByOtherGoal,
@@ -302,20 +298,21 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
       ? action
       : null
 
-  // 1. Focus Mode (#8a: quiet nudge & 3-stage bar during active work — never preempted by async bootstrap)
+  // 1. Focus Mode (quiet nudge & non-disruptive CTA during active work)
   if (isFocus) {
     const focusInfo = getFocusGuidance(activeView, rec)
+    const isOnboarding = activeView === 'onboarding_discover'
     return makeScenario(base, {
       scenarioId: 'focus_in_progress',
       mood: 'guiding',
-      statusCaption: 'Đang tập trung',
+      statusCaption: isOnboarding ? 'Đang định hướng' : 'Đang tập trung',
       isFocus: true,
       isFatigued,
       focusStageIndex: getFocusStageIndex(activeView),
       headline: focusInfo.headline,
       guidanceText: focusInfo.guidance,
-      primaryCtaLabel: 'Về bản đồ lộ trình',
-      primaryActionType: 'open_roadmap',
+      primaryCtaLabel: isOnboarding ? 'Tiếp tục định hướng' : 'Tiếp tục bài hiện tại',
+      primaryActionType: 'dismiss',
     })
   }
 
@@ -327,13 +324,13 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
       statusCaption: 'Khởi tạo lộ trình',
       headline: 'Chẩn đoán sở thích & mục tiêu nghề nghiệp',
       guidanceText:
-        'Làm nhanh 10 câu hỏi (khoảng 3 phút) để Plumi xác định đúng chuyên ngành khởi đầu và sắp xếp lộ trình cá nhân hóa.',
-      primaryCtaLabel: 'Bắt đầu Chẩn đoán (10 câu)',
+        'Trò chuyện 4 câu ngắn cùng Plumi (thêm 5 câu nhanh nếu đã có nền) để xác định đúng chuyên ngành khởi đầu.',
+      primaryCtaLabel: 'Bắt đầu cùng Plumi',
       primaryActionType: 'discovery',
       navNudge: {
         key: 'discovery',
         badge: 'Bước 1 · Khởi tạo lộ trình',
-        text: 'Làm nhanh 10 câu để Plumi chọn đúng nhánh khởi đầu',
+        text: 'Trò chuyện nhanh cùng Plumi để chọn đúng nhánh khởi đầu',
       },
     })
   }
@@ -352,7 +349,7 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
       navNudge: {
         key: 'no-goal',
         badge: 'Chưa chọn mục tiêu',
-        text: 'Chọn mục tiêu nghề nghiệp hoặc làm lại chẩn đoán 10 câu',
+        text: 'Chọn mục tiêu nghề nghiệp hoặc trò chuyện nhanh cùng Plumi',
       },
     })
   }
@@ -399,22 +396,19 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
     })
   }
 
-  // 5. Pre-Placement (#2 — never for se_adaptive)
-  if (activePath && !isSeAdaptive && !placementCompleted && learnedCount === 0) {
+  // 5. Pre-Placement (supports both focused domains & se_adaptive Core Spine)
+  if (activePath && learnedCount === 0 && ((!isSeAdaptive && !placementCompleted) || (isSeAdaptive && sePlacementCompleted === false))) {
     return makeScenario(base, {
       scenarioId: 'pre_placement',
       mood: 'guiding',
       statusCaption: 'Định vị đầu vào',
-      headline: `Định vị nhanh năng lực ${getDomainDisplayName(domainSlug)}`,
-      guidanceText:
-        'Làm tối đa 6 câu chẩn đoán nhanh để Plumi mở khóa sẵn các kiến thức nền bạn đã vững, hoặc học trực tiếp từ chủ đề Tầng 1.',
+      headline: isSeAdaptive ? 'Định vị nhanh 6 nền tảng SE Toàn diện' : `Định vị nhanh năng lực ${getDomainDisplayName(domainSlug)}`,
+      guidanceText: isSeAdaptive
+        ? 'Làm tối đa 6 câu chẩn đoán nhanh trên trục Core Spine để Plumi mở khóa sẵn các bài nền bạn đã vững, hoặc bắt đầu học ngay từ đầu.'
+        : 'Làm tối đa 6 câu chẩn đoán nhanh để Plumi mở khóa sẵn các kiến thức nền bạn đã vững, hoặc học trực tiếp từ chủ đề Tầng 1.',
       primaryCtaLabel: 'Làm Định vị Đầu vào',
       primaryActionType: 'placement',
-      navNudge: {
-        key: `placement-${domainSlug}`,
-        badge: 'Bước 2 · Định vị đầu vào',
-        text: 'Làm nhanh tối đa 6 câu để bỏ qua phần đã vững',
-      },
+      navNudge: { key: `placement-${isSeAdaptive ? 'se_adaptive' : domainSlug}`, badge: 'Bước 2 · Định vị đầu vào', text: 'Làm nhanh tối đa 6 câu để bỏ qua phần đã vững' },
     })
   }
 
@@ -485,22 +479,18 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
     })
   }
 
-  // 8. ZPD Fatigue Support (#5)
+  // 8. Fatigue Support (#5)
   if (isFatigued) {
     return makeScenario(base, {
       ...activeShared,
       scenarioId: 'zpd_fatigue',
       mood: 'supporting',
-      statusCaption: 'Giảm tải ZPD',
+      statusCaption: 'Giảm tải nhịp học',
       headline: action?.title ?? 'Bước học vừa sức tiếp theo',
-      guidanceText:
-        action?.reason_vi ??
-        'Nhịp vừa rồi có mật độ thử thách cao. Plumi tự động chuyển sang bước nhẹ hơn để giữ vững độ hiểu.',
+      guidanceText: action?.reason_vi ?? 'Nhịp vừa rồi có mật độ thử thách cao. Plumi tự động chuyển sang bước nhẹ hơn để giữ vững độ hiểu.',
       primaryCtaLabel: action ? PLUMI_MODE_CTA[mode] ?? 'Đi tới bước đề xuất' : 'Xem bản đồ lộ trình',
       primaryActionType: action ? 'navigate_rec' : 'open_roadmap',
-      navNudge: action
-        ? { key: `zpd-${action.concept_slug}-${mode}`, badge: 'Đang giảm tải ZPD', text: action.title, tone: 'alert' }
-        : null,
+      navNudge: action ? { key: `zpd-${action.concept_slug}-${mode}`, badge: 'Đang giảm tải nhịp học', text: action.title, tone: 'alert' } : null,
     })
   }
 

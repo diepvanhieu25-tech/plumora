@@ -174,7 +174,7 @@ export function MultiDomainKgNodeCard({
                             prereqItems.map((item) => item.title),
                           )
                         }
-                        className="text-primary hover:underline font-medium cursor-pointer"
+                        className="text-primary hover:text-primary-dim hover:bg-primary-container/50 px-1 py-0.5 rounded font-medium cursor-pointer transition-colors"
                       >
                         {p.title}
                       </button>

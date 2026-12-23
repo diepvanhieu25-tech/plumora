@@ -46,7 +46,8 @@ export function TopicCompletionCard({
   const nextReviewDate = nextReviewDueAt
     ? new Date(nextReviewDueAt).toLocaleDateString('vi-VN')
     : null
-  const hasLowerZone = unlockedConcepts.length > 0 || pathCompleted || Boolean(footerSlot)
+  const hasLowerContent = unlockedConcepts.length > 0 || pathCompleted || Boolean(footerSlot)
+  const hasLowerZone = hasLowerContent || !hideBackButton
 
   return (
     <section
@@ -77,18 +78,7 @@ export function TopicCompletionCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {headerAction}
-            {!hideBackButton && (
-              <button
-                type="button"
-                onClick={onBackToRoadmap}
-                className="rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant hover:border-brand transition-colors px-4 py-2 text-xs font-semibold cursor-pointer"
-              >
-                Về bản đồ lộ trình
-              </button>
-            )}
-          </div>
+          {headerAction && <div className="flex items-center gap-2 shrink-0">{headerAction}</div>}
         </div>
 
         {/* Clean 2-Column Tabular Metrics Strip */}
@@ -182,6 +172,19 @@ export function TopicCompletionCard({
           )}
 
           {footerSlot}
+
+          {!hideBackButton && (
+            <div className={`flex justify-end ${hasLowerContent ? 'pt-3 border-t border-outline-variant/60' : ''}`}>
+              <button
+                type="button"
+                onClick={onBackToRoadmap}
+                data-testid="topic-completion-back-roadmap-btn"
+                className="rounded-full bg-brand hover:bg-brand-deep text-on-brand transition-colors px-5 py-2.5 text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                Về bản đồ lộ trình
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>

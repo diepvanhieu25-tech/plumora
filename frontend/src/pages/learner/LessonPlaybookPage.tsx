@@ -20,6 +20,7 @@ import { PlaybookReflectionCard } from '../../components/learner/PlaybookReflect
 import { PlaybookTocCard } from '../../components/learner/PlaybookTocCard'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
+import { ProgressBar } from '../../components/ui/ProgressBar'
 import { RetentionMeter } from '../../components/ui/RetentionMeter'
 import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
@@ -384,11 +385,20 @@ export function LessonPlaybookPage({
               </div>
 
               <div className="py-3 border-y border-outline-variant space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-on-surface-variant font-medium">Mức độ nắm vững</span>
-                  <span className="font-mono font-semibold text-on-surface tabular-nums">
-                    {Math.round(node.depth_level_norm * 100)}%
-                  </span>
+                <div className="space-y-1.5" data-testid="playbook-mastery-progress">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-on-surface-variant font-medium">Mức độ nắm vững</span>
+                    <span className="font-mono font-semibold text-primary tabular-nums">
+                      {Math.round(node.depth_level_norm * 100)}%
+                    </span>
+                  </div>
+                  <ProgressBar
+                    ratio={node.depth_level_norm}
+                    colorClass="bg-primary"
+                    trackClass="bg-surface-container"
+                    heightClass="h-2"
+                    ariaLabel="Mức độ nắm vững"
+                  />
                 </div>
                 <RetentionMeter
                   retention={node.retention_ebbinghaus}
@@ -418,7 +428,11 @@ export function LessonPlaybookPage({
                   type="button"
                   disabled={!node.is_eligible || !isPlaybookCompleted}
                   onClick={() => onStartDepthProbe(node.slug)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-brand hover:bg-brand-deep text-on-brand text-xs sm:text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className={`w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full text-xs sm:text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors ${
+                    showBottomCompletedBanner
+                      ? 'bg-surface-bright hover:bg-surface-container-low border border-outline-variant hover:border-brand text-on-surface'
+                      : 'bg-brand hover:bg-brand-deep text-on-brand'
+                  }`}
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>Kiểm tra Đào sâu 5 tầng</span>

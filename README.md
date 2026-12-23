@@ -27,12 +27,12 @@
 
 Plumora (*inspired by the Plumule*) models Software Engineering mastery as a gated prerequisite **Directed Acyclic Graph (DAG)** rather than an unstructured playlist, pairing strict sequential mastery invariants (`INV-SEQ-01..05`) with a Zero-Torch Graph PPO policy and isolated code/review engineering labs.
 
-| Pillar | What Plumora v11.7 Delivers |
+| Pillar | What Plumora v11.8 Delivers |
 | :--- | :--- |
 | **Unified 5-Cluster SE Knowledge Graph** | **33 core SE concepts** across `backend`, `frontend`, `devops`, `data_engineering`, and `testing_qa` (**47 domain-concept mappings**, 4 DAG tiers), **6 Goal Blueprints** (including cross-cluster `fresher-se-core` in `se_adaptive` mode), and a held-out **10-node Cloud Security graph** (`heldout_cloud_security_10`) for Zero-Shot transfer evaluation. |
 | **AI-Era Curriculum & Isolated Labs** | **33 Enterprise 5-Block Playbooks** (with keywords, primary engineering references, and sticky **TOC ScrollSpy**), **33 interactive SVG architecture diagrams** (`ArchitectureMotionPlayer`), **275 depth items** (**110 balanced MCQs** `<= 35%` per option + **165 rubric-graded essays**), and **33 isolated Engineering Labs** (**15 `code_fix` + 10 `pr_review` + 8 `incident_triage`**) in Python/JS/SQL (`128MB` RAM, `<= 3000ms`), separating read-only **`Run`** (`/code-sandbox/run`) from persisted **`Submit`**, submission history (`/lab-history`), and inline `LabOutcomeView`. |
 | **Graph RL (`GNN-PPO v6.1`) & Safety Guards** | Shared Zero-Torch `plumora_rl` kernel (`rl/src/plumora_rl/`) with **14-dim node features**, row-normalized graph propagation $\tilde{\mathbf{A}} = \mathbf{D}^{-1}\mathbf{A}$, **Ebbinghaus memory decay** $R(t) = e^{-\Delta t/S}$, **ZPD Fatigue Safety Guardrail**, `gnn_ppo_v6_1_base.zip` trained across `3 seeds × 350k` steps (**8/8 Hard Exit Gates**, **5/5 Sanity Checks PASS**), plus `gnn_ppo_v6_base.zip` preserved for 1-Click Rollback. |
-| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + non-root Nginx React 19 SPA**, backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation (fail-closed on privileged mutations & instant revocation on role demotion), Google/GitHub OAuth, Crisp Emerald **Public Showcase** (`#FFFFFF` + `#14532D`), **Vibrant Emerald `#15803D` Bento Learn** (Two-Pod Centered Rail, **Plumi** Auto-Peek, `placement/skip`, **Dark Forest IDE `#0D1B17`**, 3-Tier Completion Cards), and **Back-Office `v11.7`** (URL-driven 2-Space CMS & 3-tab AI Center, 16 compact **Forest/Emerald/Water/Earth** KPI cards, Rail single Bell + 1-step confirmed Logout, static Role-Icon Header, Click `InfoTooltip`, unified 3-tier `BackOfficeFormModal`). |
+| **Production Microservices & Dual Portals** | Modular monorepo deployed as **4 isolated FastAPI services + API Gateway + `db-migrate-seed` (Alembic `0001`–`0007`) + non-root Nginx React 19 SPA** (`/index.html` `no-store` + 4 security headers), backed by **4 isolated PostgreSQL 16 schemas/roles**, **Redis 7 Streams** with Ghost-JWT revocation (fail-closed on privileged mutations & instant revocation on role demotion), **pure 6-digit OTP email verification** (salted HMAC-SHA256, Redis Lua 5-attempt/15m lockout, `403` auto-open) + Google/GitHub OAuth, Crisp Emerald **Public Showcase** (`#FFFFFF` + `#14532D`), **Vibrant Emerald `#15803D` Bento Learn** (**2-Track Plumi Discovery**, **`/se-roadmap` 2-Phase**, **SE Hub Spotlight**, Two-Pod Centered Rail, **Plumi `520px`** Auto-Peek, 2-row **`QuickZpdFeedbackBar`**, `placement/skip`, **Dark Forest IDE `#0D1B17`**, unified completion footers), and **Back-Office `v11.8`** (URL-driven 2-Space CMS with **2-column AI Copilot Staging + `regenerate_pillar`** & Playbook Readiness Gate, 3-tab AI Center, 16 compact **Forest/Emerald/Water/Earth** KPI cards, Rail single Bell + 1-step confirmed Logout, static Role-Icon Header, Click `InfoTooltip`, unified 3-tier `BackOfficeFormModal`). |
 
 ---
 
@@ -81,13 +81,13 @@ Plumora (*inspired by the Plumule*) models Software Engineering mastery as a gat
 
 ```mermaid
 flowchart TD
-    Start(["Public Showcase / /login / /register / Google & GitHub OAuth"]) --> Discover["Step 1: Onboarding Discovery & Goal Blueprint (/onboarding/discover)"]
-    Discover --> Hub["Multi-Domain Hub (/domains) — Single Active Goal"]
+    Start(["Public Showcase / /login / /register (6-Digit OTP) / OAuth"]) --> Discover["Step 1: 2-Track Onboarding (/onboarding/discover)\nDirect Blueprint Pick or Adaptive Plumi 4 (+5 Quick MCQs)"]
+    Discover --> Hub["Multi-Domain Hub (/domains) — SE Spotlight & Sequential Goal Modal"]
 
-    Hub -->|"Adaptive Placement (<= 50% cap)"| Place["Adaptive Placement (/domains/:domain/placement)"]
+    Hub -->|"Core Spine Placement (<= 50% cap) or Skip"| Place["Adaptive Placement (/domains/:domain/placement)"]
     Place -->|"placement_cleared unlocks child nodes; Deep_Probe required"| Roadmap
 
-    Hub -->|"Start from Tier 1"| Roadmap["Roadmap & GNN-PPO v6.1 Recommendation (/domains/:domain/roadmap)"]
+    Hub -->|"Start from Tier 1"| Roadmap["/se-roadmap (2-Phase) or /domains/:domain/roadmap\nGNN-PPO v6.1 + Plumi 520px"]
     Roadmap -->|"Stage 1: Learn_New"| Playbook["Enterprise Playbook + Interactive SVG Canvas + Server Quick Check"]
     Playbook -->|"INV-SEQ-01 (>= 80%): Surface 25%"| DepthProbe
 
@@ -265,7 +265,7 @@ plumora/
 ├── rl/            # Zero-Torch plumora_rl kernel, GNN-PPO v6.1 trainer, 8 Hard Gates & artifacts
 ├── scripts/       # 7-gate CI runner, Chromium E2E audits & thesis SVG chart generator
 ├── k8s/           # Experimental production Kubernetes manifests
-└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-80), RL Reports & Runbooks
+└── docs/          # Intent, Spec, Design, UI System, Decisions (D-01..D-81), RL Reports & Runbooks
 ```
 
 ### Environment Configuration (Optional External LLM & OAuth)
@@ -293,21 +293,21 @@ Demo learner quick-fill buttons and demo learner accounts have been permanently 
 ./scripts/ci_check.sh
 ```
 
-- **Verified Test & Quality Suite (Plumora `v11.7`):**
-  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` high vulnerabilities), `mypy` (`194` backend + `25` RL source files clean), `tsc --noEmit` (`0` errors).
-  - **Automated Suites:** **`232` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0`–`v11.7` security/parity/rubric/notification guards, RL parity, Safe Online RL), **`28` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`189` Frontend Vitest unit tests** (`39` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`audit_p3_slice1.cjs` + Negative-Control probe + live desktop/tablet/mobile visual audits)**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
+- **Verified Test & Quality Suite (Plumora `v11.8`):**
+  - **Static & Security Gates:** `ruff` (`0` issues), `eslint` (`0` warnings/errors), `npm audit` (`0` vulnerabilities), `mypy` (`198` backend + `25` RL source files clean), `tsc --noEmit` (`0` errors).
+  - **Automated Suites:** **`249` Backend pytest** (architecture boundaries, `<= 550` LOC/file, 4-schema isolation, `v11.0`–`v11.8` security/OTP/pre-gate/readiness/copilot guards, RL parity, Safe Online RL), **`28` RL pytest** (PyTorch↔NumPy parity `<= 1e-5`, Zero-Torch check, 5 sanity checks), **`213` Frontend Vitest unit tests** (`44` files) + **`1` Live Fullstack Integration test**, **Real Chromium E2E (`audit_p3_slice1.cjs` + Negative-Control probe + live `1280px`/`390px` visual audits)**, and Edge Security (`403`/`400`/`404` checks) + Kubernetes YAML validation.
 
 <details>
 <summary><strong>Full Project Documentation Index (docs/)</strong></summary>
 
 | Document | Scope & Authority |
 | :--- | :--- |
-| [docs/README.md](docs/README.md) | Authoritative documentation map (`v11.7`) |
-| [docs/intent.md](docs/intent.md) | Product intent, scope boundaries & quantitative KPIs (`v11.7`) |
-| [docs/spec.md](docs/spec.md) | Behavioral specs, `INV-SEQ` invariants & `AC-V11`–`AC-V11.7` contracts |
+| [docs/README.md](docs/README.md) | Authoritative documentation map (`v11.8`) |
+| [docs/intent.md](docs/intent.md) | Product intent, scope boundaries & quantitative KPIs (`v11.8`) |
+| [docs/spec.md](docs/spec.md) | Behavioral specs, `INV-SEQ` invariants & `AC-V11`–`AC-V11.8` contracts |
 | [docs/design.md](docs/design.md) | Hexagonal architecture, 4-schema ERD (Alembic `0001`–`0007`) & Redis Streams |
-| [docs/ui-design-system.md](docs/ui-design-system.md) | Visual tokens (`v11.7.0`), Vibrant Emerald Bento, Dark Forest IDE & Back-Office KPI |
-| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.7`, `D-01`–`D-80`) & Gate 1–4 approvals |
+| [docs/ui-design-system.md](docs/ui-design-system.md) | Visual tokens (`v11.8.0`), Vibrant Emerald Bento, Dark Forest IDE & Back-Office KPI |
+| [docs/decisions.md](docs/decisions.md) | Active decisions baseline (`Plumora v11.8`, `D-01`–`D-81`) & Gate approvals |
 | [docs/research/RL_PLAN.md](docs/research/RL_PLAN.md) | 14-dim `UnifiedSEStudentSimulatorEnv`, Maskable `GNN-PPO v6.1` & Online RL spec |
 | [docs/defense/RL_EXPERIMENTAL_REPORT.md](docs/defense/RL_EXPERIMENTAL_REPORT.md) | Training history, 8 Hard Exit Gates, ablations & Zero-Shot evaluation |
 | [docs/defense/DEMO_RUNBOOK.md](docs/defense/DEMO_RUNBOOK.md) | Defense demonstration & live walkthrough runbook |

@@ -35,7 +35,7 @@ describe('Plumora v11.2 Back-Office Parity & Cleanup', () => {
       </>,
     )
 
-    const labels = screen.getAllByText('SE Toàn diện (Adaptive)')
+    const labels = screen.getAllByText('Nền tảng SE Toàn diện (6 Core Spine)')
     expect(labels.length).toBeGreaterThanOrEqual(2)
   })
 

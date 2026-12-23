@@ -40,9 +40,33 @@ from app.modules.assessment.services.competency_helpers import (
     _invalidate_user_competency_cache,
 )
 from app.shared.contracts.adapters import get_content_catalog_port
+from app.shared.contracts.dtos import DomainTopologyDTO
 from app.shared.contracts.ports import ContentCatalogPort
 
 logger = logging.getLogger(__name__)
+
+SE_CORE_SPINE_SLUGS: frozenset[str] = frozenset(
+    {"net-internet", "os-basics", "web-http", "db-relational", "docker-containers", "api-rest"}
+)
+
+
+def _resolve_placement_topology(
+    catalog: ContentCatalogPort,
+    domain_slug: str,
+) -> DomainTopologyDTO | None:
+    """Resolve placement topology; restrict se_adaptive strictly to the 6 Core Spine concepts."""
+    topo = catalog.get_domain_topology(domain_slug)
+    if topo is None or domain_slug != "se_adaptive":
+        return topo
+    core_nodes = [
+        n.model_copy(
+            update={"prerequisites": tuple(p for p in n.prerequisites if p in SE_CORE_SPINE_SLUGS)}
+        )
+        for n in topo.nodes
+        if n.concept_slug in SE_CORE_SPINE_SLUGS
+    ]
+    core_questions = [q for q in topo.questions if q.concept_slug in SE_CORE_SPINE_SLUGS]
+    return topo.model_copy(update={"nodes": tuple(core_nodes), "questions": tuple(core_questions)})
 
 
 def start_placement_session(
@@ -53,7 +77,7 @@ def start_placement_session(
 ) -> PlacementStartResponse:
     """Start an Adaptive Placement session (<= 6 DAG-stepping questions, cap 0.75, deduped from Step 1)."""
     catalog = catalog_port or get_content_catalog_port(db)
-    topo = catalog.get_domain_topology(domain_slug)
+    topo = _resolve_placement_topology(catalog, domain_slug)
     if topo is None or not topo.nodes:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -170,7 +194,7 @@ def submit_placement_answer(
 ) -> PlacementAnswerResponse:
     """Evaluate one Adaptive Placement answer with Strict Branch Ceiling & Transitive Promotion."""
     catalog = catalog_port or get_content_catalog_port(db)
-    topo = catalog.get_domain_topology(domain_slug)
+    topo = _resolve_placement_topology(catalog, domain_slug)
     if topo is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -434,7 +458,7 @@ def skip_placement_session(
 ) -> PlacementSkipResponse:
     """Persist per-domain placement dismissal using AssessmentSessionModel.status='skipped' (0 migrations)."""
     catalog = catalog_port or get_content_catalog_port(db)
-    topo = catalog.get_domain_topology(domain_slug)
+    topo = _resolve_placement_topology(catalog, domain_slug)
     if topo is None or not topo.nodes:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

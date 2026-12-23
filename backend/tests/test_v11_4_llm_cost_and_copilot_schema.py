@@ -176,7 +176,7 @@ def test_wp02_rubric_compact_json_db_weight_pregate_and_cache(
     assert crit_res[1]["weight"] == 0.3
     assert "TCP" in summary or "SYN" in (crit_res[1].get("socratic_hint") or "")
 
-    # 2. Pre-gate skips LLM on short (<35 chars) trivial answer AND on 100% deterministic match
+    # 2. Pre-gate skips LLM on short (<35 chars) trivial answer (never bypasses high-score drafts)
     llm_calls = 0
 
     def _counting_call(self: Any, **kwargs: Any) -> LlmGatewayCallResult:

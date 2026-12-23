@@ -1,4 +1,4 @@
-"""Strict Pydantic & curriculum schema validation for AI Authoring Copilot LLM output (WP-02)."""
+"""Strict Pydantic & curriculum schema validation for AI Authoring Copilot LLM output (WP-02, WP-4)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,10 @@ from app.modules.content.expert_schemas import (
     ExpertCodeChallengeRequest,
     ExpertCreateQuestionRequest,
 )
-from app.modules.content.services.readiness_validators import evaluate_node_diagram_readiness
+from app.modules.content.services.readiness_validators import (
+    evaluate_node_diagram_readiness,
+    evaluate_node_playbook_readiness,
+)
 
 
 def _validate_micro_checks(raw_checks: Any) -> str | None:
@@ -28,26 +31,28 @@ def _validate_micro_checks(raw_checks: Any) -> str | None:
     return None
 
 
-def validate_copilot_llm_bundle(
-    parsed: dict[str, Any],
-    *,
-    expected_lab_type: str,
-) -> tuple[dict[str, Any] | None, str | None]:
-    """Validate LLM-generated concept bundle strictly before marking source='llm'."""
-    if not isinstance(parsed, dict) or not parsed:
-        return None, "LLM returned empty JSON object"
-
+def _validate_playbook(parsed: dict[str, Any]) -> tuple[str | None, str | None]:
     lesson_md = parsed.get("lesson_markdown")
-    if not isinstance(lesson_md, str) or len(lesson_md.strip()) < 80:
-        return None, "lesson_markdown is missing or shorter than 80 characters"
+    if not isinstance(lesson_md, str):
+        return None, "lesson_markdown is missing or not a string"
+    cleaned = lesson_md.strip()
+    ok, reason = evaluate_node_playbook_readiness(cleaned)
+    if not ok:
+        return None, reason or "lesson_markdown failed Playbook readiness"
+    return cleaned, None
 
+
+def _validate_diagram(parsed: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     diagram = parsed.get("diagram_dsl_json")
     if not isinstance(diagram, dict) or not evaluate_node_diagram_readiness(diagram):
         return None, "diagram_dsl_json failed structural readiness (>=2 nodes, >=1 edge, >=1 step)"
     mc_err = _validate_micro_checks(diagram.get("micro_checks"))
     if mc_err:
         return None, mc_err
+    return diagram, None
 
+
+def _validate_questions(parsed: dict[str, Any]) -> tuple[list[dict[str, Any]] | None, str | None]:
     raw_qs = parsed.get("questions")
     if not isinstance(raw_qs, list) or len(raw_qs) < 5:
         return None, "questions must contain 5 items covering depth tiers 1..5"
@@ -70,7 +75,14 @@ def validate_copilot_llm_bundle(
 
     if seen_tiers != {1, 2, 3, 4, 5}:
         return None, f"questions must cover tiers 1..5 (got {sorted(seen_tiers)})"
+    return validated_qs, None
 
+
+def _validate_lab(
+    parsed: dict[str, Any],
+    *,
+    expected_lab_type: str,
+) -> tuple[dict[str, Any] | None, str | None]:
     raw_lab = parsed.get("engineering_lab")
     if not isinstance(raw_lab, dict):
         return None, "engineering_lab is missing or not an object"
@@ -80,13 +92,64 @@ def validate_copilot_llm_bundle(
         return None, f"engineering_lab failed schema validation: {exc.errors()[0].get('msg', 'invalid')}"
     if lab_model.lab_type != expected_lab_type:
         return None, f"engineering_lab.lab_type '{lab_model.lab_type}' != requested '{expected_lab_type}'"
+    return lab_model.model_dump(), None
+
+
+def validate_copilot_single_pillar(
+    parsed: dict[str, Any],
+    *,
+    pillar: str,
+    expected_lab_type: str,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Validate a single regenerated Copilot pillar before marking source='llm'."""
+    if not isinstance(parsed, dict) or not parsed:
+        return None, "LLM returned empty JSON object"
+    if pillar == "playbook":
+        lesson_md, err = _validate_playbook(parsed)
+        return ({"lesson_markdown": lesson_md}, None) if lesson_md is not None else (None, err)
+    if pillar == "diagram":
+        diagram, err = _validate_diagram(parsed)
+        return ({"diagram_dsl_json": diagram}, None) if diagram is not None else (None, err)
+    if pillar == "questions":
+        questions, err = _validate_questions(parsed)
+        return ({"questions": questions}, None) if questions is not None else (None, err)
+    if pillar == "lab":
+        lab, err = _validate_lab(parsed, expected_lab_type=expected_lab_type)
+        return ({"engineering_lab": lab}, None) if lab is not None else (None, err)
+    return None, f"Unsupported pillar '{pillar}'"
+
+
+def validate_copilot_llm_bundle(
+    parsed: dict[str, Any],
+    *,
+    expected_lab_type: str,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Validate LLM-generated concept bundle strictly before marking source='llm'."""
+    if not isinstance(parsed, dict) or not parsed:
+        return None, "LLM returned empty JSON object"
+
+    lesson_md, err = _validate_playbook(parsed)
+    if err or lesson_md is None:
+        return None, err
+
+    diagram, err = _validate_diagram(parsed)
+    if err or diagram is None:
+        return None, err
+
+    validated_qs, err = _validate_questions(parsed)
+    if err or validated_qs is None:
+        return None, err
+
+    lab, err = _validate_lab(parsed, expected_lab_type=expected_lab_type)
+    if err or lab is None:
+        return None, err
 
     return (
         {
-            "lesson_markdown": lesson_md.strip(),
+            "lesson_markdown": lesson_md,
             "diagram_dsl_json": diagram,
             "questions": validated_qs,
-            "engineering_lab": lab_model.model_dump(),
+            "engineering_lab": lab,
         },
         None,
     )

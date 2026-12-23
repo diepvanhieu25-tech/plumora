@@ -7,7 +7,7 @@ const DOMAIN_DISPLAY_NAMES: Record<string, string> = {
   devops: 'DevOps & Cloud',
   data_engineering: 'Kỹ thuật Dữ liệu',
   testing_qa: 'Kiểm thử & QA',
-  se_adaptive: 'SE Toàn diện (Adaptive)',
+  se_adaptive: 'Nền tảng SE Toàn diện (6 Core Spine)',
   core: 'Nền tảng SE Cốt lõi',
 }
 

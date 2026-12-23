@@ -5,6 +5,7 @@ import { CodeExecutionConsole } from '../../components/assessment/CodeExecutionC
 import { CodeSyntaxEditor } from '../../components/assessment/CodeSyntaxEditor'
 import { EngineeringLabWorkspace } from '../../components/assessment/EngineeringLabWorkspace'
 import { InteractiveReviewLabPanel } from '../../components/assessment/InteractiveReviewLabPanel'
+import type { PersistedReviewSubmission } from '../../utils/reviewLabCopy'
 import { LabOutcomeView } from '../../components/assessment/LabOutcomeView'
 import { LabPublicTestsList } from '../../components/assessment/LabPublicTestsList'
 import { LabSubmissionHistoryTab } from '../../components/assessment/LabSubmissionHistoryTab'
@@ -85,6 +86,7 @@ export function CodeSandboxPage({
   const [isLabPracticeMode, setIsLabPracticeMode] = useState(false)
   const [historyRefreshTick, setHistoryRefreshTick] = useState(0)
   const [completionState, setCompletionState] = useState<LabCompletionState | null>(null)
+  const [lastSubmittedReview, setLastSubmittedReview] = useState<PersistedReviewSubmission | null>(null)
   const [showOutcomeView, setShowOutcomeView] = useState(false)
   const { stagePhase, revealedCount, runStagedReveal, resetStaged } = useStagedTestRunner()
 
@@ -103,6 +105,7 @@ export function CodeSandboxPage({
     setRunError(null)
     setLeftTab('spec')
     setCompletionState(null)
+    setLastSubmittedReview(null)
     setShowOutcomeView(false)
     resetStaged()
     openedAtRef.current = Date.now()
@@ -110,28 +113,16 @@ export function CodeSandboxPage({
 
   useEffect(() => {
     if (!challenge) return
-    if (
-      challenge.already_passed &&
-      !isLabPracticeMode &&
-      challenge.last_passed_result &&
-      !result
-    ) {
+    if (challenge.already_passed && !isLabPracticeMode && challenge.last_passed_result && !result) {
       setResult(challenge.last_passed_result)
       setRunMode('submit')
     }
-    if (
-      challenge.already_passed &&
-      challenge.last_passed_code &&
-      !isLabPracticeMode &&
-      preloadedPassedRef.current !== challenge.challenge_id
-    ) {
+    if (challenge.already_passed && challenge.last_passed_code && !isLabPracticeMode && preloadedPassedRef.current !== challenge.challenge_id) {
       preloadedPassedRef.current = challenge.challenge_id
       setCode(challenge.last_passed_code)
       return
     }
-    if (!code) {
-      setCode(challenge.buggy_starter_code)
-    }
+    if (!code) setCode(challenge.buggy_starter_code)
   }, [challenge, code, isLabPracticeMode, result, setCode])
 
   useStaggerGrid(
@@ -227,12 +218,7 @@ export function CodeSandboxPage({
     }
   }
 
-  const ext =
-    challenge?.language === 'sql'
-      ? 'sql'
-      : challenge?.language === 'javascript'
-        ? 'js'
-        : 'py'
+  const ext = challenge?.language === 'sql' ? 'sql' : challenge?.language === 'javascript' ? 'js' : 'py'
 
   const submittedResult = result && 'updated_competency' in result ? result : null
 
@@ -331,6 +317,7 @@ export function CodeSandboxPage({
                 setResult(null)
                 setRunError(null)
                 setCompletionState(null)
+                setLastSubmittedReview(null)
                 setShowOutcomeView(false)
                 setCode(challenge.buggy_starter_code)
                 setReviewResetKey((k) => k + 1)
@@ -453,11 +440,15 @@ export function CodeSandboxPage({
                     isPracticeMode={isLabPracticeMode}
                     openedAtMs={openedAtRef.current}
                     hasCompletionState={Boolean(completionState)}
+                    persistedReview={isLabPracticeMode ? null : lastSubmittedReview}
                     onOpenOutcomeView={() => setShowOutcomeView(true)}
                     onBackToRoadmap={onBackToRoadmap}
                     onNotify={onNotify}
                     onSwitchToCodeMode={allowCodeFallback ? () => setPreferCodeMode(true) : undefined}
-                    onSubmitted={(res) => {
+                    onSubmitted={(res, submission) => {
+                      if (submission) {
+                        setLastSubmittedReview(submission)
+                      }
                       setHistoryRefreshTick((t) => t + 1)
                       if (res.passed) {
                         onProgressMutated?.()
@@ -466,6 +457,7 @@ export function CodeSandboxPage({
                           competency: res.updated_competency,
                           unlockedConcepts: res.unlocked_concepts ?? [],
                         })
+                        void refetch()
                       }
                     }}
                   />
@@ -482,7 +474,7 @@ export function CodeSandboxPage({
                             setPreferCodeMode(false)
                             setLeftTab('spec')
                           }}
-                          className="font-semibold text-primary hover:underline cursor-pointer"
+                          className="font-semibold text-primary px-2.5 py-1 rounded-lg hover:bg-primary-container/50 transition-colors cursor-pointer"
                         >
                           Quay lại PR Review / Incident Triage
                         </button>

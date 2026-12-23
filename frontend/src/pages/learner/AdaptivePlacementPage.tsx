@@ -4,8 +4,14 @@ import { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
 import { Compass } from '@phosphor-icons/react/dist/csr/Compass'
 import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { SkipForward } from '@phosphor-icons/react/dist/csr/SkipForward'
 import { XCircle } from '@phosphor-icons/react/dist/csr/XCircle'
-import { ApiDomainError, apiStartPlacement, apiSubmitPlacementAnswer } from '../../api'
+import {
+  ApiDomainError,
+  apiSkipPlacement,
+  apiStartPlacement,
+  apiSubmitPlacementAnswer,
+} from '../../api'
 import {
   PlacementLockedCard,
   PlacementResultSummary,
@@ -22,12 +28,14 @@ import { generateSubmissionId } from '../../utils/submission'
 interface AdaptivePlacementPageProps {
   domainSlug: string
   onFinished: (domainSlug: string) => void
+  onSkipped?: (domainSlug: string) => void
   onBack: () => void
 }
 
 export function AdaptivePlacementPage({
   domainSlug,
   onFinished,
+  onSkipped,
   onBack,
 }: AdaptivePlacementPageProps) {
   const [sessionId, setSessionId] = useState<string | null>(null)
@@ -54,6 +62,7 @@ export function AdaptivePlacementPage({
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [skipping, setSkipping] = useState(false)
   const [showExitWarning, setShowExitWarning] = useState(false)
 
   const mountedRef = useRef(true)
@@ -168,6 +177,21 @@ export function AdaptivePlacementPage({
       setQuestion(lastStepFeedback.nextQuestion)
     }
     setLastStepFeedback(null)
+  }
+
+  async function handleSkipPlacement() {
+    if (skipping || submitting) return
+    setSkipping(true)
+    setError(null)
+    try {
+      await apiSkipPlacement(domainSlug)
+      if (onSkipped) onSkipped(domainSlug)
+      else onFinished(domainSlug)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể bỏ qua định vị đầu vào lúc này')
+    } finally {
+      setSkipping(false)
+    }
   }
 
   function handleBackRequest() {
@@ -413,13 +437,20 @@ export function AdaptivePlacementPage({
                 )}
 
                 {!lastStepFeedback && (
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-outline-variant/75">
-                    <span className="text-xs text-on-surface-variant">
-                      Chọn 1 đáp án chính xác nhất (tối đa 50% khởi tạo, cần 5 tầng để đạt 100%).
-                    </span>
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-outline-variant/75">
+                    <button
+                      type="button"
+                      disabled={skipping || submitting}
+                      onClick={() => void handleSkipPlacement()}
+                      data-testid="skip-placement-btn"
+                      className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low cursor-pointer disabled:opacity-50 transition-colors"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
+                      <span>{skipping ? 'Đang lưu...' : 'Bỏ qua, học từ đầu'}</span>
+                    </button>
                     <SlideActionButton
                       variant="brand"
-                      disabled={!selectedOpt || submitting}
+                      disabled={!selectedOpt || submitting || skipping}
                       onClick={() => void handleSubmitAnswer()}
                       leadingIcon={<CheckCircle className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
                       className="px-6 py-3 text-xs sm:text-sm shrink-0"

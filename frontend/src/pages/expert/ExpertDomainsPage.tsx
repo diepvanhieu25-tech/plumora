@@ -35,6 +35,7 @@ export function ExpertDomainsPage({
   const [copilotOpen, setCopilotOpen] = useState(false)
   const [createDomainOpen, setCreateDomainOpen] = useState(false)
   const [manageDomainOpen, setManageDomainOpen] = useState(false)
+  const [confirmDeleteDomainOpen, setConfirmDeleteDomainOpen] = useState(false)
   const [createConceptOpen, setCreateConceptOpen] = useState(false)
   const [confirmRemoveSlug, setConfirmRemoveSlug] = useState<string | null>(null)
   const [confirmUnpublishSlug, setConfirmUnpublishSlug] = useState<string | null>(null)
@@ -178,6 +179,8 @@ export function ExpertDomainsPage({
           onSaveGraph={() => void cms.handleSaveGraph()}
           onOpenCreateDomain={() => setCreateDomainOpen(true)}
           onOpenManageDomain={() => setManageDomainOpen(true)}
+          selectedDomainIsDraft={!selectedDomainPublished}
+          onRequestDeleteDraftDomain={() => setConfirmDeleteDomainOpen(true)}
         />
       )}
 
@@ -249,6 +252,7 @@ export function ExpertDomainsPage({
             onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
             onUnpublishConcept={(slug) => setConfirmUnpublishSlug(slug)}
             onSaveGraph={() => void cms.handleSaveGraph()}
+            onOpenCopilot={() => setCopilotOpen(true)}
           >
             <div key={`${cms.activeSubTab}:${selectedNode?.slug ?? 'none'}`} className="bo-subtab-enter">
               {activeStudioEditor}
@@ -341,6 +345,20 @@ export function ExpertDomainsPage({
         onClose={() => setManageDomainOpen(false)}
         onUpdate={cms.handleUpdateDomain}
         onDeleteDraft={cms.handleDeleteDraftDomain}
+      />
+
+      <SafetyConfirmModal
+        isOpen={confirmDeleteDomainOpen}
+        variant="danger"
+        title={`Xóa lĩnh vực nháp '${cms.selectedDomain}'?`}
+        description="Toàn bộ các chủ đề nháp thuộc lĩnh vực này sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu."
+        confirmLabel="Xác nhận xóa lĩnh vực nháp"
+        isSubmitting={cms.submitting}
+        onCancel={() => setConfirmDeleteDomainOpen(false)}
+        onConfirm={() => {
+          setConfirmDeleteDomainOpen(false)
+          void cms.handleDeleteDraftDomain(cms.selectedDomain)
+        }}
       />
 
       <SafetyConfirmModal

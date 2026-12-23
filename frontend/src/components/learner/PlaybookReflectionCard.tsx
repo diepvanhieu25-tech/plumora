@@ -15,7 +15,6 @@ export function PlaybookReflectionCard({
   hints = [],
   referenceHint,
 }: PlaybookReflectionCardProps) {
-  const [notes, setNotes] = useState<Record<string, string>>({})
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
 
   if (questions.length === 0) return null
@@ -30,7 +29,7 @@ export function PlaybookReflectionCard({
           5. Tự suy ngẫm &amp; đối chiếu tư duy trước khi luyện tập
         </h2>
         <p className="text-xs text-on-surface-variant">
-          Thử tự diễn đạt ngắn gọn cơ chế hoặc lý do trước khi mở gợi ý đối chiếu, sau đó hoàn thành Kiểm tra nhanh bên dưới.
+          Đọc nhanh từng câu hỏi phản tư, tự hình dung câu trả lời trong đầu rồi mở gợi ý để đối chiếu trước khi làm Kiểm tra nhanh bên dưới.
         </p>
       </div>
 
@@ -38,7 +37,6 @@ export function PlaybookReflectionCard({
         {questions.map((q, idx) => {
           const key = `${conceptSlug}:${idx}`
           const isOpen = Boolean(revealed[key])
-          const noteVal = notes[key] ?? ''
           return (
             <div
               key={key}
@@ -51,15 +49,6 @@ export function PlaybookReflectionCard({
                 </span>
                 {cleanMathText(q)}
               </p>
-
-              <textarea
-                rows={2}
-                value={noteVal}
-                onChange={(e) => setNotes((prev) => ({ ...prev, [key]: e.target.value }))}
-                placeholder="Ghi chú nhanh ý hiểu của bạn (tùy chọn, giúp ghi nhớ sâu hơn)..."
-                aria-label={`Ghi chú suy ngẫm cho câu ${idx + 1}`}
-                className="w-full rounded-xl border border-outline-variant bg-surface-bright px-3 py-2 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-brand"
-              />
 
               <div className="flex items-center justify-between gap-2">
                 <button

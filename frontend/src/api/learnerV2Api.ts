@@ -324,6 +324,7 @@ export interface DiscoveryBlueprintRecommendation {
   subgraph_size: number
   estimated_weeks: number
   fit_score: number
+  challenge_track?: boolean
   score_breakdown: {
     interest: number
     zpd: number
@@ -380,6 +381,8 @@ export async function apiStartDiscovery(): Promise<{
 
 export async function apiSubmitDiscovery(payload: {
   interest_tracks: string[]
+  riasec_scores?: Record<string, number>
+  challenge_readiness?: 'steady' | 'balanced' | 'deep_dive'
   experience_level: 'beginner' | 'fresher' | 'junior_plus'
   weekly_minutes: number
   answers: Array<{

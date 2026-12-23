@@ -160,7 +160,7 @@ export function DomainManageModal({
             <p className="text-xs font-semibold text-on-surface">Vùng nguy hiểm</p>
             <p className="text-[11px] text-on-surface-variant mt-0.5">
               {isPublished
-                ? 'Lĩnh vực đã xuất bản lên Learn nên đã khóa thao tác xóa.'
+                ? 'Lĩnh vực đã xuất bản lên Learn nên đang khóa xóa. Để xóa, hãy chuyển về bản nháp (Hủy xuất bản) ở tab Kiểm duyệt trước.'
                 : 'Xóa vĩnh viễn lĩnh vực nháp và toàn bộ chủ đề nháp bên trong.'}
             </p>
           </div>

@@ -479,8 +479,9 @@ describe('Plumora v11.6 Learn UI/UX polish (D-79 / AC-V11.6-01..09)', () => {
     const outcome = screen.getByTestId('lab-outcome-view')
     expect(outcome.textContent?.match(/Internet & DNS/g)?.length ?? 0).toBe(1)
     const labBackBtn = screen.getByTestId('back-to-lab-workspace-btn')
-    expect(labBackBtn).toHaveAttribute('aria-label', 'Quay lại bài làm & Console')
-    expect(labBackBtn).toHaveAttribute('title', 'Quay lại bài làm & Console')
+    expect(labBackBtn).toHaveAttribute('aria-label', 'Xem lại bài làm & Console')
+    expect(labBackBtn).toHaveAttribute('title', 'Xem lại bài làm & Console')
+    expect(labBackBtn.textContent?.trim()).toBe('Xem lại bài làm')
 
     rerender(
       <DepthProbeSummaryCard

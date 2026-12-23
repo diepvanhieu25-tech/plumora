@@ -24,6 +24,7 @@ import { LessonPlaybookPage } from '../pages/learner/LessonPlaybookPage'
 import { MultiDomainHubPage } from '../pages/learner/MultiDomainHubPage'
 import { MultiDomainRoadmapPage } from '../pages/learner/MultiDomainRoadmapPage'
 import { OnboardingDiscoveryPage } from '../pages/learner/OnboardingDiscoveryPage'
+import { SeAdaptiveRoadmapPage } from '../pages/learner/SeAdaptiveRoadmapPage'
 import type {
   ActiveLearningPathResponse,
   ActiveView,
@@ -79,6 +80,7 @@ export function LearnerAppShell({
   const [retryBootstrapTick, setRetryBootstrapTick] = useState(0)
   const [portalReady, setPortalReady] = useState<boolean>(activeView !== 'domains')
   const [progressVersion, setProgressVersion] = useState(0)
+  const [returnToSeRoadmap, setReturnToSeRoadmap] = useState(false)
   const [goalSwitchOpen, setGoalSwitchOpen] = useState(false)
   const [goalSwitchTarget, setGoalSwitchTarget] = useState<string | null>(null)
   const [isDesktopLg, setIsDesktopLg] = useState<boolean>(() =>
@@ -216,6 +218,7 @@ export function LearnerAppShell({
   const domainSummary = domains.find((d) => d.slug === effectiveDomainSlug)?.user_summary
   const domainLearnedCount = domainSummary ? domainSummary.surface_count + domainSummary.applied_count + domainSummary.deep_count + domainSummary.mastery_count : totalLearned
   const placementCompleted = Boolean(domainSummary?.placement_completed)
+  const sePlacementCompleted = Boolean(activePathFallback?.se_placement_completed ?? bootstrapBundle?.activePathRes?.se_placement_completed)
   const isLockedByOtherGoal = Boolean(activeView === 'domain_roadmap' && !isSeAdaptiveGoal && resolvedActivePath && resolvedActivePath.domain_slug !== domainSlug)
   const blueprints = bootstrapBundle?.blueprints ?? []
   const discoveryDismissed = Boolean(
@@ -224,29 +227,38 @@ export function LearnerAppShell({
   const showFloatingRail = !isFocusView && isDesktopLg
 
   const navigateActiveRoadmap = () => {
+    if (isSeAdaptiveGoal) {
+      setReturnToSeRoadmap(true)
+      onNavigate('se_roadmap')
+      return
+    }
     const dest = resolvedActivePath?.domain_slug || domains[0]?.slug
-    if (dest) onNavigate('domain_roadmap', { domainSlug: dest })
-    else setGoalSwitchOpen(true)
+    if (dest) {
+      setReturnToSeRoadmap(false)
+      onNavigate('domain_roadmap', { domainSlug: dest })
+    } else setGoalSwitchOpen(true)
   }
+  const backToActiveRoadmap = () => (returnToSeRoadmap || isSeAdaptiveGoal ? onNavigate('se_roadmap') : onNavigate('domain_roadmap', { domainSlug }))
 
   const renderPlumi = (placement: 'rail' | 'topbar') => (
     <PlumiCompanionDock
       activeView={activeView}
-      domainSlug={effectiveDomainSlug}
+      domainSlug={isSeAdaptiveGoal && activeView === 'se_roadmap' ? 'se_adaptive' : effectiveDomainSlug}
       conceptSlug={conceptSlug}
       recDomainSlug={recDomainSlug}
       activePath={resolvedActivePath}
       discoveryCompleted={Boolean(discoveryStatus?.completed || discoveryStatus?.skipped)}
       bootstrapSettled={discoveryStatus !== null}
       placementCompleted={placementCompleted}
-      learnedCount={domainLearnedCount}
+      sePlacementCompleted={sePlacementCompleted}
+      learnedCount={isSeAdaptiveGoal ? totalLearned : domainLearnedCount}
       needsReviewCount={needsReviewTotal}
       isLockedByOtherGoal={isLockedByOtherGoal}
       initialRec={bootstrapBundle?.initialRec ?? null}
       progressVersion={progressVersion}
       placement={placement}
       onNavigateNextStep={(cSlug, mode, targetDom) => handleNavigateNextStep(cSlug, mode, targetDom)}
-      onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+      onOpenRoadmap={(dSlug) => (isSeAdaptiveGoal || dSlug === 'se_adaptive' ? onNavigate('se_roadmap') : onNavigate('domain_roadmap', { domainSlug: dSlug }))}
       onOpenHub={() => onNavigate('domains')}
       onStartDiscovery={() => onNavigate('onboarding_discover')}
       onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
@@ -338,7 +350,7 @@ export function LearnerAppShell({
             onSelectBlueprintForPlacement={(dSlug, bpSlug) =>
               onNavigate('placement', { domainSlug: dSlug, blueprintSlug: bpSlug })
             }
-            onOpenRoadmap={(dSlug) => onNavigate('domain_roadmap', { domainSlug: dSlug })}
+            onOpenRoadmap={(dSlug) => (dSlug === 'se_adaptive' ? onNavigate('se_roadmap') : onNavigate('domain_roadmap', { domainSlug: dSlug }))}
             onRequestSwitchGoal={(preferred) => {
               setGoalSwitchTarget(preferred ?? null)
               setGoalSwitchOpen(true)
@@ -357,7 +369,8 @@ export function LearnerAppShell({
             initialBlueprints={bootstrapBundle?.blueprints ?? null}
             initialActivePathRes={bootstrapBundle?.activePathRes ?? null}
             initialRec={bootstrapBundle?.initialRec ?? null}
-            onSelectDomainRoadmap={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+            onSelectDomainRoadmap={(slug) => { setReturnToSeRoadmap(false); onNavigate('domain_roadmap', { domainSlug: slug }) }}
+            onOpenSeRoadmap={() => { setReturnToSeRoadmap(true); onNavigate('se_roadmap') }}
             onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
             onStartDiscovery={() => onNavigate('onboarding_discover')}
             onNavigateNextStep={(dSlug, cSlug, mode) => handleNavigateNextStep(cSlug, mode, dSlug)}
@@ -378,9 +391,27 @@ export function LearnerAppShell({
             domainSlug={domainSlug}
             onFinished={(slug) => {
               handleProgressMutated()
-              onNavigate('domain_roadmap', { domainSlug: slug })
+              if (slug === 'se_adaptive') { setReturnToSeRoadmap(true); onNavigate('se_roadmap') } else onNavigate('domain_roadmap', { domainSlug: slug })
+            }}
+            onSkipped={(slug) => {
+              handleProgressMutated()
+              if (slug === 'se_adaptive') { setReturnToSeRoadmap(true); onNavigate('se_roadmap') } else onNavigate('domain_roadmap', { domainSlug: slug })
             }}
             onBack={() => onNavigate('domains')}
+          />
+        )}
+
+        {activeView === 'se_roadmap' && (
+          <SeAdaptiveRoadmapPage
+            progressVersion={progressVersion}
+            onBackToHub={() => onNavigate('domains')}
+            onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
+            onOpenPlaybook={(dSlug, node) => { setReturnToSeRoadmap(true); setPlaybookNode(node); onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug }) }}
+            onStartDepthProbe={(dSlug, cSlug) => { setReturnToSeRoadmap(true); onNavigate('depth_probe', { domainSlug: dSlug, conceptSlug: cSlug, sessionMode: 'depth_probe' }) }}
+            onStartCodeSandbox={(dSlug, cSlug) => { setReturnToSeRoadmap(true); onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug }) }}
+            onStartReview={(dSlug, cSlug) => { setReturnToSeRoadmap(true); onNavigate('depth_probe', { domainSlug: dSlug, conceptSlug: cSlug, sessionMode: 'spaced_review' }) }}
+            onProgressMutated={handleProgressMutated}
+            onNotify={onNotify}
           />
         )}
 
@@ -422,7 +453,7 @@ export function LearnerAppShell({
             domainSlug={domainSlug}
             conceptSlug={conceptSlug}
             initialNode={playbookNode?.slug === conceptSlug ? playbookNode : null}
-            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+            onBackToRoadmap={backToActiveRoadmap}
             onStartDepthProbe={(cSlug) =>
               onNavigate('depth_probe', {
                 domainSlug,
@@ -443,7 +474,7 @@ export function LearnerAppShell({
             recDomainSlug={recDomainSlug}
             conceptSlug={conceptSlug}
             sessionMode={sessionMode}
-            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+            onBackToRoadmap={backToActiveRoadmap}
             onOpenHub={() => onNavigate('domains')}
             onOpenConceptPlaybook={(cSlug) =>
               onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
@@ -464,7 +495,7 @@ export function LearnerAppShell({
             domainSlug={domainSlug}
             recDomainSlug={recDomainSlug}
             conceptSlug={conceptSlug}
-            onBackToRoadmap={() => onNavigate('domain_roadmap', { domainSlug })}
+            onBackToRoadmap={backToActiveRoadmap}
             onOpenHub={() => onNavigate('domains')}
             onOpenConceptPlaybook={(cSlug) =>
               onNavigate('playbook', { domainSlug, conceptSlug: cSlug })
@@ -503,7 +534,11 @@ export function LearnerAppShell({
             setGoalSwitchTarget(null)
             handleProgressMutated()
             onNotify?.('Đã cập nhật mục tiêu chính thành công.', 'success')
-            if (saved.domain_slug) {
+            if (saved.path_mode === 'se_adaptive' || saved.goal_blueprint_slug === 'fresher-se-core') {
+              setReturnToSeRoadmap(true)
+              onNavigate('se_roadmap')
+            } else if (saved.domain_slug) {
+              setReturnToSeRoadmap(false)
               onNavigate('domain_roadmap', { domainSlug: saved.domain_slug })
             }
           }}

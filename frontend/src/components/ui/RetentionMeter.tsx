@@ -52,12 +52,16 @@ export function RetentionMeter({
         </span>
       </div>
 
-      <ProgressBar
-        ratio={active ? Math.max(0.04, retention) : 0}
-        colorClass={needsReview ? 'bg-tertiary' : 'bg-secondary'}
-        trackClass="bg-surface-container-highest"
-        heightClass="h-1.5"
-      />
+      {active && (
+        <div data-testid="retention-meter-bar">
+          <ProgressBar
+            ratio={Math.max(0.04, retention)}
+            colorClass={needsReview ? 'bg-tertiary' : 'bg-secondary'}
+            trackClass="bg-surface-container-highest"
+            heightClass="h-1.5"
+          />
+        </div>
+      )}
 
       {showSchedule && (
         <p

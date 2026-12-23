@@ -42,8 +42,10 @@ from app.modules.auth.services import (
     list_admin_users,
     patch_admin_user,
 )
+from app.modules.auth.services.email_sender import mask_email
 from app.modules.auth.services.email_verification import (
     check_and_mark_resend_cooldown,
+    consume_verification_otp,
     consume_verification_token,
     issue_and_send_verification,
 )
@@ -173,17 +175,38 @@ def register_user(
 
 @router.post("/verify-email")
 def verify_email(payload: VerifyEmailRequest, db: DbSession) -> JSONResponse:
-    """Verify one-time email token, activate learner account, and issue HttpOnly session (D-50)."""
-    user = consume_verification_token(db, payload.token)
-    if user is None:
-        return JSONResponse(
-            status_code=400,
-            content={
-                "error_code": "TOKEN_EXPIRED_OR_INVALID",
-                "message": "Liên kết xác thực không hợp lệ hoặc đã hết hạn (quá 30 phút). Vui lòng yêu cầu gửi lại email mới.",
-                "details": {},
-            },
-        )
+    """Verify one-time 6-digit OTP or backup URL token, activate account, and issue HttpOnly session."""
+    if payload.otp_code and payload.email:
+        user, err_code = consume_verification_otp(db, payload.email, payload.otp_code)
+        if err_code == "OTP_TOO_MANY_ATTEMPTS":
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "error_code": "OTP_TOO_MANY_ATTEMPTS",
+                    "message": "Bạn đã nhập sai mã quá 5 lần. Vui lòng bấm Gửi lại email xác thực để nhận mã mới.",
+                    "details": {},
+                },
+            )
+        if user is None:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error_code": "OTP_INVALID_OR_EXPIRED",
+                    "message": "Mã xác thực 6 số không đúng hoặc đã hết hạn (quá 30 phút).",
+                    "details": {},
+                },
+            )
+    else:
+        user = consume_verification_token(db, payload.token or "")
+        if user is None:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error_code": "TOKEN_EXPIRED_OR_INVALID",
+                    "message": "Liên kết xác thực không hợp lệ hoặc đã hết hạn (quá 30 phút). Vui lòng yêu cầu gửi lại email mới.",
+                    "details": {},
+                },
+            )
     if not user.is_active:
         return JSONResponse(
             status_code=403,
@@ -234,7 +257,7 @@ def resend_verification(payload: ResendVerificationRequest, db: DbSession) -> JS
             content={
                 "sent": True,
                 "resend_cooldown_s": 60,
-                "message": "Nếu địa chỉ email tồn tại và chưa xác thực, chúng tôi đã gửi lại liên kết mới.",
+                "message": "Nếu địa chỉ email tồn tại và chưa xác thực, chúng tôi đã gửi lại mã xác thực 6 số mới.",
             },
         )
     delivery = issue_and_send_verification(db, user)
@@ -244,7 +267,7 @@ def resend_verification(payload: ResendVerificationRequest, db: DbSession) -> JS
             "sent": bool(delivery["delivered"]),
             "email_masked": delivery["email_masked"],
             "resend_cooldown_s": delivery["resend_cooldown_s"],
-            "message": "Đã gửi lại email xác thực. Vui lòng kiểm tra hộp thư đến (và mục Spam).",
+            "message": "Đã gửi lại mã xác thực 6 số. Vui lòng kiểm tra hộp thư đến (và mục Spam).",
         },
     )
 
@@ -346,8 +369,8 @@ def login_user(
             status_code=403,
             content={
                 "error_code": "EMAIL_NOT_VERIFIED",
-                "message": "Tài khoản chưa được xác thực email. Vui lòng kiểm tra hộp thư hoặc yêu cầu gửi lại liên kết.",
-                "details": {"email": user.email},
+                "message": "Tài khoản chưa được xác thực email. Vui lòng nhập mã xác thực 6 số đã gửi tới hộp thư hoặc yêu cầu gửi lại mã mới.",
+                "details": {"email": user.email, "email_masked": mask_email(user.email)},
             },
         )
 

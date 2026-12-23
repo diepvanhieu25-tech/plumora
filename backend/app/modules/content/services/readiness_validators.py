@@ -41,6 +41,51 @@ def evaluate_node_lab_readiness(challenge: CodeChallengeModel | None) -> tuple[b
     return True, None
 
 
+MIN_PLAYBOOK_CHARS = 300
+MIN_PLAYBOOK_WORDS = 60
+MIN_PLAYBOOK_HEADINGS = 3
+
+
+def evaluate_node_playbook_readiness(
+    lesson_markdown: str | None,
+    diagram_dsl_json: dict[str, Any] | None = None,
+) -> tuple[bool, str | None]:
+    """Validate Playbook length, section structure and optional Quick Check DSL."""
+    stripped = (lesson_markdown or "").strip()
+    issues: list[str] = []
+    if len(stripped) < MIN_PLAYBOOK_CHARS or len(stripped.split()) < MIN_PLAYBOOK_WORDS:
+        issues.append(f"tối thiểu {MIN_PLAYBOOK_CHARS} ký tự & {MIN_PLAYBOOK_WORDS} từ")
+    h2_count = sum(1 for ln in stripped.splitlines() if ln.strip().startswith("## "))
+    if h2_count < MIN_PLAYBOOK_HEADINGS:
+        issues.append(f"ít nhất {MIN_PLAYBOOK_HEADINGS} đề mục ## ({h2_count}/{MIN_PLAYBOOK_HEADINGS})")
+
+    if isinstance(diagram_dsl_json, dict) and isinstance(diagram_dsl_json.get("micro_checks"), list):
+        micro_checks = diagram_dsl_json["micro_checks"]
+        for idx, item in enumerate(micro_checks, start=1):
+            if not isinstance(item, dict):
+                issues.append(f"Quick Check #{idx} sai định dạng")
+                break
+            prompt = str(item.get("prompt") or "").strip()
+            options = item.get("options")
+            correct_key = str(item.get("correct_key") or "").strip().upper()
+            option_keys = (
+                {str(k).strip().upper() for k in options} if isinstance(options, dict) else set()
+            )
+            if (
+                not prompt
+                or not isinstance(options, dict)
+                or len(options) < 2
+                or not correct_key
+                or correct_key not in option_keys
+            ):
+                issues.append(f"Quick Check #{idx} thiếu câu hỏi/đáp án hợp lệ")
+                break
+
+    if issues:
+        return False, f"Playbook chưa đạt chuẩn ({', '.join(issues)})"
+    return True, None
+
+
 def evaluate_node_diagram_readiness(dsl: dict[str, Any] | None) -> bool:
     """Validate interactive diagram DSL contains at least 2 nodes, 1 edge, and 1 step."""
     if not isinstance(dsl, dict):

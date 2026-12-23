@@ -1,14 +1,24 @@
 # Active Session Memory
 
 - **Project:** Plumora — Adaptive Personalized Learning-Path Recommendation & Management using Graph RL (`GNN-PPO v6.1`).
-- **Production Baseline (`main`):** **`Plumora v11.7` (`D-80`, `main` `9008b61`, PR `#15` merged `2026-12-23`)** — 4/4 GitHub Actions CI checks PASS, `./scripts/ci_check.sh` 7/7 EXIT 0 (`232` Backend pytest, `28` RL pytest, `39/39` files / `189/189` Frontend Vitest, Build `4.88s`, live integration `1/1`, Chromium E2E + negative control), Gate 3 Independent 4-Axis Review PASS (Base `0/0/0/5`, Polish `0/0/0/2`, KPI Delta `0/0/0/0`). Historical evidence retained in `docs/decisions.md` & git log.
-- **Active Branch:** `chore/v11-7-docs-readme-sync` (cut from `main` `9008b61`) — **Gate 4 authorized (`2026-12-23`), committing & opening PR to `main`**.
-- **Active Scope — Docs, Bilingual README & Showcase Sync (`Plumora v11.7` / `D-80`):**
-  1. **Recaptured 4 Live Showcase Screenshots (`1440×900`, `docs/assets/showcase/`):**
-     - `01-learner-playbook-svg.png`: Vibrant Emerald Learn Playbook + SVG Architecture Canvas + `PlaybookTocCard` ScrollSpy.
-     - `02-learner-code-lab-ide.png`: Dark Forest IDE (`#0D1B17`) + Tier-5 prerequisite lock + `Lịch sử nộp bài` tab.
-     - `03-backoffice-ai-center.png`: `/backoffice/mlops/observability` with 4 compact Forest/Emerald/Water/Earth KPI cards, Donut chart, Top Concepts & slim Emerald Rail dock.
-     - `04-backoffice-cms-dag.png`: `/backoffice/studio/domains/backend` URL-driven 2-Space CMS DAG workspace & static `GraduationCap` header badge.
-     - Temporary learner account cleaned up via Admin API (`DELETE /api/v2/admin/users/...` -> `200 OK`).
-  2. **Synchronized 12 Markdown Files:** `README.md`, `README.vi.md`, `docs/README.md`, `AGENTS.md`, `docs/intent.md`, `docs/design.md`, `docs/spec.md`, `docs/decisions.md`, `docs/ui-design-system.md`, `docs/defense/DEMO_RUNBOOK.md`, `docs/verification/MANUAL_SYSTEM_TESTING_SCRIPT.md`, `.direwolf_memory/ACTIVE_SESSION.md` (preserving historical `AC-V11`..`AC-V11.6` & `D-73`..`D-79` records).
-- **Gate 4 Status:** **AUTHORIZED (`2026-12-23`)** — Zero application code modified; user approved committing, pushing, opening PR, verifying CI, and merging `chore/v11-7-docs-readme-sync` into `main`.
+- **Production Baseline (`main`):** **`Plumora v11.7` (`D-80`, `main` `003e429`, PR `#16` merged `2026-12-23`)**.
+- **Active Branch:** `feat/v11-8-uat-ux-onboarding-se-cms` (cut from `main` `003e429`, uncommitted changes for `WP-1`..`WP-4` + `UAT-UX` 5 Fixes + Gate 3 fixes).
+- **Local UAT Environment:** Rebuilt (`2026-12-23`): `8/8` Docker containers `healthy` (`API Gateway :8000` ok `mode: microservices`, `Frontend :3000` `200`), `.env` has `DEFAULT_LEARNER_COHORT=standard` and `PILOT_INVITE_CODE=PLUMORA-PILOT-2026`.
+- **Active Plan — `Plumora v11.8` (`D-81`):** Master roadmap at [v11_8_master_roadmap.md](file:///home/diepvanhieu/workspace/plumora/docs/plans/v11_8_master_roadmap.md) (`AC-V11.8-01..16` + 5 UAT UX Fixes).
+  - `WP-1` (Bugs & Core Logic, `AC-V11.8-01..04`): **`DONE`**
+  - `WP-2` (2-Track Onboarding, Core Spine Placement & `/se-roadmap` 2 Pha, `AC-V11.8-05..08`): **`DONE`**
+  - `WP-3` (Sequential Stepper UX & Playbook/5-Depth/Lab Polish, `AC-V11.8-09..13`): **`DONE`**
+  - `WP-4` (AI Authoring Copilot CMS Staging 2 cột, Inline Edit, Regen Pillar, Dry-Run & 1-Click Draft, `AC-V11.8-14..16`): **`DONE`**
+  - `UAT-UX` (Pure 6-digit OTP + F5/`403` + Nginx anti-cache + Single-Flow Adaptive Plumi Discovery + Unified Completion Card Footer + Plumi `520px`/Orchestration Fixes + SE Toàn diện `/domains` Hub Spotlight + `QuickZpdFeedbackBar` 2-row vertical card layout): **`DONE`**
+  - `FINAL` (Docker Rebuild + `ci_check.sh` 7/7 + Live Chromium `1280px`/`390px` + Independent Gate 3 4-Axis Review): **`DONE` — Gate 3 `PASS`** (`0 Critical`, `0 High`, `0 Medium`).
+- **Latest Verification Evidence (`2026-12-24`):**
+  - `docker compose up -d --build frontend`: EXIT `0` (`8/8` healthy; `http://localhost:3000/` returns `Cache-Control: no-cache, no-store, must-revalidate` + 4 security headers).
+  - `./scripts/ci_check.sh && git diff --check`: **7/7 PASS (EXIT `0`, `4m31s`)** — Ruff BE/RL, ESLint (`0 errors, 0 warnings`), `npm audit` (`0` vuln), mypy (`198` BE + `25` RL), `tsc --noEmit`, Pytest BE (`249/249`), RL (`28/28`), Vitest (`44/44` files, `213/213` tests incl. `QuickZpdFeedbackBar` layout regressions), Build (`5.00s`), Live Fullstack Integration (`1/1`, `496ms`), Real Chromium E2E `audit_p3_slice1.cjs` + Negative Control, Edge Security (`403/404`), `k8s YAML valid`.
+  - Live Chromium Visual Audit (`9` PNGs OTP/Plumi + `4` PNGs `v11_8_4items_screenshots/` + `6` PNGs `zpd_bar_screenshots/` at `1280×800` & `390×844`): `0` console errors, `0` HTTP `>= 500`, `0px` horizontal overflow, `popoverWidthDesktop: 520`, `QuickZpdFeedbackBar` 3-col buttons single-line `34px` height (`223px` desktop / `89px` mobile, `scrollWidth === clientWidth`).
+  - Independent Gate 3 Reviewers:
+    - WP-1..WP-4 (`5cf237cc-1cec-4e80-b3be-e31ed3b2ec87`): **`PASS`**.
+    - UAT-UX đợt 1 (`1212caae-47e9-4a29-80ad-2b17f3a9cda3`): **`PASS`**.
+    - OTP thuần & Plumi thích ứng (`8d341aba-b41c-451a-977f-bfc8ddc7a639`): **`PASS`**.
+    - 4 mục Completion/Plumi/`520px`/SE Hub (`adce97f4-f4bb-4b35-8fd8-79b21bfb181c`): **`PASS`** (fixed Medium `plumi-skip-placement-btn` sending `'se_adaptive'`, Low `TopicCompletionCard` double border, Low `MultiDomainHubPage` stale `filterMode` bypass).
+    - `QuickZpdFeedbackBar` 2-row layout fix (`af9b4184-f4e0-4652-acf8-2fa9361b0acd`): **`PASS`** (`0 Critical`, `0 High`, `0 Medium`, 5 Low advisory notes).
+- **Next Action:** **Gate 4 AUTHORIZED (`2026-12-24`)** — Committing, pushing, verifying GitHub Actions CI, and merging `feat/v11-8-uat-ux-onboarding-se-cms` into `main` (all authoritative docs synchronized to `Plumora v11.8` `D-81`).

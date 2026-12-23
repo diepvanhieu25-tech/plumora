@@ -51,9 +51,31 @@ class RegisterRequest(BaseModel):
 
 
 class VerifyEmailRequest(BaseModel):
-    """Email verification token submission."""
+    """Email verification submission supporting 1-tab 6-digit OTP or backup URL token."""
 
-    token: str = Field(..., min_length=16, max_length=256)
+    token: str | None = Field(default=None, min_length=16, max_length=256)
+    email: str | None = Field(default=None, min_length=5, max_length=255)
+    otp_code: str | None = Field(default=None, pattern=r"^\d{6}$")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if not cleaned:
+            return None
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Địa chỉ email không hợp lệ.")
+        return cleaned
+
+    @model_validator(mode="after")
+    def require_token_or_otp(self) -> VerifyEmailRequest:
+        if self.token:
+            return self
+        if self.email and self.otp_code:
+            return self
+        raise ValueError("Vui lòng nhập mã xác thực 6 số cùng email hoặc dùng liên kết xác thực.")
 
 
 class ResendVerificationRequest(BaseModel):

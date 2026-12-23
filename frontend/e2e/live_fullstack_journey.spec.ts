@@ -66,14 +66,22 @@ describe('Phase 3 Live Full-Stack Golden Journey (React -> FastAPI -> PostgreSQL
         { timeout: 10000 },
       )
 
-      // 3. Multi-Domain Hub -> Open Frontend Roadmap (non-duplicated v5.1 flow)
+      // 3. Multi-Domain Hub (!hasActiveGoal) -> Click Frontend card -> Confirm in GoalChangeModal -> Placement
       const frontendCard = screen.getByTestId('domain-card-frontend')
-      const openRoadmapBtn = frontendCard.querySelector('button')
-      expect(openRoadmapBtn).not.toBeNull()
-      fireEvent.click(openRoadmapBtn!)
+      const chooseGoalBtn = frontendCard.querySelector('button')
+      expect(chooseGoalBtn).not.toBeNull()
+      fireEvent.click(chooseGoalBtn!)
       await waitFor(
         () => {
-          expect(screen.getByTestId('scr11-multi-domain-roadmap')).toBeInTheDocument()
+          expect(screen.getByTestId('goal-change-modal')).toBeInTheDocument()
+          expect(screen.getByTestId('confirm-goal-change-btn')).not.toBeDisabled()
+        },
+        { timeout: 10000 },
+      )
+      fireEvent.click(screen.getByTestId('confirm-goal-change-btn'))
+      await waitFor(
+        () => {
+          expect(screen.getByTestId('scr10-adaptive-placement')).toBeInTheDocument()
         },
         { timeout: 10000 },
       )

@@ -169,8 +169,8 @@ describe('WP-05 Unified Mission State Machine & Plumi Harmony', () => {
         onStartDiscovery={() => {}}
       />,
     )
-    expect(screen.getByTestId('hero-stage-discovery').textContent).toContain('10 câu')
-    expect(screen.getByTestId('hero-stage-discovery').textContent).not.toContain('4 câu')
+    expect(screen.getByTestId('hero-stage-discovery').textContent).toContain('4 câu')
+    expect(screen.getByTestId('hero-stage-discovery').textContent).not.toContain('10 câu')
 
     const discScenario = resolvePlumiScenario({
       activeView: 'domains',
@@ -187,8 +187,8 @@ describe('WP-05 Unified Mission State Machine & Plumi Harmony', () => {
       isLockedByOtherGoal: false,
     })
     expect(discScenario.scenarioId).toBe('discovery')
-    expect(discScenario.guidanceText).toContain('10 câu')
-    expect(discScenario.guidanceText).not.toContain('4 câu')
+    expect(discScenario.guidanceText).toContain('4 câu')
+    expect(discScenario.guidanceText).not.toContain('10 câu')
   })
 
   it('suppresses floating speech nudges in Focus Mode even when progressVersion increases', () => {
