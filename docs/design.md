@@ -1,6 +1,6 @@
-# Tài liệu Thiết kế Hệ thống Plumora (`v11.2`)
+# Tài liệu Thiết kế Hệ thống Plumora (`v11.7`)
 
-Phiên bản hiện hành: **`11.2.0`** — **Hardening & Back-Office Parity (`D-73`..`D-75`)**.
+Phiên bản hiện hành: **`11.7.0`** — **Back-Office UI/UX, URL-Driven Routing & CMS Overhaul (`D-73`..`D-80`)**.
 Kiến trúc tuân thủ **Modular Clean Architecture (`<= 550 LOC/file`)**, **Hexagonal Ports & Adapters**, **3-Phase `SqlAlchemyUnitOfWork`**, **4 Isolated Microservices + API Gateway + PostgreSQL 16 (4 Schema & Role cô lập) + Redis 7 Streams**, và **Zero-Torch RL Kernel (`GNN-PPO v6.1`)**.
 
 ---
@@ -62,7 +62,7 @@ flowchart TB
         end
 
         subgraph InitJob["Khởi tạo Schema & Seed Idempotent"]
-            Seed["plumora-db-migrate-seed (restart: no)\nalembic upgrade head (0001–0006) + init_db_and_seed()"]
+            Seed["plumora-db-migrate-seed (restart: no)\nalembic upgrade head (0001–0007) + init_db_and_seed()"]
         end
 
         subgraph SvcNet["4 Runtime Services (service_completed_successfully -> healthy)"]
@@ -98,7 +98,7 @@ flowchart TB
 
 ---
 
-## 3. Mô hình Dữ liệu 4 Schema Cô lập (`DIAG-ERD` — Alembic `0001`–`0006`)
+## 3. Mô hình Dữ liệu 4 Schema Cô lập (`DIAG-ERD` — Alembic `0001`–`0007`)
 
 Ánh xạ trực tiếp với 4 Schema PostgreSQL thực tế trên `plumora_dev`:
 
@@ -121,7 +121,7 @@ erDiagram
         varchar username UK
         varchar display_name
         varchar role "learner | expert | admin"
-        varchar cohort_type "pilot | standard"
+        varchar cohort_type "standard | pilot | qa_internal"
         boolean is_active
         varchar email
         boolean email_verified
@@ -187,6 +187,7 @@ erDiagram
         boolean placement_cleared
         int highest_verified_tier "CK 0..5"
         timestamptz playbook_completed_at
+        timestamptz review_snoozed_until
     }
     ASSESS_SVC__ATTEMPT_RECORDS {
         uuid id PK
@@ -342,20 +343,22 @@ flowchart TB
 
 ---
 
-## 8. Hợp đồng API Trọng yếu & Sự kiện `Redis Streams` (`v11.0`)
+## 8. Hợp đồng API Trọng yếu & Sự kiện `Redis Streams` (`v11.7`)
 
 | Nhóm / Endpoint chính | Vai trò | Hành vi / Hợp đồng |
 | :--- | :--- | :--- |
-| `POST /api/v1/auth/{register,login,logout}`, Google/GitHub OAuth | Công khai / Đã login | Trả JWT/Cookie (`portal`: `learner`/`expert`/`admin`), ghi `last_login_at`, kiểm tra `Ghost-JWT`. |
-| `GET /api/v2/domains`, `GET /api/v2/domains/{slug}/roadmap` | `learner+` | Trả trạng thái DAG + Ebbinghaus $R(t)$ + `placement_cleared` + `highest_verified_tier`. |
-| `POST /api/v2/onboarding/discover/*`, `POST /api/v2/domains/{slug}/placement/*` | `learner` | Khảo sát định hướng & Placement tối đa `5–6` câu (`PLACEMENT_DEPTH_CAP = 0.50`). |
+| `POST /api/v1/auth/{register,login,logout}`, Google/GitHub OAuth | Công khai / Đã login | Trả JWT/Cookie (`portal`: `learner`/`expert`/`admin`), ghi `last_login_at`, kiểm tra `Ghost-JWT` (fail-closed `503` cho quyền cao & mutation khi Redis lỗi). |
+| `GET /api/v2/domains`, `GET /api/v2/domains/{slug}/roadmap` | `learner+` | Trả trạng thái DAG + Ebbinghaus $R(t)$ động + `placement_cleared` + `highest_verified_tier`. |
+| `GET /api/v2/learning-paths/fit-advisor` | `learner` | Xếp hạng 6 Goal Blueprints từ dữ liệu học thực tế, kích hoạt `should_suggest_pivot` khi chạm trần/trượt cụm liên tiếp. |
+| `POST /api/v2/onboarding/discover/*`, `POST /api/v2/domains/{slug}/placement/*` | `learner` | Khảo sát định hướng, Placement tối đa `5–6` câu (`PLACEMENT_DEPTH_CAP = 0.50`) và `POST /placement/skip` bền vững (`AssessmentSessionModel.status="skipped"`). |
 | `POST /api/v2/concepts/{slug}/playbook/complete` | `learner` | Chấm Quick Check server $\ge 80\%$ (`422` + cooldown 20s nếu trượt), mở khóa 5-Depth. |
-| `POST /api/v2/assessments/{start, {id}/submit}` | `learner` | Đào sâu 5 tầng (3 lượt cộng dồn + Remediation) & `spaced_review`; chống spam `EXPLANATION_INVALID`. |
-| `POST /api/v2/concepts/{slug}/code-sandbox/run` | `learner` | **Chỉ đọc**, kiểm thử nhanh qua Sandbox (`0` ghi DB, `0` Outbox), bị khóa khi `< Tier 5 / 75%`. |
+| `POST /api/v2/concepts/{slug}/snooze-review` | `learner` | Hoãn nhắc ôn Ebbinghaus `24h` (`review_snoozed_until`, Alembic `0007`), trả `alternative_action` cạnh `Spaced_Review`. |
+| `POST /api/v2/assessments/{start, {id}/submit}` | `learner` | Đào sâu 5 tầng (3 lượt cộng dồn + Remediation) & `spaced_review`; chống spam `EXPLANATION_INVALID`; LLM Pre-Gate + Redis cache 24h. |
+| `POST /api/v2/concepts/{slug}/code-sandbox/run`<br>`GET /api/v2/concepts/{slug}/lab-history` | `learner` | `/run` **chỉ đọc** (`0` ghi DB, `0` Outbox), bị khóa khi `< Tier 5 / 75%`; `/lab-history` trả lịch sử nộp bài & khôi phục read-only. |
 | `POST /api/v2/concepts/{slug}/code-sandbox/submit`<br>`POST /api/v2/concepts/{slug}/engineering-lab/review-submit` | `learner` | Chấm chính thức (Code hoặc PR Review/Incident Triage), ACID UoW + Outbox + lên `1.00 Mastery`. |
 | `POST /api/v2/recommendations` | `learner` | Suy luận Zero-Torch `GNN-PPO v6.1` + `ZPD Fatigue` + `Ebbinghaus Guardrail`, đọc feature cache Redis. |
-| `POST/PUT /api/v2/expert/*` (`domains`, `nodes`, `edges`, `questions`, `code-challenges`, `copilot`, `shadow-check`, `delete-impact`) | `expert`, `admin` | Quản lý 2-Space CMS, Kahn DAG check (`422`), `Readiness Gate` (`422`), chặn xóa `published` (`409`). |
-| `GET/POST/DELETE /api/v2/admin/*` (`online-rl/status`, `micro-batch`, `policy-inspector/*`, `models/*`, `users/*`, `pilot/*`) | `admin` | Theo dõi `v6.1` + `5/5` Sanity Checks, Safe Online RL, Activate/`1-Click Rollback`, xóa model `BLOCKED`, xóa/khóa user + Ghost-JWT. |
-| `GET/POST /api/v2/backoffice/notifications` | `expert`, `admin` | Cảnh báo vận hành lưu bền vững tại `rec_ai_svc.backoffice_notifications`. |
+| `POST/PUT /api/v2/expert/*` (`domains`, `nodes`, `edges`, `questions`, `code-challenges`, `copilot`, `shadow-check`, `delete-impact`, `rubric/dry-run`) | `expert`, `admin` | Quản lý 2-Space CMS (URL-driven), Kahn DAG check (`422`), `Readiness Gate` (`422`), chặn xóa `published` (`409`), lưu thẳng `draft` khi thêm chủ đề. |
+| `GET/POST/DELETE /api/v2/admin/*` (`online-rl/status`, `micro-batch`, `policy-inspector/sanity-checks`, `models/*`, `users/*`, `pilot/*`) | `admin` | Theo dõi `v6.1` tại `/observability`, Safe Online RL tại `/online-rl`, Registry + `5/5` Sanity Checks (`PedagogicalSanityCard`) & `1-Click Rollback` tại `/model-registry`, quản lý Staff/Users + Ghost-JWT tức thì khi đổi `role`. |
+| `GET/POST /api/v2/backoffice/notifications` | `expert`, `admin` | Cảnh báo vận hành lưu bền vững tại `rec_ai_svc.backoffice_notifications` (SQL `func.count()` chỉ đếm `critical`/`warning` chưa đọc; `read-all` lọc `resolved_at.is_(None)`). |
 
 - **Sự kiện Redis Streams:** `plumora:competency_events` mang payload 14 đặc trưng (`graph_obs_before`, `graph_obs_after`, `graph_version`, `content_version`, `behavior_prob`, `goal_mastered`, `cohort_type`) được tiêu thụ idempotent qua `rec_ai_svc.consumed_events`; `plumora:stream:domain_events` đồng bộ `plumora:kg:epoch` giữa các worker khi Expert xuất bản.
