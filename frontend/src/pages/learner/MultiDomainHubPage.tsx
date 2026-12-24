@@ -15,6 +15,7 @@ import type {
   DomainsListResponse,
   SeGoalBlueprint,
   ToastType,
+  UserLearningPathResponse,
   V2RecommendationResponse,
 } from '../../types'
 
@@ -30,6 +31,7 @@ interface MultiDomainHubPageProps {
   onStartDiscovery?: () => void
   onStartReview?: (domainSlug: string, conceptSlug: string) => void
   onNavigateNextStep?: (domainSlug: string, conceptSlug: string, learningMode: string) => void
+  onGoalSaved?: (savedPath: UserLearningPathResponse) => void
   onProgressMutated?: () => void
   onNotify?: (message: string, type?: ToastType) => void
 }
@@ -48,6 +50,7 @@ export function MultiDomainHubPage({
   onStartDiscovery,
   onStartReview,
   onNavigateNextStep,
+  onGoalSaved,
   onProgressMutated,
   onNotify,
 }: MultiDomainHubPageProps) {
@@ -223,6 +226,7 @@ export function MultiDomainHubPage({
                 initialRec={initialRec}
                 discoveryCompleted={discoveryCompleted}
                 onSelectDomainRoadmap={onSelectDomainRoadmap}
+                onOpenSeRoadmap={onOpenSeRoadmap}
                 onStartPlacement={onStartPlacement}
                 onStartDiscovery={onStartDiscovery}
                 onStartReview={onStartReview}
@@ -255,6 +259,7 @@ export function MultiDomainHubPage({
                 setSwitchTargetDomain(null)
               }}
               onSaved={(savedPath) => {
+                onGoalSaved?.(savedPath)
                 setManualRefreshTick((t) => t + 1)
                 onProgressMutated?.()
                 const isSavedSe =

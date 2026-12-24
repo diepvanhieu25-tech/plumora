@@ -34,6 +34,7 @@ interface ActiveMissionHeroProps {
   initialRec?: V2RecommendationResponse | null
   discoveryCompleted?: boolean
   onSelectDomainRoadmap: (domainSlug: string) => void
+  onOpenSeRoadmap?: () => void
   onStartPlacement?: (domainSlug: string) => void
   onStartDiscovery?: () => void
   onStartReview?: (domainSlug: string, conceptSlug: string) => void
@@ -57,6 +58,7 @@ export function ActiveMissionHero({
   initialRec = null,
   discoveryCompleted = false,
   onSelectDomainRoadmap,
+  onOpenSeRoadmap,
   onStartPlacement,
   onStartDiscovery,
   onNavigateNextStep,
@@ -93,6 +95,7 @@ export function ActiveMissionHero({
       return
     }
     let active = true
+    setRec((prev) => (prev?.domain_slug === recDomainSlug ? prev : null))
     setRecLoading(true)
     apiGetV2Recommendation(recDomainSlug)
       .then((recRes) => {
@@ -241,7 +244,11 @@ export function ActiveMissionHero({
                 <p className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-on-brand/12 border border-on-brand/15 text-on-brand text-[11px] font-semibold">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
                   <span>{modeInfo.label}</span>
-                  {primaryDomain && <span className="font-normal opacity-85">· {primaryDomain.title}</span>}
+                  {(mission.isSeAdaptive || primaryDomain) && (
+                    <span className="font-normal opacity-85">
+                      · {mission.isSeAdaptive ? 'SE Toàn diện' : primaryDomain?.title}
+                    </span>
+                  )}
                 </p>
               )
             )}
@@ -254,7 +261,7 @@ export function ActiveMissionHero({
                     ? 'Chưa chọn mục tiêu học tập'
                     : heroStage === 'placement'
                       ? 'Kiểm tra Định vị Đầu vào'
-                      : (recAction?.title ?? 'Chọn mục tiêu để bắt đầu lộ trình')}
+                      : (recAction?.title ?? activeBlueprint?.title ?? 'Tiếp tục lộ trình học tập')}
               </h2>
 
               <svg viewBox="0 0 64 64" className="w-14 h-14 shrink-0" aria-hidden="true">
@@ -390,10 +397,16 @@ export function ActiveMissionHero({
               : `${totalProficient}/${totalNodes}`}{' '}
             hoàn thành
           </span>
-          {heroStage === 'active' && primaryDomain ? (
+          {heroStage === 'active' && (primaryDomain || (mission.isSeAdaptive && onOpenSeRoadmap)) ? (
             <button
               type="button"
-              onClick={() => onSelectDomainRoadmap(primaryDomain.slug)}
+              onClick={() => {
+                if (mission.isSeAdaptive && onOpenSeRoadmap) {
+                  onOpenSeRoadmap()
+                } else if (primaryDomain) {
+                  onSelectDomainRoadmap(primaryDomain.slug)
+                }
+              }}
               data-testid="hero-open-roadmap-btn"
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold text-on-brand hover:bg-on-brand/12 transition-colors cursor-pointer"
             >

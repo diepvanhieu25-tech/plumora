@@ -60,11 +60,16 @@ export function GoalChangeModal({
 
   useEffect(() => {
     if (!open) return
-    const targetBp = initialDomainSlug
-      ? (blueprints.find(
-          (b) => b.primary_domain_slug === initialDomainSlug && b.path_mode !== 'se_adaptive',
-        ) ?? blueprints.find((b) => b.primary_domain_slug === initialDomainSlug))
-      : null
+    const targetBp =
+      initialDomainSlug === 'se_adaptive'
+        ? (blueprints.find(
+            (b) => b.path_mode === 'se_adaptive' || b.slug === 'fresher-se-core',
+          ) ?? null)
+        : initialDomainSlug
+          ? (blueprints.find(
+              (b) => b.primary_domain_slug === initialDomainSlug && b.path_mode !== 'se_adaptive',
+            ) ?? blueprints.find((b) => b.primary_domain_slug === initialDomainSlug))
+          : null
     setSelectedSlug(
       targetBp?.slug ??
         (isInitialSelect ? '' : (currentBlueprintSlug ?? blueprints[0]?.slug ?? '')),

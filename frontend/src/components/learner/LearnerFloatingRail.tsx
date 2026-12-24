@@ -133,7 +133,7 @@ export function LearnerFloatingRail({
 
           <RailIconButton
             label={hasActiveGoal ? 'Lộ trình học' : 'Khám phá lộ trình'}
-            active={activeView === 'domain_roadmap'}
+            active={activeView === 'domain_roadmap' || activeView === 'se_roadmap'}
             badgeDot={needsReviewTotal > 0}
             testId="rail-nav-roadmap-btn"
             onClick={onNavigateRoadmap}
@@ -229,7 +229,7 @@ export function MobileOverviewNav({
     {
       id: 'roadmap',
       label: needsReviewTotal > 0 ? `Lộ trình (${needsReviewTotal} ôn)` : 'Lộ trình',
-      active: activeView === 'domain_roadmap',
+      active: activeView === 'domain_roadmap' || activeView === 'se_roadmap',
       onClick: onNavigateRoadmap,
     },
     ...(showDiscovery

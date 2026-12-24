@@ -27,7 +27,7 @@ import { PlumoraMascot } from '../../components/ui/PlumoraMascot'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
-import type { SeGoalBlueprint } from '../../types'
+import type { SeGoalBlueprint, UserLearningPathResponse } from '../../types'
 import { getClusterDisplayName } from '../../utils/learningUiFormatters'
 import { getLearnVisualAsset } from '../../utils/learnVisualAssets'
 
@@ -35,6 +35,7 @@ interface OnboardingDiscoveryPageProps {
   onSkipToHub: () => void
   onSelectBlueprintForPlacement: (domainSlug: string, blueprintSlug: string) => void
   onOpenRoadmap: (domainSlug: string) => void
+  onGoalSaved?: (savedPath: UserLearningPathResponse, opts?: { skipPlacement?: boolean }) => void
   onRequestSwitchGoal?: (preferredDomainSlug?: string) => void
   onDiscoveryCompleted?: () => void
 }
@@ -51,6 +52,7 @@ export function OnboardingDiscoveryPage({
   onSkipToHub,
   onSelectBlueprintForPlacement,
   onOpenRoadmap,
+  onGoalSaved,
   onRequestSwitchGoal,
   onDiscoveryCompleted,
 }: OnboardingDiscoveryPageProps) {
@@ -113,12 +115,13 @@ export function OnboardingDiscoveryPage({
     setError(null)
     try {
       await apiSkipDiscovery().catch(() => null)
-      await apiPutLearningPath(bp.primary_domain_slug, {
+      const savedPath = await apiPutLearningPath(bp.primary_domain_slug, {
         goal_type: 'target_concept',
         goal_blueprint_slug: bp.slug,
         target_concept_slugs: bp.goal_nodes,
         weekly_minutes: chosenWeeklyMinutes,
       })
+      onGoalSaved?.(savedPath)
       const isSe = bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core'
       onSelectBlueprintForPlacement(isSe ? 'se_adaptive' : bp.primary_domain_slug, bp.slug)
     } catch (err) {
@@ -205,7 +208,7 @@ export function OnboardingDiscoveryPage({
     setApplyingSlug(bp.slug)
     setError(null)
     try {
-      await apiPutLearningPath(bp.primary_domain_slug, {
+      const savedPath = await apiPutLearningPath(bp.primary_domain_slug, {
         goal_type: 'target_concept',
         goal_blueprint_slug: bp.slug,
         target_concept_slugs: bp.goal_nodes,
@@ -214,11 +217,13 @@ export function OnboardingDiscoveryPage({
       const isSe = bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core'
       const targetSlug = isSe ? 'se_adaptive' : bp.primary_domain_slug
       if (mode === 'placement') {
+        onGoalSaved?.(savedPath, { skipPlacement: false })
         onSelectBlueprintForPlacement(targetSlug, bp.slug)
       } else {
         if (shouldMarkSkipPlacement) {
           await apiSkipPlacement(targetSlug).catch(() => null)
         }
+        onGoalSaved?.(savedPath, { skipPlacement: shouldMarkSkipPlacement })
         onOpenRoadmap(targetSlug)
       }
     } catch (err) {

@@ -64,23 +64,27 @@ export function DiscoveryReadonlyPanel({
             </div>
           </div>
           <div className="flex flex-col gap-2 pt-1">
-            {profile.recommended_blueprints.map((bp) => (
-              <button
-                key={bp.slug}
-                type="button"
-                onClick={() =>
-                  onRequestSwitchGoal
-                    ? onRequestSwitchGoal(bp.primary_domain_slug)
-                    : onOpenRoadmap(bp.primary_domain_slug)
-                }
-                className="inline-flex items-center justify-between gap-2 rounded-2xl border border-outline-variant bg-surface-bright px-4 py-2.5 text-xs font-semibold text-on-surface hover:border-brand cursor-pointer transition-colors"
-              >
-                <span className="truncate">
-                  {bp.title} ({bp.fit_score}%)
-                </span>
-                <ArrowRight className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              </button>
-            ))}
+            {profile.recommended_blueprints.map((bp) => {
+              const isSe = bp.path_mode === 'se_adaptive' || bp.slug === 'fresher-se-core'
+              const targetSlug = isSe ? 'se_adaptive' : bp.primary_domain_slug
+              return (
+                <button
+                  key={bp.slug}
+                  type="button"
+                  onClick={() =>
+                    onRequestSwitchGoal
+                      ? onRequestSwitchGoal(targetSlug)
+                      : onOpenRoadmap(targetSlug)
+                  }
+                  className="inline-flex items-center justify-between gap-2 rounded-2xl border border-outline-variant bg-surface-bright px-4 py-2.5 text-xs font-semibold text-on-surface hover:border-brand cursor-pointer transition-colors"
+                >
+                  <span className="truncate">
+                    {bp.title} ({bp.fit_score}%)
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>

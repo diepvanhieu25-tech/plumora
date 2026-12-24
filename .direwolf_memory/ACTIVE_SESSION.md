@@ -1,8 +1,9 @@
 # Active Session Memory
 
 - **Project:** Plumora — Adaptive Personalized Learning-Path Recommendation & Management using Graph RL (`GNN-PPO v6.1`).
-- **Production Baseline (`main`):** **`Plumora v11.8` (`D-81`, `main` `820658c`, PR `#17` merged `2026-12-24`)**.
-- **Active Branch:** `feat/v11-9-preprod-hardening-llm-monitor-gcp` (cut from `main` `820658c`, **Gate 4 AUTHORIZED `2026-12-24` — releasing to `main`**).
+- **Production Baseline (`main`):** **`Plumora v11.9` (`D-82`, `main` `ccfa484`, PR `#18` merged `2026-12-24`)**.
+- **Active Branch:** `main` (clean after PR `#18`).
+- **Live GCP Production Deployment (`2026-12-24`):** Running on isolated GCP project `plumora-prod` / VM `plumora-pilot` (`e2-medium`, `asia-southeast1-b`, `25 GB pd-standard` + `2 GB` Swap) at `https://plumora-pilot.duckdns.org` (Caddy auto-HTTPS, 3 auth providers active: Google OAuth *In production*, GitHub OAuth `Plumora Prod`, Local Register + Gmail SMTP OTP, `plumora_admin` via CLI, Gemini `plumora-prod-gemini-key` `150 req / 100k tokens/day`, cron backup `0 15 * * *`). Live verified: `9/9` containers healthy, `/docs` `403 Forbidden`, Ping LLM `Thành công` (`27 tokens`, `1953ms`), CPU peak `< 40%`, real pilot users active. Runbook: [PRODUCTION_RUNBOOK_GCP.md](file:///home/diepvanhieu/workspace/plumora/docs/engineering/PRODUCTION_RUNBOOK_GCP.md).
 - **Local Runtime Environment:** Rebuilt (`2026-12-24`): `8/8` Docker containers `healthy` (Alembic `0008_v11_9_llm_observability` applied, `API Gateway :8000` ok `mode: microservices`, `Frontend :3000` `200`).
 - **Active Plan — `Plumora v11.9` (`D-82`):** Plan at [v11_9_preprod_llm_deploy_plan.md](file:///home/diepvanhieu/workspace/plumora/docs/plans/v11_9_preprod_llm_deploy_plan.md) (`AC-V11.9-01..12`).
   - Pre-production hardening (`docker-compose.yml`, `nginx.conf`, Gateway/Microservices prod CORS + disable `/docs`/`/redoc`/`/openapi.json` + HSTS + `90s` Online RL timeout, `ALLOW_LOCAL_REGISTER`/`REQUIRE_PILOT_INVITE_CODE` fail-closed, `create_admin_cli.py`, `online_rl.py` `qa_internal` parity): **`DONE`**
