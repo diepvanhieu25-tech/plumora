@@ -50,11 +50,13 @@ class Settings(BaseSettings):
     oauth_github_client_secret: str = ""
     default_learner_cohort: str = "standard"
     pilot_invite_code: str = ""
+    allow_local_register: bool = True
+    require_pilot_invite_code: bool = False
 
     @property
     def cookie_secure(self) -> bool:
         """Only require HTTPS Secure flag in production per RFC 6265bis."""
-        return self.app_env == "production"
+        return self.app_env.strip().lower() == "production"
 
     @property
     def effective_session_cookie_name(self) -> str:
@@ -68,6 +70,12 @@ class Settings(BaseSettings):
         return "plumora_session"
 
 
+def _is_placeholder_secret(value: str) -> bool:
+    """Return True if a secret value still contains an unreplaced CHANGE_ME template marker."""
+    norm = value.strip().lower()
+    return norm.startswith("change_me") or "change_me_" in norm
+
+
 def resolve_jwt_secret(app_settings: Settings | None = None) -> str:
     """Resolve JWT secret safely from resolved Settings as single source of truth.
 
@@ -76,7 +84,7 @@ def resolve_jwt_secret(app_settings: Settings | None = None) -> str:
     2. .env.local / .env files
     3. jwt_secret.txt (if present)
 
-    In production: strictly refuses to start if secret is missing or < 32 chars.
+    In production: strictly refuses to start if secret is missing, placeholder, or < 32 chars.
     In development: generates an ephemeral instance-isolated secret with warning.
     """
     resolved_settings = app_settings if app_settings is not None else Settings()
@@ -89,13 +97,15 @@ def resolve_jwt_secret(app_settings: Settings | None = None) -> str:
             if file_secret:
                 secret = file_secret
 
-    if resolved_settings.app_env.lower() == "production":
+    if resolved_settings.app_env.strip().lower() == "production":
         if not secret:
             raise RuntimeError("JWT_SECRET_KEY must be set in production environment.")
         if len(secret) < 32:
             raise RuntimeError("JWT_SECRET_KEY in production must be at least 32 characters long.")
         if secret.startswith("plumora_local_dev_secret_key"):
             raise RuntimeError("Default development JWT_SECRET_KEY is forbidden in production.")
+        if _is_placeholder_secret(secret):
+            raise RuntimeError("Placeholder CHANGE_ME JWT_SECRET_KEY is forbidden in production.")
         return secret
 
     if secret:
@@ -105,15 +115,21 @@ def resolve_jwt_secret(app_settings: Settings | None = None) -> str:
     return secrets.token_hex(32)
 
 
-def validate_production_secrets(app_settings: Settings | None = None) -> None:
-    """Fail fast at startup if production uses default development DB passwords or JWT secrets."""
+def validate_production_secrets(
+    app_settings: Settings | None = None,
+    *,
+    check_database: bool = True,
+) -> None:
+    """Fail fast at startup if production uses default dev/placeholder DB passwords or JWT secrets."""
     resolved_settings = app_settings if app_settings is not None else Settings()
-    if resolved_settings.app_env.lower() != "production":
+    if resolved_settings.app_env.strip().lower() != "production":
         return
     resolve_jwt_secret(resolved_settings)
-    forbidden_db_tokens = ("plumora_dev_pass_local_only", "plumora_dev_pass_change_me")
-    if any(tok in resolved_settings.database_url for tok in forbidden_db_tokens):
-        raise RuntimeError("Default development database password is forbidden in production.")
+    if check_database:
+        lower_db_url = resolved_settings.database_url.lower()
+        forbidden_db_tokens = ("plumora_dev_pass_local_only", "plumora_dev_pass_change_me", "change_me")
+        if any(tok in lower_db_url for tok in forbidden_db_tokens):
+            raise RuntimeError("Default or placeholder database password is forbidden in production.")
 
 
 settings = Settings()

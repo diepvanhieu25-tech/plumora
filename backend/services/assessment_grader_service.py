@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
+from app.core.config import settings
 from app.db.models import SessionLocal
 from app.modules.assessment.router_v2 import router as assessment_v2_router
 from app.shared.events.outbox import (
@@ -46,7 +47,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             await task
 
 
-app = FastAPI(title="Plumora assessment-grader-service", version="2.0.0", lifespan=lifespan)
+_IS_PROD = settings.app_env.strip().lower() == "production"
+app = FastAPI(
+    title="Plumora assessment-grader-service",
+    version="2.0.0",
+    lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
+)
 register_common_middleware_and_handlers(app, service_name="assessment-grader-service")
 register_health_routes(app, service_name="assessment-grader-service", schema_name="assess_svc")
 app.include_router(assessment_v2_router)

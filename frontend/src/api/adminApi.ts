@@ -1,4 +1,7 @@
 import type {
+  AdminLlmObservabilityResponse,
+  AdminLlmPingResponse,
+  AdminLlmRuntimeHealth,
   AdminPilotLearnerCase,
   AdminPilotSummaryResponse,
   AdminRlAnalyticsResponse,
@@ -196,5 +199,34 @@ export async function apiAdminGetPilotSummary(): Promise<AdminPilotSummaryRespon
     '/api/v2/admin/pilot/summary',
     {},
     'Không thể tải báo cáo nhóm Pilot Study',
+  )
+}
+
+export async function apiAdminGetLlmObservability(
+  limit: number = 40,
+): Promise<AdminLlmObservabilityResponse> {
+  return requestJson<AdminLlmObservabilityResponse>(
+    `/api/v2/admin/llm-observability?limit=${limit}`,
+    {},
+    'Không thể tải dữ liệu giám sát LLM bên thứ 3',
+  )
+}
+
+export async function apiAdminResetLlmCircuit(): Promise<{
+  reset: boolean
+  runtime: AdminLlmRuntimeHealth
+}> {
+  return requestJson<{ reset: boolean; runtime: AdminLlmRuntimeHealth }>(
+    '/api/v2/admin/llm-observability/reset-circuit',
+    { method: 'POST' },
+    'Không thể đặt lại Circuit Breaker LLM',
+  )
+}
+
+export async function apiAdminPingLlmGateway(): Promise<AdminLlmPingResponse> {
+  return requestJson<AdminLlmPingResponse>(
+    '/api/v2/admin/llm-observability/ping',
+    { method: 'POST' },
+    'Không thể kiểm tra kết nối LLM',
   )
 }

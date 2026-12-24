@@ -27,7 +27,13 @@ def test_auth_oauth_providers_alias_matches_providers() -> None:
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert r1.json() == r2.json()
-    assert set(r2.json().keys()) == {"google_enabled", "github_enabled", "smtp_enabled"}
+    assert set(r2.json().keys()) == {
+        "google_enabled",
+        "github_enabled",
+        "smtp_enabled",
+        "local_register_enabled",
+        "require_pilot_invite_code",
+    }
 
 
 class _FakeRedis:

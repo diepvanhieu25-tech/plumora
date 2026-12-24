@@ -436,25 +436,37 @@ def record_llm_usage_internal(
     status: str,
     latency_ms: int,
     tokens_total: int,
+    error_summary: str | None = None,
 ) -> bool:
-    """Best-effort internal HTTP forwarder for rec_ai_svc.llm_usage_logs (0.5s short timeout)."""
+    """Best-effort internal HTTP forwarder for rec_ai_svc.llm_usage_logs (1.5s timeout)."""
     rec_base = recommendation_service_url()
     if not rec_base:
         return False
     try:
         token = _get_service_token()
+        payload: dict[str, Any] = {
+            "caller_feature": caller_feature[:48],
+            "model_name": model_name[:64],
+            "status": status[:24],
+            "latency_ms": max(0, int(latency_ms)),
+            "tokens_total": max(0, int(tokens_total)),
+        }
+        if error_summary:
+            payload["error_summary"] = str(error_summary)[:240]
         resp = _HTTP_CLIENT.post(
             f"{rec_base}/api/v2/internal/llm-usage",
-            json={
-                "caller_feature": caller_feature[:48],
-                "model_name": model_name[:64],
-                "status": status[:24],
-                "latency_ms": max(0, int(latency_ms)),
-                "tokens_total": max(0, int(tokens_total)),
-            },
+            json=payload,
             headers={"X-Service-Token": token},
-            timeout=0.5,
+            timeout=1.5,
         )
-        return resp.status_code == 200
-    except (httpx.HTTPError, ValueError):
+        if resp.status_code != 200:
+            logger.warning(
+                "Internal LLM usage forward rejected (%s): HTTP %s",
+                caller_feature,
+                resp.status_code,
+            )
+            return False
+        return True
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Internal LLM usage forward failed (%s): %s", caller_feature, exc)
         return False

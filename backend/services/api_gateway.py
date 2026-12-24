@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
 
-from app.core.config import settings
+from app.core.config import settings, validate_production_secrets
 from app.core.observability import REQUEST_ID_CTX, configure_json_logging
 from app.db.redis_pool import get_redis_client
 from app.middleware import apply_security_headers, register_exception_handlers
@@ -52,16 +52,41 @@ def build_gateway_http_client(
     return client
 
 
+def _build_cors_origins(frontend_origin: str, app_env: str) -> list[str]:
+    """Allow strictly frontend_origin in production; include Vite dev origin outside production."""
+    primary = frontend_origin.strip()
+    if app_env.strip().lower() == "production":
+        return [primary] if primary else []
+    origins = [primary] if primary else []
+    if "http://localhost:5173" not in origins:
+        origins.append("http://localhost:5173")
+    return origins
+
+
+def _resolve_upstream_timeout(full_path: str) -> float:
+    """Assign route-appropriate proxy timeouts for slow Online RL and AI Copilot endpoints."""
+    if full_path.endswith("/online-rl/micro-batch"):
+        return 90.0
+    if full_path.endswith("/copilot/draft-concept"):
+        return 55.0
+    return 30.0
+
+
+_IS_PROD = settings.app_env.strip().lower() == "production"
+validate_production_secrets(settings, check_database=False)
 app = FastAPI(
     title="Plumora API Gateway",
     version="4.0.0",
     description="Unified BFF / Reverse-Proxy Gateway for Plumora 4-Microservice Architecture",
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
 )
 register_exception_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_origin, "http://localhost:5173"],
+    allow_origins=_build_cors_origins(settings.frontend_origin, settings.app_env),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "Idempotency-Key", "X-Request-ID"],
@@ -111,6 +136,15 @@ def _extract_client_ip(request: Request) -> str:
         if hops:
             return hops[0]
     return peer_ip
+
+
+def _normalize_rate_limit_path(raw_path: str) -> str:
+    """Normalize trailing/repeated slashes and percent-encoding before rate-limit rule matching."""
+    no_query = raw_path.split("?", 1)[0]
+    decoded = unquote(no_query)
+    collapsed = "/" + decoded.lstrip("/")
+    normalized = posixpath.normpath(collapsed)
+    return normalized.rstrip("/") or "/"
 
 
 def _match_rate_limit_rule(path: str) -> tuple[str, int, str] | None:
@@ -210,7 +244,7 @@ async def security_headers_middleware(
     rid_tok = REQUEST_ID_CTX.set(request_id)
     try:
         if request.method == "POST":
-            rule = _match_rate_limit_rule(request.url.path)
+            rule = _match_rate_limit_rule(_normalize_rate_limit_path(request.url.path))
             if rule is not None:
                 bucket_prefix, limit_val, err_msg = rule
                 client_ip = _extract_client_ip(request)
@@ -387,7 +421,7 @@ async def proxy_api(request: Request, rest: str) -> Response:
         if k.decode("latin-1").lower() not in {"host", "content-length", "x-request-id"}
     ]
     req_headers.append((b"x-request-id", str(getattr(request.state, "request_id", "")).encode("latin-1")))
-    upstream_timeout = 55.0 if full_path.endswith("/copilot/draft-concept") else 30.0
+    upstream_timeout = _resolve_upstream_timeout(full_path)
     try:
         resp = await _GATEWAY_CLIENT.request(
             method=request.method,

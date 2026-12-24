@@ -322,6 +322,7 @@ def submit_depth_or_review_step(
         selected_option=payload.selected_option,
         written_explanation=payload.written_explanation,
         is_first_miss_hint_mode=is_first_miss_hint_mode,
+        db=db,
     )
     tutor_feedback = (
         TutorFeedbackOut(

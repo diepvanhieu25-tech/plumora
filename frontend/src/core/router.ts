@@ -96,6 +96,9 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
   ) {
     return { portal: 'admin', view: 'admin_registry', isLoginPath: false, isRegisterPath: false }
   }
+  if (clean === '/backoffice/mlops/llm' || clean === '/admin/llm') {
+    return { portal: 'admin', view: 'admin_llm_monitor', isLoginPath: false, isRegisterPath: false }
+  }
   if (clean === '/backoffice/admin/users' || clean === '/admin/users') {
     return { portal: 'admin', view: 'admin_users', isLoginPath: false, isRegisterPath: false }
   }
@@ -402,6 +405,8 @@ export function pathForView(
       return '/backoffice/mlops/online-rl'
     case 'admin_registry':
       return '/backoffice/mlops/model-registry'
+    case 'admin_llm_monitor':
+      return '/backoffice/mlops/llm'
     case 'admin_users':
       return '/backoffice/admin/users'
     case 'admin_pilot':

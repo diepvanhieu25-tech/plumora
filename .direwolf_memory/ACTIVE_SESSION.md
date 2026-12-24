@@ -1,24 +1,22 @@
 # Active Session Memory
 
 - **Project:** Plumora — Adaptive Personalized Learning-Path Recommendation & Management using Graph RL (`GNN-PPO v6.1`).
-- **Production Baseline (`main`):** **`Plumora v11.7` (`D-80`, `main` `003e429`, PR `#16` merged `2026-12-23`)**.
-- **Active Branch:** `feat/v11-8-uat-ux-onboarding-se-cms` (cut from `main` `003e429`, uncommitted changes for `WP-1`..`WP-4` + `UAT-UX` 5 Fixes + Gate 3 fixes).
-- **Local UAT Environment:** Rebuilt (`2026-12-23`): `8/8` Docker containers `healthy` (`API Gateway :8000` ok `mode: microservices`, `Frontend :3000` `200`), `.env` has `DEFAULT_LEARNER_COHORT=standard` and `PILOT_INVITE_CODE=PLUMORA-PILOT-2026`.
-- **Active Plan — `Plumora v11.8` (`D-81`):** Master roadmap at [v11_8_master_roadmap.md](file:///home/diepvanhieu/workspace/plumora/docs/plans/v11_8_master_roadmap.md) (`AC-V11.8-01..16` + 5 UAT UX Fixes).
-  - `WP-1` (Bugs & Core Logic, `AC-V11.8-01..04`): **`DONE`**
-  - `WP-2` (2-Track Onboarding, Core Spine Placement & `/se-roadmap` 2 Pha, `AC-V11.8-05..08`): **`DONE`**
-  - `WP-3` (Sequential Stepper UX & Playbook/5-Depth/Lab Polish, `AC-V11.8-09..13`): **`DONE`**
-  - `WP-4` (AI Authoring Copilot CMS Staging 2 cột, Inline Edit, Regen Pillar, Dry-Run & 1-Click Draft, `AC-V11.8-14..16`): **`DONE`**
-  - `UAT-UX` (Pure 6-digit OTP + F5/`403` + Nginx anti-cache + Single-Flow Adaptive Plumi Discovery + Unified Completion Card Footer + Plumi `520px`/Orchestration Fixes + SE Toàn diện `/domains` Hub Spotlight + `QuickZpdFeedbackBar` 2-row vertical card layout): **`DONE`**
-  - `FINAL` (Docker Rebuild + `ci_check.sh` 7/7 + Live Chromium `1280px`/`390px` + Independent Gate 3 4-Axis Review): **`DONE` — Gate 3 `PASS`** (`0 Critical`, `0 High`, `0 Medium`).
-- **Latest Verification Evidence (`2026-12-24`):**
-  - `docker compose up -d --build frontend`: EXIT `0` (`8/8` healthy; `http://localhost:3000/` returns `Cache-Control: no-cache, no-store, must-revalidate` + 4 security headers).
-  - `./scripts/ci_check.sh && git diff --check`: **7/7 PASS (EXIT `0`, `4m31s`)** — Ruff BE/RL, ESLint (`0 errors, 0 warnings`), `npm audit` (`0` vuln), mypy (`198` BE + `25` RL), `tsc --noEmit`, Pytest BE (`249/249`), RL (`28/28`), Vitest (`44/44` files, `213/213` tests incl. `QuickZpdFeedbackBar` layout regressions), Build (`5.00s`), Live Fullstack Integration (`1/1`, `496ms`), Real Chromium E2E `audit_p3_slice1.cjs` + Negative Control, Edge Security (`403/404`), `k8s YAML valid`.
-  - Live Chromium Visual Audit (`9` PNGs OTP/Plumi + `4` PNGs `v11_8_4items_screenshots/` + `6` PNGs `zpd_bar_screenshots/` at `1280×800` & `390×844`): `0` console errors, `0` HTTP `>= 500`, `0px` horizontal overflow, `popoverWidthDesktop: 520`, `QuickZpdFeedbackBar` 3-col buttons single-line `34px` height (`223px` desktop / `89px` mobile, `scrollWidth === clientWidth`).
-  - Independent Gate 3 Reviewers:
-    - WP-1..WP-4 (`5cf237cc-1cec-4e80-b3be-e31ed3b2ec87`): **`PASS`**.
-    - UAT-UX đợt 1 (`1212caae-47e9-4a29-80ad-2b17f3a9cda3`): **`PASS`**.
-    - OTP thuần & Plumi thích ứng (`8d341aba-b41c-451a-977f-bfc8ddc7a639`): **`PASS`**.
-    - 4 mục Completion/Plumi/`520px`/SE Hub (`adce97f4-f4bb-4b35-8fd8-79b21bfb181c`): **`PASS`** (fixed Medium `plumi-skip-placement-btn` sending `'se_adaptive'`, Low `TopicCompletionCard` double border, Low `MultiDomainHubPage` stale `filterMode` bypass).
-    - `QuickZpdFeedbackBar` 2-row layout fix (`af9b4184-f4e0-4652-acf8-2fa9361b0acd`): **`PASS`** (`0 Critical`, `0 High`, `0 Medium`, 5 Low advisory notes).
-- **Next Action:** **Gate 4 AUTHORIZED (`2026-12-24`)** — Committing, pushing, verifying GitHub Actions CI, and merging `feat/v11-8-uat-ux-onboarding-se-cms` into `main` (all authoritative docs synchronized to `Plumora v11.8` `D-81`).
+- **Production Baseline (`main`):** **`Plumora v11.8` (`D-81`, `main` `820658c`, PR `#17` merged `2026-12-24`)**.
+- **Active Branch:** `feat/v11-9-preprod-hardening-llm-monitor-gcp` (cut from `main` `820658c`, **Gate 4 AUTHORIZED `2026-12-24` — releasing to `main`**).
+- **Local Runtime Environment:** Rebuilt (`2026-12-24`): `8/8` Docker containers `healthy` (Alembic `0008_v11_9_llm_observability` applied, `API Gateway :8000` ok `mode: microservices`, `Frontend :3000` `200`).
+- **Active Plan — `Plumora v11.9` (`D-82`):** Plan at [v11_9_preprod_llm_deploy_plan.md](file:///home/diepvanhieu/workspace/plumora/docs/plans/v11_9_preprod_llm_deploy_plan.md) (`AC-V11.9-01..12`).
+  - Pre-production hardening (`docker-compose.yml`, `nginx.conf`, Gateway/Microservices prod CORS + disable `/docs`/`/redoc`/`/openapi.json` + HSTS + `90s` Online RL timeout, `ALLOW_LOCAL_REGISTER`/`REQUIRE_PILOT_INVITE_CODE` fail-closed, `create_admin_cli.py`, `online_rl.py` `qa_internal` parity): **`DONE`**
+  - Migration `0008` + Redis-synced Circuit Breaker (`reset_circuit_breaker()` keeping daily quota, sanitized `error_summary`, `prompt+completion` token fallback, safe `finish_reason` extraction) + Admin LLM Observability API & 4th tab **`Giám sát LLM`** (`/backoffice/mlops/llm`) + `SubTabBar` mobile wrap fix: **`DONE`**
+  - End-to-end LLM reliability & proactive alerts (`reasoning_effort="low"`, `max_tokens=1024`, separate `caller_feature="engineering_lab_review"`, single Redis circuit in `CircuitBreakerRubricService`, `llm_ops` alerts in Rail Bell, AI Center warning banner + `'!'` badge, learner `rubric-fallback-notice`): **`DONE`**
+  - GCP Pilot Deploy Kit (`docker-compose.prod.yml`, `deploy/Caddyfile`, `.env.prod.example`, `scripts/backup_pg_to_gcs.sh`, `scripts/export_pilot_raw_csv.sh`, `docs/engineering/DEPLOY_GCP_PILOT.md`): **`DONE`**
+- **Latest Verification Evidence (`2026-12-24` — sau vá trọn gói `/boost` final audit `C-01..C-02`, `H-01..H-04`, `M-01..M-06`, Low):**
+  - Final `/boost` audit fixes applied: quoted `SMTP_FROM_NAME` + safe `read_env_var()` in backup/export scripts (`C-01`), shared YAML `build: *backend-build` & `json-file` log rotation in `docker-compose.prod.yml` (`C-02`, Low), Gateway rate-limit path normalization + Caddy `/register/*` guard (`H-01`), OAuth `require_pilot_invite_code` enforcement & UI input (`H-02`), reject `CHANGE_ME_*` placeholders in production JWT/DB/role secrets & Gateway startup validation (`H-03`), `PATH` `/snap/bin` + missing-`gcloud` warning + VM `Storage: Read Write` & persistent `vm.swappiness=10` docs (`H-04`, Low), `URLError(TimeoutError)` -> `timeout` & Redis-authoritative `_record_shared_failure()` (`M-01`, `M-06`), monolith DB LLM logging parity (`M-02`), `llm_ops` filter tab/labels (`M-03`), forward LLM model/pregate envs to `recommendation-ai-service` (`M-04`), instant Bell/banner refresh + 1h window + clear daily token KPI + Lab fallback notice (`M-05`), `create_admin_cli.py` `revoke_user_tokens` + narrow PG grant (`Low`).
+  - `./scripts/ci_check.sh && git diff --check`: **7/7 PASS (`4m42s`, EXIT `0`)** — Ruff BE/RL, ESLint (`0 errors/0 warnings`), `npm audit` (`0` vuln), Mypy (`202` BE + `25` RL), `tsc --noEmit`, Pytest BE **`258/258`**, RL **`28/28`**, Vitest **`45/45` files (`218/218` tests)**, Build **`5.12s`**, Live Fullstack Integration **`1/1` (`543ms`)**, Real Chromium E2E + Negative Control, Edge Security (`403/404`), `k8s YAML valid`.
+  - Live end-to-end **3/3 LLM features verified `llm_ok` & `0` HTTP 400 retry**:
+    - `admin_llm_ping`: `llm_ok`, `27` tokens, `1963ms`
+    - `semantic_rubric_grader`: `llm_ok`, `352` tokens, `3301ms` (`1.0 llm_rubric`)
+    - `expert_copilot`: `llm_ok`, `941` tokens, `9380ms` (`source: "llm"`)
+  - `docker-compose.prod.yml config --quiet`, `bash -n scripts/*.sh`, live CSV export smoke reading `.env.prod.example` (`5/5` CSVs, `0600` perms / `0700` dir): **PASS**.
+  - Live Chromium Visual Audit (`/backoffice/mlops/llm`, `1280×800` & `390×844`): **`0px` overflow, `0` console errors, `0` HTTP `>= 500`**, `SubTabBar` 4 tabs clean on 2 rows at `390px`.
+  - Independent Gate 3 4-Axis Reviewer (`c5e940ad-9f3f-403d-8cb4-859857b3c54b`): Round 2 **`PASS` (`0 Critical / 0 High / 0 Medium / 2 Low non-blocking`)**, followed by final `/boost` audit (`cc5e5878-6475-49f9-acca-9278b235232a`) whose findings are now fully patched & CI-verified.
+- **Next Action:** Gate 4 authorized (`2026-12-24`) — commit, push, open PR, pass GitHub Actions CI, and merge `feat/v11-9-preprod-hardening-llm-monitor-gcp` into `main`.

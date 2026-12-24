@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
+from app.core.config import settings
 from app.db.models import SessionLocal
 from app.modules.content.router_expert import router as expert_v2_router
 from app.modules.content.router_v2 import router as content_kg_router
@@ -43,7 +44,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             await task
 
 
-app = FastAPI(title="Plumora content-kg-service", version="2.0.0", lifespan=lifespan)
+_IS_PROD = settings.app_env.strip().lower() == "production"
+app = FastAPI(
+    title="Plumora content-kg-service",
+    version="2.0.0",
+    lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
+)
 register_common_middleware_and_handlers(app, service_name="content-kg-service")
 register_health_routes(app, service_name="content-kg-service", schema_name="content_svc")
 app.include_router(content_kg_router)

@@ -177,6 +177,7 @@ class LlmUsageInternalRequest(BaseModel):
     status: str = Field(min_length=1, max_length=24)
     latency_ms: int = Field(ge=0)
     tokens_total: int = Field(ge=0)
+    error_summary: str | None = Field(default=None, max_length=240)
 
 
 @router.post("/internal/llm-usage", dependencies=[Depends(require_internal_service)])
@@ -192,6 +193,7 @@ def post_record_llm_usage_internal(
             status=payload.status[:24],
             latency_ms=payload.latency_ms,
             tokens_total=payload.tokens_total,
+            error_summary=payload.error_summary[:240] if payload.error_summary else None,
         )
     )
     db.commit()

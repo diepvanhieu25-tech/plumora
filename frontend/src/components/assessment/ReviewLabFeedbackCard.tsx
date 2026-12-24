@@ -110,6 +110,15 @@ export function ReviewLabFeedbackCard({
       </div>
 
       <div className="rounded-xl border border-outline-variant bg-surface-bright p-3.5 space-y-2.5">
+        {reviewResult.grader_source && reviewResult.grader_source !== 'llm_rubric' && (
+          <div
+            role="note"
+            data-testid="review-lab-fallback-notice"
+            className="rounded-lg border border-ai-sunlit-border/60 bg-ai-sunlit-bg px-3 py-2 text-xs text-ai-sunlit-text leading-relaxed"
+          >
+            Hệ thống đang chấm bằng bộ tiêu chí dự phòng (AI bên ngoài tạm thời bận hoặc quá thời gian phản hồi). Điểm số và tiến trình học của bạn vẫn được lưu bình thường.
+          </div>
+        )}
         <p className="text-xs font-semibold text-on-surface">
           Nhận xét gia sư AI: {reviewResult.tutor_feedback.summary}
         </p>

@@ -147,6 +147,7 @@ class LlmUsageLogModel(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="fallback")
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     tokens_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_summary: Mapped[str | None] = mapped_column(String(240), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

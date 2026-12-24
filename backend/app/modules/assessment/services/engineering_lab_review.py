@@ -165,6 +165,8 @@ def submit_engineering_lab_review(
         criteria=criteria,
         reference_explanation=ref_exp,
         hide_missing_keywords=False,
+        db=db,
+        caller_feature="engineering_lab_review",
     )
     total_score = round(
         0.35 * line_score + 0.25 * cause_score + 0.40 * grade_res.rubric_score, 4

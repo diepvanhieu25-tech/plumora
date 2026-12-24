@@ -59,7 +59,7 @@ const CMS_VIEWS: BackOfficeView[] = [
 const ADMIN_AI_NAV_ITEMS: NavItemDef[] = [
   {
     view: 'admin_rl_observability',
-    matchViews: ['admin_rl_observability', 'admin_online_rl', 'admin_registry'],
+    matchViews: ['admin_rl_observability', 'admin_online_rl', 'admin_registry', 'admin_llm_monitor'],
     label: 'Trung tâm AI Khuyến nghị',
     icon: Cpu,
     testId: 'bo-nav-ai-center',
@@ -102,6 +102,7 @@ function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView 
     rawView === 'admin_rl_observability' ||
     rawView === 'admin_online_rl' ||
     rawView === 'admin_registry' ||
+    rawView === 'admin_llm_monitor' ||
     rawView === 'admin_users' ||
     rawView === 'admin_pilot'
   ) {
@@ -116,12 +117,14 @@ function normalizeBackOfficeView(rawView: string, role: string): BackOfficeView 
 function resolveAiCenterTab(view: BackOfficeView): AiCenterTab {
   if (view === 'admin_online_rl') return 'training'
   if (view === 'admin_registry') return 'registry'
+  if (view === 'admin_llm_monitor') return 'llm'
   return 'overview'
 }
 
 function viewForAiCenterTab(tab: AiCenterTab): BackOfficeView {
   if (tab === 'training') return 'admin_online_rl'
   if (tab === 'registry') return 'admin_registry'
+  if (tab === 'llm') return 'admin_llm_monitor'
   return 'admin_rl_observability'
 }
 
@@ -178,7 +181,8 @@ function BackOfficeShellInner({
   const isAiCenterView =
     currentView === 'admin_rl_observability' ||
     currentView === 'admin_online_rl' ||
-    currentView === 'admin_registry'
+    currentView === 'admin_registry' ||
+    currentView === 'admin_llm_monitor'
 
   function handleGuardedNavigate(
     targetView: BackOfficeView,
@@ -212,7 +216,12 @@ function BackOfficeShellInner({
   }
 
   function resolveBackOfficePageTitle(view: BackOfficeView): string {
-    if (view === 'admin_rl_observability' || view === 'admin_online_rl' || view === 'admin_registry') {
+    if (
+      view === 'admin_rl_observability' ||
+      view === 'admin_online_rl' ||
+      view === 'admin_registry' ||
+      view === 'admin_llm_monitor'
+    ) {
       return 'Trung tâm AI Khuyến nghị'
     }
     if (view === 'admin_users') return 'Tài khoản & Phân quyền'
@@ -370,6 +379,7 @@ function BackOfficeShellInner({
                 initialTab={resolveAiCenterTab(currentView)}
                 onChangeTab={(tab) => onNavigate(viewForAiCenterTab(tab))}
                 onNotify={handleNotify}
+                onAuditTrigger={bumpAudit}
               />
             )}
             {isAdmin && currentView === 'admin_users' && <AdminUsersRbacPage onNotify={handleNotify} />}

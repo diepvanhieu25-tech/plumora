@@ -19,6 +19,7 @@ from app.db.v5_schema_upgrade import apply_v5_se_platform_schema
 from app.db.v10_7_schema_upgrade import apply_v10_7_schema
 from app.db.v10_schema_upgrade import apply_v10_schema
 from app.db.v11_1_schema_upgrade import apply_v11_1_schema
+from app.db.v11_9_schema_upgrade import apply_v11_9_schema
 from app.db.v11_schema_upgrade import apply_v11_schema
 
 logger = logging.getLogger(__name__)
@@ -38,9 +39,16 @@ def resolve_service_role_password(login_user: str) -> str:
     if env_var is None:
         raise RuntimeError(f"Unknown service role: {login_user}")
     val = os.environ.get(env_var, "").strip()
-    if val:
-        return val
     app_env = os.environ.get("APP_ENV", "development").strip().lower()
+    if val:
+        if app_env == "production" and (
+            val.lower().startswith("change_me")
+            or val in ("plumora_dev_pass_local_only", "plumora_dev_pass_change_me")
+        ):
+            raise RuntimeError(
+                f"Default or placeholder {env_var} is forbidden in production for DB role '{login_user}'."
+            )
+        return val
     if app_env == "production":
         raise RuntimeError(
             f"{env_var} must be set in production environment for DB role '{login_user}'."
@@ -450,6 +458,7 @@ MIGRATIONS: list[tuple[str, Callable[[Connection], None]]] = [
     ("0015_v10_7_sequential_mastery_guards", apply_v10_7_schema),
     ("0016_v11_db_hardening_and_parity", apply_v11_schema),
     ("0017_v11_1_learn_ux_and_snooze", apply_v11_1_schema),
+    ("0018_v11_9_llm_observability", apply_v11_9_schema),
 ]
 
 

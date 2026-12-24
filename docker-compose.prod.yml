@@ -1,0 +1,315 @@
+# Plumora v11.9 — Production Pilot Stack for GCP (e2-small / 2GB RAM + 2GB Swap)
+# Designed for 3-5 real pilot users with Google OAuth (Testing Mode) + DuckDNS + Auto HTTPS (Caddy).
+# Usage: docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+
+x-backend-build: &backend-build
+  context: .
+  dockerfile: backend/Dockerfile
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: plumora-postgres
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=60"]
+    environment:
+      POSTGRES_USER: ${DB_USER:-plumora_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required in .env.prod}
+      POSTGRES_DB: ${DB_NAME:-plumora_prod}
+    volumes:
+      - plumora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-plumora_app} -d ${DB_NAME:-plumora_prod}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: plumora-redis
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes:
+      - plumora_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  db-migrate-seed:
+    image: plumora-backend:v11.9
+    build: *backend-build
+    container_name: plumora-db-migrate-seed
+    restart: "no"
+    command: ["sh", "-c", "alembic upgrade head && python -c 'from app.modules.content.seed_loader import init_db_and_seed; init_db_and_seed()'"]
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://${DB_USER:-plumora_app}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-plumora_prod}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required in .env.prod}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is required in .env.prod}
+      CONTENT_DB_PASSWORD: ${CONTENT_DB_PASSWORD:?CONTENT_DB_PASSWORD is required in .env.prod}
+      ASSESS_DB_PASSWORD: ${ASSESS_DB_PASSWORD:?ASSESS_DB_PASSWORD is required in .env.prod}
+      REC_AI_DB_PASSWORD: ${REC_AI_DB_PASSWORD:?REC_AI_DB_PASSWORD is required in .env.prod}
+      SEED_DEMO_ACCOUNTS: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  user-auth-service:
+    image: plumora-backend:v11.9
+    build: *backend-build
+    container_name: plumora-user-auth-service
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["uvicorn", "services.user_auth_service:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
+    environment:
+      APP_ENV: production
+      MICROSERVICE_MODE: "true"
+      DATABASE_URL: postgresql+psycopg://auth_svc_user:${AUTH_DB_PASSWORD}@postgres:5432/${DB_NAME:-plumora_prod}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      FRONTEND_ORIGIN: https://${PLUMORA_DOMAIN:?PLUMORA_DOMAIN is required in .env.prod}
+      CONTENT_SERVICE_URL: http://content-kg-service:8002
+      ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Plumora Learning}
+      OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
+      OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
+      OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
+      OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
+      DEFAULT_LEARNER_COHORT: ${DEFAULT_LEARNER_COHORT:-pilot}
+      PILOT_INVITE_CODE: ${PILOT_INVITE_CODE:-}
+      ALLOW_LOCAL_REGISTER: ${ALLOW_LOCAL_REGISTER:-false}
+      REQUIRE_PILOT_INVITE_CODE: ${REQUIRE_PILOT_INVITE_CODE:-false}
+    depends_on:
+      db-migrate-seed:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8001/health/ready\")'"]
+      interval: 30s
+      start_period: 15s
+      timeout: 5s
+      retries: 3
+
+  content-kg-service:
+    image: plumora-backend:v11.9
+    build: *backend-build
+    container_name: plumora-content-kg-service
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["uvicorn", "services.content_kg_service:app", "--host", "0.0.0.0", "--port", "8002", "--workers", "1"]
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://content_svc_user:${CONTENT_DB_PASSWORD}@postgres:5432/${DB_NAME:-plumora_prod}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      AUTH_SERVICE_URL: http://user-auth-service:8001
+      ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
+      PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
+      PLUMORA_LLM_API_KEY: ${PLUMORA_LLM_API_KEY:-}
+      PLUMORA_LLM_MODEL: ${PLUMORA_LLM_MODEL:-gemini-3.8-flash}
+      PLUMORA_LLM_COPILOT_MODEL: ${PLUMORA_LLM_COPILOT_MODEL:-}
+      PLUMORA_LLM_COPILOT_TIMEOUT_S: ${PLUMORA_LLM_COPILOT_TIMEOUT_S:-45.0}
+      PLUMORA_LLM_COPILOT_REASONING_EFFORT: ${PLUMORA_LLM_COPILOT_REASONING_EFFORT:-low}
+      PLUMORA_LLM_COPILOT_MAX_TOKENS: ${PLUMORA_LLM_COPILOT_MAX_TOKENS:-8192}
+      PLUMORA_LLM_TIMEOUT_S: ${PLUMORA_LLM_TIMEOUT_S:-15.0}
+      PLUMORA_LLM_DAILY_REQ_LIMIT: ${PLUMORA_LLM_DAILY_REQ_LIMIT:-150}
+      PLUMORA_LLM_DAILY_TOKEN_LIMIT: ${PLUMORA_LLM_DAILY_TOKEN_LIMIT:-100000}
+      PLUMORA_CANDIDATES_DIR: /app/rl/artifacts/candidates
+    volumes:
+      - plumora_rl_candidates:/app/rl/artifacts/candidates:ro
+    depends_on:
+      db-migrate-seed:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8002/health/ready\")'"]
+      interval: 30s
+      start_period: 15s
+      timeout: 5s
+      retries: 3
+
+  assessment-grader-service:
+    image: plumora-backend:v11.9
+    build: *backend-build
+    container_name: plumora-assessment-grader-service
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["uvicorn", "services.assessment_grader_service:app", "--host", "0.0.0.0", "--port", "8003", "--workers", "1"]
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://assess_svc_user:${ASSESS_DB_PASSWORD}@postgres:5432/${DB_NAME:-plumora_prod}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      AUTH_SERVICE_URL: http://user-auth-service:8001
+      CONTENT_SERVICE_URL: http://content-kg-service:8002
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
+      PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
+      PLUMORA_LLM_API_KEY: ${PLUMORA_LLM_API_KEY:-}
+      PLUMORA_LLM_MODEL: ${PLUMORA_LLM_MODEL:-gemini-3.8-flash}
+      PLUMORA_LLM_GRADER_MODEL: ${PLUMORA_LLM_GRADER_MODEL:-}
+      PLUMORA_LLM_GRADER_TIMEOUT_S: ${PLUMORA_LLM_GRADER_TIMEOUT_S:-15.0}
+      PLUMORA_LLM_GRADER_REASONING_EFFORT: ${PLUMORA_LLM_GRADER_REASONING_EFFORT:-low}
+      PLUMORA_LLM_GRADER_MAX_TOKENS: ${PLUMORA_LLM_GRADER_MAX_TOKENS:-1024}
+      PLUMORA_LLM_PREGATE_ENABLED: ${PLUMORA_LLM_PREGATE_ENABLED:-true}
+      PLUMORA_LLM_TIMEOUT_S: ${PLUMORA_LLM_TIMEOUT_S:-15.0}
+      PLUMORA_LLM_DAILY_REQ_LIMIT: ${PLUMORA_LLM_DAILY_REQ_LIMIT:-150}
+      PLUMORA_LLM_DAILY_TOKEN_LIMIT: ${PLUMORA_LLM_DAILY_TOKEN_LIMIT:-100000}
+    depends_on:
+      db-migrate-seed:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8003/health/ready\")'"]
+      interval: 30s
+      start_period: 15s
+      timeout: 5s
+      retries: 3
+
+  recommendation-ai-service:
+    image: plumora-backend:v11.9
+    build: *backend-build
+    container_name: plumora-recommendation-ai-service
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["uvicorn", "services.recommendation_ai_service:app", "--host", "0.0.0.0", "--port", "8004", "--workers", "1"]
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://rec_ai_svc_user:${REC_AI_DB_PASSWORD}@postgres:5432/${DB_NAME:-plumora_prod}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      PLUMORA_CANDIDATES_DIR: /app/rl/artifacts/candidates
+      AUTH_SERVICE_URL: http://user-auth-service:8001
+      CONTENT_SERVICE_URL: http://content-kg-service:8002
+      ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
+      PLUMORA_LLM_API_URL: ${PLUMORA_LLM_API_URL:-}
+      PLUMORA_LLM_API_KEY: ${PLUMORA_LLM_API_KEY:-}
+      PLUMORA_LLM_MODEL: ${PLUMORA_LLM_MODEL:-gemini-3.8-flash}
+      PLUMORA_LLM_GRADER_MODEL: ${PLUMORA_LLM_GRADER_MODEL:-}
+      PLUMORA_LLM_COPILOT_MODEL: ${PLUMORA_LLM_COPILOT_MODEL:-}
+      PLUMORA_LLM_PREGATE_ENABLED: ${PLUMORA_LLM_PREGATE_ENABLED:-true}
+      PLUMORA_LLM_TIMEOUT_S: ${PLUMORA_LLM_TIMEOUT_S:-15.0}
+      PLUMORA_LLM_DAILY_REQ_LIMIT: ${PLUMORA_LLM_DAILY_REQ_LIMIT:-150}
+      PLUMORA_LLM_DAILY_TOKEN_LIMIT: ${PLUMORA_LLM_DAILY_TOKEN_LIMIT:-100000}
+    volumes:
+      - plumora_rl_candidates:/app/rl/artifacts/candidates
+    depends_on:
+      db-migrate-seed:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8004/health/ready\")'"]
+      interval: 30s
+      start_period: 15s
+      timeout: 5s
+      retries: 3
+
+  api-gateway:
+    image: plumora-backend:v11.9
+    build: *backend-build
+    container_name: plumora-api-gateway
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["uvicorn", "services.api_gateway:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      APP_ENV: production
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      FRONTEND_ORIGIN: https://${PLUMORA_DOMAIN}
+      AUTH_SERVICE_URL: http://user-auth-service:8001
+      CONTENT_SERVICE_URL: http://content-kg-service:8002
+      ASSESSMENT_SERVICE_URL: http://assessment-grader-service:8003
+      RECOMMENDATION_SERVICE_URL: http://recommendation-ai-service:8004
+    depends_on:
+      redis:
+        condition: service_healthy
+      user-auth-service:
+        condition: service_healthy
+      content-kg-service:
+        condition: service_healthy
+      assessment-grader-service:
+        condition: service_healthy
+      recommendation-ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/api/v1/health\")'"]
+      interval: 30s
+      start_period: 15s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    image: plumora-frontend:v11.9
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: plumora-frontend
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      API_UPSTREAM_URL: http://api-gateway:8000
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1"]
+      interval: 30s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: plumora-caddy
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PLUMORA_DOMAIN: ${PLUMORA_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - plumora_caddy_data:/data
+      - plumora_caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+volumes:
+  plumora_pgdata:
+  plumora_redisdata:
+  plumora_rl_candidates:
+  plumora_caddy_data:
+  plumora_caddy_config:

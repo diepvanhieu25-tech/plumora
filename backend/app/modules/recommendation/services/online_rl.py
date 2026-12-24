@@ -313,7 +313,7 @@ def run_micro_batch_online_rl(
 
     candidate_pool = db.scalars(
         select(RlExperienceBufferModel)
-        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "legacy_archive"]))
+        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
         .order_by(RlExperienceBufferModel.created_at.desc())
         .limit(max(payload.batch_size * 4, 256))
     ).all()

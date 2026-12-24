@@ -254,6 +254,7 @@ class LlmRubricGraderAdapter(RubricGraderPort):
         *,
         hide_missing_keywords: bool = False,
         db: Session | None = None,
+        caller_feature: str = "semantic_rubric_grader",
     ) -> tuple[float, str, list[dict[str, Any]], str]:
         from app.shared.llm_gateway import SharedLlmGatewayAdapter
 
@@ -284,8 +285,8 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             "reference_explanation": reference_explanation,
         }
         eff_timeout = float(os.environ.get("PLUMORA_LLM_GRADER_TIMEOUT_S", str(self.timeout_s)))
-        max_tok = int(os.environ.get("PLUMORA_LLM_GRADER_MAX_TOKENS", "700"))
-        effort = os.environ.get("PLUMORA_LLM_GRADER_REASONING_EFFORT", "minimal").strip() or None
+        max_tok = int(os.environ.get("PLUMORA_LLM_GRADER_MAX_TOKENS", "1024"))
+        effort = os.environ.get("PLUMORA_LLM_GRADER_REASONING_EFFORT", "low").strip() or None
         model_ov = os.environ.get("PLUMORA_LLM_GRADER_MODEL", "").strip() or None
         gw = SharedLlmGatewayAdapter(
             timeout_s=eff_timeout,
@@ -294,7 +295,7 @@ class LlmRubricGraderAdapter(RubricGraderPort):
             model_override=model_ov,
         )
         res = gw.call_json(
-            caller_feature="semantic_rubric_grader",
+            caller_feature=caller_feature,
             system_prompt=system_prompt,
             user_payload=user_payload,
             db=db,
@@ -383,6 +384,7 @@ class CircuitBreakerRubricService:
         *,
         hide_missing_keywords: bool = False,
         db: Session | None = None,
+        caller_feature: str = "semantic_rubric_grader",
     ) -> RubricGradeResult:
         llm_configured = bool(
             os.environ.get("PLUMORA_LLM_API_URL", "").strip()
@@ -435,9 +437,13 @@ class CircuitBreakerRubricService:
                     criteria_results=det_fn[2],
                 )
 
+        is_shared_llm_primary = isinstance(self.primary, LlmRubricGraderAdapter)
         now = time.monotonic()
+        # Delegate circuit-breaking strictly to SharedLlmGatewayAdapter's Redis circuit when using real LLM
         circuit_open = (
-            self._opened_at is not None and (now - self._opened_at) < self.reset_timeout_s
+            False
+            if is_shared_llm_primary
+            else (self._opened_at is not None and (now - self._opened_at) < self.reset_timeout_s)
         )
         if not circuit_open:
             try:
@@ -449,6 +455,7 @@ class CircuitBreakerRubricService:
                         reference_explanation,
                         hide_missing_keywords=hide_missing_keywords,
                         db=db,
+                        caller_feature=caller_feature,
                     )
                 else:
                     score, summary, crit_res, source = self.primary.grade(
@@ -474,9 +481,10 @@ class CircuitBreakerRubricService:
                     criteria_results=crit_res,
                 )
             except Exception:  # noqa: BLE001
-                self._failures += 1
-                if self._failures >= self.failure_threshold:
-                    self._opened_at = now
+                if not is_shared_llm_primary:
+                    self._failures += 1
+                    if self._failures >= self.failure_threshold:
+                        self._opened_at = now
 
         if isinstance(self.fallback, DeterministicRubricGrader):
             score, summary, crit_res, source = self.fallback.grade(
