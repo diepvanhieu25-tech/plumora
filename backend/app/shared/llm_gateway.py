@@ -22,6 +22,21 @@ from app.db.redis_pool import get_redis_client
 
 logger = logging.getLogger(__name__)
 _JSON_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*\n?(.*?)\n?\s*```\s*$", re.DOTALL | re.IGNORECASE)
+_QUERY_SECRET_RE = re.compile(r"(key|token|secret|api_key)=[^&\s]+", re.IGNORECASE)
+_BEARER_SECRET_RE = re.compile(r"Bearer\s+\S+", re.IGNORECASE)
+
+
+def _sanitize_error_summary(raw_error: str | None, api_key: str = "") -> str | None:
+    """Return a concise secret-safe error summary (max 240 chars) for llm_usage_logs."""
+    if not raw_error:
+        return None
+    cleaned = str(raw_error).strip()
+    if api_key:
+        cleaned = cleaned.replace(api_key, "[REDACTED]")
+    cleaned = _QUERY_SECRET_RE.sub(r"\1=[REDACTED]", cleaned)
+    cleaned = _BEARER_SECRET_RE.sub("Bearer [REDACTED]", cleaned)
+    cleaned = " ".join(cleaned.split())
+    return cleaned[:240] if cleaned else None
 
 
 def _open_llm_redis() -> Any:
@@ -129,6 +144,7 @@ class SharedLlmGatewayAdapter:
         cls._roll_daily_quota()
         today = cls._quota_day
         cls._consecutive_failures = 0
+        cls._circuit_open_until = 0.0
         cls._daily_requests += 1
         cls._daily_tokens += max(0, tokens_total)
         try:
@@ -148,19 +164,94 @@ class SharedLlmGatewayAdapter:
             pass
 
     @classmethod
+    def reset_circuit_breaker(cls) -> None:
+        """Reset only Redis & local circuit breaker keys, preserving daily quota counters."""
+        cls._consecutive_failures = 0
+        cls._circuit_open_until = 0.0
+        try:
+            client = _open_llm_redis()
+            try:
+                client.delete(
+                    "plumora:llm:circuit_open_until",
+                    "plumora:llm:consecutive_failures",
+                )
+            finally:
+                client.close()
+        except (RedisError, OSError):
+            pass
+
+    @classmethod
+    def _read_shared_circuit(cls) -> tuple[bool, int, int]:
+        """Return (circuit_open, consecutive_failures, cooldown_remaining_s) synced via Redis.
+
+        When Redis is reachable, it is authoritative so cross-process reset-circuit clears
+        stale in-memory state immediately on every microservice.
+        """
+        now_epoch = time.time()
+        try:
+            client = _open_llm_redis()
+            try:
+                f_raw = client.get("plumora:llm:consecutive_failures")
+                u_raw = client.get("plumora:llm:circuit_open_until")
+                fails = int(f_raw) if f_raw is not None else 0
+                open_until = float(u_raw) if u_raw is not None else 0.0
+                cls._consecutive_failures = fails
+                cls._circuit_open_until = open_until
+                remaining = max(0, int(open_until - now_epoch)) if open_until > now_epoch else 0
+                return (open_until > now_epoch), fails, remaining
+            finally:
+                client.close()
+        except (RedisError, OSError, ValueError):
+            pass
+        fails = cls._consecutive_failures
+        open_until = cls._circuit_open_until
+        remaining = max(0, int(open_until - now_epoch)) if open_until > now_epoch else 0
+        return (open_until > now_epoch), fails, remaining
+
+    @classmethod
+    def _record_shared_failure(cls) -> None:
+        """Increment failure counter & open shared circuit breaker across microservices."""
+        now_epoch = time.time()
+        fails = cls._consecutive_failures + 1
+        try:
+            client = _open_llm_redis()
+            try:
+                r_fails = int(client.incr("plumora:llm:consecutive_failures"))
+                fails = r_fails
+                ttl = int(cls.CIRCUIT_COOLDOWN_SECONDS) + 30
+                client.expire("plumora:llm:consecutive_failures", ttl)
+                cls._consecutive_failures = fails
+                if fails >= cls.CIRCUIT_FAILURE_THRESHOLD:
+                    open_until = now_epoch + cls.CIRCUIT_COOLDOWN_SECONDS
+                    cls._circuit_open_until = open_until
+                    client.set("plumora:llm:circuit_open_until", str(open_until), ex=ttl)
+                return
+            finally:
+                client.close()
+        except (RedisError, OSError, ValueError):
+            pass
+        cls._consecutive_failures = fails
+        if fails >= cls.CIRCUIT_FAILURE_THRESHOLD:
+            cls._circuit_open_until = now_epoch + cls.CIRCUIT_COOLDOWN_SECONDS
+
+    @classmethod
     def get_runtime_health(cls) -> dict[str, Any]:
         """Return safe non-secret LLM Gateway status for Admin LLM Monitor."""
         used_req, used_tok = cls._read_shared_quota()
+        circuit_open, failures, cooldown_remaining = cls._read_shared_circuit()
         api_url = os.environ.get("PLUMORA_LLM_API_URL", "").strip()
         api_key = os.environ.get("PLUMORA_LLM_API_KEY", "").strip()
         model = os.environ.get("PLUMORA_LLM_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
-        now = time.monotonic()
         return {
             "configured": bool(api_url and api_key),
             "model_name": model,
+            "grader_model": os.environ.get("PLUMORA_LLM_GRADER_MODEL", "").strip() or model,
+            "copilot_model": os.environ.get("PLUMORA_LLM_COPILOT_MODEL", "").strip() or model,
+            "pregate_enabled": os.environ.get("PLUMORA_LLM_PREGATE_ENABLED", "true").lower() != "false",
             "timeout_s": float(os.environ.get("PLUMORA_LLM_TIMEOUT_S", "8.0")),
-            "circuit_open": now < cls._circuit_open_until,
-            "consecutive_failures": cls._consecutive_failures,
+            "circuit_open": circuit_open,
+            "circuit_cooldown_remaining_s": cooldown_remaining,
+            "consecutive_failures": failures,
             "daily_requests_used": used_req,
             "daily_tokens_used": used_tok,
             "daily_request_limit": int(os.environ.get("PLUMORA_LLM_DAILY_REQ_LIMIT", "500")),
@@ -172,8 +263,11 @@ class SharedLlmGatewayAdapter:
         db: Session | None,
         caller_feature: str,
         res: LlmGatewayCallResult,
+        *,
+        api_key: str = "",
     ) -> None:
         """Write to rec_ai_svc.llm_usage_logs locally if privileged, else forward via internal REST."""
+        safe_err = _sanitize_error_summary(res.error, api_key=api_key)
         if db is not None:
             try:
                 from app.modules.recommendation.models import LlmUsageLogModel
@@ -193,6 +287,7 @@ class SharedLlmGatewayAdapter:
                                 status=res.status[:24],
                                 latency_ms=res.latency_ms,
                                 tokens_total=res.tokens_total,
+                                error_summary=safe_err,
                             )
                         )
                     return
@@ -201,13 +296,16 @@ class SharedLlmGatewayAdapter:
 
         from app.shared.events.internal_client import record_llm_usage_internal
 
-        record_llm_usage_internal(
-            caller_feature=caller_feature,
-            model_name=res.model_name,
-            status=res.status,
-            latency_ms=res.latency_ms,
-            tokens_total=res.tokens_total,
-        )
+        fwd_kwargs: dict[str, Any] = {
+            "caller_feature": caller_feature,
+            "model_name": res.model_name,
+            "status": res.status,
+            "latency_ms": res.latency_ms,
+            "tokens_total": res.tokens_total,
+        }
+        if safe_err is not None:
+            fwd_kwargs["error_summary"] = safe_err
+        record_llm_usage_internal(**fwd_kwargs)
 
     def call_json(
         self,
@@ -254,8 +352,8 @@ class SharedLlmGatewayAdapter:
             self._record_usage_safe(db, caller_feature, res)
             return res
 
-        now = time.monotonic()
-        if now < cls._circuit_open_until:
+        circuit_open, _, cooldown_remaining = cls._read_shared_circuit()
+        if circuit_open:
             res = LlmGatewayCallResult(
                 ok=False,
                 payload=None,
@@ -263,9 +361,9 @@ class SharedLlmGatewayAdapter:
                 status="circuit_open",
                 latency_ms=0,
                 tokens_total=0,
-                error="LLM circuit breaker is open",
+                error=f"LLM circuit breaker is open ({cooldown_remaining}s remaining)",
             )
-            self._record_usage_safe(db, caller_feature, res)
+            self._record_usage_safe(db, caller_feature, res, api_key=api_key)
             return res
 
         used_req, used_tok = cls._read_shared_quota()
@@ -282,7 +380,7 @@ class SharedLlmGatewayAdapter:
                 tokens_total=0,
                 error="Daily LLM quota limit reached",
             )
-            self._record_usage_safe(db, caller_feature, res)
+            self._record_usage_safe(db, caller_feature, res, api_key=api_key)
             return res
 
         body: dict[str, Any] = {
@@ -324,10 +422,19 @@ class SharedLlmGatewayAdapter:
                 else:
                     raise
             latency_ms = int((time.monotonic() - t0) * 1000)
-            content_str = _strip_json_code_fence(str(raw["choices"][0]["message"]["content"]))
+            choice0 = (raw.get("choices") or [{}])[0]
+            msg0 = choice0.get("message") or {}
+            raw_content = msg0.get("content")
+            if not isinstance(raw_content, str) or not raw_content.strip():
+                finish_reason = str(choice0.get("finish_reason") or "unknown")
+                raise ValueError(f"Empty LLM response content (finish_reason={finish_reason})")
+            content_str = _strip_json_code_fence(raw_content)
             parsed = json.loads(content_str)
             usage = raw.get("usage") or {}
-            tokens_total = int(usage.get("total_tokens", 0))
+            tokens_total = int(
+                usage.get("total_tokens")
+                or (int(usage.get("prompt_tokens") or 0) + int(usage.get("completion_tokens") or 0))
+            )
 
             cls._record_shared_usage(tokens_total)
 
@@ -339,13 +446,12 @@ class SharedLlmGatewayAdapter:
                 latency_ms=latency_ms,
                 tokens_total=tokens_total,
             )
-            self._record_usage_safe(db, caller_feature, res)
+            self._record_usage_safe(db, caller_feature, res, api_key=api_key)
             return res
         except TimeoutError as exc:
             latency_ms = int((time.monotonic() - t0) * 1000)
-            cls._consecutive_failures += 1
-            if cls._consecutive_failures >= cls.CIRCUIT_FAILURE_THRESHOLD:
-                cls._circuit_open_until = time.monotonic() + cls.CIRCUIT_COOLDOWN_SECONDS
+            cls._record_shared_failure()
+            safe_err = _sanitize_error_summary(f"Timeout after {self.timeout_s:.1f}s: {exc}", api_key=api_key)
             res = LlmGatewayCallResult(
                 ok=False,
                 payload=None,
@@ -353,16 +459,15 @@ class SharedLlmGatewayAdapter:
                 status="timeout",
                 latency_ms=latency_ms,
                 tokens_total=0,
-                error=str(exc),
+                error=safe_err,
             )
-            self._record_usage_safe(db, caller_feature, res)
+            self._record_usage_safe(db, caller_feature, res, api_key=api_key)
             return res
-        except (urllib.error.URLError, OSError, KeyError, ValueError, TypeError) as exc:
+        except urllib.error.HTTPError as exc:
             latency_ms = int((time.monotonic() - t0) * 1000)
-            cls._consecutive_failures += 1
-            if cls._consecutive_failures >= cls.CIRCUIT_FAILURE_THRESHOLD:
-                cls._circuit_open_until = time.monotonic() + cls.CIRCUIT_COOLDOWN_SECONDS
-            logger.warning("LLM Gateway fallback (%s): %s", caller_feature, exc)
+            cls._record_shared_failure()
+            err_msg = _sanitize_error_summary(f"HTTP {exc.code} {exc.reason}", api_key=api_key)
+            logger.warning("LLM Gateway HTTP error (%s): %s", caller_feature, err_msg)
             res = LlmGatewayCallResult(
                 ok=False,
                 payload=None,
@@ -370,7 +475,33 @@ class SharedLlmGatewayAdapter:
                 status="fallback",
                 latency_ms=latency_ms,
                 tokens_total=0,
-                error=str(exc),
+                error=err_msg,
             )
-            self._record_usage_safe(db, caller_feature, res)
+            self._record_usage_safe(db, caller_feature, res, api_key=api_key)
+            return res
+        except (urllib.error.URLError, OSError, KeyError, ValueError, TypeError) as exc:
+            latency_ms = int((time.monotonic() - t0) * 1000)
+            cls._record_shared_failure()
+            if isinstance(exc, urllib.error.URLError) and (
+                isinstance(exc.reason, TimeoutError) or "timed out" in str(exc.reason).lower()
+            ):
+                safe_err = _sanitize_error_summary(
+                    f"Timeout after {self.timeout_s:.1f}s: {exc.reason}",
+                    api_key=api_key,
+                )
+                status_val = "timeout"
+            else:
+                safe_err = _sanitize_error_summary(str(exc), api_key=api_key)
+                status_val = "fallback"
+            logger.warning("LLM Gateway %s (%s): %s", status_val, caller_feature, safe_err)
+            res = LlmGatewayCallResult(
+                ok=False,
+                payload=None,
+                model_name=model,
+                status=status_val,
+                latency_ms=latency_ms,
+                tokens_total=0,
+                error=safe_err,
+            )
+            self._record_usage_safe(db, caller_feature, res, api_key=api_key)
             return res

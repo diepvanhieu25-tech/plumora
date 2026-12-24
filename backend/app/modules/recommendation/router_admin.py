@@ -32,6 +32,11 @@ from app.modules.recommendation.admin_service import (
     run_micro_batch_online_rl,
     run_policy_sanity_checks,
 )
+from app.modules.recommendation.services.llm_observability import (
+    get_admin_llm_observability,
+    ping_admin_llm_gateway,
+    reset_admin_llm_circuit,
+)
 
 AdminUser = Annotated[UserModel, Depends(require_roles("admin"))]
 router = APIRouter(prefix="/api/v2/admin", tags=["admin_v2"])
@@ -173,3 +178,25 @@ def delete_admin_candidate_model(
 ) -> dict[str, Any]:
     """Delete a non-active, non-base candidate model and candidate artifact (D-66)."""
     return delete_candidate_model(db, model_id, actor_id=str(user.id))
+
+
+@router.get("/llm-observability")
+def get_admin_llm_observability_route(
+    _user: AdminUser,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=100)] = 40,
+) -> dict[str, Any]:
+    """Get third-party LLM gateway status, quota, cost estimate, and recent logs (D-82)."""
+    return get_admin_llm_observability(db, limit=limit)
+
+
+@router.post("/llm-observability/reset-circuit")
+def post_admin_llm_reset_circuit(_user: AdminUser) -> dict[str, Any]:
+    """Reset Redis-synced LLM circuit breaker without clearing daily quota (D-82)."""
+    return reset_admin_llm_circuit()
+
+
+@router.post("/llm-observability/ping")
+def post_admin_llm_ping(_user: AdminUser, db: DbSession) -> dict[str, Any]:
+    """Run a tiny JSON ping against the configured third-party LLM endpoint (D-82)."""
+    return ping_admin_llm_gateway(db)

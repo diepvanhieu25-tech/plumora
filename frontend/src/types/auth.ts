@@ -16,6 +16,8 @@ export interface AuthProvidersStatus {
   google_enabled: boolean
   github_enabled: boolean
   smtp_enabled: boolean
+  local_register_enabled?: boolean
+  require_pilot_invite_code?: boolean
 }
 
 export interface RegisterAuthResponse {
@@ -50,6 +52,7 @@ export type ActiveView =
   | 'admin_rl_observability'
   | 'admin_online_rl'
   | 'admin_registry'
+  | 'admin_llm_monitor'
   | 'admin_users'
   | 'admin_pilot'
 

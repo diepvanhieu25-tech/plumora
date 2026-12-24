@@ -11,6 +11,7 @@ export type BackOfficeView =
   | 'admin_rl_observability'
   | 'admin_online_rl'
   | 'admin_registry'
+  | 'admin_llm_monitor'
   | 'admin_users'
   | 'admin_pilot'
 

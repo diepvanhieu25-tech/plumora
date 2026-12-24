@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import {
   apiAdminGetBufferSummary,
+  apiAdminGetLlmObservability,
   apiAdminGetOnlineRlStatus,
   apiAdminGetRlAnalytics,
 } from '../../api'
+import { AiLlmMonitorTab } from '../../components/admin/AiLlmMonitorTab'
 import { AiOverviewTab } from '../../components/admin/AiOverviewTab'
 import { AiRegistryTab } from '../../components/admin/AiRegistryTab'
 import { AiTrainingTab } from '../../components/admin/AiTrainingTab'
@@ -12,29 +14,33 @@ import { SubTabBar } from '../../components/ui/SubTabBar'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { getCached, invalidateCache, setCached } from '../../utils/backofficeCache'
 import type {
+  AdminLlmObservabilityResponse,
   AdminRlAnalyticsResponse,
   OnlineRlBufferSummaryResponse,
   OnlineRlStatusResponse,
 } from '../../types/admin'
 
-export type AiCenterTab = 'overview' | 'training' | 'registry'
+export type AiCenterTab = 'overview' | 'training' | 'registry' | 'llm'
 
 export interface AdminAiCenterPageProps {
   initialTab?: AiCenterTab
   onChangeTab?: (tab: AiCenterTab) => void
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
+  onAuditTrigger?: () => void
 }
 
 export function AdminAiCenterPage({
   initialTab = 'overview',
   onChangeTab,
   onNotify,
+  onAuditTrigger,
 }: AdminAiCenterPageProps) {
   const [activeTab, setActiveTabState] = useState<AiCenterTab>(initialTab)
   const [domainFilter, setDomainFilter] = useState('')
   const [analytics, setAnalytics] = useState<AdminRlAnalyticsResponse | null>(null)
   const [status, setStatus] = useState<OnlineRlStatusResponse | null>(null)
   const [bufferSummary, setBufferSummary] = useState<OnlineRlBufferSummaryResponse | null>(null)
+  const [llmObs, setLlmObs] = useState<AdminLlmObservabilityResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
 
@@ -70,10 +76,12 @@ export function AdminAiCenterPage({
       }
       setErr(null)
       try {
-        const [analyticsRes, statusRes, bufRes] = await Promise.all([
+        const shouldFetchLlm = activeTab !== 'llm'
+        const [analyticsRes, statusRes, bufRes, llmRes] = await Promise.all([
           apiAdminGetRlAnalytics({ domainSlug: domainFilter || undefined, limit: 30 }),
           apiAdminGetOnlineRlStatus(),
           apiAdminGetBufferSummary(10).catch(() => null),
+          shouldFetchLlm ? apiAdminGetLlmObservability(5).catch(() => null) : Promise.resolve(null),
         ])
         setCached(cacheKey, {
           analytics: analyticsRes,
@@ -83,6 +91,7 @@ export function AdminAiCenterPage({
         setAnalytics(analyticsRes)
         setStatus(statusRes)
         setBufferSummary(bufRes)
+        if (shouldFetchLlm) setLlmObs(llmRes)
       } catch (e) {
         const msg = e instanceof Error ? e.message : 'Không thể tải dữ liệu Trung tâm AI Khuyến nghị'
         if (!silent && !cached) setErr(msg)
@@ -90,7 +99,7 @@ export function AdminAiCenterPage({
         if (!silent) setLoading(false)
       }
     },
-    [domainFilter],
+    [activeTab, domainFilter],
   )
 
   const handleMutatedReload = useCallback(async () => {
@@ -107,6 +116,27 @@ export function AdminAiCenterPage({
   }, { intervalMs: 30_000 })
 
   const activeModel = status?.active_model ?? null
+  const llmRt = llmObs?.runtime
+  const llmLatest = llmObs?.recent_logs?.[0]
+  const llmQuotaPct = llmRt
+    ? Math.max(
+        llmRt.daily_request_limit > 0 ? llmRt.daily_requests_used / llmRt.daily_request_limit : 0,
+        llmRt.daily_token_limit > 0 ? llmRt.daily_tokens_used / llmRt.daily_token_limit : 0,
+      )
+    : 0
+  const llmLatestIsFreshError = Boolean(
+    llmLatest &&
+      llmLatest.status !== 'llm_ok' &&
+      Date.now() - new Date(llmLatest.created_at).getTime() <= 3_600_000,
+  )
+  const hasLlmAlert = Boolean(llmRt?.circuit_open || llmQuotaPct >= 0.85 || llmLatestIsFreshError)
+  const llmAlertMessage = llmRt?.circuit_open
+    ? `Circuit Breaker LLM đang mở (còn ${llmRt.circuit_cooldown_remaining_s}s). Các tính năng chấm tự luận/Copilot đang tạm chạy dự phòng.`
+    : llmQuotaPct >= 0.85
+      ? `Quota LLM trong ngày đã đạt ${Math.round(llmQuotaPct * 100)}% (${llmRt?.daily_requests_used ?? 0}/${llmRt?.daily_request_limit ?? 0} lượt).`
+      : llmLatestIsFreshError && llmLatest
+        ? `Lượt gọi LLM gần nhất (${llmLatest.caller_feature}) gặp lỗi '${llmLatest.status}': ${llmLatest.error_summary ?? 'Xem chi tiết trong tab Giám sát LLM.'}`
+        : ''
 
   return (
     <section
@@ -135,6 +165,12 @@ export function AdminAiCenterPage({
               label: 'Kiểm duyệt & Phiên bản',
               badge: status?.models.length ?? undefined,
               testId: 'bo-ai-tab-registry',
+            },
+            {
+              id: 'llm',
+              label: 'Giám sát LLM',
+              badge: hasLlmAlert ? '!' : undefined,
+              testId: 'bo-ai-tab-llm',
             },
           ]}
         />
@@ -166,6 +202,27 @@ export function AdminAiCenterPage({
           )}
         </div>
       </div>
+
+      {hasLlmAlert && activeTab !== 'llm' && (
+        <div
+          role="alert"
+          data-testid="llm-health-warning-banner"
+          className="p-3.5 rounded-xl bg-error-container border border-error/30 text-xs text-error flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="font-semibold break-words">{llmAlertMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleSelectTab('llm')}
+            data-testid="llm-warning-open-tab-btn"
+            className="px-3 py-1.5 rounded-lg bg-surface-bright border border-error/35 text-xs font-semibold text-error shrink-0 cursor-pointer"
+          >
+            Xem Giám sát LLM
+          </button>
+        </div>
+      )}
 
       {activeModel?.retrain_recommended && (
         <div
@@ -239,6 +296,14 @@ export function AdminAiCenterPage({
             availableDomains={analytics?.available_domains}
             onChanged={handleMutatedReload}
             onNotify={onNotify}
+          />
+        )}
+
+        {activeTab === 'llm' && (
+          <AiLlmMonitorTab
+            onNotify={onNotify}
+            onObsChange={setLlmObs}
+            onLlmMutated={onAuditTrigger}
           />
         )}
       </div>

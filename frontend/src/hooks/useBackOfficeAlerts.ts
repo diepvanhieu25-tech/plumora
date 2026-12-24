@@ -21,6 +21,7 @@ export function resolveNotificationTarget(n: BackOfficeNotificationItem): Notifi
   const domainSlug = n.domain_slug ?? undefined
   const conceptSlug = n.concept_slug ?? undefined
   if (n.target_view === 'admin_ai_center') {
+    if (n.target_tab === 'llm') return { view: 'admin_llm_monitor' }
     if (n.target_tab === 'registry') return { view: 'admin_registry' }
     if (n.target_tab === 'overview') return { view: 'admin_rl_observability' }
     return { view: 'admin_online_rl' }

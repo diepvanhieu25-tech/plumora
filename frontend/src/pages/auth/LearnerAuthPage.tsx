@@ -108,7 +108,16 @@ export function LearnerAuthPage({
     }
   }
 
+  useEffect(() => {
+    if (providers.local_register_enabled === false && authMode === 'register') {
+      setAuthMode('login')
+    }
+  }, [providers.local_register_enabled, authMode, setAuthMode])
+
   const anyOAuthEnabled = providers.google_enabled || providers.github_enabled
+  const localRegisterEnabled = providers.local_register_enabled !== false
+  const requirePilotInvite = providers.require_pilot_invite_code === true
+  const effectiveAuthMode = !localRegisterEnabled && authMode === 'register' ? 'login' : authMode
   const queryPilotCode =
     typeof window !== 'undefined'
       ? (
@@ -172,14 +181,24 @@ export function LearnerAuthPage({
             <>
               <div className="space-y-1.5">
                 <h1 className="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">
-                  {authMode === 'login' ? 'Đăng nhập vào lộ trình học' : 'Tạo tài khoản học viên'}
+                  {effectiveAuthMode === 'login' ? 'Đăng nhập vào lộ trình học' : 'Tạo tài khoản học viên'}
                 </h1>
                 <p className="text-sm text-pub-ink-muted leading-relaxed">
-                  {authMode === 'login'
+                  {effectiveAuthMode === 'login'
                     ? 'Tiếp tục lộ trình kỹ thuật và các phòng Lab đang mở dở.'
                     : 'Bắt đầu miễn phí với bài định vị năng lực cá nhân hóa.'}
                 </p>
               </div>
+
+              {!localRegisterEnabled && (
+                <div
+                  role="note"
+                  data-testid="pilot-google-only-notice"
+                  className="mt-5 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-xs text-on-surface-variant leading-relaxed"
+                >
+                  Đợt thử nghiệm hiện chỉ mở đăng ký qua <strong>tài khoản Google</strong> được cấp phép. Nếu đã có tài khoản nội bộ, bạn vẫn có thể đăng nhập bên dưới.
+                </div>
+              )}
 
               {/* Clean Underline Mode Tabs */}
               <div className="mt-6 border-b border-outline-variant flex items-center gap-6">
@@ -188,25 +207,27 @@ export function LearnerAuthPage({
                   onClick={() => setAuthMode('login')}
                   data-testid="tab-login-btn"
                   className={`pb-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
-                    authMode === 'login'
+                    effectiveAuthMode === 'login'
                       ? 'border-pub-zucchini text-on-surface font-semibold'
                       : 'border-transparent text-pub-ink-muted hover:text-on-surface font-medium'
                   }`}
                 >
                   Đăng nhập
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthMode('register')}
-                  data-testid="tab-register-btn"
-                  className={`pb-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
-                    authMode === 'register'
-                      ? 'border-pub-zucchini text-on-surface font-semibold'
-                      : 'border-transparent text-pub-ink-muted hover:text-on-surface font-medium'
-                  }`}
-                >
-                  Đăng ký mới
-                </button>
+                {localRegisterEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('register')}
+                    data-testid="tab-register-btn"
+                    className={`pb-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
+                      effectiveAuthMode === 'register'
+                        ? 'border-pub-zucchini text-on-surface font-semibold'
+                        : 'border-transparent text-pub-ink-muted hover:text-on-surface font-medium'
+                    }`}
+                  >
+                    Đăng ký mới
+                  </button>
+                )}
               </div>
 
               {authError && (
@@ -220,6 +241,26 @@ export function LearnerAuthPage({
 
               {anyOAuthEnabled && (
                 <>
+                  {requirePilotInvite && (!localRegisterEnabled || effectiveAuthMode === 'login') && (
+                    <div className="mt-5">
+                      <label
+                        htmlFor="learner-pilot-code-oauth"
+                        className="block text-xs font-semibold text-on-surface mb-1.5"
+                      >
+                        Mã mời Thực nghiệm (Pilot) *
+                      </label>
+                      <input
+                        id="learner-pilot-code-oauth"
+                        name="pilot_code"
+                        type="text"
+                        value={pilotCodeInput}
+                        onChange={(e) => onPilotCodeChange?.(e.target.value)}
+                        placeholder="Nhập mã mời Pilot bắt buộc (nếu là tài khoản mới)"
+                        className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 px-3.5 py-2 text-xs text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
+                        data-testid="input-pilot-code"
+                      />
+                    </div>
+                  )}
                   {/* OAuth-First Prominent Full-Width Stacked Options (shown only when configured) */}
                   <div className="mt-6 flex flex-col gap-3">
                     {providers.google_enabled && (
@@ -277,11 +318,11 @@ export function LearnerAuthPage({
                       id="learner-username"
                       name="username"
                       type="text"
-                      autoComplete={authMode === 'register' ? 'email' : 'username'}
+                      autoComplete={effectiveAuthMode === 'register' ? 'email' : 'username'}
                       value={usernameInput}
                       onChange={(e) => setUsernameInput(e.target.value)}
                       placeholder={
-                        authMode === 'register'
+                        effectiveAuthMode === 'register'
                           ? 'ten.ban@gmail.com hoặc tên đăng nhập'
                           : 'Nhập email hoặc tên đăng nhập'
                       }
@@ -290,14 +331,14 @@ export function LearnerAuthPage({
                       data-testid="input-username"
                     />
                   </div>
-                  {authMode === 'register' && (
+                  {effectiveAuthMode === 'register' && (
                     <p className="mt-1 text-[11px] text-pub-ink-muted">
                       Nhập Email (có @) để nhận mã xác thực 6 số, hoặc Tên đăng nhập để tạo tài khoản học ngay.
                     </p>
                   )}
                 </div>
 
-                {authMode === 'register' && (
+                {effectiveAuthMode === 'register' && (
                   <div>
                     <label
                       htmlFor="learner-display-name"
@@ -335,10 +376,10 @@ export function LearnerAuthPage({
                       id="learner-password"
                       name="password"
                       type={showPassword ? 'text' : 'password'}
-                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                      autoComplete={effectiveAuthMode === 'login' ? 'current-password' : 'new-password'}
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
-                      placeholder={authMode === 'register' ? 'Tối thiểu 8 ký tự' : 'Nhập mật khẩu'}
+                      placeholder={effectiveAuthMode === 'register' ? 'Tối thiểu 8 ký tự' : 'Nhập mật khẩu'}
                       className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 pl-10 pr-10 py-2.5 text-sm text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                       required
                       data-testid="input-password"
@@ -358,21 +399,28 @@ export function LearnerAuthPage({
                   </div>
                 </div>
 
-                {authMode === 'register' && (
+                {effectiveAuthMode === 'register' && (
                   <div>
                     <label
                       htmlFor="learner-pilot-code"
                       className="block text-xs font-semibold text-on-surface mb-1.5"
                     >
-                      Mã mời Thực nghiệm (Pilot) — tùy chọn
+                      {requirePilotInvite
+                        ? 'Mã mời Thực nghiệm (Pilot) *'
+                        : 'Mã mời Thực nghiệm (Pilot) — tùy chọn'}
                     </label>
                     <input
                       id="learner-pilot-code"
                       name="pilot_code"
                       type="text"
+                      required={requirePilotInvite}
                       value={pilotCodeInput}
                       onChange={(e) => onPilotCodeChange?.(e.target.value)}
-                      placeholder="Nhập mã mời nếu tham gia khảo sát Pilot"
+                      placeholder={
+                        requirePilotInvite
+                          ? 'Nhập mã mời Pilot bắt buộc'
+                          : 'Nhập mã mời nếu tham gia khảo sát Pilot'
+                      }
                       className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 px-3.5 py-2 text-xs text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                       data-testid="input-pilot-code"
                     />
@@ -382,7 +430,7 @@ export function LearnerAuthPage({
                 <button
                   type="submit"
                   disabled={isLoading}
-                  aria-label={authMode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
+                  aria-label={effectiveAuthMode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
                   className="pl-btn-slide w-full mt-2 bg-pub-zucchini hover:bg-pub-woods text-pub-paper transition-colors disabled:opacity-50 font-semibold h-11 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
                   data-testid="login-submit-btn"
                 >
@@ -391,7 +439,7 @@ export function LearnerAuthPage({
                   ) : (
                     <span className="pl-btn-slide-slot">
                       <span className="pl-btn-slide-primary">
-                        <span>{authMode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</span>
+                        <span>{effectiveAuthMode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</span>
                         <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </span>
                       <span className="pl-btn-slide-alt" aria-hidden="true">

@@ -26,6 +26,7 @@ interface BackOfficeNotificationsPageProps {
 const CATEGORY_LABELS_VN: Record<string, string> = {
   cms_readiness: 'Học liệu CMS',
   rl_ops: 'Vận hành RL',
+  llm_ops: 'Giám sát LLM',
   cohort_bottleneck: 'Điểm nghẽn lớp học',
   system: 'Hệ thống',
 }
@@ -34,6 +35,7 @@ const TAB_LABELS_VN: Record<string, string> = {
   training: 'Cập nhật AI',
   registry: 'Phiên bản AI',
   overview: 'Hiệu quả RL',
+  llm: 'Giám sát LLM',
   governance: 'Kiểm duyệt CMS',
   questions: 'Câu hỏi 5 tầng',
   code: 'Code Lab',
@@ -45,6 +47,7 @@ const CATEGORY_TABS: Array<{ id: string; label: string }> = [
   { id: 'all', label: 'Tất cả' },
   { id: 'cms_readiness', label: 'Học liệu CMS' },
   { id: 'rl_ops', label: 'Vận hành RL' },
+  { id: 'llm_ops', label: 'Giám sát LLM' },
   { id: 'cohort_bottleneck', label: 'Học viên & Điểm nghẽn' },
   { id: 'system', label: 'Hệ thống' },
 ]
@@ -78,6 +81,7 @@ export function BackOfficeNotificationsPage({
       all: notifications.length,
       cms_readiness: 0,
       rl_ops: 0,
+      llm_ops: 0,
       cohort_bottleneck: 0,
       system: 0,
     }

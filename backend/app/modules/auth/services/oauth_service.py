@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import logging
 import re
@@ -40,7 +41,7 @@ _GITHUB_EMAILS_URL = "https://api.github.com/user/emails"
 
 
 def get_auth_providers_status(app_settings: Settings | None = None) -> dict[str, bool]:
-    """Report which OAuth & email providers are configured in the environment."""
+    """Report which OAuth, email & local signup providers are configured in the environment."""
     cfg = app_settings if app_settings is not None else settings
     return {
         "google_enabled": bool(cfg.oauth_google_client_id.strip() and cfg.oauth_google_client_secret.strip()),
@@ -48,6 +49,8 @@ def get_auth_providers_status(app_settings: Settings | None = None) -> dict[str,
         "smtp_enabled": bool(
             cfg.smtp_host.strip() and cfg.smtp_user.strip() and cfg.smtp_password.strip()
         ),
+        "local_register_enabled": bool(cfg.allow_local_register),
+        "require_pilot_invite_code": bool(cfg.require_pilot_invite_code),
     }
 
 
@@ -116,6 +119,11 @@ def build_oauth_authorize_url(
     challenge = _pkce_challenge(verifier)
     redirect_uri = _callback_url(provider, cfg)
     resolved_cohort = resolve_signup_cohort(pilot_code, cfg)
+    configured_invite = cfg.pilot_invite_code.strip()
+    supplied_invite = (pilot_code or "").strip()
+    pilot_code_valid = bool(
+        configured_invite and supplied_invite and hmac.compare_digest(configured_invite, supplied_invite)
+    )
 
     _store_oauth_state(
         state,
@@ -124,6 +132,7 @@ def build_oauth_authorize_url(
             "code_verifier": verifier,
             "redirect_uri": redirect_uri,
             "cohort_type": resolved_cohort,
+            "pilot_code_valid": "1" if pilot_code_valid else "0",
         },
     )
 
@@ -204,6 +213,7 @@ def exchange_oauth_profile(
                 "display_name": str(info.get("name") or info.get("email") or "Plumora Learner").strip()[:64],
                 "avatar_url": str(info.get("picture") or "")[:512] or None,
                 "cohort_type": str(saved.get("cohort_type") or resolve_signup_cohort(None, cfg)),
+                "pilot_code_valid": saved.get("pilot_code_valid") == "1",
             }
 
         # GitHub
@@ -254,6 +264,7 @@ def exchange_oauth_profile(
             "display_name": str(info.get("name") or info.get("login") or "Plumora Learner").strip()[:64],
             "avatar_url": str(info.get("avatar_url") or "")[:512] or None,
             "cohort_type": str(saved.get("cohort_type") or resolve_signup_cohort(None, cfg)),
+            "pilot_code_valid": saved.get("pilot_code_valid") == "1",
         }
 
 
@@ -276,6 +287,7 @@ def generate_unique_username(db: Session, seed_text: str) -> str:
 def resolve_or_create_oauth_learner(
     db: Session,
     profile: dict[str, Any],
+    app_settings: Settings | None = None,
 ) -> tuple[UserModel, bool]:
     """Resolve existing identity, safely link learner-only verified email, or create new learner.
 
@@ -337,6 +349,10 @@ def resolve_or_create_oauth_learner(
             return existing_user, False
 
     # 3. Brand new learner account
+    cfg = app_settings if app_settings is not None else settings
+    if cfg.require_pilot_invite_code and not bool(profile.get("pilot_code_valid", False)):
+        raise PermissionError("Đợt thử nghiệm yêu cầu mã mời Pilot hợp lệ để tạo tài khoản mới.")
+
     username = generate_unique_username(db, email or display_name)
     raw_cohort = str(profile.get("cohort_type") or resolve_signup_cohort(None, settings)).strip().lower()
     resolved_cohort = (

@@ -74,6 +74,7 @@ export function AiTutorRubricDrawer({
 
   const criteriaList = tutorFeedback?.criteria_results ?? []
   const isLlm = graderSource === 'llm_rubric'
+  const showFallbackNotice = !isLlm && graderSource !== 'deterministic_mcq' && graderSource !== ''
 
   return (
     <div
@@ -150,6 +151,16 @@ export function AiTutorRubricDrawer({
                 </span>
               </div>
             </div>
+
+            {showFallbackNotice && (
+              <div
+                role="note"
+                data-testid="rubric-fallback-notice"
+                className="rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/50 px-3.5 py-2.5 text-xs text-ai-sunlit-text leading-relaxed"
+              >
+                Trợ lý AI đang bận tạm thời hoặc câu trả lời quá ngắn nên hệ thống chấm theo <strong>Rubric chuẩn</strong>. Điểm số vẫn được ghi nhận bình thường.
+              </div>
+            )}
 
             <div className="pt-2.5 border-t border-surface-container flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
               <span className="inline-flex items-center gap-1.5">

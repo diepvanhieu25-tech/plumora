@@ -69,16 +69,26 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             await worker_task
 
 
+_IS_PROD = settings.app_env.strip().lower() == "production"
+_CORS_ORIGINS = (
+    [settings.frontend_origin.strip()]
+    if _IS_PROD
+    else list(dict.fromkeys([settings.frontend_origin.strip(), "http://localhost:5173"]))
+)
+
 app = FastAPI(
     title="Plumora API",
     version="2.0.0",
     description="Adaptive Multi-Domain Learning Path & 5-Depth Assessment Platform using GNN-PPO",
     lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_origin, "http://localhost:5173"],
+    allow_origins=_CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "Idempotency-Key"],

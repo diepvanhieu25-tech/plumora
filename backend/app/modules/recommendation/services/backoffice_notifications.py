@@ -19,7 +19,9 @@ from app.db.models import (
     UserModel,
 )
 from app.modules.auth.rbac import require_roles
+from app.modules.recommendation.models import LlmUsageLogModel
 from app.shared.events.internal_client import fetch_cms_readiness_gaps_internal
+from app.shared.llm_gateway import SharedLlmGatewayAdapter
 
 BackOfficeStaff = Annotated[UserModel, Depends(require_roles("admin", "expert"))]
 router = APIRouter(prefix="/api/v2/backoffice/notifications", tags=["backoffice_notifications"])
@@ -79,9 +81,100 @@ def _format_retrain_message(active_model: ModelRegistryModel) -> str:
     )
 
 
+def _aware_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def _build_llm_alert_candidates(db: Session) -> list[dict[str, Any]]:
+    """Emit proactive Admin alerts for LLM circuit open, quota >= 85%, or unresolved recent errors."""
+    out: list[dict[str, Any]] = []
+    rt = SharedLlmGatewayAdapter.get_runtime_health()
+    recent_rows = list(
+        db.scalars(
+            select(LlmUsageLogModel)
+            .where(LlmUsageLogModel.created_at >= datetime.now(UTC) - timedelta(hours=1))
+            .order_by(desc(LlmUsageLogModel.created_at))
+            .limit(20)
+        ).all()
+    )
+    latest_err = next((r for r in recent_rows if r.status != "llm_ok"), None)
+    latest_ok = next((r for r in recent_rows if r.status == "llm_ok"), None)
+
+    if rt.get("circuit_open"):
+        rem = int(rt.get("circuit_cooldown_remaining_s") or 0)
+        err_tail = f" · Lỗi gần nhất: {latest_err.error_summary}" if (latest_err and latest_err.error_summary) else ""
+        out.append(
+            {
+                "dedupe_key": "llm:circuit_open",
+                "category": "llm_ops",
+                "severity": "critical",
+                "title": "LLM Circuit Breaker đang mở (Tạm ngắt gọi AI)",
+                "message": f"Hệ thống tạm ngắt gọi LLM trong ~{rem}s để tránh nghẽn{err_tail}. Mở tab Giám sát LLM để kiểm tra và đặt lại.",
+                "target_role": "admin",
+                "target_view": "admin_ai_center",
+                "target_tab": "llm",
+                "domain_slug": None,
+                "concept_slug": None,
+                "action_url": "/backoffice/mlops/llm",
+            }
+        )
+    elif latest_err is not None and (
+        latest_ok is None or _aware_utc(latest_err.created_at) > _aware_utc(latest_ok.created_at)
+    ):
+        newer_err_count = sum(
+            1
+            for r in recent_rows
+            if r.status != "llm_ok"
+            and (latest_ok is None or _aware_utc(r.created_at) > _aware_utc(latest_ok.created_at))
+        )
+        detail = latest_err.error_summary or latest_err.status
+        out.append(
+            {
+                "dedupe_key": "llm:recent_errors",
+                "category": "llm_ops",
+                "severity": "warning",
+                "title": f"Phát hiện {newer_err_count} lỗi gọi LLM gần đây",
+                "message": f"Tính năng '{latest_err.caller_feature}' vừa gặp '{latest_err.status}': {detail}. Hệ thống sẽ tự đóng cảnh báo khi lượt gọi/Ping kế tiếp thành công.",
+                "target_role": "admin",
+                "target_view": "admin_ai_center",
+                "target_tab": "llm",
+                "domain_slug": None,
+                "concept_slug": None,
+                "action_url": "/backoffice/mlops/llm",
+            }
+        )
+
+    req_limit = int(rt.get("daily_request_limit") or 0)
+    tok_limit = int(rt.get("daily_token_limit") or 0)
+    req_ratio = (int(rt.get("daily_requests_used") or 0) / req_limit) if req_limit > 0 else 0.0
+    tok_ratio = (int(rt.get("daily_tokens_used") or 0) / tok_limit) if tok_limit > 0 else 0.0
+    max_ratio = max(req_ratio, tok_ratio)
+    if max_ratio >= 0.85:
+        out.append(
+            {
+                "dedupe_key": "llm:quota_warning",
+                "category": "llm_ops",
+                "severity": "critical" if max_ratio >= 1.0 else "warning",
+                "title": "Quota LLM trong ngày sắp chạm trần" if max_ratio < 1.0 else "Đã chạm trần Quota LLM trong ngày",
+                "message": (
+                    f"Request: {rt.get('daily_requests_used', 0)}/{req_limit} · "
+                    f"Token: {rt.get('daily_tokens_used', 0)}/{tok_limit}. "
+                    "Kiểm tra chi phí và hạn mức tại tab Giám sát LLM."
+                ),
+                "target_role": "admin",
+                "target_view": "admin_ai_center",
+                "target_tab": "llm",
+                "domain_slug": None,
+                "concept_slug": None,
+                "action_url": "/backoffice/mlops/llm",
+            }
+        )
+    return out
+
+
 def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], bool]:
-    """Collect active system/CMS/RL alerts with deterministic dedupe_key & CMS sync health."""
-    candidates: list[dict[str, Any]] = []
+    """Collect active system/CMS/RL/LLM alerts with deterministic dedupe_key & CMS sync health."""
+    candidates: list[dict[str, Any]] = _build_llm_alert_candidates(db)
 
     # 1. Active RL alerts
     active_model = db.scalars(

@@ -291,3 +291,75 @@ export interface AdminRlAnalyticsResponse {
   top_concepts: Array<{ concept_slug: string; count: number; share_pct?: number }>
   recent_decisions: AdminRlAnalyticsDecisionItem[]
 }
+
+export interface AdminLlmRuntimeHealth {
+  configured: boolean
+  model_name: string
+  grader_model: string
+  copilot_model: string
+  pregate_enabled: boolean
+  timeout_s: number
+  circuit_open: boolean
+  circuit_cooldown_remaining_s: number
+  consecutive_failures: number
+  daily_requests_used: number
+  daily_tokens_used: number
+  daily_request_limit: number
+  daily_token_limit: number
+}
+
+export interface AdminLlmSummaryMetrics {
+  total_calls: number
+  llm_ok_calls: number
+  fallback_calls: number
+  timeout_calls: number
+  quota_exceeded_calls: number
+  circuit_open_calls: number
+  success_rate: number
+  avg_latency_ms: number
+  p95_latency_ms: number
+  total_tokens: number
+  estimated_cost_usd: number
+  estimated_cost_vnd: number
+}
+
+export interface AdminLlmFeatureBreakdown {
+  caller_feature: string
+  total_calls: number
+  llm_ok_calls: number
+  fallback_calls: number
+  total_tokens: number
+  avg_latency_ms: number
+  estimated_cost_usd: number
+  estimated_cost_vnd: number
+}
+
+export interface AdminLlmLogItem {
+  id: string
+  created_at: string
+  caller_feature: string
+  model_name: string
+  status: string
+  latency_ms: number
+  tokens_total: number
+  error_summary?: string | null
+}
+
+export interface AdminLlmObservabilityResponse {
+  runtime: AdminLlmRuntimeHealth
+  summary_24h: AdminLlmSummaryMetrics
+  summary_all: AdminLlmSummaryMetrics
+  by_feature: AdminLlmFeatureBreakdown[]
+  recent_logs: AdminLlmLogItem[]
+  pricing_note: string
+}
+
+export interface AdminLlmPingResponse {
+  ok: boolean
+  status: string
+  model_name: string
+  latency_ms: number
+  tokens_total: number
+  error_summary?: string | null
+  runtime: AdminLlmRuntimeHealth
+}

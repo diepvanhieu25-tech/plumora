@@ -55,7 +55,7 @@ export function SubTabBar<T extends string>({
       ref={listRef}
       role="tablist"
       aria-label={ariaLabel}
-      className="relative inline-flex flex-wrap items-center gap-1 p-1.5 rounded-2xl sm:rounded-full bg-white/90 shadow-2xs border border-black/5 overflow-x-auto max-w-full"
+      className="relative inline-flex flex-wrap items-center gap-1 p-1.5 rounded-2xl sm:rounded-full bg-white/90 shadow-2xs border border-black/5 max-w-full"
     >
       {pillRect && (
         <span

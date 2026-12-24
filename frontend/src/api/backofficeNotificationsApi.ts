@@ -3,6 +3,7 @@ import { requestJson } from './httpClient'
 export type BackOfficeNotificationCategory =
   | 'cms_readiness'
   | 'rl_ops'
+  | 'llm_ops'
   | 'cohort_bottleneck'
   | 'system'
 

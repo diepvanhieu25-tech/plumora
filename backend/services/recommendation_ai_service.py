@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
+from app.core.config import settings
 from app.db.models import SessionLocal
 from app.modules.recommendation.router_admin import router as admin_v2_router
 from app.modules.recommendation.router_v2 import router as recommendation_v2_router
@@ -50,7 +51,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             await task
 
 
-app = FastAPI(title="Plumora recommendation-ai-service", version="2.0.0", lifespan=lifespan)
+_IS_PROD = settings.app_env.strip().lower() == "production"
+app = FastAPI(
+    title="Plumora recommendation-ai-service",
+    version="2.0.0",
+    lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
+)
 register_common_middleware_and_handlers(app, service_name="recommendation-ai-service")
 register_health_routes(
     app,

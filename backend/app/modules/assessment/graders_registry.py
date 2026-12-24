@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from fastapi import HTTPException, status
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 from app.modules.assessment.depth_state_machine import PASS_THRESHOLD
 from app.modules.assessment.rubric_grader import (
@@ -71,6 +74,7 @@ class TaskGraderStrategy(Protocol):
         selected_option: str | None,
         written_explanation: str | None,
         is_first_miss_hint_mode: bool = False,
+        db: Session | None = None,
     ) -> StepGradeOutput:
         ...
 
@@ -85,8 +89,9 @@ class McqGraderStrategy:
         selected_option: str | None,
         written_explanation: str | None,
         is_first_miss_hint_mode: bool = False,
+        db: Session | None = None,
     ) -> StepGradeOutput:
-        _ = (written_explanation, is_first_miss_hint_mode)
+        _ = (written_explanation, is_first_miss_hint_mode, db)
         if not selected_option:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -115,6 +120,7 @@ class RubricTaskGraderStrategy:
         selected_option: str | None,
         written_explanation: str | None,
         is_first_miss_hint_mode: bool = False,
+        db: Session | None = None,
     ) -> StepGradeOutput:
         _ = selected_option
         explanation = validate_written_explanation(written_explanation)
@@ -135,6 +141,7 @@ class RubricTaskGraderStrategy:
             criteria=criteria,
             reference_explanation=ref_exp,
             hide_missing_keywords=is_first_miss_hint_mode,
+            db=db,
         )
         return StepGradeOutput(
             step_score=res.rubric_score,

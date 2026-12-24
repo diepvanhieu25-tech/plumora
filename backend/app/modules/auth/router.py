@@ -86,7 +86,31 @@ def register_user(
     payload: RegisterRequest,
     db: DbSession,
 ) -> JSONResponse:
-    """Register a learner via email (with Gmail SMTP verification) or legacy username (D-11, D-50)."""
+    """Register a learner via email (with Gmail SMTP verification) or legacy username (D-11, D-50, D-82)."""
+    if not settings.allow_local_register:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error_code": "LOCAL_REGISTER_DISABLED",
+                "message": "Đăng ký trực tiếp bằng mật khẩu đang tạm khóa trong đợt thử nghiệm. Vui lòng đăng nhập bằng Google.",
+                "details": {},
+            },
+        )
+    configured_invite = settings.pilot_invite_code.strip()
+    if settings.require_pilot_invite_code:
+        import hmac
+
+        supplied = (payload.pilot_code or "").strip()
+        if not configured_invite or not supplied or not hmac.compare_digest(configured_invite, supplied):
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "error_code": "PILOT_INVITE_REQUIRED",
+                    "message": "Đợt thử nghiệm yêu cầu mã mời Pilot hợp lệ để tạo tài khoản mới.",
+                    "details": {},
+                },
+            )
+
     repo = UserRepository(db)
     email = payload.email
     if email is not None and repo.get_by_email(email) is not None:

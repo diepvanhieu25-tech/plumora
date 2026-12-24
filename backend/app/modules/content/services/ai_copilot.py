@@ -432,6 +432,8 @@ def draft_concept_with_copilot(
             user_payload=user_payload,
             db=db,
         )
+        if db is not None:
+            db.commit()
         source = "deterministic_fallback"
         fallback_reason: str | None = resp.error
         if resp.ok and isinstance(resp.payload, dict):
@@ -497,6 +499,8 @@ def draft_concept_with_copilot(
         user_payload=user_payload,
         db=db,
     )
+    if db is not None:
+        db.commit()
 
     source = "deterministic_fallback"
     fallback_reason = resp.error
