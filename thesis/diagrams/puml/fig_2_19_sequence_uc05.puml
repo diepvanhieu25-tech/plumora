@@ -8,10 +8,10 @@ participant "assessment-grader\n(:8003)" as Assess
 database "rec_ai_svc\n(PostgreSQL)" as DB
 
 L -> FE : Yêu cầu lộ trình gợi ý tiếp theo
-FE -> Rec : GET /api/v2/domains/{slug}/recommendations/next
+FE -> Rec : POST /api/v2/recommendations
 Rec -> Redis : Đọc ma trận đặc trưng 14 chiều
 alt Cache Miss
-  Rec -> Assess : GET /api/v2/internal/users/{id}/snapshot
+  Rec -> Assess : GET /api/v2/internal/users/{user_id}/competencies
   Assess --> Rec : Trả vector năng lực, fatigue & snooze
 end
 

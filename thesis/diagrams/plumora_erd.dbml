@@ -281,6 +281,7 @@ Table rec_ai_svc.llm_usage_logs {
   latency_ms int4 [not null, default: 0]
   tokens_total int4 [not null, default: 0]
   created_at timestamptz [not null, default: `now()`]
+  error_summary varchar(240)
 }
 
 Table rec_ai_svc.recommendation_logs {

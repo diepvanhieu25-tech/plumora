@@ -19,13 +19,13 @@ alt Chạy thử chỉ đọc (Sửa lỗi mã nguồn)
   Assess --> FE : Trả kết quả tức thời (Không ghi DB/Outbox)
 else Nộp bài chính thức (Sửa lỗi / Đánh giá mã / Sự cố)
   L -> FE : Bấm "Nộp bài" (kèm submission_id UUID)
-  FE -> Assess : POST /code-sandbox/submit hoặc /review-submit
+  FE -> Assess : POST /api/v2/concepts/{slug}/code-sandbox/submit\nhoặc /api/v2/concepts/{slug}/engineering-lab/review-submit
   Assess -> DB : Pha 1: Kiểm tra idempotency & điều kiện mở khóa
   alt Bài sửa lỗi mã nguồn
     Assess -> Sandbox : Pha 2: Chạy cả test công khai + test ẩn (≤ 3s)
     Sandbox --> Assess : Trả tỷ lệ test đạt / lỗi timeout
   else Bài đánh giá mã / phân tích sự cố
-    Assess -> LLM : Pha 2: Chấm Rubric phần giải thích (≤ 8s / Fallback)
+    Assess -> LLM : Pha 2: Chấm Rubric phần giải thích (≤ 15s / Fallback)
     Assess -> Assess : Tính 0,35 line_F1 + 0,25 cause_F1 + 0,40 rubric
   end
   Assess -> DB : Pha 3: Ghi attempt_records, nâng Mastery 1,00\n+ đồng bộ Core Spine + ghi outbox_events

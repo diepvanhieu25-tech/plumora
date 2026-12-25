@@ -6,20 +6,20 @@ skinparam swimlaneWidth 265
 start
 :Khởi tạo / Chỉnh sửa Đồ thị DAG\n(Kiểm tra chu trình Kahn);
 if (Dùng AI Copilot?) then (Có)
-  :Sinh bản nháp (Playbook, Sơ đồ,\nCâu hỏi Rubric, Lab) [Nháp];
+  :Sinh nháp trên Modal Staging 2 cột\n(Sửa inline, tái sinh từng trụ cột);
 else (Soạn thủ công)
   :Soạn 5 khối Playbook, DSL,\nCâu hỏi 5 tầng & Lab;
 endif
-:Chạy thử bộ chấm Rubric &\nKiểm tra Cổng sẵn sàng;
+:Chạy thử bộ chấm Rubric &\nKiểm tra Cổng sẵn sàng (kể cả Playbook);
 :Xuất bản khái niệm lên Learn;
 
 |Hệ thống Plumora (AI & Sandbox)|
 :Đồng bộ KG Epoch &\nCập nhật bộ nhớ đệm đồ thị;
 
 |Học viên|
-:Đăng ký / Đăng nhập\n(Email Argon2id hoặc OAuth);
-:Làm Khảo sát định hướng &\nKiểm tra xếp lớp (trần 50%);
-:Chọn mục tiêu hoạt động\n(1 trong 6 khuôn mẫu);
+:Đăng ký / Đăng nhập (OTP 6 số\nHMAC-SHA256 + Lua, hoặc OAuth);
+:Khởi đầu 2 nhánh: chọn thẳng mục tiêu\nhoặc hỏi đáp Plumi 4 (+5) câu;
+:Kiểm tra xếp lớp (trần 50%)\nhoặc bỏ qua lưu bền vững;
 :Nhận khuyến nghị lộ trình\ntừ GNN-PPO & lịch Ebbinghaus;
 :Học Playbook + Sơ đồ SVG &\nLàm Kiểm tra nhanh (≥ 80%);
 :Đào sâu 5 Tầng (T1-T2 MCQ;\nT3-T5 Rubric 3 lượt + Socratic);
@@ -30,7 +30,7 @@ else (Chạm trần 3 lượt)
 endif
 
 |Hệ thống Plumora (AI & Sandbox)|
-:Chấm điểm (LLM ≤ 8s / Fallback),\nSandbox (Không mạng, ≤ 3s);
+:Chấm điểm (Grader ≤ 15s / Cache 24h /\nFallback), Sandbox (No-net, ≤ 3s);
 :Giao dịch 3 pha + Outbox\n→ Redis Streams → Experience Buffer;
 :Cập nhật độ bền trí nhớ R(t)\nvà trạng thái nút 14 đặc trưng;
 if (Hoàn thành 100% mục tiêu?) then (Chưa xong)
@@ -41,7 +41,7 @@ else (Đạt 100%)
 endif
 
 |Quản trị viên|
-:Giám sát ZPD KPI, 5 Kiểm chứng\nvà Quản trị người dùng (RBAC);
+:Giám sát Hiệu quả AI, 5 Kiểm chứng,\nGiám sát LLM (Ping/Circuit) & RBAC;
 :Kích hoạt Safe Online RL\n(KL ≤ 0,02, Đánh giá 200 kịch bản);
 if (Chất lượng ổn định?) then (Đạt)
   :Kích hoạt mô hình mới (SHA-256);

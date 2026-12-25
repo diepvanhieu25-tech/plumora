@@ -4,8 +4,8 @@ left to right direction
 
 actor "Học viên" as Learner
 
-boundary "Trang Khảo sát\nĐịnh hướng" as B_Disc
-boundary "Trang Kiểm tra\nXếp lớp" as B_Place
+boundary "Khởi đầu 2 nhánh &\nHỏi đáp Plumi 4 (+5)" as B_Disc
+boundary "Trang Kiểm tra\nXếp lớp / Skip" as B_Place
 control "Discovery &\nFitAdvisorCtrl" as C_Disc
 control "PlacementEngine\n(Cap ≤ 50%)" as C_Place
 entity "LearnerDiscoveryProfile" as E_Disc
@@ -17,8 +17,8 @@ entity "OutboxEvent" as E_Outbox
 Learner -- B_Disc
 Learner -- B_Place
 
-B_Disc --> C_Disc : Nộp khảo sát &\n10 câu chẩn đoán
-B_Place --> C_Place : Chọn câu trả lời\nphân tầng DAG
+B_Disc --> C_Disc : Chọn thẳng mục tiêu hoặc\ngửi câu hỏi Plumi 4 (+5)
+B_Place --> C_Place : Trả lời phân tầng DAG\nhoặc bỏ qua lưu bền vững
 
 C_Disc --> E_Disc : Lưu hồ sơ định hướng
 C_Disc --> E_Goal : Đọc 6 khuôn mẫu mục tiêu

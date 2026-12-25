@@ -773,7 +773,7 @@ function buildFig222() {
   const extOauth = d.iconCard({ x: 204, y: 526, w: 248, h: 82, icon: 'lock', tileBg: PALETTE.security, title: 'OAuth 2.0 Providers', lines: ['Google / GitHub Identity'], fill: '#FFFBEB', stroke: PALETTE.security });
   const redis = d.streamDrum({ x: 522, y: 526, w: 284, h: 82, title: 'Redis 7 Streams & Cache', lines: ['Outbox Bus • Features', 'Revoked JWT • KG Epoch'] });
   const sandbox = d.iconCard({ x: 862, y: 526, w: 266, h: 82, icon: 'terminal', tileBg: PALETTE.security, title: 'Isolated Code Sandbox', lines: ['No-Net • Read-Only FS', 'RAM ≤ 128MB • ≤ 3.000ms'], fill: '#FFFBEB', stroke: PALETTE.security });
-  const llm = d.iconCard({ x: 1198, y: 526, w: 268, h: 82, icon: 'sparkles', tileBg: PALETTE.security, title: 'Shared LLM Gateway', lines: ['Rubric & Copilot Draft', 'Timeout 8s + Fallback'], fill: '#FFFBEB', stroke: PALETTE.security });
+  const llm = d.iconCard({ x: 1198, y: 526, w: 268, h: 82, icon: 'sparkles', tileBg: PALETTE.security, title: 'Shared LLM Gateway', lines: ['Grader ≤ 15s • Copilot ≤ 45s', 'Cache 24h • Circuit • Fallback'], fill: '#FFFBEB', stroke: PALETTE.security });
 
   // Service -> Tier 3 wires in y=402..526 corridor
   d.edge({ source: sAuth, target: extOauth, value: 'HTTPS', exitX: 0.48, exitY: 1, entryX: 0.5, entryY: 0, stroke: PALETTE.security });
@@ -940,7 +940,7 @@ function buildFig224() {
   d.zone({ x: 516, y: 68, w: 452, h: 374, title: 'Vùng 2: Mạng Dịch vụ Nội bộ (Service Mesh)', icon: 'lock', stroke: PALETTE.navy, fill: '#FAFCFF', tabW: 360 });
   const z2Auth = d.iconCard({ x: 540, y: 114, w: 404, h: 86, icon: 'fingerprint', tileBg: PALETTE.compute, title: 'Xác thực & Mật mã học', lines: ['Băm Argon2id • OAuth State Verify', 'Giao tiếp nội bộ X-Service-Token'], stroke: PALETTE.compute });
   const z2Model = d.iconCard({ x: 540, y: 222, w: 404, h: 86, icon: 'file-code-2', tileBg: PALETTE.ai, title: 'Toàn vẹn Mô hình & Xuất CSV', lines: ['Kiểm tra SHA-256 & Containment (.zip)', 'Trung hòa công thức CSV (=,+,-,@)'], stroke: PALETTE.ai });
-  const z2Llm = d.iconCard({ x: 540, y: 330, w: 404, h: 86, icon: 'sparkles', tileBg: PALETTE.security, title: 'Cổng LLM & Bộ chấm Dự phòng', lines: ['Timeout 8s • Circuit Breaker • Quota', 'Chống spam & sao chép Rubric (422)'], fill: '#FFFBEB', stroke: PALETTE.security });
+  const z2Llm = d.iconCard({ x: 540, y: 330, w: 404, h: 86, icon: 'sparkles', tileBg: PALETTE.security, title: 'Cổng LLM & Bộ chấm Dự phòng', lines: ['Grader 15s / Copilot 45s • Circuit Redis • Quota', 'Chống spam & sao chép Rubric (422)'], fill: '#FFFBEB', stroke: PALETTE.security });
 
   // Zone 3 (Bottom-Mid)
   d.zone({ x: 516, y: 468, w: 452, h: 296, title: 'Vùng 3: Phòng Thực thi Mã Cô lập (Sandbox)', icon: 'terminal', stroke: '#B45309', fill: '#FFFDF7', tabW: 372 });
@@ -986,13 +986,13 @@ function buildFig224() {
 // -----------------------------------------------------------------------------
 function buildFig225() {
   const d = new DrawioBuilder('HLD_Deployment_Docker_Compose', 1520, 890);
-  d.titleBanner('DEPLOYMENT DIAGRAM — DOCKER COMPOSE CONTAINER INFRASTRUCTURE');
+  d.titleBanner('DEPLOYMENT DIAGRAM — DOCKER COMPOSE & GCP PILOT (CADDY AUTO-HTTPS)');
 
   // Outer Host Frame with clean tab
-  d.zone({ x: 32, y: 66, w: 1456, h: 734, title: 'Docker Host — Mạng nội bộ đóng gói (plumora-compose-network)', icon: 'container', stroke: PALETTE.navy, fill: '#FAFCFF', tabW: 485 });
+  d.zone({ x: 32, y: 66, w: 1456, h: 734, title: 'Docker Host (Local: 8 runtime + 1 init | GCP Pilot: 9 runtime gồm Caddy 2.8 + 1 init)', icon: 'container', stroke: PALETTE.navy, fill: '#FAFCFF', tabW: 650 });
 
   // Row 1: Client, Frontend, Gateway & Init Job
-  const cUser = d.iconCard({ x: 64, y: 118, w: 256, h: 74, icon: 'laptop', tileBg: PALETTE.actor, title: 'Trình duyệt Host', lines: ['http://localhost:3000', 'API http://localhost:8000'], stroke: PALETTE.actor });
+  const cUser = d.iconCard({ x: 64, y: 118, w: 256, h: 74, icon: 'laptop', tileBg: PALETTE.actor, title: 'Trình duyệt / Edge', lines: ['Local :3000 • GCP :443', 'Caddy 2.8 Auto-HTTPS'], stroke: PALETTE.actor });
   const cFe = d.iconCard({ x: 396, y: 118, w: 288, h: 74, icon: 'globe', tileBg: PALETTE.compute, title: 'Container: frontend', lines: ['nginx:alpine (Non-Root)', 'Cổng 3000 → SPA Build'], stroke: PALETTE.compute });
   const cGw = d.iconCard({ x: 760, y: 118, w: 300, h: 74, icon: 'network', tileBg: PALETTE.compute, title: 'Container: api-gateway', lines: ['Uvicorn FastAPI (:8000)', 'HTTP Healthcheck OK'], fill: '#EFF6FF', stroke: PALETTE.compute });
   const cInit = d.iconCard({ x: 1140, y: 118, w: 294, h: 74, icon: 'play', tileBg: PALETTE.security, title: 'Init: db-migrate-seed', lines: ['alembic upgrade head', 'Seed 33 khái niệm (1 lần)'], fill: '#FFFBEB', stroke: PALETTE.security, dashed: true });
@@ -1099,7 +1099,7 @@ function buildFig226() {
   d.zone({ x: 526, y: 68, w: 436, h: 722, title: 'B. Mẫu Giao dịch 3 Pha (3-Phase UoW)', icon: 'workflow', stroke: PALETTE.compute, tabW: 318 });
 
   const p1 = d.iconCard({ x: 554, y: 126, w: 380, h: 132, icon: 'database', tileBg: PALETTE.compute, title: 'Pha 1: Đọc ngắn & Giải phóng DB', lines: ['• Đọc câu hỏi, Rubric, trạng thái', '• Kiểm tra Idempotency', '• Đóng kết nối DB trước I/O chậm'], stroke: PALETTE.compute });
-  const p2 = d.iconCard({ x: 554, y: 342, w: 380, h: 132, icon: 'sparkles', tileBg: PALETTE.security, title: 'Pha 2: Xử lý I/O Nặng (Ngoài khóa)', lines: ['• Gọi LLM Gateway (≤ 8s / Fallback)', '• Hoặc chạy Code Sandbox (≤ 3s)', '• Không chiếm giữ DB Connection Pool'], fill: '#FFFBEB', stroke: PALETTE.security });
+  const p2 = d.iconCard({ x: 554, y: 342, w: 380, h: 132, icon: 'sparkles', tileBg: PALETTE.security, title: 'Pha 2: Xử lý I/O Nặng (Ngoài khóa)', lines: ['• Grader ≤ 15s / Copilot ≤ 45s (+Fallback)', '• Hoặc chạy Code Sandbox (≤ 3s)', '• Không chiếm giữ DB Connection Pool'], fill: '#FFFBEB', stroke: PALETTE.security });
   const p3 = d.iconCard({ x: 554, y: 558, w: 380, h: 132, icon: 'check-circle-2', tileBg: PALETTE.data, title: 'Pha 3: Ghi Nguyên tử (ACID)', lines: ['• Ghi attempt & user_node_competency', '• Ghi outbox_events cùng 1 commit', '• Bảo đảm tính nhất quán trạng thái'], fill: '#F0FDFA', stroke: PALETTE.data });
 
   d.stepCircle({ cx: 562, cy: 132, num: '1', fill: PALETTE.compute });

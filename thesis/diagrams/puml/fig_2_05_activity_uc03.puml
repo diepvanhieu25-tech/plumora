@@ -18,7 +18,7 @@ while (Chưa qua Tầng 5?) is (Đang học T1..T5)
   if (Tầng hiện tại ≤ 2?) then (T1-T2 MCQ)
     :Chấm trắc nghiệm tất định phía máy chủ;
   else (T3-T5 Tự luận)
-    :Chấm theo Rubric (LLM ≤ 8s / Dự phòng tất định);
+    :Chấm theo Rubric (Grader ≤ 15s / Cache 24h /\nDự phòng tất định khi quá tải);
     :Cộng dồn tiêu chí đã đạt qua các lượt;
   endif
   if (Đạt ≥ 0,75?) then (Đạt tầng)

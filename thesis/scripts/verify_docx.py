@@ -64,7 +64,7 @@ def main() -> None:
             assert zip_tgt in names, f"Broken relationship target: {zip_tgt}"
 
         media_entries = sorted(n for n in names if n.startswith("word/media/"))
-        assert len(media_entries) == 52, f"Expected 52 embedded images, found {len(media_entries)}"
+        assert len(media_entries) == 53, f"Expected 53 embedded images, found {len(media_entries)}"
         for m in media_entries:
             raw = zf.read(m)
             assert raw[:8] == b"\x89PNG\r\n\x1a\n", f"Invalid PNG in ZIP: {m}"
@@ -81,16 +81,16 @@ def main() -> None:
 
         # 5. Unique DrawingML IDs (critical for Word stability)
         docpr_ids = [el.attrib["id"] for el in doc_root.findall(f".//{{{WP_NS}}}docPr")]
-        assert len(docpr_ids) == 52, f"Expected 52 wp:docPr elements, got {len(docpr_ids)}"
-        assert len(set(docpr_ids)) == 52, "Duplicate wp:docPr/@id detected"
+        assert len(docpr_ids) == 53, f"Expected 53 wp:docPr elements, got {len(docpr_ids)}"
+        assert len(set(docpr_ids)) == 53, "Duplicate wp:docPr/@id detected"
 
         cnvpr_ids = [el.attrib["id"] for el in doc_root.findall(f".//{{{PIC_NS}}}cNvPr")]
-        assert len(cnvpr_ids) == 52, f"Expected 52 pic:cNvPr elements, got {len(cnvpr_ids)}"
-        assert len(set(cnvpr_ids)) == 52, "Duplicate pic:cNvPr/@id detected"
+        assert len(cnvpr_ids) == 53, f"Expected 53 pic:cNvPr elements, got {len(cnvpr_ids)}"
+        assert len(set(cnvpr_ids)) == 53, "Duplicate pic:cNvPr/@id detected"
 
         # 6. Verify extents fit inside section orientation bounds
         extents = doc_root.findall(f".//{{{WP_NS}}}extent")
-        assert len(extents) == 52
+        assert len(extents) == 53
         for ext in extents:
             cx = int(ext.attrib["cx"])
             cy = int(ext.attrib["cy"])
@@ -151,7 +151,7 @@ def main() -> None:
         fig_caps = set(re.findall(r"Hình\s+\d+\.\d+[a-z]?:", full_text))
         bib_entries = [ln for ln in para_texts if re.match(r"^\[\d+\]\s+", ln)]
         assert len(table_caps) == 50, f"Expected 50 unique table captions, found {len(table_caps)}"
-        assert len(fig_caps) == 52, f"Expected 52 unique figure captions, found {len(fig_caps)}"
+        assert len(fig_caps) == 53, f"Expected 53 unique figure captions, found {len(fig_caps)}"
         assert len(bib_entries) == 21, f"Expected 21 IEEE bibliography paragraphs, found {len(bib_entries)}"
 
         # Verify physical <w:tbl> count = 2 (cover+subcover info) + 2 (GVHD+GVPB) + 50 (numbered tables) = 54
@@ -164,9 +164,9 @@ def main() -> None:
             "Diệp Văn Hiếu",
             "22115053122316",
             "22T3",
-            "201 / 201",
+            "258 / 258",
             "28 / 28",
-            "132 / 132",
+            "221 / 221",
             "97,0%",
             "99,6%",
             "10.1038/nature14236",
@@ -176,7 +176,7 @@ def main() -> None:
 
     print(
         f"DOCX_VERIFIED_OK | file={DOCX_PATH.name} | size={size_bytes / (1024 * 1024):.2f}MB | "
-        f"xml_parts={len(parsed_xml)} | media=52 | tables=54 (50 numbered) | figs=52 | "
+        f"xml_parts={len(parsed_xml)} | media=53 | tables=54 (50 numbered) | figs=53 | "
         f"landscape_sects=3 | bib=21"
     )
 

@@ -62,7 +62,7 @@ Báo cáo kết quả thực nghiệm chính thức xem tại [RL_EXPERIMENTAL_R
 - **8 Hard Exit Gates (`eval_v6_gates.py`):**
   1. Đủ `350,000` bước cho cả 3 seeds (`stopped_early = false`).
   2. Khớp `dag_sha256` từ `master_se_dag.json`.
-  3. Critic $R^2 \ge 0.80$, Entropy khỏe mạnh, `0` NaN/Inf.
+  3. Critic $R^2 \ge 0.90$, Entropy khỏe mạnh, `0` NaN/Inf.
   4. Kịch bản A (`se_adaptive` 33 bài): `GNN-PPO` vượt `heuristic_b3`.
   5. Kịch bản B (`5` cụm chuyên biệt): `GNN-PPO` vượt `heuristic_b3`.
   6. Kịch bản C (`Zero-Shot heldout_cloud_security_10`): vượt `DQN-MLP` & `PPO-MLP`, `unmasked_invalid < 5.0%`, `masked_violation == 0.0%`.

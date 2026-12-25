@@ -57,7 +57,7 @@ function noteForTable(t) {
     if (t.table === 'user_oauth_identities') return 'FK -> users(id) CASCADE; UQ(provider, uid)';
     if (t.table === 'email_verification_tokens') return 'FK -> users(id) CASCADE; UQ(token_hash)';
     if (t.table === 'alembic_version') return 'Phiên bản migration Alembic mới nhất';
-    if (t.table === 'schema_migrations') return 'Lịch sử 17 bước nâng cấp (0001..0007)';
+    if (t.table === 'schema_migrations') return 'Lịch sử 18 bước nâng cấp (0001..0008)';
     if (t.table === 'service_marker') return 'Đánh dấu sở hữu schema cho kiểm thử biên quyền';
   }
   if (t.schema === 'content_svc') {
@@ -66,7 +66,7 @@ function noteForTable(t) {
     if (t.table === 'domain_concept_map') return 'FK -> domains; 33 khái niệm lõi / 47 ánh xạ';
     if (t.table === 'depth_questions') return 'CHECK tier 1..5; 110 MCQ + 165 tự luận Rubric';
     if (t.table === 'grading_rubrics') return 'FK 1:1 -> depth_questions(id) CASCADE';
-    if (t.table === 'code_challenges') return 'Partial UQ(is_active): 33 Lab hoạt động + 2 lưu trữ';
+    if (t.table === 'code_challenges') return 'Partial UQ(is_active): 33 Lab hoạt động (15/10/8)';
     if (t.table === 'outbox_events') return 'Partial IX(published_at IS NULL) đồng bộ KG Epoch';
     if (t.table === 'service_marker') return 'Đánh dấu sở hữu schema content_svc';
   }
@@ -86,9 +86,9 @@ function noteForTable(t) {
     if (t.table === 'online_eval_runs') return 'FK -> model_registry(id) CASCADE; kiểm định 200 kịch bản';
     if (t.table === 'recommendation_logs') return 'Nhật ký gợi ý, behavior_prob & trạng thái đối soát';
     if (t.table === 'rl_experience_buffer') return 'UQ(event_id); mẫu 14 chiều phục vụ Online RL';
-    if (t.table === 'llm_usage_logs') return 'Nhật ký gọi SharedLlmGatewayAdapter (0 = chưa kích hoạt LLM)';
+    if (t.table === 'llm_usage_logs') return 'Nhật ký gọi cổng LLM (kèm tóm tắt lỗi error_summary)';
     if (t.table === 'backoffice_notifications') return 'Cảnh báo vận hành Back-Office (CQRS/Outbox)';
-    if (t.table === 'consumed_events') return '178 sự kiện đã xử lý đúng 1 lần từ Redis Streams';
+    if (t.table === 'consumed_events') return 'Ghi khóa idempotent cho sự kiện đã xử lý từ Redis Streams';
     if (t.table === 'service_marker') return 'Đánh dấu sở hữu schema rec_ai_svc';
   }
   return '';
@@ -170,7 +170,7 @@ function buildSvg(catalog) {
   parts.push(`
     <line x1="${W / 2}" y1="78" x2="${W / 2}" y2="1306" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6 5"/>
     <line x1="28" y1="671" x2="${W - 28}" y2="671" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6 5"/>
-    <rect x="${W / 2 - 210}" y="654" width="420" height="34" rx="17" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+    <rect x="${W / 2 - 235}" y="654" width="470" height="34" rx="17" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
     <text x="${W / 2}" y="675" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F766E">Đồng bộ liên schema qua Outbox + Redis Streams (Không FK chéo)</text>
   `);
 

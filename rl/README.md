@@ -32,7 +32,7 @@ cd rl
 uv sync --frozen
 uv run ruff check .
 uv run mypy src tests
-uv run pytest                     # 26 tests (parity <= 1e-5, zero-Torch, 5/5 sanity checks)
+uv run pytest                     # 28 tests (parity <= 1e-5, zero-Torch, 5/5 sanity checks)
 
 # Kiểm chứng báo cáo & hash
 sha256sum artifacts/gnn_ppo_v6_1_base.zip

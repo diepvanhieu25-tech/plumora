@@ -2,7 +2,7 @@
 !include _style.iuml
 start
 if (Vai trò Back-Office?) then (Chuyên gia nội dung)
-  :Mở Không gian 2-Space CMS;
+  :Mở Không gian 2-Space CMS (URL-driven);
   if (Thao tác?) then (Quản trị Đồ thị DAG)
     :Thêm/sửa nút hoặc nối cạnh tiên quyết;
     :Chạy thuật toán Kahn kiểm tra chu trình;
@@ -13,16 +13,16 @@ if (Vai trò Back-Office?) then (Chuyên gia nội dung)
     endif
   else (Biên soạn & Kiểm định học liệu)
     if (Dùng AI Authoring Copilot?) then (Có)
-      :Gọi LLM / Fallback sinh bản nháp đầy đủ\n(luôn giữ trạng thái Nháp);
+      :Mở Modal Staging 2 cột (Copilot ≤ 45s),\nsửa inline & tái sinh từng trụ cột;
     else (Soạn trực tiếp)
     endif
-    :Chạy thử Rubric Dry-Run &\nKiểm tra Cổng sẵn sàng (Readiness Gate);
+    :Chạy thử Rubric Dry-Run &\nKiểm tra Cổng sẵn sàng (Playbook, DSL, Lab);
   endif
   :Lưu cấu hình & Đồng bộ KG Epoch qua Outbox;
 else (Quản trị viên)
-  if (Phân hệ?) then (Trung tâm AI & Safe Online RL)
-    :Xem ZPD KPI, 5 Kiểm chứng & Giả định chính sách;
-    :Khởi chạy Safe Online RL (lọc mẫu hợp lệ,\nkiểm tra phân kỳ KL ≤ 0,02 và cổng 200 kịch bản);
+  if (Phân hệ?) then (Trung tâm AI 4 tab & Giám sát LLM)
+    :Xem Hiệu quả AI, 5 Kiểm chứng sư phạm,\nvà tab Giám sát LLM (Ping / Reset Circuit);
+    :Khởi chạy Safe Online RL (lọc mẫu hợp lệ,\nkiểm tra KL ≤ 0,02 và cổng 200 kịch bản);
     if (Vượt cổng an toàn?) then (Đạt)
       :Kích hoạt hoặc khôi phục mô hình (< 2s, SHA-256);
     else (Không đạt)

@@ -241,7 +241,7 @@
       "table": "schema_migrations",
       "kind": "infra",
       "columns": 2,
-      "rows": 17,
+      "rows": 18,
       "constraints": [
         {
           "name": "schema_migrations_pkey",
@@ -510,7 +510,7 @@
       "schema": "rec_ai_svc",
       "table": "llm_usage_logs",
       "kind": "business",
-      "columns": 7,
+      "columns": 8,
       "rows": 0,
       "constraints": [
         {

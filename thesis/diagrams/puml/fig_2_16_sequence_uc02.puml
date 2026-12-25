@@ -7,28 +7,32 @@ participant "assessment-grader\n(:8003)" as Assess
 participant "content-kg\n(:8002)" as Content
 database "assess_svc\n(PostgreSQL)" as DB
 
-L -> FE : Hoàn thành Khảo sát & 10 câu Chẩn đoán
-FE -> GW : POST /api/v2/onboarding/discovery/submit
+L -> FE : Hoàn thành hỏi đáp Plumi 4 (+5 câu nhanh)
+FE -> GW : POST /api/v2/onboarding/discover/submit
 GW -> Assess : Chuyển tiếp dữ liệu khảo sát
-Assess -> Content : GET /api/v2/internal/domains
+Assess -> Content : GET /api/v2/internal/goal-blueprints
 Content --> Assess : Danh sách 6 Goal Blueprints
 Assess -> Assess : Tính FitScore & xếp hạng Top 3
 Assess -> DB : Lưu learner_discovery_profiles
 Assess --> FE : Trả danh sách mục tiêu gợi ý
 
-L -> FE : Chọn mục tiêu & bắt đầu Kiểm tra xếp lớp
-FE -> GW : POST /api/v2/domains/{slug}/placement/start
-GW -> Assess : Nạp câu hỏi DAG (trừ câu đã làm)
-Assess --> FE : Trả câu hỏi phân tầng đầu tiên
-
-loop Tối đa 5-6 câu hỏi thích ứng
-  L -> FE : Chọn đáp án / "Chưa chắc chắn"
-  FE -> GW : POST /api/v2/domains/{slug}/placement/answer
-  GW -> Assess : Cập nhật ước lượng nhánh DAG
-  Assess --> FE : Câu hỏi kế tiếp hoặc kết thúc
+L -> FE : Chọn mục tiêu (đồng bộ tức thì toàn SPA)
+alt Thực hiện Kiểm tra xếp lớp
+  FE -> GW : POST /api/v2/domains/{slug}/placement/start
+  GW -> Assess : Nạp câu hỏi DAG (6 Core Spine nếu SE Toàn diện)
+  Assess --> FE : Trả câu hỏi phân tầng đầu tiên
+  loop Tối đa 5-6 câu hỏi thích ứng
+    L -> FE : Chọn đáp án / "Chưa chắc chắn"
+    FE -> GW : POST /api/v2/domains/{slug}/placement/{session_id}/answer
+    GW -> Assess : Cập nhật ước lượng nhánh DAG
+    Assess --> FE : Câu hỏi kế tiếp hoặc kết thúc
+  end
+  Assess -> Assess : Chặn cứng điểm ≤ PLACEMENT_DEPTH_CAP (0,50)
+  Assess -> DB : Ghi user_node_competency (placement_cleared=True)\n+ user_learning_paths + outbox_events
+  Assess --> FE : Trả kết quả xếp lớp & mở khóa nút con
+else Bỏ qua định vị
+  FE -> GW : POST /api/v2/domains/{slug}/placement/skip
+  GW -> Assess : Lưu status=skipped bền vững
+  Assess --> FE : Mở thẳng lộ trình từ Tầng 1
 end
-
-Assess -> Assess : Chặn cứng điểm ≤ PLACEMENT_DEPTH_CAP (0,50)
-Assess -> DB : Ghi user_node_competency (placement_cleared=True)\n+ user_learning_paths + outbox_events
-Assess --> FE : Trả kết quả xếp lớp & mở khóa nút con
 @enduml
