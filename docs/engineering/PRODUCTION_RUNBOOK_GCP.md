@@ -1,6 +1,6 @@
 # Sổ tay Vận hành & Khắc phục Sự cố Production GCP (`Plumora v11.9`)
 
-Tài liệu này ghi lại **trạng thái triển khai thực tế (`24/12/2026`)** của hệ thống **`Plumora v11.9` (`D-82`, `main` `ccfa484`)** trên Google Cloud Platform (GCP), kèm quy trình cập nhật code, xử lý sự cố và dọn sạch tài nguyên sau buổi bảo vệ khóa luận.
+Tài liệu này ghi lại **trạng thái triển khai thực tế (`24/12/2026`)** của hệ thống **`Plumora v11.9` (`D-82`, `main` `23c548c`)** trên Google Cloud Platform (GCP), kèm quy trình cập nhật code, xử lý sự cố và dọn sạch tài nguyên sau buổi bảo vệ khóa luận.
 
 > **Cảnh báo bảo mật:** Repo GitHub đang ở chế độ **Public** — **tuyệt đối không** ghi mật khẩu, API Key, OAuth Secret, token DuckDNS, địa chỉ IP thực hay tài khoản SSH cá nhân vào tài liệu này. Mọi giá trị nhạy cảm chỉ lưu trong file `.env.prod` (`chmod 600`) và `~/duckdns.sh` (`chmod 700`) trên VM.
 

@@ -1,6 +1,6 @@
-# Tài liệu Thiết kế Hệ thống Plumora (`v11.8`)
+# Tài liệu Thiết kế Hệ thống Plumora (`v11.9`)
 
-Phiên bản hiện hành: **`11.8.0`** — **OTP 6 Số Thuần, Plumi Discovery 1 Luồng, `/se-roadmap` 2 Pha, `QuickZpdFeedbackBar` 2 Hàng & AI Copilot Staging 2 Cột (`D-73`..`D-81`)**.
+Phiên bản hiện hành: **`11.9.0`** — **Hardening Pre-Production, Giám sát LLM (`0008`), GCP Pilot (`Caddy 2.8`), OTP 6 Số Thuần, Plumi Discovery 1 Luồng, `/se-roadmap` 2 Pha & AI Copilot Staging 2 Cột (`D-73`..`D-82`)**.
 Kiến trúc tuân thủ **Modular Clean Architecture (`<= 550 LOC/file`)**, **Hexagonal Ports & Adapters**, **3-Phase `SqlAlchemyUnitOfWork`**, **4 Isolated Microservices + API Gateway + PostgreSQL 16 (4 Schema & Role cô lập) + Redis 7 Streams**, và **Zero-Torch RL Kernel (`GNN-PPO v6.1`)**.
 
 ---
@@ -28,8 +28,8 @@ flowchart TB
     LLM["SharedLlmGatewayAdapter\nGrader 15.0s / Copilot 45.0s + Pre-Gate & 24h Cache\n+ DeterministicRubricGrader Fallback"]
     RLCore["Shared Zero-Torch RL Kernel & Artifacts\nrl/src/plumora_rl/{domain,inference} + gnn_ppo_v6_1_base.zip (SHA-256)"]
 
-    PG[("PostgreSQL 16 — 4 Isolated Schemas (Alembic 0001–0007)\nauth_svc | content_svc | assess_svc | rec_ai_svc")]
-    RD[("Redis 7 (Shared RedisConnectionProvider)\nFeature Cache • KG Epoch • Active Model Sync • Ghost-JWT\nStreams: plumora:competency_events & plumora:stream:domain_events")]
+    PG[("PostgreSQL 16 — 4 Isolated Schemas (Alembic 0001–0008)\nauth_svc | content_svc | assess_svc | rec_ai_svc")]
+    RD[("Redis 7 (Shared RedisConnectionProvider)\nFeature Cache • KG Epoch • Active Model Sync • Ghost-JWT • LLM Circuit Breaker\nStreams: plumora:competency_events & plumora:stream:domain_events")]
 
     AssessSvc --> Sandbox
     AssessSvc --> LLM
@@ -62,7 +62,7 @@ flowchart TB
         end
 
         subgraph InitJob["Khởi tạo Schema & Seed Idempotent"]
-            Seed["plumora-db-migrate-seed (restart: no)\nalembic upgrade head (0001–0007) + init_db_and_seed()"]
+            Seed["plumora-db-migrate-seed (restart: no)\nalembic upgrade head (0001–0008) + init_db_and_seed()"]
         end
 
         subgraph SvcNet["4 Runtime Services (service_completed_successfully -> healthy)"]
@@ -96,9 +96,11 @@ flowchart TB
     end
 ```
 
+- **Triển khai Production GCP Pilot (`docker-compose.prod.yml` + `deploy/Caddyfile`):** Bổ sung **`caddy:2.8-alpine`** (`:80/:443` Auto-HTTPS Let's Encrypt qua DuckDNS `https://plumora-pilot.duckdns.org`, chặn `/api/v2/internal*`, `/docs`, `/redoc`, `/openapi.json`), chạy **`9` container thường trực** (`--workers 1`, shared image `plumora-backend:v11.9`, PostgreSQL `shared_buffers=128MB, max_connections=60`, Redis `96mb noeviction AOF`) trên VM `e2-medium` (4 GB RAM + `2 GB` Swap). Chi tiết vận hành tại [PRODUCTION_RUNBOOK_GCP.md](engineering/PRODUCTION_RUNBOOK_GCP.md).
+
 ---
 
-## 3. Mô hình Dữ liệu 4 Schema Cô lập (`DIAG-ERD` — Alembic `0001`–`0007`)
+## 3. Mô hình Dữ liệu 4 Schema Cô lập (`DIAG-ERD` — Alembic `0001`–`0008`)
 
 Ánh xạ trực tiếp với 4 Schema PostgreSQL thực tế trên `plumora_dev`:
 
@@ -227,11 +229,12 @@ erDiagram
     }
 ```
 
-- **Các bảng hạ tầng bổ trợ (đầy đủ 27 bảng across 4 schemas):**
-  - `auth_svc`: `alembic_version`, `service_marker`
-  - `content_svc`: `depth_questions`, `grading_rubrics`, `outbox_events` (`idx_content_outbox_pending`), `service_marker`
-  - `assess_svc`: `learner_discovery_profiles`, `assessment_sessions`, `user_notifications`, `outbox_events` (`idx_assess_outbox_pending`), `consumed_events`, `service_marker`
-  - `rec_ai_svc`: `backoffice_notifications`, `recommendation_logs`, `llm_usage_logs`, `online_eval_runs`, `consumed_events`, `service_marker`
+- **Các bảng hạ tầng bổ trợ (đầy đủ `31` bảng trong `4` schema cô lập = `31` bảng toàn CSDL):**
+  - `auth_svc` (`6` bảng): `users`, `user_oauth_identities`, `email_verification_tokens`, `alembic_version` *(theo `search_path` đặt `auth_svc` đầu tiên bởi `migrations.py`; lưu ý `backend/alembic/env.py` chưa ghim `version_table_schema` nên DB trống chạy `alembic` trước `migrations.py` sẽ đặt tạm ở `public`)*, `schema_migrations`, `service_marker`
+  - `content_svc` (`8` bảng): `domains`, `domain_concept_map`, `se_goal_blueprints`, `depth_questions`, `grading_rubrics`, `code_challenges`, `outbox_events` (`idx_content_outbox_pending`), `service_marker`
+  - `assess_svc` (`9` bảng): `learner_discovery_profiles`, `assessment_sessions`, `user_learning_paths`, `user_node_competency`, `attempt_records`, `user_notifications`, `outbox_events` (`idx_assess_outbox_pending`), `consumed_events`, `service_marker`
+  - `rec_ai_svc` (`8` bảng): `backoffice_notifications`, `recommendation_logs`, `rl_experience_buffer`, `model_registry`, `llm_usage_logs` (bổ sung **`error_summary VARCHAR(240) NULL`** từ Alembic `0008`), `online_eval_runs`, `consumed_events`, `service_marker`
+  - *Ghi chú timeout LLM Gateway:* Hai tác vụ chính dùng override riêng (`PLUMORA_LLM_GRADER_TIMEOUT_S=15.0`, `PLUMORA_LLM_COPILOT_TIMEOUT_S=45.0`); giá trị fallback chung `PLUMORA_LLM_TIMEOUT_S` (dùng cho tác vụ không override như `admin_llm_ping`) mặc định là `8.0s` ở local (`docker-compose.yml`) và `15.0s` ở prod (`docker-compose.prod.yml`).
 
 ---
 
@@ -343,11 +346,11 @@ flowchart TB
 
 ---
 
-## 8. Hợp đồng API Trọng yếu & Sự kiện `Redis Streams` (`v11.8`)
+## 8. Hợp đồng API Trọng yếu & Sự kiện `Redis Streams` (`v11.9`)
 
 | Nhóm / Endpoint chính | Vai trò | Hành vi / Hợp đồng |
 | :--- | :--- | :--- |
-| `POST /api/v1/auth/{register,login,logout,verify-email,resend-verification}`, Google/GitHub OAuth | Công khai / Đã login | Đăng ký Email gửi **OTP 6 số thuần** (HMAC-SHA256 muối `rec_id`, khóa Redis Lua 5 lần/15p `429 OTP_TOO_MANY_ATTEMPTS`, cooldown `SET NX` 60s, 0 migration DB); `403 EMAIL_NOT_VERIFIED` trả `details.{email, email_masked}`; JWT/Cookie + `Ghost-JWT` (fail-closed `503` cho quyền cao & mutation khi Redis lỗi). |
+| `GET /api/v1/auth/providers`, `POST /api/v1/auth/{register,login,logout,verify-email,resend-verification}`, Google/GitHub OAuth | Công khai / Đã login | `providers` trả thêm `local_register_enabled`, `require_pilot_invite_code`; cờ production `ALLOW_LOCAL_REGISTER` / `REQUIRE_PILOT_INVITE_CODE` & cấm placeholder `CHANGE_ME_*` (`create_admin_cli.py` cho Admin prod); đăng ký Email gửi **OTP 6 số thuần** (HMAC-SHA256 muối `rec_id`, khóa Redis Lua 5 lần/15p `429 OTP_TOO_MANY_ATTEMPTS`, cooldown `SET NX` 60s); `403 EMAIL_NOT_VERIFIED` trả `details.{email, email_masked}`; JWT/Cookie + `Ghost-JWT` (fail-closed `503` cho quyền cao & mutation khi Redis lỗi). |
 | `GET /api/v2/domains`, `GET /api/v2/domains/{slug}/roadmap` | `learner+` | Trả trạng thái DAG + Ebbinghaus $R(t)$ động + `placement_cleared` + `highest_verified_tier` (phục vụ cả `/se-roadmap` 2 Pha). |
 | `GET /api/v2/learning-paths/fit-advisor` | `learner` | Xếp hạng 6 Goal Blueprints từ dữ liệu học thực tế, kích hoạt `should_suggest_pivot` khi chạm trần/trượt cụm liên tiếp. |
 | `POST /api/v2/onboarding/discover/*`, `POST /api/v2/domains/{slug}/placement/*` | `learner` | Hỏi đáp thích ứng **4 câu / +5 câu MCQ nhanh** (`beginner` `answers: []`, chấm & chống trùng `question_id` phía server); Placement hỗ trợ **`se_adaptive` (6 Core Spine, `<= 50%` cap)** và `POST /placement/skip` bền vững (`AssessmentSessionModel.status="skipped"`). |
@@ -358,7 +361,7 @@ flowchart TB
 | `POST /api/v2/concepts/{slug}/code-sandbox/submit`<br>`POST /api/v2/concepts/{slug}/engineering-lab/review-submit` | `learner` | Chấm chính thức (Code hoặc PR Review/Incident Triage), ACID UoW + Outbox + lên `1.00 Mastery`. |
 | `POST /api/v2/recommendations` | `learner` | Suy luận Zero-Torch `GNN-PPO v6.1` + `ZPD Fatigue` + `Ebbinghaus Guardrail`, đọc feature cache Redis. |
 | `POST/PUT /api/v2/expert/*` (`domains`, `nodes`, `edges`, `questions`, `code-challenges`, `copilot/draft-concept`, `shadow-check`, `delete-impact`, `rubric/dry-run`) | `expert`, `admin` | Quản lý 2-Space CMS (URL-driven), Kahn DAG check (`422`), `Readiness Gate` (gồm Playbook `>= 300` ký tự / `>= 60` từ / `>= 3` `##` + `micro_checks`), **`copilot/draft-concept`** hỗ trợ `regenerate_pillar` (`playbook \| diagram \| questions \| lab`, timeout `45.0s`), chặn xóa `published` (`409`), lưu thẳng `draft`. |
-| `GET/POST/DELETE /api/v2/admin/*` (`online-rl/status`, `micro-batch`, `policy-inspector/sanity-checks`, `models/*`, `users/*`, `pilot/*`) | `admin` | Theo dõi `v6.1` tại `/observability`, Safe Online RL tại `/online-rl`, Registry + `5/5` Sanity Checks (`PedagogicalSanityCard`) & `1-Click Rollback` tại `/model-registry`, quản lý Staff/Users + Ghost-JWT tức thì khi đổi `role`. |
+| `GET/POST/DELETE /api/v2/admin/*` (`online-rl/status`, `micro-batch`, `policy-inspector/sanity-checks`, `llm-observability`, `llm-observability/{reset-circuit,ping}`, `models/*`, `users/*`, `pilot/*`) | `admin` | Theo dõi `v6.1` tại `/observability`, Safe Online RL tại `/online-rl` (lọc `qa_internal`, Gateway timeout `90s`), Registry + `5/5` Sanity Checks (`PedagogicalSanityCard`) & `1-Click Rollback` tại `/model-registry`, **Giám sát LLM tại `/llm`** (Redis Circuit Breaker, Reset giữ quota ngày, Ping live `gemini-3.8-flash`), quản lý Staff/Users + Ghost-JWT tức thì khi đổi `role`. |
 | `GET/POST /api/v2/backoffice/notifications` | `expert`, `admin` | Cảnh báo vận hành lưu bền vững tại `rec_ai_svc.backoffice_notifications` (SQL `func.count()` chỉ đếm `critical`/`warning` chưa đọc; `read-all` lọc `resolved_at.is_(None)`). |
 
 - **Sự kiện Redis Streams:** `plumora:competency_events` mang payload 14 đặc trưng (`graph_obs_before`, `graph_obs_after`, `graph_version`, `content_version`, `behavior_prob`, `goal_mastered`, `cohort_type`) được tiêu thụ idempotent qua `rec_ai_svc.consumed_events`; `plumora:stream:domain_events` đồng bộ `plumora:kg:epoch` giữa các worker khi Expert xuất bản.

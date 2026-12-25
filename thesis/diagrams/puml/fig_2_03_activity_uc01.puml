@@ -6,20 +6,22 @@ if (Chọn phương thức OAuth?) then (Google / GitHub)
   :Chuyển hướng tới OAuth Provider;
   :Nhận authorization code & Xác thực;
   if (Tài khoản đã liên kết?) then (Chưa)
-    :Tạo tài khoản Learner\n(cohort mặc định = pilot);
+    :Tạo tài khoản Learner\n(cohort mặc định theo môi trường);
   else (Đã có)
   endif
 else (Email & Mật khẩu)
   if (Tài khoản mới?) then (Đăng ký)
-    :Kiểm tra định dạng & trùng email;
+    :Kiểm tra cờ cho phép đăng ký &\nđịnh dạng / trùng email;
     :Băm mật khẩu bằng Argon2id;
-    :Sinh token xác thực email có hạn;
+    :Gửi mã OTP 6 số thuần (HMAC-SHA256\nmuối UUID, khóa Redis Lua 5 lần/15 phút);
   else (Đăng nhập)
-    :Kiểm tra hash Argon2id;
+    :Kiểm tra hash Argon2id & email_verified;
     if (Mật khẩu hợp lệ?) then (Sai)
       :Trả lỗi 401 (Sai thông tin);
       stop
-    else (Đúng)
+    else (Chưa xác thực email)
+      :Trả 403 mở lại màn nhập OTP 6 số;
+      stop
     endif
   endif
 endif

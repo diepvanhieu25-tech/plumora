@@ -322,13 +322,21 @@ async function main() {
       });
     });
 
-    // 3.9 Learner Domains Hub
+    // 3.9 Learner Domains Hub (dismiss auto-peek bubble so green SE hero banner is clean)
     screenTag.current = 'fig_3_09_learner_domains';
     await page.goto(`${base}/domains`, { waitUntil: 'networkidle' });
     await page.getByTestId('scr09-multi-domain-hub').waitFor({ state: 'visible', timeout: 12000 });
-    await snap(page, 'fig_3_09_learner_domains.png', 1000, findings);
+    await page.waitForTimeout(500);
+    if ((await page.getByTestId('plumi-peek-close-btn').count()) > 0) {
+      await page.getByTestId('plumi-peek-close-btn').click();
+      await page.waitForTimeout(250);
+    }
+    await snap(page, 'fig_3_09_learner_domains.png', 700, findings);
 
-    // 3.10 Learner Roadmap DAG + Plumi Popover
+    // 3.10 Learner Roadmap DAG + Plumi 3-step AI Recommendation Popover
+    await page.evaluate(async () => {
+      await fetch('/api/v2/domains/se_adaptive/placement/skip', { method: 'POST' });
+    });
     screenTag.current = 'fig_3_10_learner_roadmap_plumi';
     await page.goto(`${base}/domains/backend/roadmap`, { waitUntil: 'networkidle' });
     await page.getByTestId('scr11-multi-domain-roadmap').waitFor({ state: 'visible', timeout: 12000 });
@@ -402,11 +410,11 @@ async function main() {
       await expPage.getByTestId('live-rubric-dry-run-panel').getByRole('button', { name: 'Chạy thử Bộ chấm' }).click();
       await expPage.getByTestId('live-rubric-dry-run-result').waitFor({ state: 'visible', timeout: 10000 });
     }
-    // Frame cleanly without leaving the left sidebar completely empty or clipping under top header
+    // Frame cleanly: show full Live Rubric Dry-Run card & both criteria below sticky header
     await expPage.evaluate(() => {
       const panel = document.querySelector('[data-testid="live-rubric-dry-run-panel"]');
       if (panel) {
-        const y = panel.getBoundingClientRect().top + window.scrollY - 260;
+        const y = panel.getBoundingClientRect().top + window.scrollY - 96;
         window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
       }
     });
@@ -436,22 +444,39 @@ async function main() {
     await admPage.getByTestId('login-submit-btn').click();
     await admPage.getByTestId('admin-ai-center-page').waitFor({ state: 'visible', timeout: 12000 });
 
-    // 3.17 Admin AI Center Overview + KPI ZPD + 5/5 Sanity Checks
+    // 3.17 Admin AI Center Overview + KPI Forest/Emerald/Water/Earth
     admTag.current = 'fig_3_17_admin_ai_center';
     await admPage.getByTestId('bo-ai-tab-overview').click();
-    await admPage.waitForTimeout(500);
+    await admPage.waitForTimeout(800);
+    await admPage.evaluate(() => {
+      document.querySelectorAll('[role="status"], [data-testid="toast-item"]').forEach((el) => el.remove());
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await snap(admPage, 'fig_3_17_admin_ai_center.png', 1000, findings);
+
+    // 3.18 Admin Model Registry & 5/5 Pedagogical Sanity Checks
+    admTag.current = 'fig_3_18_admin_model_registry';
+    await admPage.getByTestId('bo-ai-tab-registry').click();
+    await admPage.getByTestId('scr19-admin-registry').waitFor({ state: 'visible', timeout: 10000 });
     if ((await admPage.getByTestId('admin-run-sanity-checks-btn').count()) > 0) {
       await admPage.getByTestId('admin-run-sanity-checks-btn').click();
       await admPage.getByTestId('admin-sanity-results').waitFor({ state: 'visible', timeout: 15000 });
     }
-    await admPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await snap(admPage, 'fig_3_17_admin_ai_center.png', 1000, findings);
-
-    // 3.18 Admin Model Registry & Safe Online RL
-    admTag.current = 'fig_3_18_admin_model_registry';
-    await admPage.getByTestId('bo-ai-tab-registry').click();
-    await admPage.getByTestId('scr19-admin-registry').waitFor({ state: 'visible', timeout: 10000 });
+    await admPage.evaluate(() => {
+      document.querySelectorAll('[role="status"], [data-testid="toast-item"]').forEach((el) => el.remove());
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
     await snap(admPage, 'fig_3_18_admin_model_registry.png', 1000, findings);
+
+    // 3.19 Admin LLM Monitor Tab (v11.9)
+    admTag.current = 'fig_3_19_admin_llm_monitor';
+    await admPage.getByTestId('bo-ai-tab-llm').click();
+    await admPage.waitForTimeout(900);
+    await admPage.evaluate(() => {
+      document.querySelectorAll('[role="status"], [data-testid="toast-item"]').forEach((el) => el.remove());
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await snap(admPage, 'fig_3_19_admin_llm_monitor.png', 1000, findings);
 
     // Extra audit sweep on Admin RBAC & Pilot Study pages + clean up temp user
     admTag.current = 'audit_admin_users';

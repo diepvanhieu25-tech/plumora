@@ -3029,6 +3029,15 @@
             "data_type": "timestamp with time zone",
             "is_nullable": false,
             "column_default": "now()"
+          },
+          {
+            "schema_name": "rec_ai_svc",
+            "table_name": "llm_usage_logs",
+            "ordinal_position": 8,
+            "column_name": "error_summary",
+            "data_type": "character varying(240)",
+            "is_nullable": true,
+            "column_default": null
           }
         ],
         "constraints": [
@@ -6506,6 +6515,15 @@
         "data_type": "timestamp with time zone",
         "is_nullable": false,
         "column_default": "now()"
+      },
+      {
+        "schema_name": "rec_ai_svc",
+        "table_name": "llm_usage_logs",
+        "ordinal_position": 8,
+        "column_name": "error_summary",
+        "data_type": "character varying(240)",
+        "is_nullable": true,
+        "column_default": null
       }
     ],
     "constraints": [

@@ -9,19 +9,24 @@ participant "user-auth\n(:8001)" as Auth
 database "PostgreSQL\n& Redis 7" as Infra
 
 == Luồng 1: Chuyên gia biên soạn & xuất bản học liệu ==
-Exp -> FE : Mở AI Authoring Copilot & nhập chủ đề mới
-FE -> Cont : POST /api/v2/expert/copilot/draft-concept
-Cont --> FE : Trả bản nháp (Playbook, DSL, 5 câu hỏi, Lab) [Nháp]
-Exp -> FE : Chỉnh sửa, chạy thử Rubric Dry-Run & lưu đồ thị
+Exp -> FE : Mở Modal AI Copilot Staging 2 cột
+FE -> Cont : POST /api/v2/expert/copilot/draft-concept (≤ 45s)
+Cont --> FE : Trả bản nháp & hỗ trợ regenerate_pillar [Nháp]
+Exp -> FE : Sửa inline, chạy thử Rubric Dry-Run & lưu đồ thị
 FE -> Cont : PUT /api/v2/expert/domains/{slug}/graph
 Cont -> Cont : Kiểm tra chu trình bằng thuật toán Kahn
 Cont -> Infra : Lưu học liệu + outbox_events (cập nhật KG Epoch)
 Cont --> FE : Trả kết quả lưu & Readiness Gate
 
-== Luồng 2: Quản trị viên vận hành Safe Online RL & RBAC ==
+== Luồng 2: Quản trị viên vận hành Safe Online RL, LLM & RBAC ==
+Adm -> FE : Mở tab Giám sát LLM / Ping / Đặt lại mạch
+FE -> Rec : GET /api/v2/admin/llm-observability (+ /ping, /reset-circuit)
+Rec -> Infra : Đọc llm_usage_logs & trạng thái Circuit Redis
+Rec --> FE : Trả KPI, log lỗi đã làm sạch & hạn mức ngày
+
 Adm -> FE : Kích hoạt huấn luyện cập nhật trực tuyến
-FE -> Rec : POST /api/v2/admin/rl/online-train
-Rec -> Infra : Lọc rl_experience_buffer (loại demo, khớp version)
+FE -> Rec : POST /api/v2/admin/online-rl/micro-batch (timeout 90s)
+Rec -> Infra : Lọc rl_experience_buffer (loại demo, qa_internal)
 Rec -> Rec : Huấn luyện vi lô (KL ≤ 0,02) & Safety Gate 200 kịch bản
 alt Vượt cổng an toàn
   Rec -> Infra : Lưu ứng viên vào model_registry (SHA-256)

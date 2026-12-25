@@ -280,6 +280,7 @@ Table khuyen_nghi_ai.nhat_ky_su_dung_llm {
   do_tre_ms int [not null, default: 0]
   tong_so_token int [not null, default: 0]
   ngay_ghi datetime [not null, default: `now()`]
+  tom_tat_loi string
 }
 
 Table khuyen_nghi_ai.nhat_ky_khuyen_nghi {

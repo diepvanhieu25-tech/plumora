@@ -10,7 +10,7 @@ from functools import lru_cache
 from typing import Any
 
 import redis
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -402,6 +402,17 @@ def _record_recommendation_log_safe(
             and existing.recommended_mode == mode_val
         ):
             return
+        # AC-V11.9-ADHERENCE-02: Supersede older pending recommendations for the same (user, domain)
+        # so subsequent sequential learning steps never resurrect stale pending logs as false overrides.
+        db.execute(
+            update(RecommendationLogModel)
+            .where(
+                RecommendationLogModel.user_id == user_id,
+                RecommendationLogModel.domain_slug == resp.domain_slug,
+                RecommendationLogModel.outcome_status == "pending",
+            )
+            .values(outcome_status="superseded", resolved_at=datetime.now(UTC))
+        )
         db.add(
             RecommendationLogModel(
                 id=uuid.uuid4(),

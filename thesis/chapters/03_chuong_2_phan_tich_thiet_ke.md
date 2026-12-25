@@ -25,7 +25,7 @@ Bảng 2.1: Đặc tả chi tiết 10 hoạt động nghiệp vụ cốt lõi c�
 | STT | Tên hoạt động | Dữ liệu đầu vào | Dữ liệu đầu ra | Người dùng cuối |
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | Đăng ký, xác thực và đăng nhập | Email, mật khẩu thô hoặc mã ủy quyền OAuth Google/GitHub, cổng truy cập | Tài khoản băm Argon2id, phiên JWT gắn mã định danh phiên, cookie HttpOnly | Khách vãng lai, Học viên, Chuyên gia, Quản trị viên |
-| 2 | Khảo sát định hướng đầu vào | Mục tiêu nghề nghiệp, thời lượng học dự kiến và tối đa 10 câu trả lời chẩn đoán mini | Hồ sơ định hướng, điểm phù hợp của 6 khuôn mẫu mục tiêu và gợi ý Top 3 | Học viên |
+| 2 | Khảo sát định hướng đầu vào | Lựa chọn trực tiếp 1 trong 6 mục tiêu hoặc 4 câu hỏi thích ứng cùng trợ lý Plumi (bổ sung 5 câu trắc nghiệm nhanh với nhánh fresher hoặc junior_plus) | Hồ sơ định hướng, điểm phù hợp của 6 khuôn mẫu mục tiêu và gợi ý Top 3 | Học viên |
 | 3 | Kiểm tra xếp lớp thích ứng | Các câu trả lời theo cấu trúc DAG (tối đa 5–6 câu, hỗ trợ chọn chưa chắc chắn) | Điểm năng lực khởi tạo bị chặn tối đa 50% và cờ mở khóa nhánh đồ thị | Học viên |
 | 4 | Chọn mục tiêu và theo dõi lộ trình | Mã khuôn mẫu mục tiêu hoặc yêu cầu tư vấn chuyển đổi mục tiêu | Bản ghi mục tiêu hoạt động duy nhất, tiến độ đồng bộ 6 khái niệm lõi | Học viên |
 | 5 | Học Playbook và làm kiểm tra nhanh | Lựa chọn khái niệm hợp lệ, câu trả lời kiểm tra nhanh phía máy chủ | Tỷ lệ đạt (yêu cầu từ 80% trở lên để mở Đào sâu; dưới 80% chờ 20 giây) | Học viên |
@@ -57,12 +57,12 @@ Bảng 2.2: Bảng phân rã Tác nhân và Use Case hệ thống Plumora
 | :--- | :--- | :--- |
 | Khách vãng lai | Đăng ký & Đăng nhập hệ thống | Đăng ký bằng email và xác thực bằng token gửi qua email; Đăng nhập nội bộ (Argon2id); Đăng nhập liên kết OAuth Google/GitHub. |
 | Học viên | Đăng xuất & Quản lý phiên | Đăng xuất và ghi nhận thu hồi mã JWT trên Redis; Tự động kiểm tra quyền truy cập Cổng Học viên. |
-| | Khảo sát & Xếp lớp thích ứng | Thực hiện khảo sát định hướng và tối đa 10 câu chẩn đoán mini; Làm bài xếp lớp phân tầng DAG (trần 50%); Chọn mục tiêu hoạt động. |
+| | Khảo sát & Xếp lớp thích ứng | Thực hiện luồng khởi đầu 2 nhánh (chọn thẳng mục tiêu hoặc trò chuyện cùng Plumi 4 câu + 5 câu nhanh theo trình độ); Làm bài xếp lớp phân tầng DAG (trần 50%, có tùy chọn bỏ qua); Chọn mục tiêu hoạt động. |
 | | Học tập & Đánh giá 5 tầng | Học Playbook 5 khối và sơ đồ vector; Làm kiểm tra nhanh (≥ 80%); Đào sâu 5 tầng (MCQ T1–2, Rubric T3–5 cộng dồn 3 lượt + Socratic); Thực hiện kế hoạch củng cố. |
 | | Thực hành Engineering Lab | Chạy thử mã nguồn chế độ chỉ đọc; Nộp bài sửa lỗi mã nguồn trong môi trường cô lập; Nộp bài đánh giá mã và phân tích sự cố. |
 | | Nhận khuyến nghị RL & Ôn tập | Xem gợi ý cặp khái niệm và chế độ học từ GNN-PPO; Xem nhắc ôn Ebbinghaus và hoãn nhắc 24 giờ; Xem tư vấn chuyển đổi mục tiêu. |
 | Chuyên gia nội dung | Quản trị đồ thị & Học liệu CMS | Thêm/sửa khái niệm và cạnh tiên quyết (kiểm tra Kahn); Dùng AI Authoring Copilot sinh bản nháp; Chạy thử bộ chấm Rubric; Kiểm tra cổng sẵn sàng và xuất bản; Xem phân tích nhóm học viên. |
-| Quản trị viên | Vận hành AI, Online RL & RBAC | Kế thừa toàn bộ Use Case của Chuyên gia; Giám sát ZPD và 5 kiểm chứng sư phạm; Giả định chính sách What-If; Chạy Safe Online RL và kích hoạt/khôi phục mô hình; Đổi vai trò/khóa tài khoản và xuất dữ liệu nghiên cứu. |
+| Quản trị viên | Vận hành AI, Online RL & RBAC | Kế thừa toàn bộ Use Case của Chuyên gia; Giám sát ZPD, 5 kiểm chứng sư phạm trong Kho phiên bản và Giám sát LLM; Chạy Safe Online RL và kích hoạt/khôi phục mô hình; Đổi vai trò/khóa tài khoản và xuất dữ liệu nghiên cứu. |
 | OAuth Google/GitHub | Ủy quyền danh tính liên kết | Cấp mã ủy quyền và thông tin hồ sơ chuẩn hóa trong luồng đăng nhập OAuth của Khách vãng lai/Học viên. |
 | Shared LLM Gateway | Hỗ trợ chấm điểm & Sinh nháp | Chấm tự luận Tầng 3–5 và báo cáo sự cố kèm gợi ý Socratic; Chấm thử Rubric cho Chuyên gia; Sinh bản nháp học liệu cho AI Copilot. |
 
@@ -96,9 +96,9 @@ Bảng 2.4: Đặc tả Use Case UC-02 — Khảo sát định hướng và Ki�
 | **Tên Use Case** | UC-02: Khảo sát định hướng và Kiểm tra xếp lớp thích ứng |
 | **Mô tả** | Giúp học viên mới xác định lộ trình mục tiêu phù hợp qua khảo sát định hướng và đánh giá sơ bộ năng lực theo cấu trúc đồ thị nhưng giữ trần điểm khởi tạo ở mức 50% để tránh mở khóa nhảy cóc. |
 | **Tác nhân** | Học viên. |
-| **Đầu vào** | Câu trả lời khảo sát mục tiêu nghề nghiệp, tối đa 10 câu chẩn đoán mini và tối đa 5–6 câu hỏi phân tầng xếp lớp. |
+| **Đầu vào** | Lựa chọn trực tiếp mục tiêu hoặc 4 câu hỏi thích ứng qua Plumi (cộng 5 câu trắc nghiệm nhanh cho nhánh fresher hoặc junior_plus) và tối đa 5–6 câu hỏi phân tầng xếp lớp. |
 | **Đầu ra** | Hồ sơ định hướng, danh sách Top 3 mục tiêu đề xuất, 1 mục tiêu hoạt động được kích hoạt và trạng thái năng lực khởi tạo cho từng khái niệm. |
-| **Luồng cơ bản** | 1. Học viên hoàn thành biểu mẫu định hướng và bài chẩn đoán mini tối đa 10 câu.<br>2. Hệ thống tính điểm phù hợp trên 6 khuôn mẫu mục tiêu và đề xuất Top 3 lộ trình.<br>3. Học viên chọn 1 mục tiêu hoạt động (thích ứng liên cụm hoặc chuyên sâu một lĩnh vực).<br>4. Học viên bắt đầu bài kiểm tra xếp lớp thích ứng; hệ thống chọn câu hỏi theo tầng DAG và loại trừ các câu đã làm ở bước chẩn đoán.<br>5. Kết thúc 5–6 câu, hệ thống tính năng lực khởi tạo, áp dụng trần cứng tối đa 50% và đặt cờ mở khóa nhánh cho các nút con trên đồ thị. |
+| **Luồng cơ bản** | 1. Học viên chọn trực tiếp 1 trong 6 mục tiêu hoặc trò chuyện cùng trợ lý Plumi (4 câu lựa chọn đơn; nhánh fresher hoặc junior_plus làm thêm 5 câu trắc nghiệm nhanh).<br>2. Hệ thống tính điểm phù hợp trên 6 khuôn mẫu mục tiêu và đề xuất Top 3 lộ trình.<br>3. Học viên chọn 1 mục tiêu hoạt động (thích ứng liên cụm hoặc chuyên sâu một lĩnh vực).<br>4. Học viên bắt đầu bài kiểm tra xếp lớp thích ứng (hoặc chọn bỏ qua được lưu bền vững); hệ thống chọn câu hỏi theo tầng DAG và loại trừ các câu đã làm ở bước khởi đầu.<br>5. Kết thúc 5–6 câu, hệ thống tính năng lực khởi tạo, áp dụng trần cứng tối đa 50% và đặt cờ mở khóa nhánh cho các nút con trên đồ thị. |
 | **Luồng thay thế** | A1 (Học viên chọn bỏ qua bài kiểm tra xếp lớp hoặc chọn phương án chưa chắc chắn): Hệ thống ghi nhận đánh giá trung tính cho câu bỏ qua hoặc khởi tạo lộ trình bắt đầu từ các khái niệm gốc Tầng 1. |
 | **Luồng ngoại lệ** | E1 (Học viên đã hoàn tất khảo sát gọi lại giao diện/API khởi tạo lại): Hệ thống từ chối với mã lỗi 409 để bảo toàn dữ liệu tiến độ.<br>E2 (Mở một khái niệm thuộc lĩnh vực nằm ngoài mục tiêu đang kích hoạt): Trả mã lỗi 409 kèm hướng dẫn chuyển mục tiêu. |
 
@@ -111,8 +111,8 @@ Bảng 2.5: Đặc tả Use Case UC-03 — Học Playbook và Đào sâu 5 tần
 | **Tác nhân** | Học viên, Shared LLM Gateway. |
 | **Đầu vào** | Mã khái niệm, đáp án kiểm tra nhanh, câu trả lời từng tầng (T1–T5) và mã định danh lần nộp bài duy nhất. |
 | **Đầu ra** | Kết quả kiểm tra nhanh, điểm cộng dồn từng tiêu chí Rubric, gợi ý Socratic (khi thiếu ý) hoặc mở khóa Phòng thực hành khi đạt Tầng 5. |
-| **Luồng cơ bản** | 1. Học viên đọc bài giảng 5 khối và tương tác sơ đồ kiến trúc vector từng bước.<br>2. Học viên làm kiểm tra nhanh; máy chủ chấm tự động theo đáp án chuẩn và chỉ mở khóa Đào sâu khi đạt tối thiểu 80%.<br>3. Hệ thống khôi phục hoặc tạo phiên đào sâu từ tầng xác thực cao nhất hiện có.<br>4. Với Tầng 1–2: chấm trắc nghiệm tự động theo đáp án chuẩn. Với Tầng 3–5: gửi câu trả lời tự luận cùng bảng tiêu chí Rubric tới Shared LLM Gateway (thời gian chờ tối đa 8 giây) để chấm từng tiêu chí.<br>5. Hệ thống cộng dồn tiêu chí đạt qua tối đa 3 lượt; khi vượt qua Tầng 5 và đạt mức hiểu tối thiểu 75%, mở khóa Phòng thực hành kỹ thuật. |
-| **Luồng thay thế** | A1 (Cổng LLM vượt quá 8 giây hoặc mất kết nối): Tự động chuyển sang bộ chấm dự phòng theo từ khóa và quy tắc cố định để phiên học không bị gián đoạn.<br>A2 (Trả lời thiếu ý dưới 3 lượt): Hiển thị gợi ý Socratic theo đúng tiêu chí còn thiếu. |
+| **Luồng cơ bản** | 1. Học viên đọc bài giảng 5 khối và tương tác sơ đồ kiến trúc vector từng bước.<br>2. Học viên làm kiểm tra nhanh; máy chủ chấm tự động theo đáp án chuẩn và chỉ mở khóa Đào sâu khi đạt tối thiểu 80%.<br>3. Hệ thống khôi phục hoặc tạo phiên đào sâu từ tầng xác thực cao nhất hiện có.<br>4. Với Tầng 1–2: chấm trắc nghiệm tự động theo đáp án chuẩn. Với Tầng 3–5: gửi câu trả lời tự luận cùng bảng tiêu chí Rubric tới Shared LLM Gateway (thời gian chờ tối đa 15 giây, ưu tiên bộ nhớ đệm Redis 24 giờ khi trùng câu trả lời) để chấm từng tiêu chí.<br>5. Hệ thống cộng dồn tiêu chí đạt qua tối đa 3 lượt; khi vượt qua Tầng 5 và đạt mức hiểu tối thiểu 75%, mở khóa Phòng thực hành kỹ thuật. |
+| **Luồng thay thế** | A1 (Cổng LLM vượt quá 15 giây hoặc mất kết nối): Tự động chuyển sang bộ chấm dự phòng theo từ khóa và quy tắc cố định để phiên học không bị gián đoạn.<br>A2 (Trả lời thiếu ý dưới 3 lượt): Hiển thị gợi ý Socratic theo đúng tiêu chí còn thiếu. |
 | **Luồng ngoại lệ** | E1 (Kiểm tra nhanh dưới 80%): Áp dụng thời gian chờ 20 giây trước khi cho làm lại và không trả đáp án đúng về trình duyệt.<br>E2 (Sai liên tiếp đủ 3 lượt): Chuyển trạng thái sang chạm trần và tự động sinh Kế hoạch củng cố kiến thức.<br>E3 (Văn bản vô nghĩa hoặc sao chép nguyên đề/Rubric): Từ chối chấm với mã lỗi 422. |
 
 Bảng 2.6: Đặc tả Use Case UC-04 — Thực hành Engineering Lab cô lập
@@ -244,7 +244,7 @@ Hình 2.16 minh họa sự phối hợp nội bộ giữa assessment-grader và 
 
 Hình 2.17: Sequence Diagram UC-03 — Quick Check và 5-Depth Probing (LLM / Fallback)
 
-Hình 2.17 thể hiện rõ cách áp dụng mô hình giao dịch 3 pha trong lúc chấm tự luận Tầng 3–5: Pha 1 đọc đề bài và Rubric, Pha 2 gọi Shared LLM Gateway (có nhánh chuyển dự phòng nếu quá 8 giây hoặc mất kết nối), và Pha 3 mới mở giao dịch ghi nhận điểm cộng dồn cùng sự kiện Outbox.
+Hình 2.17 thể hiện rõ cách áp dụng mô hình giao dịch 3 pha trong lúc chấm tự luận Tầng 3–5: Pha 1 đọc đề bài và Rubric, Pha 2 gọi Shared LLM Gateway (giới hạn 15 giây cho chấm tự luận và 45 giây cho AI Copilot, kèm bộ nhớ đệm Redis 24 giờ và nhánh chuyển dự phòng khi mất kết nối), và Pha 3 mới mở giao dịch ghi nhận điểm cộng dồn cùng sự kiện Outbox.
 
 ![Sequence Diagram UC-04 Thực hành Isolated Engineering Lab](../assets/diagrams/fig_2_18_sequence_uc04.png)
 
@@ -338,9 +338,9 @@ Cụ thể, trình duyệt kết nối tới cổng 3000 của container fronten
 
 Hình 2.26: Clean Architecture, 3-Phase Unit of Work và Transactional Outbox (LLD)
 
-Như minh họa ở Phần B và Phần C của Hình 2.26, mỗi yêu cầu đánh giá có gọi dịch vụ ngoài hoặc chạy mã nguồn đều đi qua ba pha: Pha 1 mở giao dịch đọc ngắn để nạp đề bài, Rubric, kiểm tra tính duy nhất submission_id rồi đóng kết nối DB ngay lập tức; Pha 2 thực hiện tác vụ tốn thời gian bên ngoài khóa CSDL (gọi LLM giới hạn 8 giây có bộ chấm dự phòng, hoặc chạy Code Sandbox giới hạn 3 giây); Pha 3 mới mở giao dịch CSDL để ghi đồng thời điểm năng lực và bản ghi sự kiện vào bảng outbox_events trong cùng một lệnh commit. Sau đó, tiến trình nền OutboxRelay đọc tuần tự các sự kiện chưa gửi mà không gây khóa chặn lẫn nhau (dùng truy vấn SELECT ... FOR UPDATE SKIP LOCKED), rồi đẩy lên Redis 7 Streams với độ trễ mục tiêu dưới 500 ms. Nếu dịch vụ đích gặp sự cố hoặc vừa khởi động lại, Redis Streams tự động thu hồi các sự kiện đang xử lý dở (cơ chế XAUTOCLAIM); kết hợp kiểm tra bảng consumed_events, hệ thống bảo đảm mỗi sự kiện chỉ được xử lý đúng một lần, tránh ghi trùng dữ liệu.
+Như minh họa ở Phần B và Phần C của Hình 2.26, mỗi yêu cầu đánh giá có gọi dịch vụ ngoài hoặc chạy mã nguồn đều đi qua ba pha: Pha 1 mở giao dịch đọc ngắn để nạp đề bài, Rubric, kiểm tra tính duy nhất submission_id rồi đóng kết nối DB ngay lập tức; Pha 2 thực hiện tác vụ tốn thời gian bên ngoài khóa CSDL (gọi LLM giới hạn 15 giây cho chấm tự luận hoặc 45 giây cho AI Copilot, kèm bộ chấm dự phòng, hoặc chạy Code Sandbox giới hạn 3 giây); Pha 3 mới mở giao dịch CSDL để ghi đồng thời điểm năng lực và bản ghi sự kiện vào bảng outbox_events trong cùng một lệnh commit. Sau đó, tiến trình nền OutboxRelay đọc tuần tự các sự kiện chưa gửi mà không gây khóa chặn lẫn nhau (dùng truy vấn SELECT ... FOR UPDATE SKIP LOCKED), rồi đẩy lên Redis 7 Streams với độ trễ mục tiêu dưới 500 ms. Nếu dịch vụ đích gặp sự cố hoặc vừa khởi động lại, Redis Streams tự động thu hồi các sự kiện đang xử lý dở (cơ chế XAUTOCLAIM); kết hợp kiểm tra bảng consumed_events, hệ thống bảo đảm mỗi sự kiện chỉ được xử lý đúng một lần, tránh ghi trùng dữ liệu.
 
-**Cơ sở thiết kế (Vì sao dùng Giao dịch 3 pha và Outbox thay vì giữ khóa CSDL hoặc gọi HTTP đồng bộ giữa các dịch vụ?):** Nếu mở giao dịch CSDL xuyên suốt quá trình chờ API mô hình ngôn ngữ lớn (lên tới 8 giây) hoặc chờ trình thực thi mã nguồn (3 giây), toàn bộ bể kết nối cơ sở dữ liệu (connection pool) sẽ nhanh chóng bị cạn kiệt khi có nhiều học viên làm bài cùng lúc. Ngược lại, nếu sau khi ghi DB mới gọi HTTP đồng bộ sang dịch vụ AI để cập nhật dữ liệu, sự cố mạng tạm thời sẽ khiến dữ liệu giữa hai dịch vụ bị lệch vĩnh viễn. Giao dịch 3 pha giải phóng kết nối trong lúc chờ I/O chậm, còn mẫu Outbox biến việc đồng bộ liên dịch vụ thành trạng thái bền vững nằm ngay trong giao dịch ACID cục bộ.
+**Cơ sở thiết kế (Vì sao dùng Giao dịch 3 pha và Outbox thay vì giữ khóa CSDL hoặc gọi HTTP đồng bộ giữa các dịch vụ?):** Nếu mở giao dịch CSDL xuyên suốt quá trình chờ API mô hình ngôn ngữ lớn (lên tới 15 giây khi chấm tự luận hoặc 45 giây khi gọi AI Copilot) hoặc chờ trình thực thi mã nguồn (3 giây), toàn bộ bể kết nối cơ sở dữ liệu (connection pool) sẽ nhanh chóng bị cạn kiệt khi có nhiều học viên làm bài cùng lúc. Ngược lại, nếu sau khi ghi DB mới gọi HTTP đồng bộ sang dịch vụ AI để cập nhật dữ liệu, sự cố mạng tạm thời sẽ khiến dữ liệu giữa hai dịch vụ bị lệch vĩnh viễn. Giao dịch 3 pha giải phóng kết nối trong lúc chờ I/O chậm, còn mẫu Outbox biến việc đồng bộ liên dịch vụ thành trạng thái bền vững nằm ngay trong giao dịch ACID cục bộ.
 
 #### 2.3.2.2. Vòng đời trạng thái học tập của khái niệm (State Machine Diagram)
 
@@ -404,7 +404,7 @@ Bảng 2.10: Đặc tả bảng auth_svc.users
 | state_version | integer | NOT NULL | Bộ đếm phiên bản trạng thái phục vụ đồng bộ bộ nhớ đệm Feature Store |
 | created_at | timestamp with time zone | NOT NULL | Thời điểm khởi tạo tài khoản (UTC) |
 | role | varchar(16) | NOT NULL, DEFAULT 'learner' | Vai trò phân quyền RBAC (learner, expert hoặc admin) |
-| cohort_type | varchar(16) | NOT NULL, DEFAULT 'standard' | Phân nhóm thử nghiệm (mặc định pilot với người học mới, dùng lọc dữ liệu Online RL) |
+| cohort_type | varchar(16) | NOT NULL, DEFAULT 'standard' | Phân nhóm thử nghiệm (standard ở local/dev, pilot trên production, cô lập qa_internal khi huấn luyện Online RL) |
 | is_active | boolean | NOT NULL, DEFAULT true | Cờ kích hoạt hoặc vô hiệu hóa tài khoản |
 | email | varchar(255) | Partial UNIQUE WHERE (email IS NOT NULL), NULL | Địa chỉ thư điện tử (ràng buộc duy nhất không phân biệt hoa thường khi khác NULL) |
 | email_verified | boolean | NOT NULL, DEFAULT true | Trạng thái đã xác minh địa chỉ thư điện tử |
@@ -429,7 +429,7 @@ Bảng 2.12: Đặc tả bảng auth_svc.email_verification_tokens
 | :--- | :--- | :--- | :--- |
 | id | uuid | PK, UNIQUE, NOT NULL | Định danh duy nhất UUID của token xác minh email |
 | user_id | uuid | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE, INDEX, NOT NULL | Khóa ngoại tham chiếu tới auth_svc.users(id), tự động xóa bản ghi liên quan khi xóa bản ghi cha (ON DELETE CASCADE) |
-| token_hash | varchar(64) | UNIQUE, NOT NULL | Giá trị băm SHA-256 của token xác minh email (duy nhất) |
+| token_hash | varchar(64) | UNIQUE, NOT NULL | Giá trị băm HMAC-SHA256 muối theo định danh bản ghi của mã OTP 6 số (chống đoán mò qua Redis Lua) |
 | expires_at | timestamp with time zone | NOT NULL | Thời điểm hết hiệu lực của token |
 | used_at | timestamp with time zone | NULL | Thời điểm token đã được sử dụng (NULL nếu chưa dùng) |
 | created_at | timestamp with time zone | NOT NULL, DEFAULT now() | Thời điểm tạo token |
@@ -527,7 +527,7 @@ Bảng 2.18: Đặc tả bảng content_svc.code_challenges
 | is_active | boolean | Partial UNIQUE WHERE (is_active IS TRUE), NOT NULL, DEFAULT true | Cờ đánh dấu phiên bản Lab đang được phục vụ chính thức |
 | version | integer | NOT NULL, DEFAULT 1 | Số phiên bản bài Lab |
 | display_order | integer | NOT NULL, DEFAULT 0 | Thứ tự hiển thị bài Lab |
-| lab_type | varchar(32) | NOT NULL, DEFAULT 'pr_audit' | Phân loại hình thức Lab (code_fix, pr_audit hoặc incident_triage) |
+| lab_type | varchar(32) | NOT NULL, DEFAULT 'pr_audit' | Phân loại hình thức Lab (mặc định tầng CSDL là pr_audit; dữ liệu học liệu hiện dùng code_fix, pr_review và incident_triage) |
 | lab_config_json | jsonb | NOT NULL, DEFAULT '{}' | Cấu hình bổ sung theo loại Lab (diff Pull Request, nhật ký sự cố/chỉ số) |
 
 ### 2.4.3. Schema assess_svc — Quản lý Tiến độ, Đánh giá Năng lực và Suy giảm Trí nhớ
@@ -606,7 +606,7 @@ Bảng 2.22: Đặc tả bảng assess_svc.attempt_records
 | question_or_challenge_id | uuid | NOT NULL | UUID của câu hỏi hoặc bài Lab được nộp |
 | step_score | double precision | NOT NULL | Điểm số chuẩn hóa của lượt làm bài trong [0,0; 1,0] |
 | passed | boolean | NOT NULL | Kết quả đạt hay chưa đạt của lượt làm bài |
-| grader_source | varchar(32) | NOT NULL | Nguồn chấm điểm (exact_mcq, llm_rubric, deterministic_rubric hoặc sandbox) |
+| grader_source | varchar(32) | NOT NULL | Nguồn chấm điểm (deterministic_mcq, playbook_completion, llm_rubric, llm_rubric_cached, deterministic_fallback, isolated_sandbox) |
 | response_json | jsonb | NOT NULL | Chi tiết bài làm, đáp án và phản hồi giải thích từ trình chấm |
 | created_at | timestamp with time zone | NOT NULL | Thời điểm ghi nhận lượt nộp bài |
 | latency_ms | integer | NOT NULL, DEFAULT 0 | Thời gian học viên suy nghĩ và hoàn tất câu trả lời (mili-giây) |
@@ -621,7 +621,7 @@ Bảng 2.23: Đặc tả bảng assess_svc.learner_discovery_profiles
 | :--- | :--- | :--- | :--- |
 | user_id | uuid | PK, UNIQUE, NOT NULL | Định danh duy nhất UUID của học viên (khóa chính, quan hệ 1:1 với người học) |
 | interest_tracks_json | jsonb | NOT NULL, DEFAULT '[]' | Danh sách mảng chuyên ngành quan tâm (backend, frontend, devops...) |
-| experience_level | varchar(32) | NOT NULL, DEFAULT 'beginner' | Trình độ nền tảng tự khai báo (beginner, intermediate, experienced) |
+| experience_level | varchar(32) | NOT NULL, DEFAULT 'beginner' | Trình độ nền tảng tự khai báo (beginner, fresher, junior_plus) |
 | weekly_minutes | integer | NOT NULL, DEFAULT 240 | Số phút dự kiến học mỗi tuần |
 | cluster_scores_json | jsonb | NOT NULL, DEFAULT '{}' | Điểm năng lực ước lượng ban đầu theo 5 cụm kỹ nghệ phần mềm |
 | recommended_blueprints_json | jsonb | NOT NULL, DEFAULT '[]' | Danh sách gói mục tiêu được bộ Fit Advisor gợi ý |
@@ -721,7 +721,7 @@ Bảng 2.28: Đặc tả bảng rec_ai_svc.rl_experience_buffer
 | content_version | integer | NOT NULL, DEFAULT 1 | Phiên bản nội dung giúp lọc đồng nhất ngưỡng câu hỏi và Lab |
 | behavior_prob | double precision | NOT NULL, DEFAULT 1.0 | Xác suất hành vi ghi nhận từ quá trình đối soát recommendation_logs |
 | goal_mastered | boolean | NOT NULL, DEFAULT false | Cờ đánh dấu bước học này hoàn tất mục tiêu lộ trình của học viên |
-| cohort_type | varchar(16) | NOT NULL, DEFAULT 'standard' | Phân nhóm người dùng (loại trừ demo và legacy_archive khi đếm mẫu huấn luyện) |
+| cohort_type | varchar(16) | NOT NULL, DEFAULT 'standard' | Phân nhóm người dùng (loại trừ demo, qa_internal và legacy_archive khi đếm mẫu huấn luyện) |
 | node_order_json | jsonb | NOT NULL, DEFAULT '[]' | Danh sách thứ tự concept_slug bảo đảm khớp đúng hàng ma trận đầu vào GNN |
 | adj_snapshot_json | jsonb | NOT NULL, DEFAULT '{}' | Ảnh chụp cạnh tiên quyết đồ thị tại thời điểm phát sinh mẫu |
 | has_lab_mask_json | jsonb | NOT NULL, DEFAULT '[]' | Mảng cờ Boolean đánh dấu những khái niệm nào có bài thực hành Lab |
@@ -731,11 +731,12 @@ Bảng 2.29: Đặc tả bảng rec_ai_svc.llm_usage_logs
 | Tên trường | Kiểu dữ liệu | Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | id | uuid | PK, UNIQUE, NOT NULL | Định danh duy nhất UUID của nhật ký gọi cổng LLM |
-| caller_feature | varchar(48) | NOT NULL | Tính năng gọi cổng (essay_grader, socratic_tutor, ai_copilot) |
+| caller_feature | varchar(48) | NOT NULL | Tính năng gọi cổng (semantic_rubric_grader, engineering_lab_review, expert_copilot, admin_llm_ping) |
 | model_name | varchar(64) | NOT NULL, DEFAULT 'deterministic' | Tên mô hình ngôn ngữ lớn được cấu hình hoặc deterministic khi dự phòng |
 | status | varchar(24) | NOT NULL, DEFAULT 'fallback' | Trạng thái thực thi (llm_ok, fallback, timeout, quota_exceeded, circuit_open) |
 | latency_ms | integer | NOT NULL, DEFAULT 0 | Thời gian phản hồi yêu cầu tính bằng mili-giây |
 | tokens_total | integer | NOT NULL, DEFAULT 0 | Tổng số token tiêu thụ của yêu cầu dùng kiểm soát hạn mức ngày |
+| error_summary | varchar(240) | NULL | Tóm tắt lỗi ngắn đã làm sạch không lộ khóa bí mật hoặc nội dung câu hỏi (tối đa 240 ký tự) |
 | created_at | timestamp with time zone | NOT NULL, DEFAULT now() | Thời điểm ghi nhật ký |
 
 Bảng 2.30: Đặc tả bảng rec_ai_svc.backoffice_notifications
@@ -773,7 +774,7 @@ Bảng 2.31: Tổng hợp 10 bảng hạ tầng, đồng bộ sự kiện và qu
 | assess_svc | consumed_events | event_id (uuid); consumer_group (varchar(64)); consumed_at (timestamp with time zone) | Bảng chống xử lý trùng sự kiện theo khóa kép (event_id, consumer_group) cho nhóm dịch vụ nhận phía đánh giá, ngăn xử lý trùng lặp các thông điệp XAUTOCLAIM hoặc gửi lại từ Redis Streams. |
 | rec_ai_svc | consumed_events | event_id (uuid); consumer_group (varchar(64)); consumed_at (timestamp with time zone) | Bảng chống xử lý trùng sự kiện theo khóa kép (event_id, consumer_group) cho dịch vụ AI khuyến nghị, bảo đảm mỗi sự kiện chỉ được ghi đúng một lần khi nạp mẫu CompetencyUpdatedEvent vào rl_experience_buffer (Hình 2.26). |
 | auth_svc | alembic_version | version_num (varchar(32)) | Lưu định danh phiên bản migration Alembic mới nhất đã áp dụng thành công bởi tiến trình khởi tạo db-migrate-seed (Hình 2.25). |
-| auth_svc | schema_migrations | version (varchar(64)); applied_at (timestamp with time zone) | Nhật ký lịch sử các bước nâng cấp schema tuần tự (0001 đến 0007) kèm dấu thời gian applied_at bảo đảm chạy lặp lại nhiều lần không gây lỗi hay tạo trùng bảng (idempotent) khi khởi động lại cụm container. |
+| auth_svc | schema_migrations | version (varchar(64)); applied_at (timestamp with time zone) | Nhật ký lịch sử 18 bước nâng cấp schema tuần tự (tương ứng chuỗi Alembic 0001 đến 0008) kèm dấu thời gian applied_at bảo đảm chạy lặp lại nhiều lần không gây lỗi hay tạo trùng bảng (idempotent) khi khởi động lại cụm container. |
 | auth_svc | service_marker | service_name (varchar(64)); created_at (timestamp with time zone) | Bảng đánh dấu sở hữu riêng của từng schema (4 bảng giống nhau tại 4 schema), dùng kiểm thử biên quyền truy cập giữa 4 vai trò PostgreSQL khi khởi tạo hạ tầng (Hình 2.24 và 2.25). |
 | content_svc | service_marker | service_name (varchar(64)); created_at (timestamp with time zone) | Bảng đánh dấu sở hữu riêng của từng schema (4 bảng giống nhau tại 4 schema), dùng kiểm thử biên quyền truy cập giữa 4 vai trò PostgreSQL khi khởi tạo hạ tầng (Hình 2.24 và 2.25). |
 | assess_svc | service_marker | service_name (varchar(64)); created_at (timestamp with time zone) | Bảng đánh dấu sở hữu riêng của từng schema (4 bảng giống nhau tại 4 schema), dùng kiểm thử biên quyền truy cập giữa 4 vai trò PostgreSQL khi khởi tạo hạ tầng (Hình 2.24 và 2.25). |
@@ -846,7 +847,7 @@ Trong đó các thành phần được xác định tường minh như sau:
 - Chi phí nhận thức c_cog(m) ∈ {0,15; 0,30; 0,35; 0,10} và phạt quá tải P_overload bằng 1,2 khi kích hoạt ZPD Overload hoặc bằng 0,4 khi thất bại với fail_streak_before ≥ 2 ở các chế độ không phải Spaced_Review.
 - Thưởng/phạt kết thúc: +25,0 khi hoàn thành toàn bộ mục tiêu lộ trình (B_goal), và −15,0 nếu học viên bỏ cuộc vì quá tải (P_drop). Ngoài ra, hai hình phạt trực tiếp được áp dụng nếu chính sách không bật lớp che gửi hành động bất hợp lệ: −5,0 cho lỗi vi phạm điều kiện tiên quyết hoặc chỉ số đệm ngoài đồ thị, và −3,0 cho hành động dư thừa sai pha học tập.
 
-**Cơ chế xử lý khởi đầu khi chưa có dữ liệu người học (Cold-Start):** Với người học hoàn toàn mới chưa có lịch sử làm bài trên hệ thống, Plumora kết hợp ba tầng khởi tạo: (1) Giai đoạn Onboarding Discovery thu thập nhóm ngành quan tâm, trình độ tự khai báo và quỹ thời gian tuần để gợi ý mục tiêu phù hợp qua Fit Advisor đồng thời sinh 6 lượt thăm dò chẩn đoán cụm ban đầu; (2) Bài kiểm tra xếp lớp thích ứng Adaptive Placement cho phép người học đã có nền tảng vượt qua sớm khái niệm cơ sở với trạng thái placement_cleared (mở khóa nút con nhưng giữ trần DEPTH = 0,50 để vẫn kiểm chứng tự luận và Lab); và (3) Bộ ước lượng cụm dùng làm mượt Laplace (pass + 1) / (total + 2) khởi điểm đúng bằng giá trị khởi điểm trung tính 0,50 nhằm loại bỏ hoàn toàn thiên lệch khi số lượt thử bằng không.
+**Cơ chế xử lý khởi đầu khi chưa có dữ liệu người học (Cold-Start):** Với người học hoàn toàn mới chưa có lịch sử làm bài trên hệ thống, Plumora kết hợp ba tầng khởi tạo: (1) Giai đoạn Onboarding Discovery 2 nhánh (chọn thẳng 1 trong 6 mục tiêu hoặc trò chuyện thích ứng cùng trợ lý Plumi gồm 4 câu hỏi lựa chọn đơn; nhánh người mới gợi ý nhanh Top 3, nhánh fresher hoặc junior_plus làm thêm 5 câu trắc nghiệm nhanh) giúp gợi ý mục tiêu phù hợp qua Fit Advisor và thăm dò năng lực ban đầu; (2) Bài kiểm tra xếp lớp thích ứng Adaptive Placement cho phép người học đã có nền tảng vượt qua sớm khái niệm cơ sở với trạng thái placement_cleared (mở khóa nút con nhưng giữ trần DEPTH = 0,50 để vẫn kiểm chứng tự luận và Lab); và (3) Bộ ước lượng cụm dùng làm mượt Laplace (pass + 1) / (total + 2) khởi điểm đúng bằng giá trị khởi điểm trung tính 0,50 nhằm loại bỏ hoàn toàn thiên lệch khi số lượt thử bằng không.
 
 ---
 
@@ -923,7 +924,7 @@ Bảng 2.35: Đối sánh lý do lựa chọn thuật toán GNN-PPO với các p
 | Tối ưu chính sách bảng phẳng PPO-MLP | Không có truyền thông điệp qua cạnh tiên quyết | Không tổng quát hóa được sang cấu trúc đồ thị held-out 10 nút mới | Ổn định hơn DQN nhưng vẫn chịu hạn chế kích thước đầu vào cố định | Phù hợp làm mô hình đối chứng (baseline), không đáp ứng đồ thị động |
 | Mạng đồ thị Actor-Critic GNN-PPO (Đã chọn) | Truyền thông điệp 2 chiều có hướng qua A_in và A_out ở 3 lớp | Tổng quát hóa tự nhiên cho N bất kỳ nhờ trọng số dùng chung theo đỉnh và Mean/Sum Pooling | Tách riêng Encoder Actor và Critic, kết hợp GAE và 4 lớp rào chắn sư phạm | Phù hợp nhất: đáp ứng bài toán cá nhân hóa đa cụm, Zero-Shot và suy luận CPU nhanh |
 
-Song song với lõi khuyến nghị RL, các tác vụ xử lý ngôn ngữ tự nhiên (chấm tự luận Rubric Tầng 3–5, trợ lý Socratic AI Tutor và AI Authoring Copilot trong CMS) đi qua cổng gọi LLM tập trung SharedLlmGatewayAdapter. Bộ chuyển đổi này áp đặt thời gian chờ tối đa 8,0 giây (timeout), cơ chế tự ngắt mạch nghỉ 60 giây sau 3 lỗi liên tiếp (Circuit Breaker) và hạn mức ngày (mặc định tối đa 500 yêu cầu hoặc 250.000 token/ngày). Khi các dịch vụ tách biệt (assess_svc hoặc content_svc) gọi mô hình ngôn ngữ lớn, nhật ký sử dụng được đồng bộ qua cổng nội bộ có xác thực X-Service-Token về rec_ai_svc.llm_usage_logs mà vẫn giữ trọn vẹn quyền tách biệt schema ở tầng cơ sở dữ liệu. Bất kỳ khi nào chưa cấu hình khóa API, vượt hạn mức hay mạch đang ngắt, hệ thống tự động chuyển sang bộ chấm theo quy tắc và từ khóa cố định (DeterministicRubricGrader) hoặc khung gợi ý chuẩn, bảo đảm luồng học của sinh viên không bao giờ bị treo hay báo lỗi máy chủ.
+Song song với lõi khuyến nghị RL, các tác vụ xử lý ngôn ngữ tự nhiên (chấm tự luận Rubric Tầng 3–5, trợ lý Socratic AI Tutor và AI Authoring Copilot trong CMS) đi qua cổng gọi LLM tập trung SharedLlmGatewayAdapter. Bộ chuyển đổi này áp đặt thời gian chờ riêng theo tác vụ (15,0 giây cho chấm tự luận và 45,0 giây cho AI Authoring Copilot), bộ nhớ đệm Redis 24 giờ cho các câu trả lời tự luận đã chấm, cơ chế tự ngắt mạch đồng bộ trên Redis nghỉ 60 giây sau 3 lỗi liên tiếp (Circuit Breaker) và hạn mức ngày (mặc định cục bộ 500 yêu cầu hoặc 250.000 token/ngày; trên môi trường thử nghiệm Google Cloud khóa chặt 150 yêu cầu hoặc 100.000 token/ngày để kiểm soát chi phí). Ngoài ra, bộ lọc Pre-Gate chỉ chặn bài rác hoặc sao chép đề và không bỏ qua mô hình ngôn ngữ lớn khi câu trả lời đã đạt điểm từ khóa cao. Khi các dịch vụ tách biệt (assess_svc hoặc content_svc) gọi mô hình ngôn ngữ lớn, nhật ký sử dụng được đồng bộ qua cổng nội bộ có xác thực X-Service-Token về rec_ai_svc.llm_usage_logs mà vẫn giữ trọn vẹn quyền tách biệt schema ở tầng cơ sở dữ liệu. Bất kỳ khi nào chưa cấu hình khóa API, vượt hạn mức hay mạch đang ngắt, hệ thống tự động chuyển sang bộ chấm theo quy tắc và từ khóa cố định (DeterministicRubricGrader) hoặc khung gợi ý chuẩn, bảo đảm luồng học của sinh viên không bao giờ bị treo hay báo lỗi máy chủ.
 
 ---
 
@@ -939,7 +940,7 @@ Luồng thực thi gồm ba pha phối hợp chặt chẽ như thể hiện trê
 
 1. **Pha 1 — Huấn luyện Offline và Đóng gói Kiểm chứng (PyTorch):** Quy trình train_gnn_ppo trên PyTorch [12] chạy song song 3 hạt giống (101, 202, 303), mỗi hạt giống 350.000 bước trên MultiDomainStudentSimulatorEnv, đồng thời huấn luyện bản đối chứng DQN-MLP, PPO-MLP và GNN 1 lớp (Ablation Study). Sau khi vượt qua đầy đủ 8 cổng kiểm định cứng (tại eval_seed = 2026 trên 500 tập), mô hình tốt nhất được đóng gói vào tệp nén định dạng kép (.zip) chứa đồng thời model_state_dict.pt (PyTorch), weights.npz (mảng float32 thuần NumPy dùng cho sản xuất) và metadata.json (khóa DAG SHA-256, hạt giống, siêu tham số), kèm tệp danh mục (manifest) lưu mã băm SHA-256 kiểm chứng.
 2. **Pha 2 — Suy luận Thời gian thực Không PyTorch (Zero-Torch CPU Serving):** Khi học viên yêu cầu khuyến nghị, dịch vụ AI đọc trạng thái năng lực từ Redis Feature Store; nếu thiếu dữ liệu trong bộ nhớ đệm, hệ thống tự động truy vấn bù từ PostgreSQL 16 qua Contract Port để tính độ mệt mỏi phiên và tỷ lệ đạt của cụm ngay tại máy chủ. Tiếp đó, hệ thống dựng ma trận đặc trưng 14 chiều qua GraphObservationBuilder rồi nạp trọng số từ LRUCheckpointProvider (bộ đệm tối đa 4 mô hình, kiểm tra chặt chẽ đường dẫn thư mục hợp lệ và đối chiếu mã băm SHA-256). Lớp NumpyGnnPredictor thực hiện suy luận thuần NumPy (cài đặt chính xác hàm GELU theo hàm sai số erf và LayerNorm với sai số tối đa ≤ 10⁻⁵ so với PyTorch) trong dưới 5 ms trên CPU. Kết quả đi qua PolicyGuardrailStrategy để chọn hành động chính, đồng thời chạy mô phỏng tiếp 3 bước tới (3-Step Rollout) để trả về lộ trình 3 chặng trên giao diện trợ lý Plumi kèm lý do tiếng Việt tự nhiên (PedagogicalRationaleBuilder), và lưu nhật ký gồm predicted_value_v, behavior_prob vào rec_ai_svc.recommendation_logs. Nếu thiếu tệp trọng số hoặc sai lệch mã băm, hệ thống chuyển sang nhánh quy tắc dự phòng fallback_rule (tuyệt đối không gắn nhãn giả là GNN-PPO).
-3. **Pha 3 — Cập nhật Theo Lô nhỏ Trực tuyến An toàn (Safe Micro-Batch Online RL):** Phía sau mỗi lượt làm bài, dịch vụ đánh giá xuất bản sự kiện CompetencyUpdatedEvent (chứa phần thưởng thực tế, vector 14 chiều trước/sau hành động, phiên bản đồ thị và phiên bản nội dung) thông qua Transactional Outbox sang Redis Streams. Tiến trình tiêu thụ phía AI đối soát khớp hành vi với recommendation_logs đang chờ (theo dõi tỷ lệ đồng thuận followed và hiệu chỉnh xác suất hành vi behavior_prob dùng Importance Sampling) trước khi nạp vào rl_experience_buffer (đánh dấu các bản ghi dùng thử cohort demo để loại bỏ khỏi tập huấn luyện). Khi quản trị viên kích hoạt cập nhật theo lô nhỏ trực tuyến, hệ thống chỉ lấy các mẫu không thuộc demo và đồng nhất cặp phiên bản (graph_version, content_version) mới nhất của từng lĩnh vực. Sau đó, thuật toán PPO tính trực tiếp gradient bằng công thức thuần NumPy chỉ tinh chỉnh hai tầng tuyến tính actor_head và giữ nguyên các lớp truyền thông điệp GNN cùng Critic để bảo vệ biểu diễn đồ thị. Cụ thể, lợi thế một bước Â_t được tính từ Critic đang chạy và chuẩn hóa trong phạm vi [−2, 2]; tỷ số xác suất r_t = min(π_cand / (π_behav + 10⁻⁸); 5,0) được chặn trần tránh bùng nổ gradient; đồng thời gradient mục tiêu cộng trực tiếp số hạng phạt phân kỳ KL với bản gốc:
+3. **Pha 3 — Cập nhật Theo Lô nhỏ Trực tuyến An toàn (Safe Micro-Batch Online RL):** Phía sau mỗi lượt làm bài, dịch vụ đánh giá xuất bản sự kiện CompetencyUpdatedEvent (chứa phần thưởng thực tế, vector 14 chiều trước/sau hành động, phiên bản đồ thị và phiên bản nội dung) thông qua Transactional Outbox sang Redis Streams. Tiến trình tiêu thụ phía AI đối soát khớp hành vi với recommendation_logs đang chờ (theo dõi tỷ lệ đồng thuận followed và hiệu chỉnh xác suất hành vi behavior_prob dùng Importance Sampling) trước khi nạp vào rl_experience_buffer (đánh dấu các bản ghi dùng thử cohort demo, qa_internal và legacy_archive để loại bỏ khỏi tập huấn luyện). Khi quản trị viên kích hoạt cập nhật theo lô nhỏ trực tuyến (thời gian chờ API tới 90 giây), hệ thống chỉ lấy các mẫu sạch không thuộc nhóm bị loại trừ và đồng nhất cặp phiên bản (graph_version, content_version) mới nhất của từng lĩnh vực. Sau đó, thuật toán PPO tính trực tiếp gradient bằng công thức thuần NumPy chỉ tinh chỉnh hai tầng tuyến tính actor_head và giữ nguyên các lớp truyền thông điệp GNN cùng Critic để bảo vệ biểu diễn đồ thị. Cụ thể, lợi thế một bước Â_t được tính từ Critic đang chạy và chuẩn hóa trong phạm vi [−2, 2]; tỷ số xác suất r_t = min(π_cand / (π_behav + 10⁻⁸); 5,0) được chặn trần tránh bùng nổ gradient; đồng thời gradient mục tiêu cộng trực tiếp số hạng phạt phân kỳ KL với bản gốc:
 
   ∇_z [ −β_KL × D_KL(π_prod ‖ π_cand) ] = β_KL × (π_prod − π_cand)
 

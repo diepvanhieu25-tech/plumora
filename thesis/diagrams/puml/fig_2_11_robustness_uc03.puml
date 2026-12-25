@@ -8,7 +8,7 @@ actor "Shared LLM\nGateway" as LLM
 boundary "Trang Playbook &\nSơ đồ SVG" as B_Play
 boundary "Phòng Đào sâu\n5 Tầng" as B_Studio
 control "QuickCheck &\nDepthStateMachine" as C_Depth
-control "RubricGrader\n(LLM / Fallback)" as C_Grader
+control "RubricGrader\n(Cache 24h / Fallback)" as C_Grader
 entity "DomainConceptMap" as E_Concept
 entity "DepthQuestion &\nGradingRubric" as E_Q
 entity "AssessmentSession &\nAttemptRecord" as E_Sess
@@ -24,7 +24,7 @@ B_Studio --> C_Depth : Nộp câu trả lời T1..T5
 C_Depth --> E_Concept : Đọc Playbook & DSL
 C_Depth --> E_Q : Đọc câu hỏi & Rubric
 C_Depth --> C_Grader : Chấm tự luận T3..T5
-C_Grader --> LLM : Yêu cầu chấm (≤ 8s)
+C_Grader --> LLM : Yêu cầu chấm (≤ 15s)
 C_Depth --> E_Sess : Cộng dồn 3 lượt &\nsinh Remediation
 C_Depth --> E_Comp : Cập nhật depth ≥ 0,75 &\nverified_tier = 5
 C_Depth --> E_Outbox : Ghi sự kiện Outbox

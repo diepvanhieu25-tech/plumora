@@ -20,8 +20,8 @@
 - **Tóm tắt (Abstract — ~1 trang):** Trình bày súc tích bối cảnh bài toán cá nhân hóa học tập Kỹ sư Phần mềm (SE), kiến trúc giải pháp (React 19 SPA, 4 Microservices FastAPI, PostgreSQL 16 4-Schema, Redis 7 Streams, Zero-Torch `GNN-PPO` & Isolated Code Sandbox), chức năng chính theo 3 vai trò (`Learner`, `Expert`, `Admin`) và kết quả thực nghiệm nổi bật.
 - **Hệ thống danh mục:**
   - Mục lục tự động (3 cấp)
-  - Danh mục bảng biểu (`Bảng 0.1`, `Bảng 1.1`..`1.7`, `Bảng 2.1`..`2.30`, `Bảng 3.1`..`3.6`)
-  - Danh mục hình vẽ (`Hình 2.1`..`2.29`, `Hình 3.1`..`3.18`)
+  - Danh mục bảng biểu (`Bảng 0.1`, `Bảng 1.1`..`1.7`, `Bảng 2.1`..`2.36`, `Bảng 3.1`..`3.6`)
+  - Danh mục hình vẽ (`Hình 2.1`..`2.29`, `Hình 3.1a`..`3.1e`, `Hình 3.2`..`3.19`)
   - Danh mục chữ viết tắt (Tiếng Việt & Tiếng Anh — `Bảng 0.1`: AI, API, CSDL, DAG, DQN, ERD, GNN, JWT, KG, KL, LLM, MCQ, NFR, OAuth, ORM, PPO, RBAC, RL, SDLC, SE, SPA, SSoT, UoW, ZPD)
 
 ---
@@ -33,7 +33,7 @@
    - *Mục tiêu thuật toán AI/RL:* Thiết kế môi trường mô phỏng học viên đa cụm 14 chiều không rò rỉ tham số ẩn (*Zero-Leakage*), huấn luyện mô hình `GNN-PPO` có khả năng chuyển giao *Zero-Shot* sang đồ thị tri thức mới, kết hợp suy giảm trí nhớ *Ebbinghaus*, rào chắn mệt mỏi ZPD và cơ chế học tăng cường trực tuyến an toàn (`Safe Micro-batch Online RL`).
 3. **Đối tượng và phạm vi nghiên cứu:**
    - *Đối tượng:* Đồ thị tri thức (DAG), Học tăng cường Đồ thị (`GNN-PPO`), đường cong quên *Ebbinghaus*, kiến trúc Microservices / Clean Architecture, chấm tự luận theo Rubric (LLM + Fallback tất định) và Sandbox thực thi mã cô lập.
-   - *Phạm vi triển khai:* `33` khái niệm SE cốt lõi trên `5` cụm chuyên ngành (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`), `6` Goal Blueprints (gồm chế độ thích ứng liên cụm và 5 lộ trình chuyên sâu), `275` câu hỏi 5 tầng, `33` Engineering Labs (`15 code_fix`, `10 pr_review`, `8 incident_triage`), đồ thị kiểm thử giữ ngoài `10` nút (`Zero-Shot`), triển khai qua Docker Compose.
+   - *Phạm vi triển khai:* `33` khái niệm SE cốt lõi trên `5` cụm chuyên ngành (`backend`, `frontend`, `devops`, `data_engineering`, `testing_qa`), `6` Goal Blueprints (gồm chế độ thích ứng liên cụm và 5 lộ trình chuyên sâu), `275` câu hỏi 5 tầng, `33` Engineering Labs (`15 code_fix`, `10 pr_review`, `8 incident_triage`), đồ thị kiểm thử giữ ngoài `10` nút (`Zero-Shot`), triển khai qua Docker Compose cục bộ và bản thử nghiệm Google Cloud Platform (`Caddy 2.8` HTTPS tự động, `9` container).
    - *Ngoài phạm vi:* Thương mại hóa/thanh toán, thử nghiệm lâm sàng quy mô lớn dài hạn trên người học thật (hệ thống cung cấp sẵn phân hệ thu thập và xuất dữ liệu Pilot Study phục vụ đánh giá giai đoạn sau), và vận hành Kubernetes đa cụm thực tế.
 4. **Phương pháp nghiên cứu & Quy trình phát triển phần mềm (SDLC):**
    - Áp dụng quy trình **SDLC 4 giai đoạn có kiểm soát chất lượng**: (1) Phân tích nghiệp vụ & Đặc tả hợp đồng/bất biến hệ thống; (2) Thiết kế kiến trúc hệ thống (*System Design*, UML, CSDL, Module AI); (3) Phát triển hướng kiểm thử (*TDD*) theo *Modular Clean Architecture*; (4) Đánh giá độc lập 4 trục (*UI/UX, Code Quality, Security, Database*), thực nghiệm mô phỏng định lượng (500 episodes × 3 seeds, Ablation Study) và kiểm thử tự động CI/CD.
@@ -113,13 +113,13 @@
   - *Lưu ý khoa học bắt buộc:* Phân định rạch ròi kết quả đo trong môi trường mô phỏng (`eval_seed = 2026`, 500 episodes/kịch bản) với thử nghiệm thực tế trên người học thật.
   - **Bảng 3.1..Bảng 3.5:** Kết quả đối sánh 4 cấp trên **Kịch bản A** (đồ thị hợp nhất 33 nút `se_adaptive`), **Kịch bản B** (5 cụm chuyên sâu), **Kịch bản C** (`Zero-Shot heldout_cloud_security_10`), Bảng xác nhận **8/8 Cổng kiểm định cứng** & **5/5 Sanity Checks sư phạm**, và **Ablation Study** (MLP vs 1-Layer GNN vs 3-Layer GNN & ngân sách mẫu `87.5k / 175k / 350k`).
   - **Hình 3.2..Hình 3.6:** 5 biểu đồ thực nghiệm độ phân giải cao chuyển từ dữ liệu thật (`4-Way Reward & Completion`, `Unmasked Violation Rate`, `Ablation Study`, `20-VU Microservices Latency`, `3-Seed Learning Curve & Critic R²`).
-- **3.3. Giao diện và chức năng tiêu biểu của chương trình:** *(12 ảnh chụp màn hình thực tế từ hệ thống Plumora đang chạy, phân chia theo từng vai trò, dưới mỗi hình có giải thích luồng thao tác, dữ liệu hiển thị và xử lý nghiệp vụ)*
+- **3.3. Giao diện và chức năng tiêu biểu của chương trình:** *(13 ảnh chụp màn hình thực tế từ hệ thống Plumora đang chạy, phân chia theo từng vai trò, dưới mỗi hình có giải thích luồng thao tác, dữ liệu hiển thị và xử lý nghiệp vụ)*
   - *3.3.1. Cổng Công khai & Xác thực:* Trang chủ Public Showcase (`Hình 3.7`), Đăng nhập đa cổng Learn / Back-Office (`Hình 3.8`).
   - *3.3.2. Cổng Học viên (`Learner`):* Trung tâm Lộ trình & Mục tiêu (`Hình 3.9`), Bản đồ DAG & Linh vật điều phối `Plumi` (`Hình 3.10`), Enterprise Playbook & Sơ đồ SVG tương tác (`Hình 3.11`), Đào sâu 5 Tầng — Rubric Split-Pane (`Hình 3.12`), Phòng thực hành Engineering Lab (`Code Fix` / `PR Review Diff` / `Incident Triage`, `Hình 3.13`–`Hình 3.14`).
   - *3.3.3. Cổng Chuyên gia Nội dung (`Expert`):* Không gian 2-Space CMS — Bản đồ DAG & Kiểm duyệt (`Hình 3.15`), Studio Biên soạn Rubric Dry-Run / Cấu hình Lab (`Hình 3.16`).
-  - *3.3.4. Cổng Quản trị viên (`Admin`):* Trung tâm AI Khuyến nghị — KPI ZPD & `5/5` Sanity Checks (`Hình 3.17`), Safe Online RL, Model Registry (`1-Click Rollback`) & Quản lý RBAC (`Hình 3.18`).
+  - *3.3.4. Cổng Quản trị viên (`Admin`):* Trung tâm AI Khuyến nghị — Hiệu quả AI & KPI ZPD (`Hình 3.17`), Kiểm duyệt & Phiên bản (`1-Click Rollback` & `5/5` Sanity Checks, `Hình 3.18`), Giám sát LLM, mạch ngắt Redis & Ping trực tiếp (`Hình 3.19`).
 - **3.4. Kiểm thử Hệ thống, Bảo mật và Hiệu năng:** *(ngắn gọn, súc tích ~1–1.5 trang)*
-  - **Bảng 3.6:** Tổng hợp kết quả kiểm thử tự động đa tầng (`196` Backend pytest, `26` RL pytest, `131` Frontend Vitest, Live Fullstack Integration), kiểm thử trình duyệt thật Chromium E2E (Dual-Portal + Negative-Control), kiểm tra bảo mật biên (`403` internal block, `400` path traversal, `401` Ghost-JWT), và hiệu năng chịu tải 20 VU (`0.0%` lỗi 5xx).
+  - **Bảng 3.6:** Tổng hợp kết quả kiểm thử tự động đa tầng (`258` Backend pytest, `28` RL pytest, `221` Frontend Vitest trên `46` tệp, Live Fullstack Integration), kiểm thử trình duyệt thật Chromium E2E (Dual-Portal + Negative-Control), kiểm tra bảo mật biên (`403` internal block, `400` path traversal, `401` Ghost-JWT), và hiệu năng chịu tải 20 VU (`0.0%` lỗi 5xx).
 
 ---
 
@@ -127,4 +127,4 @@
 - **Kết luận:** Tổng kết các kết quả đã đạt được về lý thuyết, thuật toán `GNN-PPO` và phần mềm **Plumora** đối chiếu với mục tiêu đề ra ban đầu.
 - **Hướng phát triển:** Chỉ ra 4 hạn chế hiện tại của đề tài và đề xuất hướng mở rộng thực tế (thử nghiệm Pilot Study có nhóm đối chứng trên người học thật, mở rộng Sandbox trên Kubernetes, đa lĩnh vực ngoài SE và tự động hóa A/B testing cho Online RL).
 - **Danh mục công trình khoa học (nếu có):** Khung trình bày chuẩn *(để ghi chú trống hoặc bổ sung bài báo/NCKH sinh viên nếu có)*.
-- **Tài liệu tham khảo:** Trình bày chuẩn theo định dạng IEEE (`[1]`..`[26]`), phân nhóm rõ ràng theo: (1) Sách / Giáo trình nền tảng, (2) Tài liệu kỹ thuật chính thức của công nghệ/framework, và (3) Các bài báo nghiên cứu khoa học liên quan.
+- **Tài liệu tham khảo:** Trình bày chuẩn theo định dạng IEEE (`[1]`..`[21]`), phân nhóm rõ ràng theo: (1) Sách / Giáo trình nền tảng, (2) Tài liệu kỹ thuật chính thức của công nghệ/framework, và (3) Các bài báo nghiên cứu khoa học liên quan.

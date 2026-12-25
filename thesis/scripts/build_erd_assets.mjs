@@ -286,6 +286,7 @@ const VI_COL_MAP = {
   'llm_usage_logs.status': 'trang_thai',
   'llm_usage_logs.latency_ms': 'do_tre_ms',
   'llm_usage_logs.tokens_total': 'tong_so_token',
+  'llm_usage_logs.error_summary': 'tom_tat_loi',
   'llm_usage_logs.created_at': 'ngay_ghi',
 
   'recommendation_logs.id': 'id',
