@@ -83,24 +83,40 @@ def persist_competency_experience_in_tx(
     behavior_prob = 1.0
     try:
         with db.begin_nested():
-            pending_rec = db.scalars(
-                select(RecommendationLogModel)
-                .where(
-                    RecommendationLogModel.user_id == uid_val,
-                    RecommendationLogModel.domain_slug == dom_val,
-                    RecommendationLogModel.outcome_status == "pending",
+            # AC-V11.9-ADHERENCE-01..03: Match pending recommendations across both the completed
+            # sub-cluster and cross-domain "se_adaptive"; resolve once and supersede remaining stale rows.
+            candidate_domains = list({dom_val, "se_adaptive"})
+            pending_rows = list(
+                db.scalars(
+                    select(RecommendationLogModel)
+                    .where(
+                        RecommendationLogModel.user_id == uid_val,
+                        RecommendationLogModel.domain_slug.in_(candidate_domains),
+                        RecommendationLogModel.outcome_status == "pending",
+                    )
+                    .order_by(RecommendationLogModel.created_at.desc())
+                ).all()
+            )
+            if pending_rows:
+                now_utc = datetime.now(UTC)
+                matching_rec = next(
+                    (
+                        r
+                        for r in pending_rows
+                        if r.recommended_concept_slug == c_val
+                        and r.recommended_mode == mode_val
+                    ),
+                    None,
                 )
-                .order_by(RecommendationLogModel.created_at.desc())
-                .limit(1)
-            ).first()
-            if pending_rec is not None:
-                matched = (
-                    pending_rec.recommended_concept_slug == c_val
-                    and pending_rec.recommended_mode == mode_val
-                )
-                pending_rec.outcome_status = "followed" if matched else "overridden"
-                pending_rec.resolved_at = datetime.now(UTC)
-                rec_prob = float(getattr(pending_rec, "behavior_prob", 1.0) or 1.0)
+                target_rec = matching_rec if matching_rec is not None else pending_rows[0]
+                matched = matching_rec is not None
+                target_rec.outcome_status = "followed" if matched else "overridden"
+                target_rec.resolved_at = now_utc
+                for other in pending_rows:
+                    if other.id != target_rec.id:
+                        other.outcome_status = "superseded"
+                        other.resolved_at = now_utc
+                rec_prob = float(getattr(target_rec, "behavior_prob", 1.0) or 1.0)
                 if matched:
                     behavior_prob = round(max(1e-6, min(1.0, rec_prob)), 6)
                 else:
