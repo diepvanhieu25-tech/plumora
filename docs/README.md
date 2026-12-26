@@ -9,7 +9,8 @@
 | [Spec](spec.md) | Đặc tả hành vi, Master SE DAG 33 chủ đề, bất biến `INV-SEQ-01..05` & tiêu chí nghiệm thu `AC-V11-01..15`..`AC-V11.9-01..12` |
 | [System Design](design.md) | Kiến trúc `v11.9` với **7 sơ đồ Mermaid chuẩn code thật** (`C4`, `Deploy` local + GCP Pilot, `ERD 4-Schema Alembic 0001–0008`, `INV-SEQ-05 State Machine`, `Sequence 3-Phase UoW`, `Security & Ghost-JWT/OTP`, `RL v6.1 Pipeline`) + hợp đồng API/Outbox |
 | [UI Design System](ui-design-system.md) | Hệ thống token không hardcode (`v11.9.0`), Crisp Emerald Public Showcase, **Vibrant Emerald `#15803D` Bento Learn** (**Plumi** `520px`/Auto-Peek, `/se-roadmap` 2 Pha, `QuickZpdFeedbackBar` 2 hàng, `Dark Forest IDE #0D1B17`) & **Back-Office `v11.9`** (2-Space CMS, **AI Copilot Staging 2 cột**, AI Center **4 tab** có `Giám sát LLM`, **20** thẻ KPI Forest/Emerald/Water/Earth) |
-| [Quyết định](decisions.md) | Bảng tổng hợp các quyết định kỹ thuật & nghiệp vụ **đang hiệu lực** trên `Plumora v11.9` (`D-01`..`D-82`, PR `#18` & `#19`, `main` `23c548c`) |
+| [Quyết định](decisions.md) | Bảng tổng hợp các quyết định kỹ thuật & nghiệp vụ **đang hiệu lực** trên `Plumora v11.9` (`D-01`..`D-82`, PR `#18`–`#22`, `main` `c780157`) |
+| [Kế hoạch Ổn định `v11.9`](plans/v11_9_stabilization_plan.md) | Tổng kết 5 gói khắc phục & dọn nợ kỹ thuật `WP-A`..`WP-E` (`AC-V11.9-STAB-A01..E06`, Redis prod `128mb noeviction`) |
 | [Kế hoạch `v11.9`](plans/v11_9_preprod_llm_deploy_plan.md) | Kế hoạch pre-production hardening, Giám sát LLM cho Admin & bộ triển khai GCP Pilot (`D-82`, `AC-V11.9-01..12`) |
 | [Lộ trình & Tiến độ `v11.8`](plans/v11_8_master_roadmap.md) | Tổng hợp lịch sử các gói `WP-1`..`WP-4` + `UAT-UX` (`D-81`) |
 | [Kế hoạch RL (`v6.1`)](research/RL_PLAN.md) | Thiết kế `MultiDomainStudentSimulatorEnv` **14 chiều/node** Zero-Leakage, ZPD Fatigue Safety Guardrail, CleanRL Maskable `GNN-PPO v6.1` (`3 × 350k`), `8` Hard Gates, `5` Sanity Checks & Safe Online RL |
