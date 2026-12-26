@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import delete
+from sqlalchemy.orm import Session
 
 from app.db.models import UserLearningPathModel, UserModel, UserNodeCompetencyModel
 from app.db.session import SessionLocal
@@ -40,7 +41,7 @@ CANONICAL_SECTIONS = {
 SEED_DIR = Path(__file__).resolve().parent.parent / "app" / "seed"
 
 
-def _create_learner(db) -> UserModel:
+def _create_learner(db: Session) -> UserModel:
     uid = uuid.uuid4()
     user = UserModel(
         id=uid,
@@ -68,7 +69,7 @@ def _cleanup_user(uid: uuid.UUID) -> None:
         db.commit()
 
 
-def _upsert_comp(db, uid: uuid.UUID, slug: str, depth: float) -> None:
+def _upsert_comp(db: Session, uid: uuid.UUID, slug: str, depth: float) -> None:
     now = datetime.now(UTC)
     existing = db.get(UserNodeCompetencyModel, (uid, slug))
     if existing is None:
@@ -396,6 +397,7 @@ def test_mastered_playbook_quick_check_self_review_exempts_gate_and_rl() -> None
                     node = cand
                     break
             assert node is not None
+            assert isinstance(node.diagram_dsl_json, dict)
             checks = node.diagram_dsl_json["micro_checks"]
             wrong_answers = [
                 {
@@ -446,7 +448,7 @@ def test_mastered_playbook_quick_check_self_review_exempts_gate_and_rl() -> None
                 payload=PlaybookCompleteRequest(
                     submission_id=uuid.uuid4(),
                     quick_check_answers=wrong_answers,
-                    self_check_confirmed=True,
+                    enforce_quick_check=True,
                 ),
                 catalog_port=catalog,
             )

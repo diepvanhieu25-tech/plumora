@@ -8,6 +8,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
 from app.db.models import (
     UserLearningPathModel,
@@ -46,7 +47,7 @@ CORE_SPINE = (
 )
 
 
-def _create_learner(db, *, cohort: str = "standard") -> UserModel:
+def _create_learner(db: Session, *, cohort: str = "standard") -> UserModel:
     uid = uuid.uuid4()
     user = UserModel(
         id=uid,
@@ -75,7 +76,7 @@ def _cleanup_user(uid: uuid.UUID) -> None:
         db.commit()
 
 
-def _upsert_comp(db, uid: uuid.UUID, slug: str, depth: float, tier: int = 5) -> None:
+def _upsert_comp(db: Session, uid: uuid.UUID, slug: str, depth: float, tier: int = 5) -> None:
     now = datetime.now(UTC)
     existing = db.get(UserNodeCompetencyModel, (uid, slug))
     if existing is None:
