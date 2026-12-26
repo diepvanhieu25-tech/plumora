@@ -119,7 +119,7 @@
   - *3.3.3. Cổng Chuyên gia Nội dung (`Expert`):* Không gian 2-Space CMS — Bản đồ DAG & Kiểm duyệt (`Hình 3.15`), Studio Biên soạn Rubric Dry-Run / Cấu hình Lab (`Hình 3.16`).
   - *3.3.4. Cổng Quản trị viên (`Admin`):* Trung tâm AI Khuyến nghị — Hiệu quả AI & KPI ZPD (`Hình 3.17`), Kiểm duyệt & Phiên bản (`1-Click Rollback` & `5/5` Sanity Checks, `Hình 3.18`), Giám sát LLM, mạch ngắt Redis & Ping trực tiếp (`Hình 3.19`).
 - **3.4. Kiểm thử Hệ thống, Bảo mật và Hiệu năng:** *(ngắn gọn, súc tích ~1–1.5 trang)*
-  - **Bảng 3.6:** Tổng hợp kết quả kiểm thử tự động đa tầng (`258` Backend pytest, `28` RL pytest, `221` Frontend Vitest trên `46` tệp, Live Fullstack Integration), kiểm thử trình duyệt thật Chromium E2E (Dual-Portal + Negative-Control), kiểm tra bảo mật biên (`403` internal block, `400` path traversal, `401` Ghost-JWT), và hiệu năng chịu tải 20 VU (`0.0%` lỗi 5xx).
+  - **Bảng 3.6:** Tổng hợp kết quả kiểm thử tự động đa tầng (`300` Backend pytest trên `69` tệp, `30` RL pytest, `267` Frontend Vitest trên `52` tệp, Live Fullstack Integration), kiểm thử trình duyệt thật Chromium E2E (Dual-Portal + Negative-Control), kiểm tra bảo mật biên (`403` internal block, `400` path traversal, `401` Ghost-JWT), và hiệu năng chịu tải 20 VU (`0.0%` lỗi 5xx).
 
 ---
 

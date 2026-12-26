@@ -1,6 +1,6 @@
 # Định hướng Sản phẩm Plumora (`v11.9`)
 
-Phiên bản hiện hành: **`Plumora v11.9` (`D-82`)** — đã hoàn tất **Gate 1–4** và hợp nhất vào `main` (`23c548c`, PR `#18` & `#19`, `2026-12-24`), đang vận hành thử nghiệm thực tế (*Pilot Study*) trên GCP (`plumora-prod` / `plumora-pilot`, `https://plumora-pilot.duckdns.org`). Ngữ cảnh gốc ban đầu xem tại [project-direction.md](brief/project-direction.md); các quyết định đang hiệu lực xem tại [decisions.md](decisions.md).
+Phiên bản hiện hành: **`Plumora v11.9` (`D-82`)** — đã hoàn tất **Gate 1–4** và hợp nhất vào `main` (`c780157`, PR `#18`–`#22`, `2026-12-27`), đang vận hành thử nghiệm thực tế (*Pilot Study*) trên GCP (`plumora-prod` / `plumora-pilot`, `https://plumora-pilot.duckdns.org`). Ngữ cảnh gốc ban đầu xem tại [project-direction.md](brief/project-direction.md); các quyết định đang hiệu lực xem tại [decisions.md](decisions.md).
 
 ---
 
