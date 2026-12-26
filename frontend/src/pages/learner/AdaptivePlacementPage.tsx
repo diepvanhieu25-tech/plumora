@@ -17,6 +17,7 @@ import {
   PlacementResultSummary,
 } from '../../components/learner/PlacementResultSummary'
 import { PlacementTierTimeline } from '../../components/learner/PlacementTierTimeline'
+import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { SlideActionButton } from '../../components/ui/SlideActionButton'
@@ -254,13 +255,11 @@ export function AdaptivePlacementPage({
         <div className="lg:col-span-8">
           <div className="pl-bento-shell p-5 sm:p-8 flex flex-col gap-5">
             {loading && (
-              <div className="space-y-4">
-                <div className="h-6 w-1/3 rounded-full bg-surface-container-low animate-pulse" />
-                <div className="h-16 rounded-2xl bg-surface-container-low animate-pulse" />
-                {[0, 1, 2, 3].map((idx) => (
-                  <div key={idx} className="h-14 rounded-2xl bg-surface-container-low animate-pulse" />
-                ))}
-              </div>
+              <PortalTransitionLoader
+                variant="inline"
+                message="Plumi đang khởi tạo bài Định vị Đầu vào..."
+                subtitle="Chọn câu hỏi chẩn đoán thích ứng để mở khóa các nền tảng bạn đã vững."
+              />
             )}
 
             {error && (

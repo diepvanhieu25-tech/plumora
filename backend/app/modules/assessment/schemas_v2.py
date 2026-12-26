@@ -192,6 +192,8 @@ class AssessmentSubmitResponse(BaseModel):
     tutor_feedback: TutorFeedbackOut | None = None
     unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
     concept_completed_now: bool = False
+    domain_completed: bool = False
+    se_phase1_completed: bool = False
     attempts_used_at_tier: int = 0
     max_attempts_at_tier: int = 3
     steps_completed_in_session: int = 0
@@ -338,6 +340,8 @@ class CodeSandboxSubmitResponse(BaseModel):
     updated_competency: UpdatedCompetencyOut
     unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
     concept_completed_now: bool = False
+    domain_completed: bool = False
+    se_phase1_completed: bool = False
 
 
 class EngineeringLabReviewSubmitRequest(BaseModel):
@@ -368,6 +372,8 @@ class EngineeringLabReviewSubmitResponse(BaseModel):
     updated_competency: UpdatedCompetencyOut
     unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
     concept_completed_now: bool = False
+    domain_completed: bool = False
+    se_phase1_completed: bool = False
 
 
 class V2RecommendationRequest(BaseModel):
@@ -428,6 +434,7 @@ class V2RecommendationResponse(BaseModel):
     policy_entropy: float = 0.0
     se_phase: str | None = None
     recommended_cluster: str | None = None
+    se_phase1_transition_pending: bool = False
     cluster_pass_rates: dict[str, float] = Field(default_factory=dict)
     cluster_attempt_stats: dict[str, ClusterAccuracyStatOut] = Field(default_factory=dict)
     session_fatigue_signal: float = 0.0

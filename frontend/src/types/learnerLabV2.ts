@@ -118,6 +118,8 @@ export interface CodeSandboxSubmitResponse {
   updated_competency: UpdatedCompetencyOut
   unlocked_concepts?: UnlockedConceptRef[]
   concept_completed_now?: boolean
+  domain_completed?: boolean
+  se_phase1_completed?: boolean
   attempts_used_at_tier?: number
   max_attempts_at_tier?: number
 }
@@ -148,6 +150,8 @@ export interface EngineeringLabReviewSubmitResponse {
   updated_competency: UpdatedCompetencyOut
   unlocked_concepts?: UnlockedConceptRef[]
   concept_completed_now?: boolean
+  domain_completed?: boolean
+  se_phase1_completed?: boolean
   attempts_used_at_tier?: number
   max_attempts_at_tier?: number
 }

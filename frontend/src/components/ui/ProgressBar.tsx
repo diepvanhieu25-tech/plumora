@@ -41,7 +41,7 @@ export function ProgressBar({
             <div
               key={`${seg.colorClass}-${idx}`}
               title={seg.title}
-              className={`absolute inset-y-0 origin-left transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${seg.colorClass}`}
+              className={`pl-progress-fill absolute inset-y-0 origin-left transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${seg.colorClass}`}
               style={{
                 left: `${leftPct}%`,
                 width: '100%',
@@ -65,7 +65,7 @@ export function ProgressBar({
       className={`relative w-full ${heightClass} rounded-full overflow-hidden ${trackClass}`}
     >
       <div
-        className={`h-full w-full origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${colorClass}`}
+        className={`pl-progress-fill h-full w-full origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${colorClass}`}
         style={{ transform: `scaleX(${clamped})` }}
       />
     </div>

@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     AssessmentSessionModel,
     AttemptRecordModel,
-    UserLearningPathModel,
     UserNodeCompetencyModel,
 )
 from app.modules.assessment.depth_state_machine import (
@@ -38,6 +37,7 @@ from app.shared.contracts.ports import ContentCatalogPort
 from app.shared.ebbinghaus import INITIAL_STABILITY_DAYS, update_stability
 from app.shared.events.internal_client import fetch_user_cohorts_map_internal
 from app.shared.events.outbox import record_outbox_event_in_tx
+from app.shared.playbook_sections import normalize_playbook_review_section
 
 
 def emit_competency_outbox_event_in_tx(
@@ -151,15 +151,14 @@ def check_domain_or_goal_completed(
     catalog: ContentCatalogPort,
 ) -> bool:
     """Return True if all concepts in learner's target subgraph (or full domain) reached >= 0.75/1.0."""
+    from app.modules.assessment.services.notifications import (
+        resolve_active_learning_path_for_completion,
+    )
+
     topo = catalog.get_domain_topology(domain_slug)
     if topo is None or not topo.nodes:
         return False
-    lp = db.scalars(
-        select(UserLearningPathModel).where(
-            UserLearningPathModel.user_id == user_id,
-            UserLearningPathModel.domain_slug == domain_slug,
-        )
-    ).first()
+    lp = resolve_active_learning_path_for_completion(db, user_id, domain_slug)
     target_slugs: set[str] | None = None
     if lp is not None and lp.goal_type == "target_concept" and lp.target_concept_slugs_json:
         from app.modules.assessment.services.learning_path import compute_goal_subgraph_slugs
@@ -176,9 +175,7 @@ def check_domain_or_goal_completed(
     ):
         from app.modules.assessment.services.learning_path import _compute_unified_se_subgraph_slugs
 
-        unified_slugs = _compute_unified_se_subgraph_slugs(
-            catalog, list(lp.target_concept_slugs_json or [])
-        )
+        unified_slugs = _compute_unified_se_subgraph_slugs(catalog, [])
         return bool(unified_slugs) and all(
             depth_by_slug.get(slug, 0.0) >= 1.0 for slug in unified_slugs
         )
@@ -201,9 +198,12 @@ def finalize_learning_milestone(
     depth_after: float,
     has_lab: bool,
     catalog: ContentCatalogPort,
-) -> tuple[bool, list[dict[str, str]]]:
+) -> tuple[bool, list[dict[str, str]], bool, bool]:
     """Compute newly unlocked DAG children, emit Vietnamese notifications, and return completion state."""
-    from app.modules.assessment.services.notifications import emit_milestone_notification_if_needed
+    from app.modules.assessment.services.notifications import (
+        check_se_phase1_completed,
+        emit_milestone_notification_if_needed,
+    )
 
     concept_completed_now = (depth_before < 1.0 and depth_after >= 1.0) or (
         not has_lab and depth_before < 0.75 and depth_after >= 0.75
@@ -218,18 +218,15 @@ def finalize_learning_milestone(
         if concept_completed_now
         else False
     )
-    emit_milestone_notification_if_needed(
-        db,
-        user_id=user_id,
-        domain_slug=domain_slug,
-        concept_slug=concept_slug,
-        concept_title=concept_title,
-        depth_before=depth_before,
-        depth_after=depth_after,
-        has_lab=has_lab,
-        domain_completed=domain_done,
+    se_phase1_done = check_se_phase1_completed(
+        db, user_id=user_id, concept_slug=concept_slug, depth_before=depth_before, depth_after=depth_after
     )
-    return concept_completed_now, unlocked
+    emit_milestone_notification_if_needed(
+        db, user_id=user_id, domain_slug=domain_slug, concept_slug=concept_slug,
+        concept_title=concept_title, depth_before=depth_before, depth_after=depth_after,
+        has_lab=has_lab, domain_completed=domain_done, se_phase1_completed=se_phase1_done,
+    )
+    return concept_completed_now, unlocked, domain_done, se_phase1_done
 
 
 def get_last_passed_code_attempt(
@@ -302,7 +299,7 @@ def apply_lab_completion_in_tx(
     passed_lab: bool,
     latency_ms: int,
     catalog: ContentCatalogPort,
-) -> tuple[bool, list[dict[str, str]], float, float]:
+) -> tuple[bool, list[dict[str, str]], float, float, bool, bool]:
     """Shared atomic mastery, stability, telemetry, implicit DAG review & notification helper for Labs."""
     from datetime import UTC, datetime
 
@@ -346,12 +343,14 @@ def apply_lab_completion_in_tx(
         )
     unlocked: list[dict[str, str]] = []
     concept_completed_now = False
+    domain_done = False
+    se_phase1_done = False
     if passed_lab:
         if was_already_mastered:
             unlocked = compute_unlocked_next_concepts(db, user_id, domain_slug, concept_slug, catalog)
         else:
             apply_implicit_dag_review(db, user_id, concept_node, now=now)
-            concept_completed_now, unlocked = finalize_learning_milestone(
+            concept_completed_now, unlocked, domain_done, se_phase1_done = finalize_learning_milestone(
                 db,
                 user_id=user_id,
                 domain_slug=domain_slug,
@@ -363,12 +362,14 @@ def apply_lab_completion_in_tx(
                 catalog=catalog,
             )
     comp.updated_at = now
-    return concept_completed_now, unlocked, depth_before, code_before
+    return concept_completed_now, unlocked, depth_before, code_before, domain_done, se_phase1_done
 
 
 def evaluate_quick_check_with_guidance(
     diagram_dsl: dict[str, Any] | None,
     quick_check_answers: list[dict[str, str]],
+    *,
+    reveal_explanations: bool = False,
 ) -> dict[str, Any]:
     """Grade unique Playbook quick-check answers -> counts, review_sections (no answer leak), and explanations."""
     checks = (diagram_dsl or {}).get("micro_checks") or []
@@ -406,7 +407,7 @@ def evaluate_quick_check_with_guidance(
         if sel == expected:
             correct_cnt += 1
         else:
-            sec = str(mc.get("review_section") or f"Mục {min(5, idx)} trong Playbook & Sơ đồ cơ chế").strip()
+            sec = normalize_playbook_review_section(mc.get("review_section"), idx)
             if sec and sec not in review_sections:
                 review_sections.append(sec)
         exp = str(mc.get("explanation") or "").strip()
@@ -421,7 +422,7 @@ def evaluate_quick_check_with_guidance(
         "correct": correct_cnt,
         "passed": passed,
         "review_sections": review_sections,
-        "explanations": explanations if passed else {},
+        "explanations": explanations if (passed or reveal_explanations) else {},
     }
 
 

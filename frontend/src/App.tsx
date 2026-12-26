@@ -1,6 +1,7 @@
 import { Loader2, Sprout } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiDomainError, apiGetMe, apiLogin, apiLogout, apiRegister } from './api'
+import { PortalTransitionLoader } from './components/learner/PortalTransitionLoader'
 import { Toast } from './components/ui/Toast'
 import { defaultPathForRole, loginPathForPortal } from './core/router'
 import { useRouter } from './hooks/useRouter'
@@ -72,6 +73,9 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
       !route.isVerifyEmailPath &&
       !route.publicPage,
   )
+  const didBootstrapSessionRef = useRef<boolean>(isBootstrappingAuth)
+  const [learnerShellReady, setLearnerShellReady] = useState<boolean>(() => !isBootstrappingAuth)
+  const handleLearnerInitialReady = useCallback(() => setLearnerShellReady(true), [])
   const [authMode, setAuthMode] = useState<'login' | 'register'>(
     route.isRegisterPath ? 'register' : 'login',
   )
@@ -273,6 +277,8 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   async function handleLogout(): Promise<void> {
     const wasBackOffice = isBackOfficeRoute || user?.role === 'admin' || user?.role === 'expert'
     await apiLogout()
+    didBootstrapSessionRef.current = false
+    setLearnerShellReady(true)
     setUser(null)
     setUsernameInput('')
     setDisplayNameInput('')
@@ -303,7 +309,48 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     )
   }
 
-  // 0b. SESSION BOOTSTRAP (Anti-FOUC on F5 reload for protected routes)
+  // 0b. UNIFIED LEARNER F5 LOADER & PORTAL (single persistent Plumi DOM node across auth + bootstrap)
+  const isLearnerProtectedRoute =
+    !isBackOfficeRoute &&
+    !route.publicPage &&
+    !route.isLoginPath &&
+    !route.isRegisterPath &&
+    !route.isVerifyEmailPath
+  const isLearnerOrPending = !user || (user.role ?? 'learner') === 'learner'
+  if (isLearnerProtectedRoute && isLearnerOrPending && (isBootstrappingAuth || user)) {
+    const showSingleLoader = isBootstrappingAuth || !learnerShellReady
+    return (
+      <>
+        {showSingleLoader && (
+          <PortalTransitionLoader
+            testId="auth-bootstrap-loader"
+            overlay={Boolean(user)}
+            message="Plumi đang đồng bộ phiên học tập..."
+          />
+        )}
+        {user && (
+          <>
+            <Toast toasts={toasts} onClose={dismissToast} />
+            <LearnerAppShell
+              user={user}
+              activeView={initialView ?? route.view}
+              domainSlug={route.domainSlug}
+              conceptSlug={route.conceptSlug}
+              sessionMode={route.sessionMode}
+              blueprintSlug={route.blueprintSlug}
+              skipInitialLoader={didBootstrapSessionRef.current}
+              onInitialReady={handleLearnerInitialReady}
+              onNavigate={navigate}
+              onLogout={handleLogout}
+              onNotify={showToast}
+            />
+          </>
+        )}
+      </>
+    )
+  }
+
+  // 0c. SESSION BOOTSTRAP (Anti-FOUC on F5 reload for Back-Office routes)
   if (isBootstrappingAuth && !user) {
     return (
       <div
@@ -318,11 +365,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           </div>
           <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
             <Loader2 className="w-4 h-4 text-primary animate-spin" aria-hidden="true" />
-            <span>
-              {isBackOfficeRoute
-                ? 'Đang khôi phục phiên Back-Office...'
-                : 'Đang khôi phục phiên học tập...'}
-            </span>
+            <span>Đang khôi phục phiên Back-Office...</span>
           </div>
         </div>
       </div>
@@ -447,6 +490,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         conceptSlug={route.conceptSlug}
         sessionMode={route.sessionMode}
         blueprintSlug={route.blueprintSlug}
+        skipInitialLoader={didBootstrapSessionRef.current}
         onNavigate={navigate}
         onLogout={handleLogout}
         onNotify={showToast}

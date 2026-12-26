@@ -290,20 +290,30 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
                             </div>
                           </td>
                           <td>
-                            {c.goal_blueprints.length > 0 ? (
-                              <div className="flex flex-wrap gap-1">
-                                {c.goal_blueprints.map((g) => (
-                                  <span
-                                    key={g}
-                                    className="px-2.5 py-0.5 rounded-full bg-secondary-container text-secondary font-mono text-[10px] font-semibold"
-                                  >
-                                    {g}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-outline">Chưa chọn</span>
-                            )}
+                            {(() => {
+                              const activeGoal = c.active_goal_blueprint ?? null
+                              const pausedGoals = c.goal_blueprints.filter((g) => g !== activeGoal)
+                              if (!activeGoal && pausedGoals.length === 0) {
+                                return <span className="text-outline">Chưa chọn</span>
+                              }
+                              return (
+                                <div className="space-y-1">
+                                  {activeGoal && (
+                                    <span
+                                      data-testid="pilot-active-goal-badge"
+                                      className="inline-flex px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-mono text-[10px] font-semibold"
+                                    >
+                                      Đang học: {activeGoal}
+                                    </span>
+                                  )}
+                                  {pausedGoals.length > 0 && (
+                                    <div className="font-mono text-[10px] text-outline leading-snug">
+                                      Trước đó: {pausedGoals.join(', ')}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })()}
                           </td>
                           <td className="font-mono text-on-surface-variant">
                             <div>

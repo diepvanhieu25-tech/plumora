@@ -15,6 +15,7 @@ interface PlaybookQuickCheckPanelProps {
   onSelectAnswer: (questionId: string, optionKey: string) => void
   isPlaybookCompleted: boolean
   placementCleared?: boolean
+  depthLevelNorm?: number
   onProceedToDepthProbe?: () => void
   explanations?: Record<string, string>
   submitting: boolean
@@ -23,12 +24,22 @@ interface PlaybookQuickCheckPanelProps {
   onSubmit: () => void
 }
 
+function scrollToPlaybookSection(sectionLabel: string): void {
+  const match = sectionLabel.trim().match(/^(\d+)\./)
+  if (!match) return
+  const target = document.getElementById(`playbook-sec-${match[1]}`)
+  if (target && typeof target.scrollIntoView === 'function') {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+}
+
 export function PlaybookQuickCheckPanel({
   microChecks,
   selectedAnswers,
   onSelectAnswer,
   isPlaybookCompleted,
   placementCleared = false,
+  depthLevelNorm = 0,
   onProceedToDepthProbe,
   explanations = {},
   submitting,
@@ -40,6 +51,8 @@ export function PlaybookQuickCheckPanel({
 
   const answeredCount = microChecks.filter((mc) => Boolean(selectedAnswers[mc.id])).length
   const allAnswered = answeredCount === microChecks.length
+  const isAlreadyMastered = !isPlaybookCompleted && depthLevelNorm >= 0.75
+  const masteryPct = Math.round(depthLevelNorm * 100)
 
   return (
     <section
@@ -53,7 +66,9 @@ export function PlaybookQuickCheckPanel({
             Kiểm tra nhanh cuối bài ({microChecks.length} câu · chấm điểm phía máy chủ)
           </span>
           <h3 className="mt-1.5 text-lg font-semibold text-on-surface">
-            Xác nhận hiểu đúng bản chất trước khi mở Kiểm tra 5 Tầng
+            {isAlreadyMastered
+              ? 'Ôn tập nhanh lý thuyết (tùy chọn)'
+              : 'Xác nhận hiểu đúng bản chất trước khi mở Kiểm tra 5 Tầng'}
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
             Chọn phương án đúng nhất cho từng tình huống rồi nhấn nút Xác nhận bên dưới. Đáp án
@@ -63,12 +78,23 @@ export function PlaybookQuickCheckPanel({
         <span className="rounded-full bg-surface-container-low border border-outline-variant px-3.5 py-1.5 text-xs font-mono font-semibold text-on-surface tabular-nums">
           {isPlaybookCompleted
             ? `Đã đạt ${microChecks.length}/${microChecks.length}`
-            : `Đã chọn ${answeredCount}/${microChecks.length}`}
+            : isAlreadyMastered
+              ? `Tự ôn tập · ${answeredCount}/${microChecks.length}`
+              : `Đã chọn ${answeredCount}/${microChecks.length}`}
         </span>
       </div>
 
       <div className="mt-5 space-y-5">
-        {placementCleared && !isPlaybookCompleted && (
+        {isAlreadyMastered && (
+          <div
+            data-testid="mastered-quickcheck-notice"
+            className="rounded-xl border border-primary/25 bg-primary-container/40 px-4 py-3 text-xs text-on-primary-container leading-relaxed"
+          >
+            Bạn đã đạt mức Nắm vững (<strong>{masteryPct}%</strong>) cho chủ đề này qua Định vị và đánh giá chuyên sâu. Phần kiểm tra nhanh bên dưới là tùy chọn để bạn tự ôn tập lại lý thuyết (không ảnh hưởng điểm).
+          </div>
+        )}
+
+        {placementCleared && !isPlaybookCompleted && !isAlreadyMastered && (
           <div
             data-testid="placement-quickcheck-notice"
             className="rounded-xl border border-outline-variant bg-surface-container-low/75 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
@@ -105,9 +131,19 @@ export function PlaybookQuickCheckPanel({
                   Câu {idx + 1}: <InlineMarkdownText text={promptText} />
                 </p>
                 {isPlaybookCompleted && mc.review_section && (
-                  <span className="rounded bg-surface-bright px-2 py-0.5 text-[11px] font-medium text-on-surface-variant ring-1 ring-outline-variant shrink-0">
-                    Liên quan: {mc.review_section}
-                  </span>
+                  /^(\d+)\./.test(mc.review_section.trim()) ? (
+                    <button
+                      type="button"
+                      onClick={() => scrollToPlaybookSection(mc.review_section!)}
+                      className="rounded bg-surface-bright hover:bg-surface-container-low px-2 py-0.5 text-[11px] font-medium text-on-surface-variant ring-1 ring-outline-variant max-w-full text-left sm:shrink-0 cursor-pointer transition-colors"
+                    >
+                      Liên quan: {mc.review_section}
+                    </button>
+                  ) : (
+                    <span className="rounded bg-surface-bright px-2 py-0.5 text-[11px] font-medium text-on-surface-variant ring-1 ring-outline-variant shrink-0">
+                      Liên quan: {mc.review_section}
+                    </span>
+                  )
                 )}
               </div>
 
@@ -127,7 +163,7 @@ export function PlaybookQuickCheckPanel({
                       disabled={isPlaybookCompleted}
                       onClick={() => onSelectAnswer(mc.id, key)}
                       data-testid={`micro-check-opt-${mc.id}-${key}`}
-                      className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed min-w-0 transition-colors ${
+                      className={`pl-press flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed min-w-0 transition-colors ${
                         active
                           ? 'border-brand bg-primary-container/50 font-medium text-on-surface ring-1 ring-brand/15'
                           : 'border-outline-variant bg-surface-bright text-on-surface-variant hover:border-brand/45'
@@ -166,7 +202,7 @@ export function PlaybookQuickCheckPanel({
       {errorFeedback && !isPlaybookCompleted && (
         <div
           data-testid="quick-check-error-banner"
-          className="mt-5 rounded-xl border border-error/30 bg-error-container p-4 text-xs text-on-error-container"
+          className="pl-tab-panel-enter mt-5 rounded-xl border border-error/30 bg-error-container p-4 text-xs text-on-error-container"
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" />
@@ -185,14 +221,26 @@ export function PlaybookQuickCheckPanel({
                     Mục cần đọc kỹ lại trong Playbook trước khi thử lại:
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {errorFeedback.reviewSections.map((sec) => (
-                      <span
-                        key={sec}
-                        className="rounded-md border border-error/30 bg-surface-bright px-2.5 py-1 text-[11px] font-semibold text-on-error-container"
-                      >
-                        {sec}
-                      </span>
-                    ))}
+                    {errorFeedback.reviewSections.map((sec) =>
+                      /^(\d+)\./.test(sec.trim()) ? (
+                        <button
+                          key={sec}
+                          type="button"
+                          data-testid="review-section-jump-btn"
+                          onClick={() => scrollToPlaybookSection(sec)}
+                          className="inline-flex items-center gap-1 rounded-md border border-error/30 bg-surface-bright hover:bg-error-container/40 hover:border-error/60 px-2.5 py-1 text-[11px] font-semibold text-on-error-container text-left max-w-full cursor-pointer transition-colors"
+                        >
+                          {sec}
+                        </button>
+                      ) : (
+                        <span
+                          key={sec}
+                          className="rounded-md border border-error/30 bg-surface-bright px-2.5 py-1 text-[11px] font-semibold text-on-error-container max-w-full"
+                        >
+                          {sec}
+                        </span>
+                      ),
+                    )}
                   </div>
                 </div>
               )}
@@ -209,6 +257,8 @@ export function PlaybookQuickCheckPanel({
                 <Clock className="h-4 w-4" />
                 Vui lòng đọc lại phần gợi ý trong {cooldownSeconds}s trước khi nộp lại...
               </span>
+            ) : isAlreadyMastered ? (
+              <span>Bài tự ôn tùy chọn — nộp bài để xem đáp án và giải thích chi tiết.</span>
             ) : (
               <span>Yêu cầu đạt tối thiểu 80% số câu để hoàn tất Playbook.</span>
             )}
@@ -225,7 +275,9 @@ export function PlaybookQuickCheckPanel({
               ? 'Đang chấm điểm...'
               : cooldownSeconds > 0
                 ? `Đọc lại (${cooldownSeconds}s)`
-                : 'Nộp kiểm tra nhanh & Hoàn thành Lý thuyết'}
+                : isAlreadyMastered
+                  ? 'Chấm bài tự ôn tập'
+                  : 'Nộp kiểm tra nhanh & Hoàn thành Lý thuyết'}
           </button>
         </div>
       )}

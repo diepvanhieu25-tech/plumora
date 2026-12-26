@@ -12,10 +12,11 @@ import { LearnerFloatingRail, MobileOverviewNav } from '../components/learner/Le
 import { LearnerTopHeader } from '../components/learner/LearnerTopHeader'
 import { NotificationPopover } from '../components/learner/NotificationPopover'
 import { PlumiCompanionDock } from '../components/learner/PlumiCompanionDock'
-import { PortalTransitionLoader } from '../components/learner/PortalTransitionLoader'
+import { LearnerSyncProgressBar, PortalTransitionLoader } from '../components/learner/PortalTransitionLoader'
 import { StatusAlertBanner } from '../components/ui/StatusAlertBanner'
 import { parseLearnerInternalUrl, type AssessmentSessionMode } from '../core/router'
 import { getDomainDisplayName } from '../utils/learningUiFormatters'
+import { setLearnerCacheScope } from '../utils/learnerQueryCache'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
 import { CodeSandboxPage } from '../pages/learner/CodeSandboxPage'
 import { DepthProbePage } from '../pages/learner/DepthProbePage'
@@ -43,6 +44,8 @@ interface LearnerAppShellProps {
   conceptSlug?: string
   sessionMode?: AssessmentSessionMode
   blueprintSlug?: string
+  skipInitialLoader?: boolean
+  onInitialReady?: () => void
   onNavigate: (
     view: ActiveView,
     params?: {
@@ -69,17 +72,21 @@ export function LearnerAppShell({
   domainSlug = 'backend',
   conceptSlug = 'net-internet',
   sessionMode = 'depth_probe',
+  skipInitialLoader = false,
+  onInitialReady,
   onNavigate,
   onLogout,
   onNotify,
 }: LearnerAppShellProps) {
+  // Scope learner SWR cache synchronously before child hooks read it on initial render.
+  setLearnerCacheScope(user.id)
   const [playbookNode, setPlaybookNode] = useState<DomainRoadmapNode | null>(null)
   const [discoveryStatus, setDiscoveryStatus] = useState<DiscoveryStatusResponse | null>(null)
   const [bootstrapBundle, setBootstrapBundle] = useState<PortalBootstrapBundle | null>(null)
   const [activePathOverride, setActivePathOverride] = useState<ActiveLearningPathResponse | null>(null)
   const [bootstrapError, setBootstrapError] = useState<string | null>(null)
   const [retryBootstrapTick, setRetryBootstrapTick] = useState(0)
-  const [portalReady, setPortalReady] = useState<boolean>(activeView !== 'domains')
+  const [portalReady, setPortalReady] = useState<boolean>(activeView !== 'domains' || skipInitialLoader)
   const [progressVersion, setProgressVersion] = useState(0)
   const [returnToSeRoadmap, setReturnToSeRoadmap] = useState(false)
   const [goalSwitchOpen, setGoalSwitchOpen] = useState(false)
@@ -127,6 +134,10 @@ export function LearnerAppShell({
   activeViewRef.current = activeView
   const onNavigateRef = useRef(onNavigate)
   onNavigateRef.current = onNavigate
+  const skipInitialLoaderRef = useRef(skipInitialLoader)
+  skipInitialLoaderRef.current = skipInitialLoader
+  const onInitialReadyRef = useRef(onInitialReady)
+  onInitialReadyRef.current = onInitialReady
 
   useEffect(() => {
     let active = true
@@ -136,7 +147,7 @@ export function LearnerAppShell({
       typeof window !== 'undefined' &&
       Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
     const isTestEnv = import.meta.env?.MODE === 'test'
-    const minTransitionMs = isInitialEnter && activeViewRef.current === 'domains' && !isTestEnv && !prefersReducedMotion ? 320 : 0
+    const minTransitionMs = isInitialEnter && activeViewRef.current === 'domains' && !skipInitialLoaderRef.current && !isTestEnv && !prefersReducedMotion ? 320 : 0
 
     setBootstrapError(null)
     Promise.all([
@@ -195,10 +206,11 @@ export function LearnerAppShell({
         const remaining = minTransitionMs - (Date.now() - startedAt)
         if (remaining > 0) {
           window.setTimeout(() => {
-            if (active) setPortalReady(true)
+            if (active) { setPortalReady(true); onInitialReadyRef.current?.() }
           }, remaining)
         } else {
           setPortalReady(true)
+          onInitialReadyRef.current?.()
         }
       })
 
@@ -309,6 +321,7 @@ export function LearnerAppShell({
 
   return (
     <div data-portal="learner" className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-clip w-full">
+      <LearnerSyncProgressBar />
       <LearnerTopHeader
         user={user}
         isFocusView={isFocusView}
@@ -344,6 +357,7 @@ export function LearnerAppShell({
           {!isFocusView && (
             <MobileOverviewNav activeView={activeView} needsReviewTotal={needsReviewTotal} discoveryCompleted={discoveryDismissed} showGoalSwitch={blueprints.length > 0} onNavigateHub={() => onNavigate('domains')} onNavigateRoadmap={navigateActiveRoadmap} onNavigateDiscovery={() => onNavigate('onboarding_discover')} onOpenGoalSwitch={openGoalSwitch} />
           )}
+          <div key={`${activeView}:${domainSlug}:${conceptSlug}:${sessionMode}`} className="pl-view-enter space-y-5">
         {bootstrapError && activeView === 'domains' ? (
           <StatusAlertBanner
             variant="error"
@@ -380,7 +394,7 @@ export function LearnerAppShell({
           />
         )}
 
-        {!(bootstrapError && activeView === 'domains') && activeView === 'domains' && (
+        {!(bootstrapError && activeView === 'domains') && activeView === 'domains' && (bootstrapBundle || !skipInitialLoader) && (
           <MultiDomainHubPage
             discoveryCompleted={Boolean(discoveryStatus?.completed || discoveryStatus?.skipped)}
             initialDomainsData={bootstrapBundle?.domainsData ?? null}
@@ -425,6 +439,10 @@ export function LearnerAppShell({
             progressVersion={progressVersion}
             onBackToHub={() => onNavigate('domains')}
             onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
+            onChooseGoal={(preferredDomain) => {
+              setGoalSwitchTarget(preferredDomain ?? null)
+              setGoalSwitchOpen(true)
+            }}
             onOpenPlaybook={(dSlug, node) => { setReturnToSeRoadmap(true); setPlaybookNode(node); onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug }) }}
             onStartDepthProbe={(dSlug, cSlug) => { setReturnToSeRoadmap(true); onNavigate('depth_probe', { domainSlug: dSlug, conceptSlug: cSlug, sessionMode: 'depth_probe' }) }}
             onStartCodeSandbox={(dSlug, cSlug) => { setReturnToSeRoadmap(true); onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug }) }}
@@ -487,6 +505,10 @@ export function LearnerAppShell({
             recDomainSlug={recDomainSlug}
             conceptSlug={conceptSlug}
             onBackToRoadmap={backToActiveRoadmap}
+            onChooseNextGoal={() => {
+              setGoalSwitchTarget(null)
+              setGoalSwitchOpen(true)
+            }}
             onOpenHub={() => onNavigate('domains')}
             onOpenConceptPlaybook={(cSlug) => onNavigate('playbook', { domainSlug, conceptSlug: cSlug })}
             onStartDepthProbe={(cSlug) => onNavigate('depth_probe', { domainSlug, conceptSlug: cSlug, sessionMode: 'depth_probe' })}
@@ -495,6 +517,7 @@ export function LearnerAppShell({
             onNotify={onNotify}
           />
         )}
+          </div>
         </main>
       </div>
 

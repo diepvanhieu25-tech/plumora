@@ -20,7 +20,12 @@ describe('Pha 2 WP-09 & WP-10: Cohort clarity, Retrain banner, KL chart, What-If
       'fetch',
       vi.fn().mockResolvedValue(
         new Response(
-          JSON.stringify({ google_enabled: true, github_enabled: false, smtp_enabled: false }),
+          JSON.stringify({
+            google_enabled: true,
+            github_enabled: false,
+            smtp_enabled: false,
+            require_pilot_invite_code: true,
+          }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         ),
       ),
@@ -42,7 +47,7 @@ describe('Pha 2 WP-09 & WP-10: Cohort clarity, Retrain banner, KL chart, What-If
         onSubmit={async () => {}}
       />,
     )
-    const pilotInput = screen.getByTestId('input-pilot-code') as HTMLInputElement
+    const pilotInput = (await screen.findByTestId('input-pilot-code')) as HTMLInputElement
     expect(pilotInput.value).toBe('PILOT-K68')
     await waitFor(() => {
       const gLink = screen.getByTestId('oauth-google-btn') as HTMLAnchorElement

@@ -35,6 +35,8 @@ interface DepthProbeSummaryCardProps {
   tutorFeedback: TutorFeedbackOut | null
   updatedComp: UpdatedCompetencyOut
   conceptCompletedNow: boolean
+  sePhase1Completed?: boolean
+  domainCompleted?: boolean
   unlockedConcepts: UnlockedConceptRef[]
   onOpenTutorDrawer: () => void
   onRestartPractice: () => void
@@ -65,6 +67,8 @@ export function DepthProbeSummaryCard({
   tutorFeedback,
   updatedComp,
   conceptCompletedNow,
+  sePhase1Completed = false,
+  domainCompleted = false,
   unlockedConcepts,
   onOpenTutorDrawer,
   onRestartPractice,
@@ -230,6 +234,29 @@ export function DepthProbeSummaryCard({
             </span>
           </div>
         </div>
+
+        {sePhase1Completed && !domainCompleted && !isCeilingNotPassed && !alreadyCompletedMode && !isPracticeEnded && (
+          <div
+            data-testid="depth-phase1-celebration-banner"
+            className="rounded-2xl pl-bento-spotlight p-4 text-on-brand flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-semibold">
+                Hoàn thành Pha 1 (6/6 Core Spine) · Mở khóa Pha 2
+              </p>
+              <p className="text-xs text-on-brand-muted">
+                Cả 5 nhánh chuyên sâu đã mở khóa! Quay về lộ trình để chọn hướng đào sâu phù hợp nhất.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onBackToRoadmap}
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2 text-xs font-semibold text-on-accent cursor-pointer transition-colors shrink-0"
+            >
+              Mở lộ trình &amp; Chọn nhánh Pha 2
+            </button>
+          </div>
+        )}
 
         {isCeilingNotPassed && remediationPlan && (
           <DepthProbeRemediationCard

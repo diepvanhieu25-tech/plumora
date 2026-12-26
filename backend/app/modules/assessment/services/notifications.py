@@ -23,6 +23,16 @@ from app.modules.assessment.services.competency_helpers import _compute_real_ret
 from app.shared.contracts.adapters import get_content_catalog_port
 
 logger = logging.getLogger(__name__)
+_CORE_SPINE_SLUGS: frozenset[str] = frozenset(
+    {
+        "net-internet",
+        "os-basics",
+        "web-http",
+        "db-relational",
+        "docker-containers",
+        "api-rest",
+    }
+)
 
 
 def emit_user_notification(
@@ -136,6 +146,10 @@ def _auto_resolve_completed_action_notifications(db: Session, user_id: uuid.UUID
         elif dkey.startswith("remediation:"):
             slug = dkey.split(":", 1)[1]
             if depth_by_slug.get(slug, 0.0) >= 0.75:
+                to_resolve.append(dkey)
+        elif dkey == "se_phase1_complete":
+            active_lp = _get_active_lp(db, user_id)
+            if not _is_se_adaptive_path(active_lp) or _has_started_specialization(comps):
                 to_resolve.append(dkey)
         elif row.category == "mastery_milestone" or dkey.startswith(("mastery_100:", "domain_complete:")):
             to_resolve.append(dkey)
@@ -394,6 +408,7 @@ def emit_milestone_notification_if_needed(
     has_lab: bool = False,
     concept_title: str | None = None,
     domain_completed: bool = False,
+    se_phase1_completed: bool = False,
 ) -> None:
     """Emit deduplicated Vietnamese milestone notifications (Lab unlock, 100% Mastery, 100% Path)."""
     display_name = concept_title or concept_slug
@@ -432,8 +447,23 @@ def emit_milestone_notification_if_needed(
             cooldown_hours=720,
         )
 
+    if se_phase1_completed:
+        emit_user_notification(
+            db,
+            user_id=user_id,
+            category="phase_unlock",
+            severity="success",
+            title="Hoàn thành Pha 1 (6/6 Core Spine) · Mở khóa Pha 2",
+            body="Chúc mừng bạn đã vững toàn bộ 6 nền tảng cốt lõi! Hãy chọn 1 trong 5 chuyên ngành chuyên sâu hoặc để AI Plumi tiếp tục dẫn đường.",
+            action_url="/se-roadmap",
+            dedupe_key="se_phase1_complete",
+            cooldown_hours=720,
+            is_read=False,
+        )
+
     if domain_completed:
-        domain_title = _resolve_domain_title(db, domain_slug)
+        is_se_goal = _is_se_adaptive_path(_get_active_lp(db, user_id))
+        domain_title = "Kỹ sư Phần mềm Toàn diện" if is_se_goal else _resolve_domain_title(db, domain_slug)
         emit_user_notification(
             db,
             user_id=user_id,
@@ -441,8 +471,61 @@ def emit_milestone_notification_if_needed(
             severity="success",
             title=f"Hoàn thành 100% lộ trình: {domain_title}",
             body="Bạn đã làm chủ toàn bộ chủ đề trong mục tiêu này. Hãy duy trì ôn tập định kỳ Ebbinghaus hoặc chọn mục tiêu SE tiếp theo.",
-            action_url=f"/domains/{domain_slug}/roadmap",
-            dedupe_key=f"domain_complete:{domain_slug}",
+            action_url="/se-roadmap" if is_se_goal else f"/domains/{domain_slug}/roadmap",
+            dedupe_key="domain_complete:se_adaptive" if is_se_goal else f"domain_complete:{domain_slug}",
             cooldown_hours=720,
             is_read=True,
         )
+
+
+def _get_active_lp(db: Session, user_id: uuid.UUID) -> UserLearningPathModel | None:
+    return db.scalar(
+        select(UserLearningPathModel)
+        .where(UserLearningPathModel.user_id == user_id, UserLearningPathModel.status == "active")
+        .order_by(desc(UserLearningPathModel.updated_at)).limit(1)
+    )
+
+
+def _has_started_specialization(comps: Sequence[UserNodeCompetencyModel]) -> bool:
+    return any(
+        c.concept_slug not in _CORE_SPINE_SLUGS
+        and (float(c.depth_level_norm) >= 0.25 or c.playbook_completed_at is not None)
+        for c in comps
+    )
+
+
+def _is_se_adaptive_path(lp: UserLearningPathModel | None) -> bool:
+    return lp is not None and (
+        getattr(lp, "path_mode", None) == "se_adaptive" or lp.goal_blueprint_slug == "fresher-se-core"
+    )
+
+
+def resolve_active_learning_path_for_completion(
+    db: Session, user_id: uuid.UUID, domain_slug: str
+) -> UserLearningPathModel | None:
+    """Prefer active se_adaptive path even when completing a node under a sub-cluster domain."""
+    active_lp = _get_active_lp(db, user_id)
+    if _is_se_adaptive_path(active_lp):
+        return active_lp
+    return db.scalar(
+        select(UserLearningPathModel).where(
+            UserLearningPathModel.user_id == user_id, UserLearningPathModel.domain_slug == domain_slug
+        )
+    )
+
+
+def check_se_phase1_completed(
+    db: Session, user_id: uuid.UUID, concept_slug: str, depth_before: float, depth_after: float
+) -> bool:
+    """Return True iff completing concept_slug just finished 6/6 Core Spine (before Phase 2 starts)."""
+    if concept_slug not in _CORE_SPINE_SLUGS or depth_before >= 0.75 or depth_after < 0.75:
+        return False
+    if not _is_se_adaptive_path(_get_active_lp(db, user_id)):
+        return False
+    comps = db.scalars(
+        select(UserNodeCompetencyModel).where(UserNodeCompetencyModel.user_id == user_id)
+    ).all()
+    if _has_started_specialization(comps):
+        return False
+    depth_by_slug = {c.concept_slug: float(c.depth_level_norm) for c in comps}
+    return all(depth_by_slug.get(slug, 0.0) >= 0.75 for slug in _CORE_SPINE_SLUGS)

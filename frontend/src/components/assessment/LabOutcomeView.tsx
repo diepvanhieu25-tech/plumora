@@ -11,9 +11,12 @@ interface LabOutcomeViewProps {
   attemptId: string
   competency: UpdatedCompetencyOut
   unlockedConcepts?: UnlockedConceptRef[]
+  pathCompleted?: boolean
+  phase1Completed?: boolean
   onBackToWorkspace: () => void
   onOpenConcept?: (conceptSlug: string) => void
   onBackToRoadmap: () => void
+  onChooseNextGoal?: () => void
   onOpenHub?: () => void
   onNavigateNextStep?: (conceptSlug: string, mode: string, targetDomainSlug?: string) => void
   onProgressMutated?: () => void
@@ -27,9 +30,12 @@ export function LabOutcomeView({
   attemptId,
   competency,
   unlockedConcepts = [],
+  pathCompleted = false,
+  phase1Completed = false,
   onBackToWorkspace,
   onOpenConcept,
   onBackToRoadmap,
+  onChooseNextGoal,
   onOpenHub,
   onProgressMutated,
 }: LabOutcomeViewProps) {
@@ -45,9 +51,12 @@ export function LabOutcomeView({
         stabilityDays={competency.stability_s}
         nextReviewDueAt={competency.next_review_due_at}
         unlockedConcepts={unlockedConcepts}
+        pathCompleted={pathCompleted}
+        phase1Completed={phase1Completed}
         hideBackButton
         onOpenConcept={onOpenConcept}
         onBackToRoadmap={onBackToRoadmap}
+        onChooseNextGoal={onChooseNextGoal}
         onOpenHub={onOpenHub}
         footerSlot={
           <div className="pt-2 border-t border-outline-variant/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">

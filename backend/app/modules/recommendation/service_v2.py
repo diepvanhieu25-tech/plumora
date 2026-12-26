@@ -282,10 +282,14 @@ def recommend_gnn_ppo_v2(
     )
     se_phase: str | None = None
     recommended_cluster: str | None = None
+    se_phase1_transition_pending: bool = False
     goal_targets: list[str] | None = None
     if domain_slug == "se_adaptive":
         goal_targets, se_phase, recommended_cluster = resolve_se_adaptive_goals_and_phase(
             ordered_nodes, comp_map, snap_rates
+        )
+        se_phase1_transition_pending = bool(
+            se_phase == "specialization" and recommended_cluster is None
         )
     else:
         goal_targets = port_goal_targets or _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
@@ -443,6 +447,7 @@ def recommend_gnn_ppo_v2(
         policy_entropy=round(policy_entropy, 4),
         se_phase=se_phase,
         recommended_cluster=recommended_cluster,
+        se_phase1_transition_pending=se_phase1_transition_pending,
         cluster_pass_rates=snap_rates,
         cluster_attempt_stats=attempt_stats,
         session_fatigue_signal=fatigue_sig,

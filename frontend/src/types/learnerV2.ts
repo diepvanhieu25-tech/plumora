@@ -60,6 +60,11 @@ export interface UserLearningPathResponse {
   goal_nodes_deep_or_more: number
   goal_nodes_mastered: number
   progress_pct: number
+  se_phase?: 'core_spine' | 'specialization' | null
+  phase_nodes_total?: number | null
+  phase_nodes_deep_or_more?: number | null
+  phase_nodes_mastered?: number | null
+  phase_progress_pct?: number | null
 }
 
 export interface ActiveLearningPathResponse {
@@ -324,6 +329,8 @@ export interface AssessmentSubmitResponse {
   tutor_feedback: TutorFeedbackOut | null
   unlocked_concepts?: UnlockedConceptRef[]
   concept_completed_now?: boolean
+  domain_completed?: boolean
+  se_phase1_completed?: boolean
   attempts_used_at_tier?: number
   max_attempts_at_tier?: number
   steps_completed_in_session?: number
@@ -382,6 +389,7 @@ export interface V2RecommendationResponse {
   policy_entropy?: number
   se_phase?: 'core_spine' | 'specialization' | string | null
   recommended_cluster?: string | null
+  se_phase1_transition_pending?: boolean
   cluster_pass_rates?: Record<string, number>
   cluster_attempt_stats?: Record<string, ClusterAccuracyStat>
   session_fatigue_signal?: number

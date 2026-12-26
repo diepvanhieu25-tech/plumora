@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Compass, GitBranch, Layers, List, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Compass, GitBranch, Layers, List, Lock, ShieldCheck } from 'lucide-react'
 import { apiSkipPlacement } from '../../api'
 import { AdaptivePlacementCtaBanner } from '../../components/learner/AdaptivePlacementCtaBanner'
+import { DomainMasteryCelebrationCard } from '../../components/learner/DomainMasteryCelebrationCard'
 import { MultiDomainKgNodeCard } from '../../components/learner/MultiDomainKgNodeCard'
+import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { RoadmapDagCanvas } from '../../components/learner/RoadmapDagCanvas'
+import { SePhase1TransitionCard } from '../../components/learner/SePhase1TransitionCard'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
@@ -24,6 +27,7 @@ interface SeAdaptiveRoadmapPageProps {
   onStartCodeSandbox: (domainSlug: string, conceptSlug: string) => void
   onStartReview: (domainSlug: string, conceptSlug: string) => void
   onStartPlacement: (domainSlug: string) => void
+  onChooseGoal?: (preferredDomainSlug?: string) => void
   onProgressMutated?: () => void
   onNotify?: (message: string, type?: ToastType) => void
 }
@@ -43,12 +47,15 @@ export function SeAdaptiveRoadmapPage({
   onStartCodeSandbox,
   onStartReview,
   onStartPlacement,
+  onChooseGoal,
   onProgressMutated,
   onNotify,
 }: SeAdaptiveRoadmapPageProps) {
   const [activeCluster, setActiveCluster] = useState<SeClusterKey>('core')
   const [viewMode, setViewMode] = useState<'cards' | 'dag'>('cards')
+  const [panelSwitchCount, setPanelSwitchCount] = useState(0)
   const [placementDismissed, setPlacementDismissed] = useState(false)
+  const [phase1Dismissed, setPhase1Dismissed] = useState(false)
   const [skippingPlacement, setSkippingPlacement] = useState(false)
   const [focusNodeSlug, setFocusNodeSlug] = useState<string | null>(null)
   const [initializedCluster, setInitializedCluster] = useState(false)
@@ -56,22 +63,25 @@ export function SeAdaptiveRoadmapPage({
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     (signal) => loadSeAdaptiveRoadmapBundle(signal),
     [progressVersion],
+    { cacheKey: 'learner:se_roadmap' },
   )
 
   useEffect(() => {
-    if (!data || initializedCluster) return
-    setInitializedCluster(true)
-    if (data.sePhase === 'specialization') {
-      const recTarget = data.seRec?.recommended_action?.target_domain_slug
-      if (recTarget && (SE_CLUSTER_ORDER as readonly string[]).includes(recTarget)) {
-        setActiveCluster(recTarget as SeClusterKey)
-      } else {
-        setActiveCluster('backend')
-      }
-    } else {
-      setActiveCluster('core')
+    if (!data) return
+    if (data.sePhase === 'core_spine') {
+      if (activeCluster !== 'core') setActiveCluster('core')
+      if (!initializedCluster) setInitializedCluster(true)
+      return
     }
-  }, [data, initializedCluster])
+    if (initializedCluster) return
+    setInitializedCluster(true)
+    const recTarget = data.seRec?.recommended_action?.target_domain_slug
+    if (recTarget && (SE_CLUSTER_ORDER as readonly string[]).includes(recTarget)) {
+      setActiveCluster(recTarget as SeClusterKey)
+    } else {
+      setActiveCluster('backend')
+    }
+  }, [data, initializedCluster, activeCluster])
 
   const currentNodes = useMemo(() => {
     if (!data) return []
@@ -148,8 +158,40 @@ export function SeAdaptiveRoadmapPage({
 
   const coreTotal = data?.coreSpineEntries.length ?? 6
   const coreDone = data?.coreMasteredCount ?? 0
+  const coreCompleted =
+    data?.coreCompletedCount ??
+    (data
+      ? data.coreSpineEntries.filter(({ node }) =>
+          node.has_code_challenge ? node.depth_level_norm >= 1.0 : node.depth_level_norm >= 0.75,
+        ).length
+      : 0)
   const specTotal = data?.specTotalCount ?? 27
   const specDone = data?.specCompletedCount ?? 0
+  const specStarted = data?.specStartedCount ?? 0
+  const isAllSeCompleted = Boolean(
+    data &&
+      (data.seRec?.status === 'completed' ||
+        (coreTotal > 0 && coreCompleted >= coreTotal && specTotal > 0 && specDone >= specTotal)),
+  )
+  const showPhase1Transition = Boolean(
+    data && !isAllSeCompleted && data.sePhase === 'specialization' && specStarted === 0 && !phase1Dismissed,
+  )
+  const isPhase2Locked = data?.sePhase === 'core_spine'
+  const coreRemaining = Math.max(0, coreTotal - coreDone)
+  const activeClusterItems =
+    data && activeCluster !== 'core' ? data.clusterNodes[activeCluster] ?? [] : []
+  const isActiveClusterDone =
+    !isAllSeCompleted &&
+    activeCluster !== 'core' &&
+    activeClusterItems.length > 0 &&
+    activeClusterItems.every((n) => (n.has_code_challenge ? n.depth_level_norm >= 1.0 : n.depth_level_norm >= 0.75))
+  const nextIncompleteCluster = data
+    ? SE_CLUSTER_ORDER.find((cSlug) => {
+        if (cSlug === activeCluster) return false
+        const items = data.clusterNodes[cSlug]
+        return items.length > 0 && items.some((n) => (n.has_code_challenge ? n.depth_level_norm < 1.0 : n.depth_level_norm < 0.75))
+      }) ?? null
+    : null
 
   return (
     <section className="w-full pb-8 space-y-5" data-testid="se-adaptive-roadmap-page">
@@ -182,9 +224,14 @@ export function SeAdaptiveRoadmapPage({
         <div className="inline-flex rounded-full bg-surface-container-low p-1 border border-outline-variant shrink-0 self-start lg:self-auto">
           <button
             type="button"
-            onClick={() => setViewMode('cards')}
+            onClick={() => {
+              if (viewMode !== 'cards') {
+                setViewMode('cards')
+                setPanelSwitchCount((c) => c + 1)
+              }
+            }}
             data-testid="se-view-cards-btn"
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+            className={`pl-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
               viewMode === 'cards' ? 'bg-brand text-on-brand' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -193,9 +240,14 @@ export function SeAdaptiveRoadmapPage({
           </button>
           <button
             type="button"
-            onClick={() => setViewMode('dag')}
+            onClick={() => {
+              if (viewMode !== 'dag') {
+                setViewMode('dag')
+                setPanelSwitchCount((c) => c + 1)
+              }
+            }}
             data-testid="se-view-dag-btn"
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+            className={`pl-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
               viewMode === 'dag' ? 'bg-brand text-on-brand' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -206,10 +258,11 @@ export function SeAdaptiveRoadmapPage({
       </div>
 
       {loading && (
-        <div className="space-y-4">
-          <div className="h-28 rounded-2xl bg-surface-bright border border-outline-variant animate-pulse" />
-          <div className="h-64 rounded-2xl bg-surface-bright border border-outline-variant animate-pulse" />
-        </div>
+        <PortalTransitionLoader
+          variant="inline"
+          message="Plumi đang tải lộ trình SE Toàn diện..."
+          subtitle="Tổng hợp 6 nền tảng Core Spine và tiến độ 5 cụm chuyên sâu."
+        />
       )}
 
       {!loading && errorMessage && (
@@ -232,7 +285,22 @@ export function SeAdaptiveRoadmapPage({
                   {coreDone}/{coreTotal} vững
                 </span>
               </div>
-              <ProgressBar ratio={coreTotal > 0 ? coreDone / coreTotal : 0} heightClass="h-2" />
+              <ProgressBar
+                ratio={
+                  coreTotal > 0
+                    ? data.sePhase === 'specialization'
+                      ? 1
+                      : Math.min(
+                          0.999,
+                          data.coreSpineEntries.reduce(
+                            (sum, e) => sum + Math.min(1, Math.max(0, e.node.depth_level_norm) / 0.75),
+                            0,
+                          ) / coreTotal,
+                        )
+                    : 0
+                }
+                heightClass="h-2"
+              />
               <p className="text-xs text-on-surface-variant">
                 Gồm 6 trụ cột chung: Internet, OS, HTTP, SQL/RDBMS, Docker &amp; REST API.
               </p>
@@ -271,8 +339,29 @@ export function SeAdaptiveRoadmapPage({
               />
             )}
 
-          {/* Next Mission Banner from seRec */}
-          {recAction && (
+          {/* 100% SE Celebration, Phase 1 -> Phase 2 Transition, OR Next Mission Banner */}
+          {isAllSeCompleted ? (
+            <DomainMasteryCelebrationCard
+              domainTitle="Kỹ sư Phần mềm Toàn diện"
+              totalNodes={data.totalUniqueNodes}
+              masteredCount={coreCompleted + specDone}
+              onChooseNextGoal={() => (onChooseGoal ? onChooseGoal() : onBackToHub())}
+              onOpenHub={onBackToHub}
+            />
+          ) : showPhase1Transition ? (
+            <SePhase1TransitionCard
+              advisor={data.advisor}
+              onSelectGoal={onChooseGoal}
+              onInspectCluster={(dSlug) => {
+                if ((SE_CLUSTER_ORDER as readonly string[]).includes(dSlug)) {
+                  setActiveCluster(dSlug as SeClusterKey)
+                  setPanelSwitchCount((c) => c + 1)
+                }
+                setPhase1Dismissed(true)
+              }}
+              onDismiss={() => setPhase1Dismissed(true)}
+            />
+          ) : recAction ? (
             <div className="pl-bento-dark-hero p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1 min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold-accent">
@@ -295,53 +384,114 @@ export function SeAdaptiveRoadmapPage({
                 Bắt đầu ngay
               </SlideActionButton>
             </div>
-          )}
+          ) : null}
 
-          {/* Cluster Switcher Pills */}
-          <div
-            data-testid="se-cluster-switcher"
-            role="tablist"
-            aria-label="Chọn nhánh trong lộ trình SE Toàn diện"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeCluster === 'core'}
-              data-testid="se-cluster-tab-core"
-              onClick={() => setActiveCluster('core')}
-              className={`px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer transition-colors whitespace-nowrap ${
-                activeCluster === 'core'
-                  ? 'bg-brand text-on-brand border-brand'
-                  : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-brand hover:text-on-surface'
-              }`}
+          {/* Cluster Switcher Pills (PA 3: Soft-lock Phase 2 clusters during Phase 1) */}
+          <div className="space-y-2">
+            <div
+              data-testid="se-cluster-switcher"
+              role="tablist"
+              aria-label="Chọn nhánh trong lộ trình SE Toàn diện"
+              className="flex flex-wrap items-center gap-2"
             >
-              Trục nền Core ({coreDone}/{coreTotal})
-            </button>
-            {SE_CLUSTER_ORDER.map((cSlug) => {
-              const items = data.clusterNodes[cSlug]
-              const done = items.filter((n) => (n.has_code_challenge ? n.depth_level_norm >= 1.0 : n.depth_level_norm >= 0.75)).length
-              const active = activeCluster === cSlug
-              return (
-                <button
-                  key={cSlug}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-testid={`se-cluster-tab-${cSlug}`}
-                  onClick={() => setActiveCluster(cSlug)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-brand text-on-brand border-brand'
-                      : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-brand hover:text-on-surface'
-                  }`}
-                >
-                  {getClusterDisplayName(cSlug)} ({done}/{items.length})
-                </button>
-              )
-            })}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeCluster === 'core'}
+                data-testid="se-cluster-tab-core"
+                onClick={() => {
+                  if (activeCluster !== 'core') {
+                    setActiveCluster('core')
+                    setPanelSwitchCount((c) => c + 1)
+                  }
+                }}
+                className={`pl-press px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer transition-colors whitespace-nowrap ${
+                  activeCluster === 'core'
+                    ? 'bg-brand text-on-brand border-brand'
+                    : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-brand hover:text-on-surface'
+                }`}
+              >
+                Trục nền Core ({coreDone}/{coreTotal})
+              </button>
+              {SE_CLUSTER_ORDER.map((cSlug) => {
+                const items = data.clusterNodes[cSlug]
+                const done = items.filter((n) => (n.has_code_challenge ? n.depth_level_norm >= 1.0 : n.depth_level_norm >= 0.75)).length
+                const active = activeCluster === cSlug
+                const locked = Boolean(isPhase2Locked)
+                return (
+                  <button
+                    key={cSlug}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-disabled={locked || undefined}
+                    aria-describedby={locked ? 'se-phase2-lock-hint' : undefined}
+                    data-locked={locked ? 'true' : undefined}
+                    data-testid={`se-cluster-tab-${cSlug}`}
+                    onClick={() => {
+                      if (locked) {
+                        onNotify?.(
+                          `Hoàn thành thêm ${coreRemaining} chủ đề Core Spine để mở khóa nhánh ${getClusterDisplayName(cSlug)}.`,
+                          'info',
+                        )
+                        return
+                      }
+                      if (activeCluster !== cSlug) {
+                        setActiveCluster(cSlug)
+                        setPanelSwitchCount((c) => c + 1)
+                      }
+                    }}
+                    className={`pl-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap ${
+                      locked
+                        ? 'bg-surface-container-low/60 text-outline border-outline-variant/60 opacity-75 cursor-pointer'
+                        : active
+                          ? 'bg-brand text-on-brand border-brand cursor-pointer'
+                          : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-brand hover:text-on-surface cursor-pointer'
+                    }`}
+                  >
+                    {locked && <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                    <span>
+                      {getClusterDisplayName(cSlug)} ({done}/{items.length})
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            {isPhase2Locked && (
+              <p id="se-phase2-lock-hint" className="text-[11px] text-on-surface-variant">
+                Hoàn thành {coreTotal}/{coreTotal} chủ đề Core Spine (còn {coreRemaining} bài) để mở khóa 5 nhánh chuyên sâu Pha 2.
+              </p>
+            )}
           </div>
 
+          {isActiveClusterDone && (
+            <div
+              data-testid="se-cluster-completed-banner"
+              className="rounded-2xl border border-primary/35 bg-primary-container/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+            >
+              <span className="inline-flex items-center gap-2 font-semibold text-on-primary-container">
+                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                <span>
+                  Chúc mừng! Bạn đã hoàn thành 100% cụm {getClusterDisplayName(activeCluster)}.
+                </span>
+              </span>
+              {nextIncompleteCluster && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveCluster(nextIncompleteCluster)
+                    setPanelSwitchCount((c) => c + 1)
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand hover:bg-brand-deep text-on-brand font-semibold cursor-pointer transition-colors"
+                >
+                  <span>Sang cụm {getClusterDisplayName(nextIncompleteCluster)}</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div key={`${activeCluster}:${viewMode}`} className={panelSwitchCount > 0 ? 'pl-tab-panel-enter' : ''}>
           {viewMode === 'dag' ? (
             <RoadmapDagCanvas
               nodes={currentNodes}
@@ -379,6 +529,7 @@ export function SeAdaptiveRoadmapPage({
               ))}
             </div>
           )}
+          </div>
         </>
       )}
     </section>

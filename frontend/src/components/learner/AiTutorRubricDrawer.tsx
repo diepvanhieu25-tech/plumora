@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Brain,
   CheckCircle2,
@@ -37,11 +38,14 @@ export function AiTutorRubricDrawer({
   nextTierNumber = null,
   onCompleteAndReturn,
 }: AiTutorRubricDrawerProps) {
-  const drawerRef = useRef<HTMLDivElement | null>(null)
   const closeBtnRef = useRef<HTMLButtonElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!isOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     closeBtnRef.current?.focus()
@@ -49,15 +53,16 @@ export function AiTutorRubricDrawer({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        onCloseRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => {
+      document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', handleKeyDown)
       previouslyFocused?.focus()
     }
-  }, [isOpen, onClose])
+  }, [isOpen])
 
   if (!isOpen) return null
 
@@ -76,16 +81,18 @@ export function AiTutorRubricDrawer({
   const isLlm = graderSource === 'llm_rubric'
   const showFallbackNotice = !isLlm && graderSource !== 'deterministic_mcq' && graderSource !== ''
 
-  return (
+  const drawerContent = (
     <div
-      ref={drawerRef}
-      className="fixed inset-0 z-50 flex justify-end bg-inverse-surface/45 backdrop-blur-[1.5px]"
+      className="pl-backdrop-enter fixed inset-0 z-[75] flex justify-end bg-inverse-surface/45 backdrop-blur-[1.5px]"
       role="dialog"
       aria-modal="true"
       aria-label="Nhận xét từ Gia sư AI và Biểu điểm"
       data-testid="scr14-ai-tutor-drawer"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
     >
-      <div className="w-full max-w-2xl bg-surface-bright text-on-surface h-full shadow-2xl border-l border-ai-border flex flex-col">
+      <div className="pl-drawer-enter w-full max-w-2xl bg-surface-bright text-on-surface h-full shadow-2xl border-l border-ai-border flex flex-col">
         {/* Top Drawer Pure Botanical Header */}
         <div className="px-6 py-4 border-b border-ai-border flex items-center justify-between bg-ai-container">
           <div className="flex items-center gap-3 min-w-0">
@@ -311,4 +318,8 @@ export function AiTutorRubricDrawer({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined'
+    ? createPortal(<div data-portal="learner" className="contents">{drawerContent}</div>, document.body)
+    : drawerContent
 }

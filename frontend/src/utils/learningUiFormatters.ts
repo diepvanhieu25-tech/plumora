@@ -203,3 +203,78 @@ export function formatAssessmentStartError(err: unknown): {
     needsPlaybook: false,
   }
 }
+
+/** Display rounded percentage capped at 99% until backend reports full 100% mastery. */
+export function formatGoalProgressPct(pct: number): number {
+  if (!Number.isFinite(pct) || pct <= 0) return 0
+  if (pct >= 100) return 100
+  return Math.min(99, Math.round(pct))
+}
+
+export interface GoalProgressInput {
+  path_mode?: 'se_adaptive' | 'focused_domain'
+  goal_blueprint_slug?: string | null
+  goal_nodes_total: number
+  goal_nodes_deep_or_more: number
+  goal_nodes_mastered: number
+  progress_pct: number
+  se_phase?: 'core_spine' | 'specialization' | null
+  phase_nodes_total?: number | null
+  phase_nodes_deep_or_more?: number | null
+  phase_progress_pct?: number | null
+}
+
+export interface ResolvedGoalProgressDisplay {
+  isPhase1: boolean
+  pct: number
+  headingLabel: string
+  counterLabel: string
+  helperNote: string
+  footerLabel: string
+  bannerSummary: string
+}
+
+/** Resolve consistent Phase 1 (Core Spine /6) vs full SE (/33) progress copy across Hub widgets. */
+export function resolveGoalProgressDisplay(
+  path: GoalProgressInput,
+  goalTitle?: string | null,
+): ResolvedGoalProgressDisplay {
+  const isSe =
+    path.path_mode === 'se_adaptive' || path.goal_blueprint_slug === 'fresher-se-core'
+  const isPhase1 =
+    isSe &&
+    path.se_phase === 'core_spine' &&
+    typeof path.phase_nodes_total === 'number' &&
+    path.phase_nodes_total > 0
+
+  if (isPhase1) {
+    const pTotal = path.phase_nodes_total as number
+    const pDeep = path.phase_nodes_deep_or_more ?? 0
+    const pct = formatGoalProgressPct(path.phase_progress_pct ?? 0)
+    return {
+      isPhase1: true,
+      pct,
+      headingLabel: 'Tiến độ Pha 1 · Core Spine',
+      counterLabel: `${pDeep}/${pTotal} vững`,
+      helperNote: `${goalTitle ? `${goalTitle} · ` : ''}Pha 1/2 · Tổng SE ${path.goal_nodes_mastered}/${path.goal_nodes_total} làm chủ`,
+      footerLabel: `${pDeep}/${pTotal} nền tảng Pha 1`,
+      bannerSummary: `Pha 1 · ${pDeep}/${pTotal} vững · ${pct}%`,
+    }
+  }
+
+  const pct = formatGoalProgressPct(path.progress_pct)
+  const hasDeepPending = path.goal_nodes_deep_or_more > path.goal_nodes_mastered
+  return {
+    isPhase1: false,
+    pct,
+    headingLabel: 'Tiến độ mục tiêu',
+    counterLabel: `${path.goal_nodes_mastered}/${path.goal_nodes_total} làm chủ`,
+    helperNote: hasDeepPending
+      ? `${goalTitle ? `${goalTitle} · ` : ''}Đã vững ${path.goal_nodes_deep_or_more}/${path.goal_nodes_total}`
+      : goalTitle || 'Hoàn thành Depth >= 75% và Lab để đạt vững.',
+    footerLabel: `${path.goal_nodes_mastered}/${path.goal_nodes_total} hoàn thành`,
+    bannerSummary: `${path.goal_nodes_mastered}/${path.goal_nodes_total} làm chủ${
+      hasDeepPending ? ` · ${path.goal_nodes_deep_or_more} vững` : ''
+    } · ${pct}%`,
+  }
+}

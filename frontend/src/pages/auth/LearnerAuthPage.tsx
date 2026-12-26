@@ -399,28 +399,22 @@ export function LearnerAuthPage({
                   </div>
                 </div>
 
-                {effectiveAuthMode === 'register' && (
+                {effectiveAuthMode === 'register' && requirePilotInvite && (
                   <div>
                     <label
                       htmlFor="learner-pilot-code"
                       className="block text-xs font-semibold text-on-surface mb-1.5"
                     >
-                      {requirePilotInvite
-                        ? 'Mã mời Thực nghiệm (Pilot) *'
-                        : 'Mã mời Thực nghiệm (Pilot) — tùy chọn'}
+                      Mã mời Thực nghiệm (Pilot) *
                     </label>
                     <input
                       id="learner-pilot-code"
                       name="pilot_code"
                       type="text"
-                      required={requirePilotInvite}
+                      required
                       value={pilotCodeInput}
                       onChange={(e) => onPilotCodeChange?.(e.target.value)}
-                      placeholder={
-                        requirePilotInvite
-                          ? 'Nhập mã mời Pilot bắt buộc'
-                          : 'Nhập mã mời nếu tham gia khảo sát Pilot'
-                      }
+                      placeholder="Nhập mã mời Pilot bắt buộc"
                       className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 px-3.5 py-2 text-xs text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                       data-testid="input-pilot-code"
                     />

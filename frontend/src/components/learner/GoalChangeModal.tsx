@@ -122,7 +122,7 @@ export function GoalChangeModal({
   const modalContent = (
     <div
       data-portal="learner"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/45 p-4 backdrop-blur-xs"
+      className="pl-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="goal-change-modal-title"
@@ -131,7 +131,7 @@ export function GoalChangeModal({
         if (e.target === e.currentTarget && !saving) onClose()
       }}
     >
-      <div className="max-h-[94vh] w-full max-w-3xl flex flex-col overflow-hidden rounded-3xl border border-outline-variant bg-surface-bright shadow-2xl">
+      <div className="pl-modal-enter max-h-[94vh] w-full max-w-3xl flex flex-col overflow-hidden rounded-3xl border border-outline-variant bg-surface-bright shadow-2xl">
         {/* Soft Bento Header with 1-line preservation subtitle */}
         <div className="shrink-0 flex items-start justify-between gap-4 border-b border-outline-variant/75 px-6 py-3.5">
           <div className="flex items-start gap-3 min-w-0">

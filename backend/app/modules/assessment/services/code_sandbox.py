@@ -95,14 +95,16 @@ def complete_concept_playbook(
         )
 
         already_completed = depth_before >= 0.25 and comp.playbook_completed_at is not None
+        already_mastered = depth_before >= 0.75
         target_depth = 0.25
         target_conf = 0.55
         bundle = catalog.get_concept_bundle(concept_slug)
         qc_eval = evaluate_quick_check_with_guidance(
             bundle.node.diagram_dsl_json if bundle else None,
             payload.quick_check_answers,
+            reveal_explanations=(already_completed or already_mastered),
         )
-        if qc_eval["total"] > 0 and not already_completed and not qc_eval["passed"]:
+        if qc_eval["total"] > 0 and not already_completed and not already_mastered and not qc_eval["passed"]:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={
@@ -147,8 +149,8 @@ def complete_concept_playbook(
         _bump_user_state_version_if_accessible(db, user.id)
         db.flush()
 
-        # Skip polluting RL buffer when learner merely re-reads an already completed Playbook
-        if not already_completed or float(comp.depth_level_norm) > depth_before:
+        # Skip polluting RL buffer when learner re-reads a completed Playbook or self-reviews a mastered concept
+        if (not already_completed and not already_mastered) or float(comp.depth_level_norm) > depth_before:
             emit_competency_outbox_event_in_tx(
                 db,
                 user_id=user.id,
@@ -415,7 +417,14 @@ def submit_code_sandbox(
             )
 
             was_already_mastered = float(comp.depth_level_norm) >= 1.0 and float(comp.code_practice_score) >= 1.0
-            concept_completed_now, unlocked, depth_before, code_before = apply_lab_completion_in_tx(
+            (
+                concept_completed_now,
+                unlocked,
+                depth_before,
+                code_before,
+                domain_done,
+                se_phase1_done,
+            ) = apply_lab_completion_in_tx(
                 db,
                 user_id=user.id,
                 domain_slug=node.domain_slug,
@@ -461,6 +470,8 @@ def submit_code_sandbox(
                 updated_competency=_build_competency_out(comp, stability_before=stab_before),
                 unlocked_concepts=unlocked,
                 concept_completed_now=concept_completed_now,
+                domain_completed=domain_done,
+                se_phase1_completed=se_phase1_done,
             )
 
             if not was_already_mastered:

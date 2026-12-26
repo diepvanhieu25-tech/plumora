@@ -13,6 +13,7 @@ import { DepthProbeSidebar } from '../../components/assessment/DepthProbeSidebar
 import { DepthProbeStepperBar } from '../../components/assessment/DepthProbeStepperBar'
 import { DepthProbeSummaryCard } from '../../components/assessment/DepthProbeSummaryCard'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
+import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
@@ -72,6 +73,8 @@ export function DepthProbePage({
   const [hasPausedPracticeSession, setHasPausedPracticeSession] = useState<boolean>(false)
   const [unlockedConcepts, setUnlockedConcepts] = useState<UnlockedConceptRef[]>([])
   const [conceptCompletedNow, setConceptCompletedNow] = useState(false)
+  const [sePhase1Completed, setSePhase1Completed] = useState(false)
+  const [domainCompleted, setDomainCompleted] = useState(false)
   const [tutorFeedback, setTutorFeedback] = useState<TutorFeedbackOut | null>(null)
   const [graderSource, setGraderSource] = useState<string>('deterministic_mcq')
   const [lastScore, setLastScore] = useState<number>(0)
@@ -97,7 +100,7 @@ export function DepthProbePage({
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false)
-  const [confirmModalMode, setConfirmModalMode] = useState<'abandon' | 'back_exit' | null>(null)
+  const [confirmModalMode, setConfirmModalMode] = useState<'abandon' | 'back_exit' | 'playbook_exit' | null>(null)
   const [abandoning, setAbandoning] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -111,6 +114,7 @@ export function DepthProbePage({
     setTutorFeedback(null); setIsDrawerOpen(false); if (!forceRestart) setUpdatedComp(null); setIsPracticeRetake(false)
     setLastAttemptId(null); setLastSubmittedTier(1); setAlreadyCompletedMode(false); setAttemptsUsed(0)
     setMaxAttempts(3); setStepsCompletedInSession(0); setPriorCriteriaStatus(null); setRemediationPlan(null); setRetryBannerText(null); setInlineRetryFeedback(null)
+    setSePhase1Completed(false); setDomainCompleted(false)
     try {
       const [res, pbRes] = await Promise.all([
         apiStartAssessmentV2(domainSlug, conceptSlug, sessionMode, forceRestart),
@@ -203,6 +207,8 @@ export function DepthProbePage({
       setUpdatedComp(res.updated_competency)
       if (res.unlocked_concepts?.length) setUnlockedConcepts(res.unlocked_concepts)
       if (res.concept_completed_now) setConceptCompletedNow(true)
+      if (res.se_phase1_completed) setSePhase1Completed(true)
+      if (res.domain_completed) setDomainCompleted(true)
       const isTerminalStep = !res.next_step_item
       if (isTerminalStep || res.concept_completed_now) onProgressMutated?.()
       setGraderSource(res.grader_source)
@@ -345,7 +351,7 @@ export function DepthProbePage({
         hasCodeChallenge={hasCodeChallenge}
         showStepper={!isSpacedReview}
         onSelectStep={(step) => {
-          if (step === 'playbook') setIsPlaybookOpen(true)
+          if (step === 'playbook') { if (isMidSession && onOpenConceptPlaybook) setConfirmModalMode('playbook_exit'); else if (onOpenConceptPlaybook) onOpenConceptPlaybook(conceptSlug); else setIsPlaybookOpen(true) }
           if (step === 'engineering_lab' && onStartCodeSandbox) onStartCodeSandbox(conceptSlug)
         }}
         rightSlot={
@@ -454,6 +460,8 @@ export function DepthProbePage({
                 tutorFeedback={tutorFeedback}
                 updatedComp={updatedComp}
                 conceptCompletedNow={conceptCompletedNow}
+                sePhase1Completed={sePhase1Completed}
+                domainCompleted={domainCompleted}
                 unlockedConcepts={unlockedConcepts}
                 onOpenTutorDrawer={() => setIsDrawerOpen(true)}
                 onRestartPractice={() => void initSession(true)}
@@ -468,11 +476,7 @@ export function DepthProbePage({
           ) : (
             <div className="bg-surface-bright rounded-2xl p-6 border border-outline-variant space-y-5">
               {loading && (
-                <div className="space-y-4">
-                  <div className="h-6 w-1/3 rounded-lg bg-surface-container animate-pulse" />
-                  <div className="h-24 rounded-xl bg-surface-container animate-pulse" />
-                  <div className="h-36 rounded-xl bg-surface-container animate-pulse" />
-                </div>
+                <PortalTransitionLoader variant="inline" message={isSpacedReview ? 'Plumi đang mở phiên Ôn tập Ebbinghaus...' : 'Plumi đang mở phiên Kiểm tra Đào sâu 5 tầng...'} />
               )}
 
               {error && (
@@ -501,6 +505,7 @@ export function DepthProbePage({
         onClose={() => setIsPlaybookOpen(false)}
         domainSlug={domainSlug}
         conceptSlug={conceptSlug}
+        onOpenFullPlaybook={onOpenConceptPlaybook ? () => { setIsPlaybookOpen(false); if (isMidSession) setConfirmModalMode('playbook_exit'); else onOpenConceptPlaybook(conceptSlug) } : undefined}
       />
 
       <AiTutorRubricDrawer
@@ -518,14 +523,14 @@ export function DepthProbePage({
 
       <SafetyConfirmModal
         isOpen={confirmModalMode !== null}
-        title={confirmModalMode === 'back_exit' ? (isSpacedReview ? 'Rời trạm ôn tập đang làm dở?' : 'Rời phiên Kiểm tra Đào sâu đang làm dở?') : (isPracticeRetake ? 'Dừng phiên Tự luyện lại?' : 'Kết thúc & Chốt kết quả sớm?')}
-        description={confirmModalMode === 'back_exit' ? (isPracticeRetake ? 'Phiên tự luyện chưa hoàn tất. Điểm Đào sâu 5/5 tầng bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn. Bạn có chắc muốn quay về bản đồ lộ trình?' : isSpacedReview ? 'Bạn chưa nộp câu trả lời ôn tập. Nếu rời đi ngay bây giờ, độ bền ghi nhớ của chủ đề sẽ chưa được làm mới.' : `Bạn đang làm dở Tầng ${stepItem?.depth_tier ?? 1}/5. Bài viết nháp hiện tại được giữ trên trình duyệt, nhưng phiên kiểm tra sẽ tạm dừng nếu bạn rời đi lúc này.`) : (isPracticeRetake ? 'Điểm Đào sâu 5/5 tầng và quyền mở Thực hành Lab bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn.' : stepsCompletedInSession < 2 ? `Bạn mới hoàn thành ${stepsCompletedInSession}/2 bước tối thiểu nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó (không trừ hay cộng điểm).` : `Bạn đã hoàn thành ${stepsCompletedInSession} bước. Nếu kết thúc ngay, hệ thống sẽ chốt mốc năng lực ở Tầng đã vượt qua cao nhất và đóng phiên hiện tại.`)}
-        confirmLabel={confirmModalMode === 'back_exit' ? 'Rời khỏi & Về lộ trình' : (isPracticeRetake ? 'Xác nhận dừng tự luyện' : 'Xác nhận kết thúc sớm')}
-        confirmTestId={confirmModalMode === 'back_exit' ? 'depth-probe-confirm-back-btn' : undefined}
+        title={confirmModalMode === 'playbook_exit' ? 'Chuyển về trang Lý thuyết Playbook?' : confirmModalMode === 'back_exit' ? (isSpacedReview ? 'Rời trạm ôn tập đang làm dở?' : 'Rời phiên Kiểm tra Đào sâu đang làm dở?') : (isPracticeRetake ? 'Dừng phiên Tự luyện lại?' : 'Kết thúc & Chốt kết quả sớm?')}
+        description={confirmModalMode === 'playbook_exit' ? (isSpacedReview ? 'Bạn đang làm dở câu ôn tập. Bạn có thể dùng "Xem nhanh Lý thuyết" để tra cứu tại chỗ, hoặc chuyển về trang Playbook đầy đủ.' : `Bạn đang làm dở Tầng ${stepItem?.depth_tier ?? 1}/5. Bạn có thể dùng "Xem nhanh Lý thuyết" để tra cứu tại chỗ, hoặc chuyển về trang Playbook đầy đủ (phiên kiểm tra sẽ tạm dừng).`) : confirmModalMode === 'back_exit' ? (isPracticeRetake ? 'Phiên tự luyện chưa hoàn tất. Điểm Đào sâu 5/5 tầng bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn. Bạn có chắc muốn quay về bản đồ lộ trình?' : isSpacedReview ? 'Bạn chưa nộp câu trả lời ôn tập. Nếu rời đi ngay bây giờ, độ bền ghi nhớ của chủ đề sẽ chưa được làm mới.' : `Bạn đang làm dở Tầng ${stepItem?.depth_tier ?? 1}/5. Bài viết nháp hiện tại được giữ trên trình duyệt, nhưng phiên kiểm tra sẽ tạm dừng nếu bạn rời đi lúc này.`) : (isPracticeRetake ? 'Điểm Đào sâu 5/5 tầng và quyền mở Thực hành Lab bạn đã đạt trước đó vẫn được bảo lưu nguyên vẹn.' : stepsCompletedInSession < 2 ? `Bạn mới hoàn thành ${stepsCompletedInSession}/2 bước tối thiểu nên hệ thống sẽ ghi nhận trạng thái Chưa đủ bằng chứng và giữ nguyên mức hiểu trước đó (không trừ hay cộng điểm).` : `Bạn đã hoàn thành ${stepsCompletedInSession} bước. Nếu kết thúc ngay, hệ thống sẽ chốt mốc năng lực ở Tầng đã vượt qua cao nhất và đóng phiên hiện tại.`)}
+        confirmLabel={confirmModalMode === 'playbook_exit' ? 'Về trang Playbook' : confirmModalMode === 'back_exit' ? 'Rời khỏi & Về lộ trình' : (isPracticeRetake ? 'Xác nhận dừng tự luyện' : 'Xác nhận kết thúc sớm')}
+        confirmTestId={confirmModalMode === 'playbook_exit' ? 'depth-probe-confirm-playbook-btn' : confirmModalMode === 'back_exit' ? 'depth-probe-confirm-back-btn' : undefined}
         cancelLabel="Tiếp tục làm bài"
         variant="warning"
         isSubmitting={confirmModalMode === 'abandon' ? abandoning : false}
-        onConfirm={() => { if (confirmModalMode === 'back_exit') { setConfirmModalMode(null); onBackToRoadmap() } else { void handleConfirmAbandon() } }}
+        onConfirm={() => { if (confirmModalMode === 'playbook_exit') { setConfirmModalMode(null); onOpenConceptPlaybook?.(conceptSlug) } else if (confirmModalMode === 'back_exit') { setConfirmModalMode(null); onBackToRoadmap() } else if (confirmModalMode === 'abandon') { void handleConfirmAbandon() } }}
         onCancel={() => setConfirmModalMode(null)}
       />
     </section>

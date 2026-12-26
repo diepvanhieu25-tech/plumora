@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
+import { resolveGoalProgressDisplay } from '../../utils/learningUiFormatters'
 import { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { Compass } from '@phosphor-icons/react/dist/csr/Compass'
 import { Target } from '@phosphor-icons/react/dist/csr/Target'
@@ -112,8 +113,11 @@ export function ActiveMissionHero({
 
   const hasRetentionData = avgRetention !== null && avgRetention !== undefined
   const retentionPct = hasRetentionData ? Math.round(avgRetention * 100) : null
-  const progressPct = activePath
-    ? Math.max(0, Math.min(100, Math.round(activePath.progress_pct)))
+  const goalDisplay = activePath
+    ? resolveGoalProgressDisplay(activePath, activeBlueprint?.title ?? primaryDomain?.title)
+    : null
+  const progressPct = goalDisplay
+    ? goalDisplay.pct
     : totalNodes > 0
       ? Math.round((totalProficient / totalNodes) * 100)
       : 0
@@ -284,6 +288,8 @@ export function ActiveMissionHero({
                   strokeDashoffset={ringOffset}
                   strokeLinecap="round"
                   transform="rotate(-90 32 32)"
+                  style={{ '--ring-circ': ringCirc } as CSSProperties}
+                  className="pl-ring-draw transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
                 />
                 <text
                   x="32"
@@ -392,10 +398,7 @@ export function ActiveMissionHero({
         {/* Single Hairline Footer Row */}
         <div className="pt-3 border-t border-on-brand/15 flex flex-wrap items-center justify-between gap-2 text-xs text-on-brand-muted">
           <span className="font-mono tabular-nums">
-            {activePath
-              ? `${activePath.goal_nodes_mastered}/${activePath.goal_nodes_total}`
-              : `${totalProficient}/${totalNodes}`}{' '}
-            hoàn thành
+            {goalDisplay ? goalDisplay.footerLabel : `${totalProficient}/${totalNodes} hoàn thành`}
           </span>
           {heroStage === 'active' && (primaryDomain || (mission.isSeAdaptive && onOpenSeRoadmap)) ? (
             <button

@@ -399,9 +399,11 @@ def get_pilot_metrics_internal(
             except ValueError:
                 continue
 
+    if user_ids and not parsed_ids:
+        return {"comp_by_user": {}, "attempts_by_user": {}, "goals_by_user": {}, "active_goal_by_user": {}}
     comp_stmt = select(UserNodeCompetencyModel)
     att_stmt = select(AttemptRecordModel).order_by(desc(AttemptRecordModel.created_at))
-    path_stmt = select(UserLearningPathModel)
+    path_stmt = select(UserLearningPathModel).order_by(desc(UserLearningPathModel.updated_at))
     if parsed_ids:
         comp_stmt = comp_stmt.where(UserNodeCompetencyModel.user_id.in_(parsed_ids))
         att_stmt = att_stmt.where(AttemptRecordModel.user_id.in_(parsed_ids))
@@ -431,14 +433,18 @@ def get_pilot_metrics_internal(
             }
         )
     goals_by_user: dict[str, list[str]] = {}
+    active_goal_by_user: dict[str, str | None] = {}
     for p in db.scalars(path_stmt.limit(2000)).all():
-        if p.goal_blueprint_slug:
-            goals_by_user.setdefault(str(p.user_id), []).append(p.goal_blueprint_slug)
-    return {
-        "comp_by_user": comp_by_user,
-        "attempts_by_user": attempts_by_user,
-        "goals_by_user": goals_by_user,
-    }
+        uid_s, bp_slug = str(p.user_id), p.goal_blueprint_slug
+        if not bp_slug:
+            continue
+        goals = goals_by_user.setdefault(uid_s, [])
+        if p.status == "active" and active_goal_by_user.get(uid_s) is None:
+            active_goal_by_user[uid_s] = bp_slug
+            goals.insert(0, bp_slug)
+        else:
+            goals.append(bp_slug)
+    return {"comp_by_user": comp_by_user, "attempts_by_user": attempts_by_user, "goals_by_user": goals_by_user, "active_goal_by_user": active_goal_by_user}
 
 
 @router.post("/internal/analytics/zpd-attempts", dependencies=[Depends(require_internal_service)])

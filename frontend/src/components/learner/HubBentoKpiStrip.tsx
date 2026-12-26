@@ -1,12 +1,18 @@
 import { Brain } from '@phosphor-icons/react/dist/csr/Brain'
 import { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { resolveGoalProgressDisplay } from '../../utils/learningUiFormatters'
 
 export interface HubBentoKpiStripProps {
   totalProficient: number
   totalNodes: number
   goalMastered?: number
+  goalDeepOrMore?: number
   goalTotal?: number
   goalProgressPct?: number
+  sePhase?: 'core_spine' | 'specialization' | null
+  phaseNodesTotal?: number | null
+  phaseNodesDeepOrMore?: number | null
+  phaseProgressPct?: number | null
   activeGoalTitle?: string | null
   avgRetention: number | null
   needsReview: number
@@ -18,18 +24,44 @@ export function HubBentoKpiStrip({
   totalProficient,
   totalNodes,
   goalMastered,
+  goalDeepOrMore,
   goalTotal,
   goalProgressPct,
+  sePhase,
+  phaseNodesTotal,
+  phaseNodesDeepOrMore,
+  phaseProgressPct,
   activeGoalTitle,
   avgRetention,
   needsReview,
 }: HubBentoKpiStripProps) {
   const hasGoal = typeof goalTotal === 'number' && goalTotal > 0
-  const masteryPct = hasGoal
-    ? Math.max(0, Math.min(100, Math.round(goalProgressPct ?? 0)))
+  const goalDisplay = hasGoal
+    ? resolveGoalProgressDisplay(
+        {
+          path_mode: sePhase ? 'se_adaptive' : undefined,
+          goal_nodes_total: goalTotal,
+          goal_nodes_deep_or_more: goalDeepOrMore ?? 0,
+          goal_nodes_mastered: goalMastered ?? 0,
+          progress_pct: goalProgressPct ?? 0,
+          se_phase: sePhase,
+          phase_nodes_total: phaseNodesTotal,
+          phase_nodes_deep_or_more: phaseNodesDeepOrMore,
+          phase_progress_pct: phaseProgressPct,
+        },
+        activeGoalTitle,
+      )
+    : null
+  const masteryPct = goalDisplay
+    ? goalDisplay.pct
     : totalNodes > 0
       ? Math.round((totalProficient / totalNodes) * 100)
       : 0
+  const masteryHeading = goalDisplay ? goalDisplay.headingLabel : 'Độ vững tổng thể'
+  const masteryCounter = goalDisplay ? goalDisplay.counterLabel : `${totalProficient}/${totalNodes}`
+  const masteryNote = goalDisplay
+    ? goalDisplay.helperNote
+    : activeGoalTitle || 'Hoàn thành Depth >= 75% và Lab để đạt vững.'
 
   const hasRetention = avgRetention !== null && avgRetention !== undefined
   const retentionPct = hasRetention ? Math.round(avgRetention * 100) : null
@@ -58,10 +90,10 @@ export function HubBentoKpiStrip({
 
           <div className="flex items-center justify-between gap-2 pl-12 min-h-[28px]">
             <span className="text-xs font-semibold text-on-surface-variant whitespace-nowrap">
-              {hasGoal ? 'Tiến độ mục tiêu' : 'Độ vững tổng thể'}
+              {masteryHeading}
             </span>
             <span className="font-mono text-xs font-semibold text-on-surface-variant tabular-nums shrink-0">
-              {hasGoal ? `${goalMastered ?? 0}/${goalTotal}` : `${totalProficient}/${totalNodes}`}
+              {masteryCounter}
             </span>
           </div>
 
@@ -71,13 +103,11 @@ export function HubBentoKpiStrip({
           </p>
           <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
             <div
-              className="h-full rounded-full bg-brand transition-[width] duration-300"
-              style={{ width: `${Math.max(masteryPct, masteryPct > 0 ? 6 : 0)}%` }}
+              className="h-full w-full origin-left rounded-full bg-brand pl-progress-fill transition-transform duration-500 ease-out motion-reduce:transition-none"
+              style={{ transform: `scaleX(${Math.max(masteryPct, masteryPct > 0 ? 6 : 0) / 100})` }}
             />
           </div>
-          <p className="text-xs text-outline leading-snug">
-            {activeGoalTitle ? activeGoalTitle : 'Hoàn thành Depth >= 75% và Lab để đạt vững.'}
-          </p>
+          <p className="text-xs text-outline leading-snug">{masteryNote}</p>
         </article>
 
         {/* Card 2: Crisp White Memory Retention KPI with Flush Curved Corner-Arc Icon */}
@@ -117,10 +147,12 @@ export function HubBentoKpiStrip({
           </p>
           <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
             <div
-              className={`h-full rounded-full transition-[width] duration-300 ${
+              className={`h-full w-full origin-left rounded-full pl-progress-fill transition-transform duration-500 ease-out motion-reduce:transition-none ${
                 needsReview > 0 ? 'bg-tertiary' : 'bg-info-ink'
               }`}
-              style={{ width: retentionPct !== null ? `${Math.max(retentionPct, 6)}%` : '0%' }}
+              style={{
+                transform: `scaleX(${retentionPct !== null ? Math.max(retentionPct, 6) / 100 : 0})`,
+              }}
             />
           </div>
           <p className="text-xs text-outline leading-snug">

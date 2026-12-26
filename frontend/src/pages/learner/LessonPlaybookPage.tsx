@@ -18,6 +18,7 @@ import {
 } from '../../components/learner/PlaybookQuickCheckPanel'
 import { PlaybookReflectionCard } from '../../components/learner/PlaybookReflectionCard'
 import { PlaybookTocCard } from '../../components/learner/PlaybookTocCard'
+import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { ProgressBar } from '../../components/ui/ProgressBar'
@@ -73,6 +74,7 @@ export function LessonPlaybookPage({
         initialNode && initialNode.slug === conceptSlug
           ? { domain_slug: domainSlug, domain_title: domainSlug, node: initialNode }
           : null,
+      cacheKey: `learner:playbook:${domainSlug}:${conceptSlug}`,
     },
   )
 
@@ -207,10 +209,11 @@ export function LessonPlaybookPage({
       />
 
       {loading && !node && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 h-96 rounded-3xl bg-surface-bright border border-outline-variant" />
-          <div className="lg:col-span-4 h-64 rounded-2xl bg-surface-bright border border-outline-variant" />
-        </div>
+        <PortalTransitionLoader
+          variant="inline"
+          message="Plumi đang chuẩn bị bài giảng Playbook..."
+          subtitle="Tải sơ đồ kiến trúc tương tác và câu hỏi kiểm tra nhanh."
+        />
       )}
 
       {!loading && errorMessage && !node && (
@@ -288,6 +291,7 @@ export function LessonPlaybookPage({
                   }}
                   isPlaybookCompleted={isQuickCheckCompleted}
                   placementCleared={Boolean(node.placement_cleared)}
+                  depthLevelNorm={node.depth_level_norm}
                   onProceedToDepthProbe={
                     node.is_eligible ? () => onStartDepthProbe(node.slug) : undefined
                   }
@@ -303,7 +307,7 @@ export function LessonPlaybookPage({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="relative overflow-hidden p-5 sm:p-6 rounded-2xl pl-bento-card border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className={`${completedOverride ? 'pl-tab-panel-enter ' : ''}relative overflow-hidden p-5 sm:p-6 rounded-2xl pl-bento-card border flex flex-col sm:flex-row sm:items-center justify-between gap-4`}
                 >
                   <span
                     aria-hidden="true"

@@ -5,11 +5,11 @@ import { AdaptivePlacementCtaBanner } from '../../components/learner/AdaptivePla
 import { DomainMasteryCelebrationCard } from '../../components/learner/DomainMasteryCelebrationCard'
 import { GoalChangeModal } from '../../components/learner/GoalChangeModal'
 import { MultiDomainKgNodeCard } from '../../components/learner/MultiDomainKgNodeCard'
+import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { RoadmapDagCanvas } from '../../components/learner/RoadmapDagCanvas'
 import { RoadmapGoalLockBanner } from '../../components/learner/RoadmapGoalLockBanner'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
-import { useStaggerGrid } from '../../hooks/useMotion'
 import type {
   DomainRoadmapNode,
   ToastType,
@@ -54,17 +54,21 @@ export function MultiDomainRoadmapPage({
 }: MultiDomainRoadmapPageProps) {
   const [filterMode, setFilterMode] = useState<'all' | 'recommended' | 'review' | 'shared'>('all')
   const [viewMode, setViewMode] = useState<'cards' | 'dag'>('cards')
+  const [panelSwitchCount, setPanelSwitchCount] = useState(0)
   const [switchModalOpen, setSwitchModalOpen] = useState(false)
   const [switchTargetDomain, setSwitchTargetDomain] = useState<string | null>(null)
   const [focusNodeSlug, setFocusNodeSlug] = useState<string | null>(null)
   const [placementDismissed, setPlacementDismissed] = useState(false)
   const [skippingPlacement, setSkippingPlacement] = useState(false)
   const [pathOverride, setPathOverride] = useState<UserLearningPathResponse | null>(null)
-  const nodesGridRef = useRef<HTMLDivElement | null>(null)
   const focusTimerRef = useRef<number | null>(null)
   const scrollTimerRef = useRef<number | null>(null)
 
-  const { data, loading, errorMessage, refetch } = useAsyncQuery<RoadmapBundleData>((signal) => loadRoadmapBundle(domainSlug, signal), [domainSlug, progressVersion])
+  const { data, loading, errorMessage, refetch } = useAsyncQuery<RoadmapBundleData>(
+    (signal) => loadRoadmapBundle(domainSlug, signal),
+    [domainSlug, progressVersion],
+    { cacheKey: `learner:roadmap:${domainSlug}` },
+  )
   useEffect(() => {
     setPathOverride(null)
     setPlacementDismissed(false)
@@ -120,8 +124,6 @@ export function MultiDomainRoadmapPage({
   }, [roadmap, filterMode, recommendedSlug])
 
   const groupedByTier = useMemo(() => groupRoadmapNodesByTier(filteredNodes), [filteredNodes])
-
-  useStaggerGrid(nodesGridRef, '[data-stagger-card]', [domainSlug, loading, viewMode, filterMode, filteredNodes.length])
 
   function navigateAction(action: V2RecommendedAction | null | undefined, explicitDomain?: string) {
     if (isLockedByOtherGoal) {
@@ -243,9 +245,9 @@ export function MultiDomainRoadmapPage({
           <div className="inline-flex rounded-full bg-surface-container-low p-1 border border-outline-variant">
             <button
               type="button"
-              onClick={() => setViewMode('cards')}
+              onClick={() => { if (viewMode !== 'cards') { setViewMode('cards'); setPanelSwitchCount((c) => c + 1) } }}
               data-testid="roadmap-view-cards-btn"
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+              className={`pl-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                 viewMode === 'cards' ? 'bg-brand text-on-brand' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -254,9 +256,9 @@ export function MultiDomainRoadmapPage({
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('dag')}
+              onClick={() => { if (viewMode !== 'dag') { setViewMode('dag'); setPanelSwitchCount((c) => c + 1) } }}
               data-testid="roadmap-view-dag-btn"
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+              className={`pl-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                 viewMode === 'dag' ? 'bg-brand text-on-brand' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -268,10 +270,11 @@ export function MultiDomainRoadmapPage({
       </div>
 
       {loading && (
-        <div className="space-y-4">
-          <div className="h-32 rounded-xl bg-surface-bright border border-outline-variant animate-pulse" />
-          <div className="h-64 rounded-xl bg-surface-bright border border-outline-variant animate-pulse" />
-        </div>
+        <PortalTransitionLoader
+          variant="inline"
+          message="Plumi đang tải bản đồ kiến thức..."
+          subtitle="Tổng hợp đồ thị tiên quyết DAG, mức độ nắm vững và lịch ôn tập."
+        />
       )}
 
       {!loading && errorMessage && (
@@ -343,7 +346,7 @@ export function MultiDomainRoadmapPage({
                 setSwitchTargetDomain(null)
                 setSwitchModalOpen(true)
               }}
-              onFreePractice={() => setFilterMode('all')}
+              onFreePractice={() => { setFilterMode('all'); setPanelSwitchCount((c) => c + 1) }}
             />
           )}
 
@@ -356,7 +359,7 @@ export function MultiDomainRoadmapPage({
             <div className="inline-flex flex-wrap items-center gap-1.5 text-xs">
               <button
                 type="button"
-                onClick={() => setFilterMode('all')}
+                onClick={() => { if (filterMode !== 'all') { setFilterMode('all'); setPanelSwitchCount((c) => c + 1) } }}
                 className={`px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                   filterMode === 'all'
                     ? 'bg-brand text-on-brand'
@@ -368,7 +371,7 @@ export function MultiDomainRoadmapPage({
               {recommendedSlug && !isLockedByOtherGoal && (
                 <button
                   type="button"
-                  onClick={() => setFilterMode('recommended')}
+                  onClick={() => { if (filterMode !== 'recommended') { setFilterMode('recommended'); setPanelSwitchCount((c) => c + 1) } }}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                     filterMode === 'recommended'
                       ? 'bg-ai-accent text-on-ai-accent'
@@ -381,7 +384,7 @@ export function MultiDomainRoadmapPage({
               )}
               <button
                 type="button"
-                onClick={() => setFilterMode('review')}
+                onClick={() => { if (filterMode !== 'review') { setFilterMode('review'); setPanelSwitchCount((c) => c + 1) } }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                   filterMode === 'review'
                     ? 'bg-brand text-on-brand'
@@ -393,7 +396,7 @@ export function MultiDomainRoadmapPage({
               </button>
               <button
                 type="button"
-                onClick={() => setFilterMode('shared')}
+                onClick={() => { if (filterMode !== 'shared') { setFilterMode('shared'); setPanelSwitchCount((c) => c + 1) } }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-colors cursor-pointer ${
                   filterMode === 'shared'
                     ? 'bg-brand text-on-brand'
@@ -413,7 +416,7 @@ export function MultiDomainRoadmapPage({
               </p>
               <button
                 type="button"
-                onClick={() => setFilterMode('all')}
+                onClick={() => { if (filterMode !== 'all') { setFilterMode('all'); setPanelSwitchCount((c) => c + 1) } }}
                 className="px-4 py-2 rounded-lg bg-brand text-xs font-semibold text-on-brand cursor-pointer"
               >
                 Hiển thị tất cả chủ đề
@@ -422,7 +425,8 @@ export function MultiDomainRoadmapPage({
           )}
 
           {viewMode === 'dag' && filteredNodes.length > 0 && (
-            <RoadmapDagCanvas
+            <div key={`dag-${filterMode}`} className={panelSwitchCount > 0 ? 'pl-tab-panel-enter' : ''}>
+              <RoadmapDagCanvas
               nodes={filteredNodes}
               recommendedSlug={recommendedSlug}
               focusNodeSlug={focusNodeSlug}
@@ -445,10 +449,11 @@ export function MultiDomainRoadmapPage({
                 }
               }}
             />
+            </div>
           )}
 
           {viewMode === 'cards' && (
-            <div ref={nodesGridRef} className="space-y-6">
+            <div key={`cards-${filterMode}`} className={`${panelSwitchCount > 0 ? 'pl-tab-panel-enter ' : ''}space-y-6`}>
               {groupedByTier.map(([tier, tierNodes]) => {
                 const tierInfo = TIER_TITLES[tier] ?? { title: `Tầng ${tier}`, subtitle: 'Chuyên sâu' }
                 const cleanTierTitle = tierInfo.title.replace(/^Tầng\s+\d+:\s*/i, '')

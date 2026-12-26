@@ -26,6 +26,9 @@ function resolveNotificationStyle(category: string, severity: string) {
   if (category === 'lab_unlocked') {
     return { icon: Code2, bg: 'bg-info-container text-info-ink' }
   }
+  if (category === 'phase_unlock') {
+    return { icon: Compass, bg: 'bg-primary-container text-primary' }
+  }
   if (category === 'mastery_milestone' || severity === 'success') {
     return { icon: CheckCircle2, bg: 'bg-primary-container text-primary' }
   }
@@ -94,7 +97,7 @@ export function NotificationPopover({
     if (!open) return
     void fetchNotifications()
     const syncCoords = () => {
-      if (isRail) setCoords(computeRailSidePanelStyle(buttonRef.current, 430))
+      if (isRail) setCoords(computeRailSidePanelStyle(buttonRef.current, 480))
     }
     syncCoords()
     const onOutside = (e: MouseEvent) => {
@@ -152,7 +155,7 @@ export function NotificationPopover({
 
   const handleToggle = () => {
     if (!open && isRail) {
-      setCoords(computeRailSidePanelStyle(buttonRef.current, 430))
+      setCoords(computeRailSidePanelStyle(buttonRef.current, 480))
     }
     setOpen((v) => !v)
   }
@@ -166,8 +169,8 @@ export function NotificationPopover({
       style={isRail ? { left: coords.left, top: coords.top } : undefined}
       className={
         isRail
-          ? 'fixed w-[min(420px,calc(100vw-24px))] h-auto max-h-[min(640px,calc(100dvh-96px))] rounded-3xl bg-surface-bright border border-outline-variant shadow-2xl z-50 overflow-hidden flex flex-col'
-          : 'fixed left-3 right-3 sm:left-auto sm:right-6 top-[72px] sm:w-[min(400px,calc(100vw-24px))] h-auto max-h-[min(640px,calc(100dvh-88px))] rounded-3xl bg-surface-bright border border-outline-variant shadow-2xl z-50 overflow-hidden flex flex-col'
+          ? 'fixed w-[min(480px,calc(100vw-24px))] h-auto max-h-[min(640px,calc(100dvh-96px))] rounded-3xl bg-surface-bright border border-outline-variant shadow-2xl z-50 overflow-hidden flex flex-col'
+          : 'fixed left-3 right-3 sm:left-auto sm:right-6 top-[72px] sm:w-[min(480px,calc(100vw-24px))] h-auto max-h-[min(640px,calc(100dvh-88px))] rounded-3xl bg-surface-bright border border-outline-variant shadow-2xl z-50 overflow-hidden flex flex-col'
       }
     >
       {/* Soft Bento Popover Header */}
@@ -253,12 +256,14 @@ export function NotificationPopover({
                 <Icon className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="flex-1 min-w-0 space-y-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-1.5 min-w-0">
                     {!item.is_read && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
                     )}
-                    <p className="text-xs font-semibold text-on-surface truncate">{item.title}</p>
+                    <p className="text-xs font-semibold text-on-surface leading-snug break-words whitespace-normal">
+                      {item.title}
+                    </p>
                   </div>
                   {relTime && (
                     <span className="text-[10px] font-mono text-outline shrink-0">
@@ -266,7 +271,7 @@ export function NotificationPopover({
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-on-surface-variant leading-relaxed line-clamp-2">
+                <p className="text-xs text-on-surface-variant leading-relaxed break-words whitespace-normal">
                   {item.body}
                 </p>
               </div>

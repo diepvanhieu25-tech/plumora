@@ -77,7 +77,7 @@ export function SafetyConfirmModal({
   const modalContent = (
     <div
       data-portal={activePortal}
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
+      className="pl-backdrop-enter fixed inset-0 z-[80] flex items-center justify-center p-4 bg-inverse-surface/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="safety-confirm-title"
@@ -85,7 +85,7 @@ export function SafetyConfirmModal({
         if (e.target === e.currentTarget && !isSubmitting) onCancel()
       }}
     >
-      <div className="w-full max-w-md bg-surface-bright rounded-2xl border border-outline-variant shadow-2xl overflow-hidden">
+      <div className="pl-modal-enter w-full max-w-md bg-surface-bright rounded-2xl border border-outline-variant shadow-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div

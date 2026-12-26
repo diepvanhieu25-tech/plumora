@@ -109,10 +109,10 @@ function SingleToastItem({
             <IconComponent className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0 space-y-0.5">
-            <span className="text-[11px] font-headline font-semibold opacity-80 block">
+            <span className="text-[11px] font-headline font-semibold opacity-80 block break-words whitespace-normal">
               {item.title ?? style.titleDefault}
             </span>
-            <p className="text-xs font-semibold leading-snug break-words">{item.message}</p>
+            <p className="text-xs font-semibold leading-snug break-words whitespace-normal">{item.message}</p>
             {item.actionLabel && item.onAction && (
               <button
                 type="button"
@@ -153,7 +153,7 @@ export function Toast({ toast = null, toasts, onClose }: ToastProps) {
   if (list.length === 0) return null
 
   return (
-    <div className="fixed top-20 right-4 left-4 sm:left-auto sm:w-[390px] z-[70] pointer-events-none flex flex-col gap-2.5">
+    <div className="fixed top-20 right-4 left-4 sm:left-auto sm:w-[440px] max-w-[calc(100vw-32px)] z-[70] pointer-events-none flex flex-col gap-2.5">
       {list.slice(0, 3).map((item, idx) => (
         <SingleToastItem
           key={item.id ?? `${item.type}-${idx}-${item.message}`}
