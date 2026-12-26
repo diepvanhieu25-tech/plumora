@@ -307,14 +307,20 @@ class NumpyGnnPredictor:
                     tr.node_features, tr.adj_in, tr.adj_out
                 )
                 cand_probs = _softmax(logits.reshape(-1))
+                eff_cand_probs = cand_probs
                 if tr.valid_mask is not None and bool(np.any(tr.valid_mask)):
                     m_flat_is = tr.valid_mask.reshape(-1)
                     masked_cand = _softmax(np.where(m_flat_is, logits.reshape(-1), -1e9))
                     new_p = float(masked_cand[tr.action_idx])
+                    eff_cand_probs = masked_cand
                 else:
+                    m_flat_is = None
                     new_p = float(cand_probs[tr.action_idx])
                 if tr.behavior_prob is not None and tr.behavior_prob > 1e-6:
                     old_p = float(tr.behavior_prob)
+                elif m_flat_is is not None:
+                    denom = float(np.sum(prod_probs * m_flat_is))
+                    old_p = float(prod_probs[tr.action_idx] / denom) if denom > 1e-8 else float(prod_probs[tr.action_idx])
                 else:
                     old_p = float(prod_probs[tr.action_idx])
                 # Cap off-policy IS ratio to prevent extreme gradients when behavior_prob is small
@@ -327,9 +333,9 @@ class NumpyGnnPredictor:
                     adv < 0.0 and ratio < 1.0 - clip_eps
                 )
                 if not clipped:
-                    one_hot = np.zeros_like(cand_probs)
+                    one_hot = np.zeros_like(eff_cand_probs)
                     one_hot[tr.action_idx] = 1.0
-                    d_flat = d_flat + (ratio * adv) * (one_hot - cand_probs)
+                    d_flat = d_flat + (ratio * adv) * (one_hot - eff_cand_probs)
 
                 if tr.valid_mask is not None:
                     m_flat = tr.valid_mask.reshape(-1).astype(np.float32)

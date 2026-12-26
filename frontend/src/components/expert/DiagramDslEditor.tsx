@@ -120,13 +120,27 @@ export function DiagramDslEditor({
   const [pendingConceptSwitch, setPendingConceptSwitch] = useState<string | null>(null)
 
   const isDirty = Boolean(baselineJson) && rawJson !== baselineJson
+  const studioSetDirtySource = studio?.setDirtySource
   const studioSetIsDirty = studio?.setIsDirty
+  const studioRegisterDiscard = studio?.registerDiscardHandler
   const studioRequestGuard = studio?.requestGuardedAction
 
   useEffect(() => {
+    if (studioSetDirtySource) {
+      studioSetDirtySource('diagram', isDirty)
+      return () => studioSetDirtySource('diagram', false)
+    }
     studioSetIsDirty?.(isDirty)
     return () => studioSetIsDirty?.(false)
-  }, [isDirty, studioSetIsDirty])
+  }, [isDirty, studioSetDirtySource, studioSetIsDirty])
+
+  useEffect(() => {
+    if (!studioRegisterDiscard) return
+    return studioRegisterDiscard('diagram', () => {
+      setRawJson(baselineJson)
+      setParseError(null)
+    })
+  }, [studioRegisterDiscard, baselineJson])
 
   useEffect(() => {
     const formatted = initialDsl

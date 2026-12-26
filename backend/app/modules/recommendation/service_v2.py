@@ -34,7 +34,7 @@ from app.modules.recommendation.services.feature_store import (
     _read_through_raw_competencies,
     _read_through_state_and_goals_v2,
     _record_recommendation_log_safe,
-    compute_live_cluster_and_fatigue_signals,
+    compute_live_cluster_signals_with_raw_rates,
     invalidate_active_model_cache,
     publish_active_model_pointer,
 )
@@ -257,6 +257,7 @@ def recommend_gnn_ppo_v2(
     manifest_path_override: str | None = None,
     content_port: ContentCatalogPort | None = None,
     competency_port: CompetencyReaderPort | None = None,
+    record_log: bool = True,
 ) -> V2RecommendationResponse:
     """Serve GNN-PPO with shared PolicyGuardrailStrategy, Hexagonal Ports & Time-Aware Feature Store."""
     c_port = content_port if content_port is not None else get_content_catalog_port(db)
@@ -280,31 +281,38 @@ def recommend_gnn_ppo_v2(
     comp_map, port_goal_targets, state_source, snap_rates, snap_counts, snap_fatigue = (
         _read_through_state_and_goals_v2(user_id, domain_slug, topology, u_port)
     )
+    if snap_rates:
+        cluster_rates = map_node_cluster_rates_for_topology(
+            ordered_nodes, snap_rates, "backend" if domain_slug == "se_adaptive" else domain_slug
+        )
+        effective_rates = snap_rates
+        attempt_stats = build_cluster_attempt_stats(snap_counts)
+        fatigue_sig = float(snap_fatigue)
+    else:
+        cluster_rates, effective_rates, live_counts, fatigue_sig = (
+            compute_live_cluster_signals_with_raw_rates(db, user_id, topology)
+        )
+        attempt_stats = build_cluster_attempt_stats(live_counts)
+
     se_phase: str | None = None
     recommended_cluster: str | None = None
     se_phase1_transition_pending: bool = False
     goal_targets: list[str] | None = None
     if domain_slug == "se_adaptive":
+        from app.modules.recommendation.services.se_adaptive_helper import (
+            has_completed_any_se_specialization_cluster,
+        )
+
         goal_targets, se_phase, recommended_cluster = resolve_se_adaptive_goals_and_phase(
-            ordered_nodes, comp_map, snap_rates
+            ordered_nodes, comp_map, effective_rates
         )
         se_phase1_transition_pending = bool(
-            se_phase == "specialization" and recommended_cluster is None
+            se_phase == "specialization"
+            and recommended_cluster is None
+            and not has_completed_any_se_specialization_cluster(ordered_nodes, comp_map)
         )
     else:
         goal_targets = port_goal_targets or _resolve_goal_target_slugs_safe(db, user_id, domain_slug)
-
-    if snap_rates:
-        cluster_rates = map_node_cluster_rates_for_topology(
-            ordered_nodes, snap_rates, "backend" if domain_slug == "se_adaptive" else domain_slug
-        )
-        attempt_stats = build_cluster_attempt_stats(snap_counts)
-        fatigue_sig = float(snap_fatigue)
-    else:
-        cluster_rates, live_counts, fatigue_sig = compute_live_cluster_and_fatigue_signals(
-            db, user_id, topology
-        )
-        attempt_stats = build_cluster_attempt_stats(live_counts)
 
     obs = build_domain_graph_observation(
         topology,
@@ -336,12 +344,9 @@ def recommend_gnn_ppo_v2(
             node_features_snapshot=snapshot,
             se_phase=se_phase,
             recommended_cluster=recommended_cluster,
-            cluster_pass_rates=snap_rates,
+            cluster_pass_rates=effective_rates,
             cluster_attempt_stats=attempt_stats,
             session_fatigue_signal=fatigue_sig,
-        )
-        _record_recommendation_log_safe(
-            db, user_id, done_resp, graph_version=topology.graph_version
         )
         return done_resp
 
@@ -370,8 +375,14 @@ def recommend_gnn_ppo_v2(
             state_source=state_source,
             snapshot=snapshot,
             attempt_stats=attempt_stats,
+            se_phase=se_phase,
+            recommended_cluster=recommended_cluster,
+            se_phase1_transition_pending=se_phase1_transition_pending,
+            cluster_pass_rates=effective_rates,
+            session_fatigue_signal=fatigue_sig,
         )
-        _record_recommendation_log_safe(db, user_id, fb_resp, graph_version=topology.graph_version)
+        if record_log:
+            _record_recommendation_log_safe(db, user_id, fb_resp, graph_version=topology.graph_version)
         return fb_resp
 
     logits = ckpt.predict_logits(guard_obs.node_features, guard_obs.adj_in, guard_obs.adj_out)
@@ -448,17 +459,18 @@ def recommend_gnn_ppo_v2(
         se_phase=se_phase,
         recommended_cluster=recommended_cluster,
         se_phase1_transition_pending=se_phase1_transition_pending,
-        cluster_pass_rates=snap_rates,
+        cluster_pass_rates=effective_rates,
         cluster_attempt_stats=attempt_stats,
         session_fatigue_signal=fatigue_sig,
     )
-    _record_recommendation_log_safe(
-        db,
-        user_id,
-        resp,
-        graph_version=topology.graph_version,
-        predicted_value_v=predicted_value_v,
-        unmasked_valid=not guardrail_applied,
-        behavior_prob=behavior_prob,
-    )
+    if record_log:
+        _record_recommendation_log_safe(
+            db,
+            user_id,
+            resp,
+            graph_version=topology.graph_version,
+            predicted_value_v=predicted_value_v,
+            unmasked_valid=not guardrail_applied,
+            behavior_prob=behavior_prob,
+        )
     return resp

@@ -70,6 +70,7 @@ export function OnboardingDiscoveryPage({
   const [qIdx, setQIdx] = useState(0)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [result, setResult] = useState<DiscoverySubmitResponse | null>(null)
+  const [resultPersisted, setResultPersisted] = useState(false)
 
   const [busy, setBusy] = useState(false)
   const [applyingSlug, setApplyingSlug] = useState<string | null>(null)
@@ -174,6 +175,7 @@ export function OnboardingDiscoveryPage({
         answers: payloadAnswers,
       })
       setResult(res)
+      setResultPersisted(true)
       setStage('results')
       onDiscoveryCompleted?.()
     } catch (err) {
@@ -260,14 +262,20 @@ export function OnboardingDiscoveryPage({
           data-testid="discovery-step-progress"
           className="pl-bento-card px-4 py-3 flex flex-wrap items-center justify-between gap-2 max-w-4xl mx-auto"
         >
-          <button
-            type="button"
-            onClick={() => setStage('intro')}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface cursor-pointer transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Chọn lại hướng</span>
-          </button>
+          {!(stage === 'results' && resultPersisted) ? (
+            <button
+              type="button"
+              onClick={() => setStage('intro')}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface cursor-pointer transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Chọn lại hướng</span>
+            </button>
+          ) : (
+            <span className="text-xs font-medium text-on-surface-variant">
+              Kết quả chẩn đoán đã được lưu vào hồ sơ của bạn
+            </span>
+          )}
           <span className="px-3 py-1 rounded-full bg-primary-container/60 text-on-primary-container text-xs font-semibold">
             {stage === 'results' ? 'Gợi ý lộ trình dành riêng cho bạn' : 'Trò chuyện cùng Plumi'}
           </span>

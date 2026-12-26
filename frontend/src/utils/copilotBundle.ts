@@ -12,9 +12,6 @@ import type { CopilotApplyOptions } from '../components/expert/AiAuthoringCopilo
 import type { CrossDomainConceptOption } from '../components/expert/GoalBlueprintEditor'
 import type { EditableGraphNode } from '../hooks/useDagTopologyEditor'
 import type {
-  CodeLanguage,
-  EngineeringLabType,
-  ExpertCodeTestCase,
   ExpertCopilotDraftResponse,
   ExpertDomainSummaryItem,
   ExpertQuestionItem,
@@ -22,6 +19,9 @@ import type {
   ExpertTaskType,
 } from '../types/expert'
 import type { DomainListItem } from '../types/learnerV2'
+import { buildLabPayloadFromDraft, preflightValidateCopilotBundle } from './copilotPreflight'
+
+export { buildLabPayloadFromDraft, preflightValidateCopilotBundle }
 
 export interface CopilotPersistResult {
   questionsSaved: number
@@ -117,33 +117,7 @@ export async function persistDraftQuestionsAndLab(
   const lab = draft.engineering_lab as Record<string, unknown> | undefined
   if (shouldApplyLab && lab && typeof lab.title === 'string') {
     try {
-      const testCases: ExpertCodeTestCase[] = Array.isArray(lab.test_cases)
-        ? lab.test_cases.map((tc, i) => {
-            const item = (tc ?? {}) as Record<string, unknown>
-            return {
-              name: String(item.name ?? `case_${i + 1}`),
-              call: String(item.call ?? ''),
-              expected: item.expected,
-              is_hidden: Boolean(item.is_hidden),
-            }
-          })
-        : []
-      await apiExpertPublishCodeChallenge(conceptSlug, {
-        title: lab.title,
-        language: (lab.language as CodeLanguage) ?? 'python',
-        lab_type: (lab.lab_type as EngineeringLabType | undefined) ?? 'code_fix',
-        lab_config:
-          lab.lab_config && typeof lab.lab_config === 'object'
-            ? (lab.lab_config as Record<string, unknown>)
-            : undefined,
-        prompt: String(lab.prompt ?? ''),
-        buggy_starter_code: String(lab.buggy_starter_code ?? ''),
-        solution_code: String(lab.solution_code ?? ''),
-        test_cases: testCases,
-        timeout_ms: Number(lab.timeout_ms ?? 3000),
-        memory_limit_mb: Number(lab.memory_limit_mb ?? 128),
-        setup_sql: typeof lab.setup_sql === 'string' ? lab.setup_sql : undefined,
-      })
+      await apiExpertPublishCodeChallenge(conceptSlug, buildLabPayloadFromDraft(lab))
       labSaved = true
     } catch (err) {
       labSaved = false
@@ -164,6 +138,7 @@ export async function persistCopilotDraftBundle(params: {
   draft: ExpertCopilotDraftResponse['draft']
   options: CopilotApplyOptions
 }): Promise<CopilotPersistResult> {
+  await preflightValidateCopilotBundle(params.draft, params.options)
   const freshGraph = await apiExpertGetDomainGraph(params.domainSlug)
   const serverNodes = freshGraph.nodes
   const takenSlugs = new Set([
@@ -176,6 +151,9 @@ export async function persistCopilotDraftBundle(params: {
     candidate = `${params.newNode.slug}-${suffix}`
     suffix += 1
   }
+  const microChecks = Array.isArray(params.draft.diagram_dsl_json?.micro_checks)
+    ? params.draft.diagram_dsl_json.micro_checks
+    : []
   const nodeToInsert = {
     slug: candidate,
     title: params.newNode.title,
@@ -187,7 +165,9 @@ export async function persistCopilotDraftBundle(params: {
       : `## ${params.newNode.title}\n\nNhập nội dung bài giảng tại đây.\n`,
     diagram_dsl_json: params.options.applyDiagram
       ? (params.newNode.diagram_dsl_json ?? undefined)
-      : undefined,
+      : params.options.applyPlaybook && microChecks.length > 0
+        ? { title: params.newNode.title, nodes: [], edges: [], steps: [], micro_checks: microChecks }
+        : undefined,
   }
   const payloadNodes = [
     ...serverNodes.map((n) => ({
@@ -219,7 +199,10 @@ export async function persistCopilotOverwriteBundle(params: {
   conceptSlug: string
   draft: ExpertCopilotDraftResponse['draft']
   options: CopilotApplyOptions
+  existingDiagramDsl?: Record<string, unknown> | null
+  domainSlug?: string
 }): Promise<CopilotPersistResult> {
+  await preflightValidateCopilotBundle(params.draft, params.options)
   const warnings: string[] = []
   if (params.options.applyPlaybook) {
     try {
@@ -237,6 +220,39 @@ export async function persistCopilotOverwriteBundle(params: {
       await apiExpertPatchDiagram(params.conceptSlug, params.draft.diagram_dsl_json)
     } catch (err) {
       warnings.push(`Sơ đồ DSL: ${err instanceof Error ? err.message : 'Không thể lưu'}`)
+    }
+  } else if (
+    params.options.applyPlaybook &&
+    Array.isArray(params.draft.diagram_dsl_json?.micro_checks) &&
+    params.draft.diagram_dsl_json.micro_checks.length > 0
+  ) {
+    // Preserve existing diagram nodes/edges/steps while updating micro_checks when applyDiagram is unchecked
+    try {
+      let baseDsl: Record<string, unknown> | null =
+        params.existingDiagramDsl && typeof params.existingDiagramDsl === 'object'
+          ? params.existingDiagramDsl
+          : null
+      if (!baseDsl && params.domainSlug) {
+        const graph = await apiExpertGetDomainGraph(params.domainSlug)
+        const serverNode = graph.nodes.find((n) => n.slug === params.conceptSlug)
+        if (!serverNode) {
+          throw new Error(`Không tìm thấy chủ đề '${params.conceptSlug}' trên máy chủ để giữ nguyên sơ đồ.`)
+        }
+        baseDsl =
+          serverNode.diagram_dsl_json && typeof serverNode.diagram_dsl_json === 'object'
+            ? serverNode.diagram_dsl_json
+            : { title: params.draft.title, nodes: [], edges: [], steps: [] }
+      }
+      if (!baseDsl) {
+        warnings.push('Micro-Checks: chưa tải được sơ đồ hiện có, đã bỏ qua ghi đè để tránh mất dữ liệu sơ đồ')
+      } else {
+        await apiExpertPatchDiagram(params.conceptSlug, {
+          ...baseDsl,
+          micro_checks: params.draft.diagram_dsl_json.micro_checks,
+        })
+      }
+    } catch (err) {
+      warnings.push(`Micro-Checks: ${err instanceof Error ? err.message : 'Không thể lưu'}`)
     }
   }
   const child = await persistDraftQuestionsAndLab(params.conceptSlug, params.draft, {
@@ -397,16 +413,18 @@ export async function runCopilotApplyWorkflow(params: {
     params.onFail(msg)
     return { ok: false, message: msg, warnings: [] }
   }
-  params.onUpdateNodeLocal(target.slug, {
-    ...(params.options.applyPlaybook ? { lesson_markdown: params.draft.lesson_markdown } : {}),
-    ...(params.options.applyDiagram ? { diagram_dsl_json: params.draft.diagram_dsl_json } : {}),
-  })
   if (params.isServerPersisted) {
     try {
       const stats = await persistCopilotOverwriteBundle({
         conceptSlug: target.slug,
         draft: params.draft,
         options: params.options,
+        existingDiagramDsl: target.diagram_dsl_json,
+        domainSlug: params.domainSlug,
+      })
+      params.onUpdateNodeLocal(target.slug, {
+        ...(params.options.applyPlaybook ? { lesson_markdown: params.draft.lesson_markdown } : {}),
+        ...(params.options.applyDiagram ? { diagram_dsl_json: params.draft.diagram_dsl_json } : {}),
       })
       await params.onReload(target.slug)
       params.onAfterSave(`Đã cập nhật bản Nháp '${target.slug}' từ Copilot`, stats)
@@ -417,6 +435,17 @@ export async function runCopilotApplyWorkflow(params: {
       return { ok: false, message: msg, warnings: [] }
     }
   }
+  try {
+    await preflightValidateCopilotBundle(params.draft, params.options)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Không thể ghi đè nội dung từ Copilot'
+    params.onFail(msg)
+    return { ok: false, message: msg, warnings: [] }
+  }
+  params.onUpdateNodeLocal(target.slug, {
+    ...(params.options.applyPlaybook ? { lesson_markdown: params.draft.lesson_markdown } : {}),
+    ...(params.options.applyDiagram ? { diagram_dsl_json: params.draft.diagram_dsl_json } : {}),
+  })
   const localMsg = `Đã cập nhật Playbook/DSL từ Copilot vào bản nháp cục bộ '${target.slug}'.`
   params.onLocalSuccess(localMsg)
   return { ok: true, message: localMsg, warnings: [] }

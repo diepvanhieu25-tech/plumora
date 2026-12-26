@@ -377,6 +377,16 @@ def test_fg3_04_active_model_registry_serving_redis_cache_and_real_online_rl() -
                     "action_node_idx": 0,
                     "nodes": [{"features": [0.5, 0.7, 1.0, 1.0, 0.0, 0.25, 0.0, 1.0]} for _ in be_order],
                 }
+                existing_vers = db.execute(
+                    select(
+                        RlExperienceBufferModel.graph_version,
+                        RlExperienceBufferModel.content_version,
+                    ).where(RlExperienceBufferModel.domain_slug == "backend")
+                ).all()
+                max_gv, max_cv = max(
+                    ((int(gv), int(cv)) for gv, cv in existing_vers),
+                    default=(1, 1),
+                )
                 for _ in range(16):
                     bid = uuid.uuid4()
                     buf_ids.append(bid)
@@ -389,6 +399,8 @@ def test_fg3_04_active_model_registry_serving_redis_cache_and_real_online_rl() -
                             concept_slug="net-internet",
                             action_mode="Learn_New",
                             reward=1.0,
+                            graph_version=max_gv,
+                            content_version=max_cv,
                             obs_before_json=obs_b_12,
                             obs_after_json=obs_a_12,
                         )

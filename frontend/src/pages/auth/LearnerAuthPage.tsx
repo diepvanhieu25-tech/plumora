@@ -241,7 +241,7 @@ export function LearnerAuthPage({
 
               {anyOAuthEnabled && (
                 <>
-                  {requirePilotInvite && (!localRegisterEnabled || effectiveAuthMode === 'login') && (
+                  {requirePilotInvite && (
                     <div className="mt-5">
                       <label
                         htmlFor="learner-pilot-code-oauth"
@@ -253,9 +253,14 @@ export function LearnerAuthPage({
                         id="learner-pilot-code-oauth"
                         name="pilot_code"
                         type="text"
+                        required={effectiveAuthMode === 'register'}
                         value={pilotCodeInput}
                         onChange={(e) => onPilotCodeChange?.(e.target.value)}
-                        placeholder="Nhập mã mời Pilot bắt buộc (nếu là tài khoản mới)"
+                        placeholder={
+                          effectiveAuthMode === 'register'
+                            ? 'Nhập mã mời Pilot bắt buộc'
+                            : 'Nhập mã mời Pilot bắt buộc (nếu là tài khoản mới)'
+                        }
                         className="block w-full rounded-lg border border-outline-variant bg-pub-stone/50 px-3.5 py-2 text-xs text-on-surface placeholder:text-outline focus:border-pub-zucchini focus:bg-surface-bright focus:outline-none focus:ring-2 focus:ring-pub-zucchini/20 transition-colors duration-150"
                         data-testid="input-pilot-code"
                       />
@@ -399,7 +404,7 @@ export function LearnerAuthPage({
                   </div>
                 </div>
 
-                {effectiveAuthMode === 'register' && requirePilotInvite && (
+                {effectiveAuthMode === 'register' && requirePilotInvite && !anyOAuthEnabled && (
                   <div>
                     <label
                       htmlFor="learner-pilot-code"

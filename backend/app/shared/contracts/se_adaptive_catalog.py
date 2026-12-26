@@ -76,17 +76,23 @@ def _dedup_ordered_nodes(rows: list[DomainConceptMapModel]) -> list[DomainConcep
 
 
 def build_se_adaptive_topology_from_sql(db: Session) -> DomainTopologyDTO | None:
-    """Assemble deduplicated 33-node SE Knowledge Graph directly from content_svc tables."""
+    """Assemble deduplicated 33-node SE Knowledge Graph directly from published content_svc tables."""
     domains = list(
-        db.scalars(select(DomainModel).where(DomainModel.slug.in_(SE_CORE_DOMAIN_ORDER))).all()
+        db.scalars(
+            select(DomainModel).where(
+                DomainModel.slug.in_(SE_CORE_DOMAIN_ORDER),
+                DomainModel.is_published.is_(True),
+            )
+        ).all()
     )
     if not domains:
         return None
+    published_slugs = [d.slug for d in domains]
     db_rows = list(
         db.scalars(
             select(DomainConceptMapModel)
             .where(
-                DomainConceptMapModel.domain_slug.in_(SE_CORE_DOMAIN_ORDER),
+                DomainConceptMapModel.domain_slug.in_(published_slugs),
                 DomainConceptMapModel.lifecycle_status == "published",
             )
             .order_by(DomainConceptMapModel.domain_slug, DomainConceptMapModel.node_idx)
@@ -263,6 +269,18 @@ def compute_user_cluster_telemetry(
         "testing_qa": 0.5,
     }
     default_counts: dict[str, tuple[int, int]] = {k: (0, 0) for k in default_clusters}
+    discovery_priors: dict[str, float] = {}
+    try:
+        from app.modules.assessment.models import LearnerDiscoveryProfileModel
+
+        prof = db.get(LearnerDiscoveryProfileModel, user_id)
+        if prof is not None and prof.completed_at is not None and isinstance(prof.cluster_scores_json, dict):
+            for k, v in prof.cluster_scores_json.items():
+                if isinstance(v, (int, float)):
+                    discovery_priors[str(k)] = round(max(0.15, min(0.90, float(v))), 6)
+    except Exception:  # noqa: BLE001
+        discovery_priors = {}
+
     rows = db.scalars(
         select(AttemptRecordModel)
         .where(AttemptRecordModel.user_id == user_id)
@@ -270,9 +288,18 @@ def compute_user_cluster_telemetry(
         .limit(120)
     ).all()
     if not rows:
+        for c_key, prior in discovery_priors.items():
+            if c_key in default_clusters:
+                default_clusters[c_key] = prior
         return default_clusters, default_counts, 0.0
 
-    fails_last4 = sum(1 for r in rows[:4] if not bool(r.passed))
+    # Parity with multidomain_sim.py: passed spaced_review clears fatigue from earlier failures
+    fails_last4 = 0
+    for r in rows[:4]:
+        if str(getattr(r, "attempt_type", "")) == "spaced_review" and bool(r.passed):
+            break
+        if not bool(r.passed):
+            fails_last4 += 1
     fatigue = round(min(1.0, max(0.0, float(fails_last4) / 4.0)), 6)
     _, owner_map = _canonical_order_and_owners()
     counts: dict[str, tuple[int, int]] = {}
@@ -299,7 +326,10 @@ def compute_user_cluster_telemetry(
     attempt_counts: dict[str, tuple[int, int]] = {"core": (core_pass, core_total)}
     for c_key in ("backend", "frontend", "devops", "data_engineering", "testing_qa"):
         p_cnt, t_cnt = counts.get(c_key, (0, 0))
-        rates[c_key] = round(float((p_cnt + 1.0) / (t_cnt + 2.0)), 6)
+        if t_cnt == 0 and c_key in discovery_priors:
+            rates[c_key] = discovery_priors[c_key]
+        else:
+            rates[c_key] = round(float((p_cnt + 1.0) / (t_cnt + 2.0)), 6)
         attempt_counts[c_key] = (p_cnt, t_cnt)
     return rates, attempt_counts, fatigue
 

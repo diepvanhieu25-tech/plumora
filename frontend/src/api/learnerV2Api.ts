@@ -295,10 +295,15 @@ export async function apiSubmitEngineeringLabReview(
 export async function apiGetV2Recommendation(
   domainSlug: string,
   signal?: AbortSignal,
+  preview?: boolean,
 ): Promise<V2RecommendationResponse> {
   return requestJson(
     '/api/v2/recommendations',
-    { method: 'POST', body: JSON.stringify({ domain_slug: domainSlug }), signal },
+    {
+      method: 'POST',
+      body: JSON.stringify({ domain_slug: domainSlug, ...(preview ? { preview: true } : {}) }),
+      signal,
+    },
     'Không thể lấy gợi ý bước học tiếp theo',
   )
 }

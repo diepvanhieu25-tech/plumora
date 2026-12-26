@@ -100,7 +100,7 @@ export function GoalChangeModal({
     activeBlueprint?.primary_domain_slug === currentDomainSlug
 
   async function handleConfirm() {
-    if (!activeBlueprint || (!isInitialSelect && !confirmed)) return
+    if (!activeBlueprint || (!isInitialSelect && !isSameGoal && !confirmed)) return
     setSaving(true)
     setError(null)
     try {
@@ -228,7 +228,7 @@ export function GoalChangeModal({
                 Hãy bấm chọn 1 lộ trình ở trên để bắt đầu.
               </p>
             )
-          ) : (
+          ) : isSameGoal ? null : (
             <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-outline-variant bg-surface-container-low/65 px-4 py-3 text-xs text-on-surface-variant leading-relaxed">
               <input
                 type="checkbox"
@@ -263,7 +263,7 @@ export function GoalChangeModal({
             </button>
             <SlideActionButton
               variant="brand"
-              disabled={!activeBlueprint || (!isInitialSelect && !confirmed) || saving}
+              disabled={!activeBlueprint || (!isInitialSelect && !isSameGoal && !confirmed) || saving}
               onClick={() => void handleConfirm()}
               testId="confirm-goal-change-btn"
               className="w-full sm:w-auto px-5 py-2.5 text-sm"

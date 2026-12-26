@@ -367,9 +367,10 @@ class MultiDomainStudentSimulatorEnv(gym.Env[Any, Any]):
         fatigue_before = compute_session_fatigue(self._recent_outcomes)
         rev_max_ret = 0.96 if fatigue_before >= 0.50 else 0.72
 
+        deep_invalid = self._depth[v] < 0.25 or self._depth[v] >= 1.0 or (self._depth[v] >= 0.75 and bool(self._has_lab_vec[v] > 0.5))
         if (
             (m == LearningMode.LEARN_NEW and self._depth[v] >= 0.50)
-            or (m == LearningMode.DEEP_PROBE and (self._depth[v] < 0.25 or self._depth[v] >= 0.75))
+            or (m == LearningMode.DEEP_PROBE and deep_invalid)
             or (
                 m == LearningMode.CODE_PRACTICE
                 and (self._depth[v] < 0.75 or self._depth[v] >= 1.0 or self._code_score[v] >= 1.0)

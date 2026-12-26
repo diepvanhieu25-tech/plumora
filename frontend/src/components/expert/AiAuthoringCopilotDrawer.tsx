@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertTriangle, Bot, CheckCircle2, Loader2, Lock, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
 import { apiExpertCopilotDraftConcept } from '../../api'
@@ -68,7 +68,9 @@ export function AiAuthoringCopilotDrawer({
   const [applyFeedback, setApplyFeedback] = useState<CopilotApplyActionResult | null>(null)
   const [result, setResult] = useState<ExpertCopilotDraftResponse | null>(null)
   const [editableDraft, setEditableDraft] = useState<ExpertCopilotDraftResponse['draft'] | null>(null)
+  const [draftVersion, setDraftVersion] = useState(0)
   const [confirmOverwriteOpen, setConfirmOverwriteOpen] = useState(false)
+  const lastPrefilledSlugRef = useRef<string | null>(null)
 
   const targetSlug = selectedNode?.slug ?? selectedConceptSlug ?? null
   const isTargetPublished = selectedNode?.lifecycle_status === 'published'
@@ -82,6 +84,22 @@ export function AiAuthoringCopilotDrawer({
     setApplyFeedback(null)
     setSdlcCluster(domainSlug || 'backend')
   }, [domainSlug])
+
+  useEffect(() => {
+    if (!open) return
+    setApplyFeedback(null)
+    const nextDraftSlug =
+      selectedNode && selectedNode.lifecycle_status !== 'published' ? selectedNode.slug : null
+    if (lastPrefilledSlugRef.current !== nextDraftSlug) {
+      lastPrefilledSlugRef.current = nextDraftSlug
+      setTitle(nextDraftSlug && selectedNode ? selectedNode.title : '')
+      setConceptSlugInput(nextDraftSlug ?? '')
+      setResult(null)
+      setEditableDraft(null)
+      setError(null)
+      setDraftVersion((v) => v + 1)
+    }
+  }, [open, selectedNode])
 
   useEffect(() => {
     if (!open) return
@@ -113,6 +131,7 @@ export function AiAuthoringCopilotDrawer({
       })
       setResult(res)
       setEditableDraft(res.draft)
+      setDraftVersion((v) => v + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Lỗi gọi AI Copilot')
     } finally {
@@ -142,7 +161,14 @@ export function AiAuthoringCopilotDrawer({
       setEditableDraft((prev) =>
         prev ? { ...prev, [targetKey]: res.draft[targetKey], lifecycle_status: 'draft' } : res.draft,
       )
-      setResult(res)
+      setResult((prev) => ({
+        ...res,
+        lab_validation_error:
+          pillar === 'lab'
+            ? (res.lab_validation_error ?? null)
+            : (res.lab_validation_error ?? prev?.lab_validation_error ?? null),
+      }))
+      setDraftVersion((v) => v + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể sinh lại trụ cột đã chọn')
     } finally {
@@ -382,6 +408,18 @@ export function AiAuthoringCopilotDrawer({
                   </div>
                 )}
 
+                {result.lab_validation_error && (
+                  <div
+                    data-testid="copilot-lab-validation-warning"
+                    className="flex items-start gap-2 rounded-lg border border-error/35 bg-error-container px-3 py-2 text-[11px] text-error"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      <strong>Lab chưa đạt kiểm thử Sandbox:</strong> {result.lab_validation_error}. Hãy sửa ở tab <strong>Lab</strong> hoặc bấm <strong>Sinh lại trụ cột này</strong> trên tab Lab (hoặc bỏ tick Engineering Lab) trước khi lưu.
+                    </span>
+                  </div>
+                )}
+
                 {targetSlug && isTargetPublished && (
                   <div
                     data-testid="copilot-published-overwrite-block"
@@ -402,6 +440,7 @@ export function AiAuthoringCopilotDrawer({
             {editableDraft ? (
               <CopilotStagingPreviewTabs
                 draft={editableDraft}
+                draftVersionKey={draftVersion}
                 pillars={pillars}
                 onChangePillars={setPillars}
                 onUpdateDraft={(updater) =>

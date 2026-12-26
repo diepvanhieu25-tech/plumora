@@ -8,6 +8,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
+          icons: ['lucide-react', '@phosphor-icons/react'],
           charts: ['recharts'],
           motion: ['gsap'],
         },

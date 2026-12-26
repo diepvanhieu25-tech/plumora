@@ -1,6 +1,7 @@
 import { Loader2, Sprout } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiDomainError, apiGetMe, apiLogin, apiLogout, apiRegister } from './api'
+import { setAuthToken, setUnauthorizedHandler } from './api/httpClient'
 import { PortalTransitionLoader } from './components/learner/PortalTransitionLoader'
 import { Toast } from './components/ui/Toast'
 import { defaultPathForRole, loginPathForPortal } from './core/router'
@@ -16,45 +17,35 @@ import { PublicAboutPage } from './pages/public/PublicAboutPage'
 import { PublicCurriculumPage } from './pages/public/PublicCurriculumPage'
 import { PublicHomePage } from './pages/public/PublicHomePage'
 import { PublicHowItWorksPage } from './pages/public/PublicHowItWorksPage'
-import { BackOfficeAppShell } from './shells/BackOfficeAppShell'
 import { LearnerAppShell } from './shells/LearnerAppShell'
 import { PublicShowcaseShell } from './shells/PublicShowcaseShell'
 import { defaultViewForRole } from './types'
 import type { ActiveView, LearnerUser, ToastNotification, ToastType } from './types'
+import { readPendingVerification, writePendingVerification } from './utils/authPendingStorage'
 
-const PENDING_VERIF_STORAGE_KEY = 'plumora_pending_email_verification'
+const BackOfficeAppShell = lazy(() =>
+  import('./shells/BackOfficeAppShell').then((m) => ({ default: m.BackOfficeAppShell })),
+)
 
-function readPendingVerification(): VerificationPendingInfo | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.sessionStorage?.getItem(PENDING_VERIF_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<VerificationPendingInfo> | null
-    if (parsed && typeof parsed.email === 'string' && parsed.email.includes('@')) {
-      return {
-        email: parsed.email,
-        emailMasked: typeof parsed.emailMasked === 'string' ? parsed.emailMasked : parsed.email,
-        cooldownS: typeof parsed.cooldownS === 'number' ? parsed.cooldownS : 0,
-        deliveryProvider: parsed.deliveryProvider ?? null,
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null
-}
-
-function writePendingVerification(info: VerificationPendingInfo | null): void {
-  if (typeof window === 'undefined') return
-  try {
-    if (info) {
-      window.sessionStorage?.setItem(PENDING_VERIF_STORAGE_KEY, JSON.stringify(info))
-    } else {
-      window.sessionStorage?.removeItem(PENDING_VERIF_STORAGE_KEY)
-    }
-  } catch {
-    // ignore storage errors
-  }
+function BackOfficeLoader({ message = 'Đang tải không gian Back-Office...' }: { message?: string }) {
+  return (
+    <div
+      data-testid="auth-bootstrap-loader"
+      role="status"
+      aria-live="polite"
+      className="min-h-screen bg-background text-on-surface font-sans antialiased flex items-center justify-center px-4"
+    >
+      <div className="flex flex-col items-center gap-3 p-6 rounded-xl bg-surface-bright border border-outline-variant">
+        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+          <Sprout className="w-5 h-5" aria-hidden="true" />
+        </div>
+        <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+          <Loader2 className="w-4 h-4 text-primary animate-spin" aria-hidden="true" />
+          <span>{message}</span>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 interface AppProps {
@@ -93,41 +84,56 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const [isLoading, setIsLoading] = useState(false)
   const [toasts, setToasts] = useState<ToastNotification[]>([])
   const lastToastAtRef = useRef<Record<string, number>>({})
+  const userRef = useRef<LearnerUser | null>(user)
+  userRef.current = user
+  const handling401Ref = useRef(false)
+  const isBackOfficeRoute = route.portal === 'admin' || route.portal === 'expert'
+  const isBackOfficeRef = useRef(isBackOfficeRoute)
+  isBackOfficeRef.current = isBackOfficeRoute
 
   const showToast = useCallback((message: string, type: ToastType = 'info'): void => {
     const key = `${type}:${message}`
     const now = Date.now()
-    if (now - (lastToastAtRef.current[key] ?? 0) < 800) {
-      return
-    }
+    if (now - (lastToastAtRef.current[key] ?? 0) < 800) return
     lastToastAtRef.current[key] = now
     const id = `${now}-${Math.random().toString(36).slice(2, 7)}`
     setToasts((prev) => [...prev.slice(-2), { id, message, type }])
   }, [])
 
   const dismissToast = useCallback((id?: string): void => {
-    if (!id) {
-      setToasts([])
-      return
-    }
+    if (!id) { setToasts([]); return }
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
   useEffect(() => {
-    writePendingVerification(verificationPending)
-  }, [verificationPending])
+    setUnauthorizedHandler(() => {
+      if (!userRef.current || handling401Ref.current) return
+      handling401Ref.current = true
+      const wasBo =
+        isBackOfficeRef.current ||
+        userRef.current.role === 'admin' ||
+        userRef.current.role === 'expert'
+      setAuthToken(null)
+      didBootstrapSessionRef.current = false
+      setLearnerShellReady(true)
+      setUser(null)
+      setVerificationPending(null)
+      setAuthMode('login')
+      showToast('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 'warning')
+      pushPath(wasBo ? loginPathForPortal('admin') : loginPathForPortal('learner'))
+    })
+    return () => setUnauthorizedHandler(null)
+  }, [pushPath, showToast])
 
   useEffect(() => {
-    if (route.oauthError) {
-      setAuthError(route.oauthError)
-    }
-  }, [route.oauthError])
+    if (user) handling401Ref.current = false
+  }, [user])
+
+  useEffect(() => { writePendingVerification(verificationPending) }, [verificationPending])
+  useEffect(() => { if (route.oauthError) setAuthError(route.oauthError) }, [route.oauthError])
 
   useEffect(() => {
-    if (initialUser) {
-      setIsBootstrappingAuth(false)
-      return
-    }
+    if (initialUser) { setIsBootstrappingAuth(false); return }
     let mounted = true
     ;(async () => {
       try {
@@ -135,51 +141,38 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         if (!mounted || !me) return
         setVerificationPending(null)
         setUser(me)
-        const role = me.role ?? 'learner'
         if (route.isLoginPath || route.isRegisterPath || window.location.pathname === '/') {
-          pushPath(defaultPathForRole(role))
+          pushPath(defaultPathForRole(me.role ?? 'learner'))
         }
       } finally {
-        if (mounted) {
-          setIsBootstrappingAuth(false)
-        }
+        if (mounted) setIsBootstrappingAuth(false)
       }
     })()
-    return () => {
-      mounted = false
-    }
+    return () => { mounted = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUser])
 
   useEffect(() => {
-    if (route.isRegisterPath) {
-      setAuthMode('register')
-    } else if (route.isLoginPath) {
-      setAuthMode('login')
-    }
+    if (route.isRegisterPath) setAuthMode('register')
+    else if (route.isLoginPath) setAuthMode('login')
   }, [route.isRegisterPath, route.isLoginPath])
 
+  useEffect(() => {
+    if (!user || isBootstrappingAuth) return
+    if (route.isLoginPath || route.isRegisterPath) {
+      pushPath(defaultPathForRole(user.role ?? 'learner'))
+    }
+  }, [user, isBootstrappingAuth, route.isLoginPath, route.isRegisterPath, pushPath])
+
   function handleChangeAuthMode(mode: 'login' | 'register'): void {
-    setAuthMode(mode)
-    setAuthError(null)
-    setVerificationPending(null)
+    setAuthMode(mode); setAuthError(null); setVerificationPending(null)
     pushPath(mode === 'register' ? '/register' : '/login')
   }
 
-  const isBackOfficeRoute = route.portal === 'admin' || route.portal === 'expert'
-
   function handlePublicNavigate(path: string): void {
-    if (path === '/register') {
-      setAuthMode('register')
-      setAuthError(null)
-      setVerificationPending(null)
-    } else if (path === '/login') {
-      setAuthMode('login')
-      setAuthError(null)
-      setVerificationPending(null)
-    } else if (path === '/backoffice/login') {
-      setAuthError(null)
-    }
+    if (path === '/register') { setAuthMode('register'); setAuthError(null); setVerificationPending(null) }
+    else if (path === '/login') { setAuthMode('login'); setAuthError(null); setVerificationPending(null) }
+    else if (path === '/backoffice/login') setAuthError(null)
     pushPath(path)
   }
 
@@ -193,18 +186,10 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           user={currentUser}
           onNavigatePath={handlePublicNavigate}
         >
-          {activePublic === 'home' && (
-            <PublicHomePage onNavigatePath={handlePublicNavigate} />
-          )}
-          {activePublic === 'how_it_works' && (
-            <PublicHowItWorksPage onNavigatePath={handlePublicNavigate} />
-          )}
-          {activePublic === 'curriculum' && (
-            <PublicCurriculumPage onNavigatePath={handlePublicNavigate} />
-          )}
-          {activePublic === 'about' && (
-            <PublicAboutPage onNavigatePath={handlePublicNavigate} />
-          )}
+          {activePublic === 'home' && <PublicHomePage onNavigatePath={handlePublicNavigate} />}
+          {activePublic === 'how_it_works' && <PublicHowItWorksPage onNavigatePath={handlePublicNavigate} />}
+          {activePublic === 'curriculum' && <PublicCurriculumPage onNavigatePath={handlePublicNavigate} />}
+          {activePublic === 'about' && <PublicAboutPage onNavigatePath={handlePublicNavigate} />}
         </PublicShowcaseShell>
       </>
     )
@@ -221,10 +206,9 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           passwordInput,
           isBackOfficeRoute ? route.portal : 'learner',
         )
-        const role = authRes.user.role ?? 'learner'
         setVerificationPending(null)
         setUser(authRes.user)
-        pushPath(defaultPathForRole(role))
+        pushPath(defaultPathForRole(authRes.user.role ?? 'learner'))
       } else {
         const regRes = await apiRegister(
           usernameInput.trim(),
@@ -240,10 +224,9 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
             deliveryProvider: regRes.delivery_provider ?? null,
           })
         } else {
-          const role = regRes.user.role ?? 'learner'
           setVerificationPending(null)
           setUser(regRes.user)
-          pushPath(defaultPathForRole(role))
+          pushPath(defaultPathForRole(regRes.user.role ?? 'learner'))
         }
       }
     } catch (err) {
@@ -264,7 +247,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
           email,
           emailMasked,
           cooldownS: 0,
-          deliveryProvider: null,
+          deliveryProvider: typeof d.delivery_provider === 'string' ? d.delivery_provider : null,
         })
         return
       }
@@ -279,19 +262,11 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     await apiLogout()
     didBootstrapSessionRef.current = false
     setLearnerShellReady(true)
-    setUser(null)
-    setUsernameInput('')
-    setDisplayNameInput('')
-    setPasswordInput('')
-    setPilotCodeInput('')
-    setAuthError(null)
-    setVerificationPending(null)
-    setToasts([])
-    setAuthMode('login')
+    setUser(null); setUsernameInput(''); setDisplayNameInput(''); setPasswordInput(''); setPilotCodeInput('')
+    setAuthError(null); setVerificationPending(null); setToasts([]); setAuthMode('login')
     pushPath(wasBackOffice ? loginPathForPortal('admin') : loginPathForPortal('learner'))
   }
 
-  // 0. EMAIL VERIFICATION ROUTE (/verify-email?token=...)
   if (route.isVerifyEmailPath) {
     return (
       <>
@@ -309,13 +284,8 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     )
   }
 
-  // 0b. UNIFIED LEARNER F5 LOADER & PORTAL (single persistent Plumi DOM node across auth + bootstrap)
   const isLearnerProtectedRoute =
-    !isBackOfficeRoute &&
-    !route.publicPage &&
-    !route.isLoginPath &&
-    !route.isRegisterPath &&
-    !route.isVerifyEmailPath
+    !isBackOfficeRoute && !route.publicPage && !route.isLoginPath && !route.isRegisterPath && !route.isVerifyEmailPath
   const isLearnerOrPending = !user || (user.role ?? 'learner') === 'learner'
   if (isLearnerProtectedRoute && isLearnerOrPending && (isBootstrappingAuth || user)) {
     const showSingleLoader = isBootstrappingAuth || !learnerShellReady
@@ -350,33 +320,12 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     )
   }
 
-  // 0c. SESSION BOOTSTRAP (Anti-FOUC on F5 reload for Back-Office routes)
   if (isBootstrappingAuth && !user) {
-    return (
-      <div
-        data-testid="auth-bootstrap-loader"
-        role="status"
-        aria-live="polite"
-        className="min-h-screen bg-background text-on-surface font-sans antialiased flex items-center justify-center px-4"
-      >
-        <div className="flex flex-col items-center gap-3 p-6 rounded-xl bg-surface-bright border border-outline-variant">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-            <Sprout className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-            <Loader2 className="w-4 h-4 text-primary animate-spin" aria-hidden="true" />
-            <span>Đang khôi phục phiên Back-Office...</span>
-          </div>
-        </div>
-      </div>
-    )
+    return <BackOfficeLoader message="Đang khôi phục phiên Back-Office..." />
   }
 
-  // 1. UNAUTHENTICATED: Public Showcase Suite + Strict Dual-Portal Login Separation
   if (!user) {
-    if (route.publicPage) {
-      return renderPublicShowcase(null)
-    }
+    if (route.publicPage) return renderPublicShowcase(null)
     if (isBackOfficeRoute) {
       return (
         <>
@@ -395,7 +344,6 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         </>
       )
     }
-
     return (
       <>
         <Toast toasts={toasts} onClose={dismissToast} />
@@ -426,19 +374,14 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
     )
   }
 
-  // 1b. AUTHENTICATED ON SECONDARY PUBLIC SHOWCASE PAGES (/how-it-works, /curriculum, /about)
-  if (route.publicPage && route.publicPage !== 'home') {
-    return renderPublicShowcase(user)
-  }
+  if (route.publicPage) return renderPublicShowcase(user)
 
   const role = user.role ?? 'learner'
   const effectiveView = initialView ?? route.view
+  if (route.isLoginPath || route.isRegisterPath) return null
 
-  // 2. AUTHENTICATED ON BACK-OFFICE ROUTE
   if (isBackOfficeRoute) {
-    const isForbidden =
-      role === 'learner' || (route.portal === 'admin' && role !== 'admin')
-
+    const isForbidden = role === 'learner' || (route.portal === 'admin' && role !== 'admin')
     if (isForbidden) {
       return (
         <div className="min-h-screen bg-background text-on-surface flex items-center justify-center px-4">
@@ -450,24 +393,24 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         </div>
       )
     }
-
     return (
       <>
         <Toast toasts={toasts} onClose={dismissToast} />
-        <BackOfficeAppShell
-          user={user}
-          activeView={effectiveView}
-          initialDomainSlug={route.domainSlug}
-          initialConceptSlug={route.conceptSlug}
-          onNavigate={(boView, params) => navigate(boView, params)}
-          onLogout={handleLogout}
-          onNotify={showToast}
-        />
+        <Suspense fallback={<BackOfficeLoader />}>
+          <BackOfficeAppShell
+            user={user}
+            activeView={effectiveView}
+            initialDomainSlug={route.domainSlug}
+            initialConceptSlug={route.conceptSlug}
+            onNavigate={(boView, params) => navigate(boView, params)}
+            onLogout={handleLogout}
+            onNotify={showToast}
+          />
+        </Suspense>
       </>
     )
   }
 
-  // 3. AUTHENTICATED ON WEB CLIENT ROUTE
   if (role === 'admin' || role === 'expert') {
     return (
       <div className="min-h-screen bg-background text-on-surface flex items-center justify-center px-4">

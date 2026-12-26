@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.modules.content.expert_schemas import (
@@ -82,6 +83,7 @@ def _validate_lab(
     parsed: dict[str, Any],
     *,
     expected_lab_type: str,
+    expected_language: str | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     raw_lab = parsed.get("engineering_lab")
     if not isinstance(raw_lab, dict):
@@ -92,6 +94,56 @@ def _validate_lab(
         return None, f"engineering_lab failed schema validation: {exc.errors()[0].get('msg', 'invalid')}"
     if lab_model.lab_type != expected_lab_type:
         return None, f"engineering_lab.lab_type '{lab_model.lab_type}' != requested '{expected_lab_type}'"
+    if (
+        expected_lab_type == "code_fix"
+        and expected_language
+        and lab_model.language.strip().lower() != expected_language.strip().lower()
+    ):
+        return None, f"engineering_lab.language '{lab_model.language}' != requested '{expected_language}'"
+    return lab_model.model_dump(), None
+
+
+def verify_copilot_lab_sandbox(
+    raw_lab: dict[str, Any],
+    *,
+    expected_lab_type: str,
+    expected_language: str | None = None,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Validate an LLM-generated Lab via schema + real Dual Sandbox / Review config verification."""
+    from app.modules.content.services.challenge_and_cohort import (
+        _run_dual_sandbox_verification,
+        _validate_review_lab_config,
+    )
+
+    if not isinstance(raw_lab, dict):
+        return None, "engineering_lab is missing or not an object"
+    try:
+        lab_model = ExpertCodeChallengeRequest.model_validate(raw_lab)
+    except ValidationError as exc:
+        return None, f"engineering_lab failed schema validation: {exc.errors()[0].get('msg', 'invalid')}"
+    if lab_model.lab_type != expected_lab_type:
+        return None, f"engineering_lab.lab_type '{lab_model.lab_type}' != requested '{expected_lab_type}'"
+    if (
+        expected_lab_type == "code_fix"
+        and expected_language
+        and lab_model.language.strip().lower() != expected_language.strip().lower()
+    ):
+        return None, f"engineering_lab.language '{lab_model.language}' != requested '{expected_language}'"
+
+    try:
+        if lab_model.lab_type == "code_fix":
+            _run_dual_sandbox_verification(lab_model)
+        else:
+            _validate_review_lab_config(lab_model)
+            cfg = dict(lab_model.lab_config or {})
+            if bool(cfg.get("allow_code_sandbox_fallback", False)):
+                _run_dual_sandbox_verification(lab_model)
+    except HTTPException as exc:
+        detail = exc.detail
+        if isinstance(detail, dict):
+            return None, str(detail.get("message") or detail)
+        return None, str(detail)
+
     return lab_model.model_dump(), None
 
 
@@ -100,6 +152,7 @@ def validate_copilot_single_pillar(
     *,
     pillar: str,
     expected_lab_type: str,
+    expected_language: str | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Validate a single regenerated Copilot pillar before marking source='llm'."""
     if not isinstance(parsed, dict) or not parsed:
@@ -114,7 +167,11 @@ def validate_copilot_single_pillar(
         questions, err = _validate_questions(parsed)
         return ({"questions": questions}, None) if questions is not None else (None, err)
     if pillar == "lab":
-        lab, err = _validate_lab(parsed, expected_lab_type=expected_lab_type)
+        lab, err = _validate_lab(
+            parsed,
+            expected_lab_type=expected_lab_type,
+            expected_language=expected_language,
+        )
         return ({"engineering_lab": lab}, None) if lab is not None else (None, err)
     return None, f"Unsupported pillar '{pillar}'"
 
@@ -123,6 +180,7 @@ def validate_copilot_llm_bundle(
     parsed: dict[str, Any],
     *,
     expected_lab_type: str,
+    expected_language: str | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Validate LLM-generated concept bundle strictly before marking source='llm'."""
     if not isinstance(parsed, dict) or not parsed:
@@ -140,7 +198,11 @@ def validate_copilot_llm_bundle(
     if err or validated_qs is None:
         return None, err
 
-    lab, err = _validate_lab(parsed, expected_lab_type=expected_lab_type)
+    lab, err = _validate_lab(
+        parsed,
+        expected_lab_type=expected_lab_type,
+        expected_language=expected_language,
+    )
     if err or lab is None:
         return None, err
 

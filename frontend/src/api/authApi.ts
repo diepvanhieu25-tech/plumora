@@ -107,7 +107,13 @@ export async function apiVerifyEmailOtp(
 
 export async function apiResendVerification(
   email: string,
-): Promise<{ sent: boolean; email_masked?: string; resend_cooldown_s: number; message: string }> {
+): Promise<{
+  sent: boolean
+  email_masked?: string
+  resend_cooldown_s: number
+  delivery_provider?: string | null
+  message: string
+}> {
   return requestJson(
     '/api/v1/auth/resend-verification',
     {

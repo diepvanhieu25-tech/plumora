@@ -64,13 +64,13 @@ def auth_service_url() -> str:
     return os.environ.get("AUTH_SERVICE_URL", "").strip().rstrip("/")
 
 
-def _get_current_kg_epoch() -> int:
+def _get_current_kg_epoch() -> int | None:
     try:
         client = get_redis_client(settings.redis_url, decode_responses=True, socket_timeout=0.15)
         raw = client.get(KG_EPOCH_REDIS_KEY)
         return int(raw) if raw is not None else 0
     except (redis.RedisError, OSError, ValueError):
-        return 0
+        return None
 
 
 def bump_kg_cache_epoch(domain_slugs: list[str] | None = None) -> None:
@@ -80,7 +80,7 @@ def bump_kg_cache_epoch(domain_slugs: list[str] | None = None) -> None:
         client = get_redis_client(settings.redis_url, decode_responses=True, socket_timeout=0.25)
         client.incr(KG_EPOCH_REDIS_KEY)
         if domain_slugs:
-            for d_slug in domain_slugs:
+            for d_slug in set(domain_slugs) | {"se_adaptive"}:
                 client.delete(f"plumora:kg:{d_slug}")
         else:
             keys_to_del = [
@@ -127,10 +127,10 @@ def fetch_domain_bundle_internal(domain_slug: str) -> dict[str, Any] | None:
     now = time.monotonic()
     epoch = _get_current_kg_epoch()
     cached = _BUNDLE_CACHE.get(f"domain:{domain_slug}")
-    if cached is not None and cached[1] == epoch and (now - cached[0]) < _BUNDLE_TTL_S:
+    if epoch is not None and cached is not None and cached[1] == epoch and (now - cached[0]) < _BUNDLE_TTL_S:
         return cached[2]
     data = _get_json(f"{base}/api/v2/internal/domains/{domain_slug}/bundle")
-    if data is not None:
+    if data is not None and epoch is not None:
         _BUNDLE_CACHE[f"domain:{domain_slug}"] = (now, epoch, data)
     return data
 
@@ -142,10 +142,10 @@ def fetch_concept_bundle_internal(concept_slug: str) -> dict[str, Any] | None:
     now = time.monotonic()
     epoch = _get_current_kg_epoch()
     cached = _BUNDLE_CACHE.get(f"concept:{concept_slug}")
-    if cached is not None and cached[1] == epoch and (now - cached[0]) < _BUNDLE_TTL_S:
+    if epoch is not None and cached is not None and cached[1] == epoch and (now - cached[0]) < _BUNDLE_TTL_S:
         return cached[2]
     data = _get_json(f"{base}/api/v2/internal/concepts/{concept_slug}/bundle")
-    if data is not None:
+    if data is not None and epoch is not None:
         _BUNDLE_CACHE[f"concept:{concept_slug}"] = (now, epoch, data)
     return data
 
@@ -156,6 +156,7 @@ def invalidate_bundle_cache(domain_slug: str | None = None) -> None:
         _BUNDLE_CACHE.clear()
         return
     _BUNDLE_CACHE.pop(f"domain:{domain_slug}", None)
+    _BUNDLE_CACHE.pop("domain:se_adaptive", None)
     for key in [k for k in _BUNDLE_CACHE if k.startswith("concept:")]:
         _BUNDLE_CACHE.pop(key, None)
 
@@ -247,12 +248,13 @@ def fetch_published_domains_internal(db: Any = None) -> list[str]:
     if base:
         now = time.monotonic()
         epoch = _get_current_kg_epoch()
-        if _DOMAINS_CACHE is not None and _DOMAINS_CACHE[1] == epoch and (now - _DOMAINS_CACHE[0]) < _DOMAINS_TTL_S:
+        if epoch is not None and _DOMAINS_CACHE is not None and _DOMAINS_CACHE[1] == epoch and (now - _DOMAINS_CACHE[0]) < _DOMAINS_TTL_S:
             return list(_DOMAINS_CACHE[2])
         data = _get_json(f"{base}/api/v2/internal/domains")
         if isinstance(data, dict) and isinstance(data.get("domains"), list):
             slugs = [str(s) for s in data["domains"] if s]
-            _DOMAINS_CACHE = (now, epoch, slugs)
+            if epoch is not None:
+                _DOMAINS_CACHE = (now, epoch, slugs)
             return list(slugs)
     if db is not None:
         from sqlalchemy import select

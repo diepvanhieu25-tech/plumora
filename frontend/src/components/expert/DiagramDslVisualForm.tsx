@@ -4,19 +4,27 @@ interface VisualNodeRow {
   id: string
   label: string
   role?: string
+  [key: string]: unknown
 }
 
 interface VisualEdgeRow {
   from: string
   to: string
   label?: string
+  [key: string]: unknown
 }
 
 interface VisualStepRow {
   step: number
+  title?: string
+  description?: string
   caption?: string
   active_nodes: string[]
+  active_edges?: string[]
+  [key: string]: unknown
 }
+
+const DEFAULT_NODE_ROLES = ['client', 'gateway', 'service', 'compute', 'cache', 'queue', 'database', 'infra'] as const
 
 interface VisualFailureScenario {
   trigger_label?: string
@@ -35,6 +43,7 @@ function asNodes(raw: unknown): VisualNodeRow[] {
   return raw
     .filter((n): n is Record<string, unknown> => Boolean(n && typeof n === 'object'))
     .map((n, i) => ({
+      ...n,
       id: String(n.id ?? `node_${i + 1}`),
       label: String(n.label ?? `Node ${i + 1}`),
       role: typeof n.role === 'string' ? n.role : 'service',
@@ -46,6 +55,7 @@ function asEdges(raw: unknown): VisualEdgeRow[] {
   return raw
     .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === 'object'))
     .map((e) => ({
+      ...e,
       from: String(e.from ?? ''),
       to: String(e.to ?? ''),
       label: typeof e.label === 'string' ? e.label : '',
@@ -57,6 +67,7 @@ function asSteps(raw: unknown): VisualStepRow[] {
   return raw
     .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
     .map((s, i) => ({
+      ...s,
       step: typeof s.step === 'number' ? s.step : i + 1,
       caption: typeof s.caption === 'string' ? s.caption : '',
       active_nodes: Array.isArray(s.active_nodes) ? s.active_nodes.map(String) : [],
@@ -139,12 +150,12 @@ export function DiagramDslVisualForm({
               }
               className="col-span-3 rounded border border-outline-variant bg-surface-bright px-1.5 py-1 text-[11px]"
             >
-              <option value="client">client</option>
-              <option value="gateway">gateway</option>
-              <option value="service">service</option>
-              <option value="cache">cache</option>
-              <option value="queue">queue</option>
-              <option value="database">database</option>
+              {DEFAULT_NODE_ROLES.map((roleOpt) => (
+                <option key={roleOpt} value={roleOpt}>{roleOpt}</option>
+              ))}
+              {n.role && !(DEFAULT_NODE_ROLES as readonly string[]).includes(n.role) && (
+                <option value={n.role}>{n.role}</option>
+              )}
             </select>
             <button
               type="button"

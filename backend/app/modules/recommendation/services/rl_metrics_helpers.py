@@ -17,6 +17,7 @@ from app.db.models import (
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.events.internal_client import (
     assessment_service_url,
+    fetch_user_cohorts_map_internal,
     fetch_zpd_attempts_internal,
 )
 
@@ -75,8 +76,11 @@ def _compute_zpd_and_transfer(
                 limit=500,
             ) or []
 
+    cohorts = fetch_user_cohorts_map_internal(db) if user_id is None else {}
     binary_groups: dict[tuple[str, str], list[bool]] = {}
     for a in rows_data or ():
+        if user_id is None and cohorts.get(str(a.get("user_id") or "")) in ("demo", "qa_internal"):
+            continue
         fb = a.get("zpd_feedback")
         if isinstance(fb, str) and fb in zpd_self:
             zpd_self[fb] += 1
@@ -167,7 +171,7 @@ def _compute_training_data_quality_gate(
     non_trivial_state_change = 0
 
     for r in rows:
-        gv_key = f"{r.domain_slug}@v{r.graph_version}"
+        gv_key = f"{r.domain_slug}@v{r.graph_version}.c{int(getattr(r, 'content_version', 1) or 1)}"
         by_graph_version[gv_key] = by_graph_version.get(gv_key, 0) + 1
         if float(r.behavior_prob) > 0.0:
             valid_behavior_prob += 1

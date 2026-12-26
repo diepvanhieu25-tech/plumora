@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import redis
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 
@@ -32,9 +32,11 @@ def post_v2_recommendations(
     payload: V2RecommendationRequest,
     user: CurrentUser,
     db: DbSession,
+    preview: bool = Query(default=False),
 ) -> V2RecommendationResponse:
     """Return GNN-PPO + Policy Guardrail (concept_slug, learning_mode) recommendation."""
-    return recommend_gnn_ppo_v2(db, user.id, payload.domain_slug)
+    is_preview = bool(payload.preview or preview)
+    return recommend_gnn_ppo_v2(db, user.id, payload.domain_slug, record_log=not is_preview)
 
 
 class RetrainFlagRequest(BaseModel):

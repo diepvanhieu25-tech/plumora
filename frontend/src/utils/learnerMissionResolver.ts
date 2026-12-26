@@ -8,6 +8,7 @@ export type LearnerMissionStage =
   | 'discovery'
   | 'no_goal'
   | 'pre_placement'
+  | 'phase1_transition'
   | 'ebbinghaus_review'
   | 'active_learning'
   | 'completed'
@@ -19,6 +20,7 @@ export interface ResolveLearnerMissionInput {
   discoveryCompleted: boolean
   bootstrapSettled?: boolean
   placementCompleted?: boolean
+  sePlacementCompleted?: boolean
   learnedCount?: number
   totalProficient?: number
   hasMeasuredTelemetry?: boolean
@@ -48,6 +50,7 @@ export function resolveLearnerNextMission(
     discoveryCompleted,
     bootstrapSettled = true,
     placementCompleted = false,
+    sePlacementCompleted = true,
     learnedCount = 0,
     totalProficient = 0,
     hasMeasuredTelemetry = false,
@@ -119,6 +122,28 @@ export function resolveLearnerNextMission(
     }
   }
 
+  if (rec?.recommended_action?.learning_mode === 'Spaced_Review') {
+    return {
+      stage: 'ebbinghaus_review',
+      hasActiveGoal,
+      isSeAdaptive,
+      hasStartedLearning,
+      primaryDomain,
+      recDomainSlug,
+    }
+  }
+
+  if (isSeAdaptive && Boolean(rec?.se_phase1_transition_pending)) {
+    return {
+      stage: 'phase1_transition',
+      hasActiveGoal,
+      isSeAdaptive,
+      hasStartedLearning,
+      primaryDomain,
+      recDomainSlug,
+    }
+  }
+
   if (
     bootstrapSettled &&
     !discoveryCompleted &&
@@ -147,20 +172,13 @@ export function resolveLearnerNextMission(
     }
   }
 
-  if (hasActiveGoal && !isSeAdaptive && !effectivePlacementDone && !hasStartedLearning) {
+  const effectiveActivePlacementDone = isSeAdaptive
+    ? Boolean(sePlacementCompleted || placementCompleted)
+    : effectivePlacementDone
+
+  if (hasActiveGoal && !effectiveActivePlacementDone && !hasStartedLearning) {
     return {
       stage: 'pre_placement',
-      hasActiveGoal,
-      isSeAdaptive,
-      hasStartedLearning,
-      primaryDomain,
-      recDomainSlug,
-    }
-  }
-
-  if (rec?.recommended_action?.learning_mode === 'Spaced_Review') {
-    return {
-      stage: 'ebbinghaus_review',
       hasActiveGoal,
       isSeAdaptive,
       hasStartedLearning,

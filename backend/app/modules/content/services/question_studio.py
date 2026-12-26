@@ -209,6 +209,89 @@ def _guard_last_published_question(db: Session, q: DepthQuestionModel) -> None:
         )
 
 
+def _guard_published_question_invariants(
+    db: Session,
+    q: DepthQuestionModel,
+    *,
+    new_tier: int,
+    new_task_type: str,
+    new_is_active: bool,
+    new_has_rubric: bool,
+) -> None:
+    """Prevent removing rubric, last placement MCQ, or last open Rubric question on a published concept."""
+    is_pub_concept = (
+        db.scalars(
+            select(DomainConceptMapModel.concept_slug).where(
+                DomainConceptMapModel.concept_slug == q.concept_slug,
+                DomainConceptMapModel.lifecycle_status == "published",
+            )
+        ).first()
+        is not None
+    )
+    if not is_pub_concept:
+        return
+    if new_is_active and new_task_type != "mcq" and not new_has_rubric:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "PUBLISHED_QUESTION_INVARIANT_VIOLATION",
+                "message": "Không thể xóa Rubric chấm tự luận của câu hỏi trên chủ đề đang xuất bản.",
+            },
+        )
+    if (
+        q.is_active
+        and q.depth_tier <= 2
+        and q.task_type == "mcq"
+        and bool(q.is_placement_eligible)
+        and (not new_is_active or new_task_type != "mcq" or new_tier > 2)
+    ):
+        other_placement_mcq = int(
+            db.scalar(
+                select(func.count())
+                .select_from(DepthQuestionModel)
+                .where(
+                    DepthQuestionModel.concept_slug == q.concept_slug,
+                    DepthQuestionModel.depth_tier <= 2,
+                    DepthQuestionModel.task_type == "mcq",
+                    DepthQuestionModel.is_placement_eligible.is_(True),
+                    DepthQuestionModel.is_active.is_(True),
+                    DepthQuestionModel.id != q.id,
+                )
+            )
+            or 0
+        )
+        if other_placement_mcq == 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error_code": "PUBLISHED_QUESTION_INVARIANT_VIOLATION",
+                    "message": "Không thể gỡ bỏ hoặc di chuyển câu MCQ định vị cuối cùng trên chủ đề đang xuất bản.",
+                },
+            )
+    if q.is_active and q.task_type != "mcq" and (not new_is_active or new_task_type == "mcq"):
+        other_open = int(
+            db.scalar(
+                select(func.count())
+                .select_from(DepthQuestionModel)
+                .where(
+                    DepthQuestionModel.concept_slug == q.concept_slug,
+                    DepthQuestionModel.task_type != "mcq",
+                    DepthQuestionModel.is_active.is_(True),
+                    DepthQuestionModel.id != q.id,
+                )
+            )
+            or 0
+        )
+        if other_open == 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error_code": "PUBLISHED_QUESTION_INVARIANT_VIOLATION",
+                    "message": "Không thể gỡ bỏ hoặc chuyển câu tự luận có Rubric cuối cùng sang MCQ trên chủ đề đang xuất bản.",
+                },
+            )
+
+
 def update_expert_question(
     db: Session,
     question_id: uuid.UUID,
@@ -224,6 +307,14 @@ def update_expert_question(
         )
     if q.is_active and (not payload.is_active or payload.depth_tier != q.depth_tier):
         _guard_last_published_question(db, q)
+    _guard_published_question_invariants(
+        db,
+        q,
+        new_tier=payload.depth_tier,
+        new_task_type=payload.task_type,
+        new_is_active=payload.is_active,
+        new_has_rubric=payload.rubric is not None,
+    )
     q.depth_tier = payload.depth_tier
     q.task_type = payload.task_type
     q.prompt = payload.prompt
@@ -278,6 +369,14 @@ def delete_expert_question(db: Session, question_id: uuid.UUID) -> dict[str, Any
         )
     if q.is_active:
         _guard_last_published_question(db, q)
+        _guard_published_question_invariants(
+            db,
+            q,
+            new_tier=q.depth_tier,
+            new_task_type=q.task_type,
+            new_is_active=False,
+            new_has_rubric=False,
+        )
     q.is_active = False
     affected = _emit_content_mutation_in_tx(
         db,

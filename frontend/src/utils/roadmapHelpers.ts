@@ -44,9 +44,8 @@ export async function loadRoadmapBundle(
   domainSlug: string,
   signal?: AbortSignal,
 ): Promise<RoadmapBundleData> {
-  const [roadmap, rec, learningPath, activeGoalRes, bpRes, domRes] = await Promise.all([
+  const [roadmap, learningPath, activeGoalRes, bpRes, domRes] = await Promise.all([
     apiGetDomainRoadmap(domainSlug, signal),
-    apiGetV2Recommendation(domainSlug, signal),
     apiGetLearningPath(domainSlug, signal),
     apiGetActiveLearningPath(signal),
     apiGetGoalBlueprints(signal),
@@ -56,7 +55,16 @@ export async function loadRoadmapBundle(
   const isSeGoal = Boolean(
     activeGoal?.path_mode === 'se_adaptive' || activeGoal?.goal_blueprint_slug === 'fresher-se-core',
   )
-  const seRec = isSeGoal ? await apiGetV2Recommendation('se_adaptive', signal).catch(() => null) : null
+  const isLockedPreview = Boolean(
+    !isSeGoal &&
+      activeGoalRes.has_active_goal &&
+      activeGoal &&
+      activeGoal.domain_slug !== domainSlug,
+  )
+  const [rec, seRec] = await Promise.all([
+    apiGetV2Recommendation(domainSlug, signal, isLockedPreview),
+    isSeGoal ? apiGetV2Recommendation('se_adaptive', signal).catch(() => null) : Promise.resolve(null),
+  ])
   const thisDom = domRes.domains.find((d) => d.slug === domainSlug)
   return {
     roadmap,

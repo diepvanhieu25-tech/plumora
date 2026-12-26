@@ -211,8 +211,15 @@ def start_discovery_diagnostic(
             by_concept.setdefault(q.concept_slug, []).append(q)
 
         picked = 0
-        # Sort nodes by tier ascending so foundational concepts appear first
-        ordered_nodes = sorted(topo.nodes, key=lambda n: (n.tier, n.concept_slug))
+        # Prefer cluster-exclusive concepts before shared Core Spine nodes so each cluster scores independently
+        ordered_nodes = sorted(
+            topo.nodes,
+            key=lambda n: (
+                0 if (not n.is_shared and getattr(n, "sdlc_cluster", cluster) == cluster) else 1,
+                n.tier,
+                n.concept_slug,
+            ),
+        )
         title_map = {n.concept_slug: n.title for n in topo.nodes}
         for node in ordered_nodes:
             if picked >= 1:
@@ -274,18 +281,27 @@ def submit_discovery_diagnostic(
     prereqs_by_slug: dict[str, list[str]] = {}
     cluster_by_slug: dict[str, str] = {}
     question_meta_by_id: dict[str, tuple[str, str, str | None]] = {}
+    question_priority_by_id: dict[str, int] = {}
     for cluster in SE_CLUSTERS:
         topo = catalog.get_domain_topology(cluster)
         if topo is None:
             continue
+        node_by_slug = {node.concept_slug: node for node in topo.nodes}
         for node in topo.nodes:
             prereqs_by_slug[node.concept_slug] = list(node.prerequisites)
-            cluster_by_slug.setdefault(node.concept_slug, cluster)
+            if not node.is_shared or node.concept_slug not in cluster_by_slug:
+                owner = getattr(node, "sdlc_cluster", None) or cluster
+                cluster_by_slug[node.concept_slug] = owner if owner in SE_CLUSTERS else cluster
         for q in topo.questions:
-            question_meta_by_id.setdefault(
-                str(q.id),
-                (cluster, q.concept_slug, q.correct_option_key),
-            )
+            node_info = node_by_slug.get(q.concept_slug)
+            q_owner = getattr(node_info, "sdlc_cluster", None) if node_info is not None else None
+            eff_cluster = q_owner if q_owner in SE_CLUSTERS else cluster
+            is_excl = node_info is not None and not node_info.is_shared and eff_cluster == cluster
+            prio = 0 if is_excl else (1 if q_owner in SE_CLUSTERS else 2)
+            qid_str = str(q.id)
+            if prio < question_priority_by_id.get(qid_str, 99):
+                question_priority_by_id[qid_str] = prio
+                question_meta_by_id[qid_str] = (eff_cluster, q.concept_slug, q.correct_option_key)
 
     # Grade per cluster & core readiness using server-authoritative metadata & deduplicated question_id
     cluster_totals: dict[str, list[float]] = {c: [] for c in SE_CLUSTERS}

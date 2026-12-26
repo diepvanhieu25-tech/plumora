@@ -17,7 +17,7 @@ GCP VM (e2-small, 2 vCPU, 2 GB RAM, 25 GB pd-standard + 2 GB Swap, asia-southeas
   │     ├── assessment-grader-service (:8003, --workers 1) ──► Gemini API
   │     └── recommendation-ai-service (:8004, --workers 1) (NumPy, 0 GPU)
   ├── postgres:16-alpine (shared_buffers=128MB, max_connections=60)
-  └── redis:7-alpine (maxmemory=96mb, noeviction, appendonly=yes)
+  └── redis:7-alpine (maxmemory=128mb, noeviction, appendonly=yes)
 ```
 
 ---

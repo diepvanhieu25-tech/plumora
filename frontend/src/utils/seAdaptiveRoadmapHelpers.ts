@@ -69,14 +69,20 @@ function isNodeCompleted(node: DomainRoadmapNode): boolean {
 export async function loadSeAdaptiveRoadmapBundle(
   signal?: AbortSignal,
 ): Promise<SeAdaptiveRoadmapBundle> {
-  const [domRes, bpRes, activeGoalRes, seRec, advisor, ...roadmaps] = await Promise.all([
+  const [domRes, bpRes, activeGoalRes, advisor, ...roadmaps] = await Promise.all([
     apiGetDomains(signal),
     apiGetGoalBlueprints(signal),
     apiGetActiveLearningPath(signal),
-    apiGetV2Recommendation('se_adaptive', signal).catch(() => null),
     apiGetFitAdvisor(signal).catch(() => null),
     ...SE_CLUSTER_ORDER.map((slug) => apiGetDomainRoadmap(slug, signal)),
   ])
+  const activeGoal = activeGoalRes.active_path
+  const isSeGoal = Boolean(
+    !activeGoal ||
+      activeGoal.path_mode === 'se_adaptive' ||
+      activeGoal.goal_blueprint_slug === 'fresher-se-core',
+  )
+  const seRec = await apiGetV2Recommendation('se_adaptive', signal, !isSeGoal).catch(() => null)
 
   const domainBySlug: Record<string, string> = {}
   const coreBySlug = new Map<string, SeAdaptiveNodeEntry>()

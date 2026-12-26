@@ -496,6 +496,7 @@ def test_rem03_internal_cohort_and_outbox_aggregation_across_microservices(
         epoch_before = internal_client._get_current_kg_epoch()
         internal_client.bump_kg_cache_epoch(["frontend"])
         epoch_after = internal_client._get_current_kg_epoch()
+        assert epoch_before is not None and epoch_after is not None
         assert epoch_after > epoch_before
 
 

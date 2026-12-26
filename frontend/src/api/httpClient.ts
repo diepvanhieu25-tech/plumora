@@ -2,6 +2,20 @@ import { clearBackofficeCache } from '../utils/backofficeCache'
 import { clearLearnerCache } from '../utils/learnerQueryCache'
 
 let authToken: string | null = null
+let unauthorizedHandler: ((url: string) => void) | null = null
+
+export function setUnauthorizedHandler(handler: ((url: string) => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+function isAuthLifecycleEndpoint(url: string): boolean {
+  return (
+    url.includes('/api/v1/auth/login') ||
+    url.includes('/api/v1/auth/me') ||
+    url.includes('/api/v1/auth/logout') ||
+    url.includes('/api/v1/auth/register')
+  )
+}
 
 export interface ApiErrorDetail<T = Record<string, unknown>> {
   error_code?: string
@@ -132,6 +146,9 @@ export async function requestJson<T>(
     if (res.status === 401) {
       clearBackofficeCache()
       clearLearnerCache()
+      if (!isAuthLifecycleEndpoint(url)) {
+        unauthorizedHandler?.(url)
+      }
     }
     const obj = (rawData && typeof rawData === 'object' ? rawData : {}) as Record<string, unknown>
     const rawDetail = obj.detail

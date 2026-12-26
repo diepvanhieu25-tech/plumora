@@ -224,6 +224,7 @@ export function MultiDomainHubPage({
                 activeBlueprint={activeBlueprint}
                 initialRec={initialRec}
                 discoveryCompleted={discoveryCompleted}
+                sePlacementCompleted={Boolean(data?.activePathRes?.se_placement_completed)}
                 onSelectDomainRoadmap={onSelectDomainRoadmap}
                 onOpenSeRoadmap={onOpenSeRoadmap}
                 onStartPlacement={onStartPlacement}

@@ -85,7 +85,7 @@ def delete_candidate_model(
                 "message": "Không thể xóa mô hình đang được kích hoạt phục vụ học viên.",
             },
         )
-    if target.version_tag == BASE_VERSION_TAG:
+    if target.version_tag in (BASE_VERSION_TAG, "gnn_ppo_v6_base"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
@@ -123,7 +123,7 @@ def cleanup_blocked_models(
         select(ModelRegistryModel).where(
             ModelRegistryModel.gate_verdict == "BLOCKED",
             ModelRegistryModel.is_active.is_(False),
-            ModelRegistryModel.version_tag != BASE_VERSION_TAG,
+            ModelRegistryModel.version_tag.notin_([BASE_VERSION_TAG, "gnn_ppo_v6_base"]),
         )
     ).all()
     deleted_versions: list[str] = []

@@ -52,18 +52,19 @@ def _load_concept_cluster_map() -> dict[str, str]:
         return {}
 
 
-def compute_live_cluster_and_fatigue_signals(
+def compute_live_cluster_signals_with_raw_rates(
     db: Session,
     user_id: uuid.UUID,
     topology: DomainTopologyDTO,
-) -> tuple[dict[str, float], dict[str, tuple[int, int]], float]:
-    """Compute zero-leakage observed cluster_pass_rate map, attempt counts & fatigue signal."""
+) -> tuple[dict[str, float], dict[str, float], dict[str, tuple[int, int]], float]:
+    """Compute zero-leakage node-keyed rates, raw cluster rates (with Discovery priors), counts & fatigue."""
     default_rates = {n.concept_slug: 0.5 for n in topology.nodes}
-    default_counts: dict[str, tuple[int, int]] = {
-        k: (0, 0) for k in ("core", "backend", "frontend", "devops", "data_engineering", "testing_qa")
+    default_cluster_rates = {
+        k: 0.5 for k in ("core", "backend", "frontend", "devops", "data_engineering", "testing_qa")
     }
+    default_counts: dict[str, tuple[int, int]] = {k: (0, 0) for k in default_cluster_rates}
     if not hasattr(db, "scalars"):
-        return default_rates, default_counts, 0.0
+        return default_rates, default_cluster_rates, default_counts, 0.0
     cluster_map = _load_concept_cluster_map()
     try:
         bind = db.get_bind() if hasattr(db, "get_bind") else None
@@ -72,7 +73,7 @@ def compute_live_cluster_and_fatigue_signals(
                 db.execute(text("SELECT to_regclass('attempt_records') IS NOT NULL")).scalar()
             )
             if not has_tbl:
-                return default_rates, default_counts, 0.0
+                return default_rates, default_cluster_rates, default_counts, 0.0
         ctx = db.begin_nested() if hasattr(db, "begin_nested") else None
         if ctx is not None:
             with ctx:
@@ -80,9 +81,9 @@ def compute_live_cluster_and_fatigue_signals(
         else:
             cluster_rates_map, attempt_counts, fatigue = compute_user_cluster_telemetry(db, user_id)
     except Exception:  # noqa: BLE001
-        return default_rates, default_counts, 0.0
+        return default_rates, default_cluster_rates, default_counts, 0.0
 
-    rates = {
+    node_rates = {
         n.concept_slug: float(
             cluster_rates_map.get(
                 cluster_map.get(n.concept_slug, topology.domain_slug),
@@ -91,7 +92,19 @@ def compute_live_cluster_and_fatigue_signals(
         )
         for n in topology.nodes
     }
-    return rates, attempt_counts, round(fatigue, 6)
+    return node_rates, cluster_rates_map, attempt_counts, round(fatigue, 6)
+
+
+def compute_live_cluster_and_fatigue_signals(
+    db: Session,
+    user_id: uuid.UUID,
+    topology: DomainTopologyDTO,
+) -> tuple[dict[str, float], dict[str, tuple[int, int]], float]:
+    """Compute zero-leakage observed cluster_pass_rate map, attempt counts & fatigue signal."""
+    node_rates, _raw_map, attempt_counts, fatigue = compute_live_cluster_signals_with_raw_rates(
+        db, user_id, topology
+    )
+    return node_rates, attempt_counts, fatigue
 
 
 def _raw_comp_redis_key(user_id: uuid.UUID, domain_slug: str) -> str:

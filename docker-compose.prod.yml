@@ -36,7 +36,7 @@ services:
     container_name: plumora-redis
     restart: unless-stopped
     logging: *default-logging
-    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
     volumes:
       - plumora_redisdata:/data
     healthcheck:

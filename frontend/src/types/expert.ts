@@ -200,6 +200,7 @@ export interface ExpertCopilotDraftResponse {
   latency_ms: number
   requires_expert_review: boolean
   fallback_reason?: string | null
+  lab_validation_error?: string | null
   regenerated_pillar?: CopilotPillarId | null
   draft: {
     concept_slug: string
@@ -317,6 +318,7 @@ export interface ExpertCodeTestCase {
   call: string
   expected: unknown
   is_hidden: boolean
+  setup_sql?: string
 }
 
 export interface ExpertCodeChallengeItem {

@@ -96,7 +96,7 @@ flowchart TB
     end
 ```
 
-- **Triển khai Production GCP Pilot (`docker-compose.prod.yml` + `deploy/Caddyfile`):** Bổ sung **`caddy:2.8-alpine`** (`:80/:443` Auto-HTTPS Let's Encrypt qua DuckDNS `https://plumora-pilot.duckdns.org`, chặn `/api/v2/internal*`, `/docs`, `/redoc`, `/openapi.json`), chạy **`9` container thường trực** (`--workers 1`, shared image `plumora-backend:v11.9`, PostgreSQL `shared_buffers=128MB, max_connections=60`, Redis `96mb noeviction AOF`) trên VM `e2-medium` (4 GB RAM + `2 GB` Swap). Chi tiết vận hành tại [PRODUCTION_RUNBOOK_GCP.md](engineering/PRODUCTION_RUNBOOK_GCP.md).
+- **Triển khai Production GCP Pilot (`docker-compose.prod.yml` + `deploy/Caddyfile`):** Bổ sung **`caddy:2.8-alpine`** (`:80/:443` Auto-HTTPS Let's Encrypt qua DuckDNS `https://plumora-pilot.duckdns.org`, chặn `/api/v2/internal*`, `/docs`, `/redoc`, `/openapi.json`), chạy **`9` container thường trực** (`--workers 1`, shared image `plumora-backend:v11.9`, PostgreSQL `shared_buffers=128MB, max_connections=60`, Redis `128mb noeviction AOF`) trên VM `e2-medium` (4 GB RAM + `2 GB` Swap). Chi tiết vận hành tại [PRODUCTION_RUNBOOK_GCP.md](engineering/PRODUCTION_RUNBOOK_GCP.md).
 
 ---
 

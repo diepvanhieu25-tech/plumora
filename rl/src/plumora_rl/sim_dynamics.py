@@ -191,7 +191,7 @@ def apply_mastery_transition(
             depth[v] = max(depth[v], target)
             confidence[v] = max(confidence[v], 0.75 if target >= 0.50 else 0.65)
         elif m == LearningMode.DEEP_PROBE:
-            if code_score[v] >= 1.0:
+            if code_score[v] >= 1.0 or (depth_old >= 0.75 and not node.has_code_challenge):
                 target = 1.00
             elif depth_old >= 0.50 or score >= 0.85:
                 target = 0.75

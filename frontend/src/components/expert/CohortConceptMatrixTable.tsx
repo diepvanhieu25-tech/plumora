@@ -317,9 +317,16 @@ export function CohortConceptMatrixTable({
                           )}
                         </div>
                       ) : (
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-container-low text-outline text-[11px]">
-                          Không nghẽn
-                        </span>
+                        <div className="space-y-0.5">
+                          <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-container-low text-outline text-[11px]">
+                            Không nghẽn
+                          </span>
+                          {hotspot && hotspot.fail_pressure > 0 && (
+                            <div className="text-[10px] font-semibold text-ai-sunlit-text">
+                              Áp lực trượt {Math.round(hotspot.fail_pressure * 100)}%
+                            </div>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="text-right">

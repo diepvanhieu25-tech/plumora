@@ -186,7 +186,10 @@ def test_wp4_regenerate_pillar_schema_guards() -> None:
                     "prompt": "Fix token bucket refill logic.",
                     "buggy_starter_code": "def allow(n): return True",
                     "solution_code": "def allow(n): return n <= 5",
-                    "test_cases": [{"name": "c1", "call": "allow(3)", "expected": True, "is_hidden": False}],
+                    "test_cases": [
+                        {"name": "c1", "call": "allow(3)", "expected": True, "is_hidden": False},
+                        {"name": "c2", "call": "allow(6)", "expected": False, "is_hidden": True},
+                    ],
                 }
             },
         ),

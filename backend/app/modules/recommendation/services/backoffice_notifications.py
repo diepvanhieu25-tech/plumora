@@ -232,7 +232,7 @@ def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], boo
     ).all()
     by_gv: dict[str, int] = {}
     for row in non_demo_buf:
-        k = f"{row.domain_slug}@v{row.graph_version}"
+        k = f"{row.domain_slug}@v{row.graph_version}.c{int(getattr(row, 'content_version', 1) or 1)}"
         by_gv[k] = by_gv.get(k, 0) + 1
     if max(by_gv.values(), default=0) >= 16 and not (active_model and active_model.retrain_recommended):
         candidates.append(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   apiExpertArchiveCodeChallenge,
   apiExpertDryRunCodeChallenge,
@@ -59,6 +59,10 @@ export function ExpertCodeChallengesPage({
   const [labType, setLabType] = useState<EngineeringLabType>('code_fix')
   const [labConfig, setLabConfig] = useState<Record<string, unknown>>({})
   const [timeoutMs, setTimeoutMs] = useState(3000)
+  const focusTimerRef = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+  }, [])
   const [memoryLimitMb, setMemoryLimitMb] = useState(128)
   const [prompt, setPrompt] = useState('')
   const [setupSql, setSetupSql] = useState('')
@@ -215,7 +219,9 @@ export function ExpertCodeChallengesPage({
       }),
     )
     if (shouldFocus && typeof document !== 'undefined') {
-      window.setTimeout(() => {
+      if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+      focusTimerRef.current = window.setTimeout(() => {
+        focusTimerRef.current = null
         document.getElementById('scr17-title-input')?.focus()
       }, 0)
     }
