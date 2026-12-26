@@ -1,14 +1,15 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { apiGetActiveLearningPath, apiGetDomains, apiGetGoalBlueprints } from '../../api'
 import { ActiveMissionHero } from '../../components/learner/ActiveMissionHero'
 import { DomainHubCard } from '../../components/learner/DomainHubCard'
 import { GoalChangeModal } from '../../components/learner/GoalChangeModal'
 import { HubBentoKpiStrip } from '../../components/learner/HubBentoKpiStrip'
 import { HubReviewScheduleCard, type HubDomainFilter } from '../../components/learner/HubReviewScheduleCard'
+import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
-import { useStaggerGrid } from '../../hooks/useMotion'
+import { resolveGoalProgressDisplay } from '../../utils/learningUiFormatters'
 import type {
   ActiveLearningPathResponse,
   DomainListItem,
@@ -55,10 +56,10 @@ export function MultiDomainHubPage({
   onNotify,
 }: MultiDomainHubPageProps) {
   const [filterMode, setFilterMode] = useState<DomainFilter>('all')
+  const [filterSwitchCount, setFilterSwitchCount] = useState(0)
   const [goalModalOpen, setGoalModalOpen] = useState(false)
   const [switchTargetDomain, setSwitchTargetDomain] = useState<string | null>(null)
   const [manualRefreshTick, setManualRefreshTick] = useState(0)
-  const cardsGridRef = useRef<HTMLDivElement | null>(null)
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     async (signal) => {
@@ -84,6 +85,7 @@ export function MultiDomainHubPage({
               activePathRes: initialActivePathRes,
             }
           : null,
+      cacheKey: 'learner:hub',
     },
   )
   const domainsData = data?.domainsRes ?? null
@@ -165,22 +167,14 @@ export function MultiDomainHubPage({
     onSelectDomainRoadmap(domainSlug)
   }
 
-  useStaggerGrid(cardsGridRef, '[data-stagger-card]', [loading, filterMode, visibleDomains.length])
-
   return (
     <section className="w-full space-y-7 pb-10" data-testid="scr09-multi-domain-hub">
       {loading && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 h-64 rounded-3xl bg-surface-container-low animate-pulse" />
-            <div className="lg:col-span-5 h-64 rounded-3xl bg-surface-container-low animate-pulse" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
-            {[0, 1, 2, 3, 4].map((idx) => (
-              <div key={idx} className="h-44 rounded-3xl bg-surface-container-low animate-pulse" />
-            ))}
-          </div>
-        </div>
+        <PortalTransitionLoader
+          variant="inline"
+          message="Plumi đang đồng bộ trung tâm học tập..."
+          subtitle="Cập nhật tiến độ mục tiêu, lịch ôn tập Ebbinghaus và danh sách chuyên ngành."
+        />
       )}
 
       {!loading && errorMessage && (
@@ -196,8 +190,13 @@ export function MultiDomainHubPage({
                 totalProficient={stats.totalProficient}
                 totalNodes={stats.totalNodes}
                 goalMastered={activePath?.goal_nodes_mastered}
+                goalDeepOrMore={activePath?.goal_nodes_deep_or_more}
                 goalTotal={activePath?.goal_nodes_total}
                 goalProgressPct={activePath?.progress_pct}
+                sePhase={activePath?.se_phase}
+                phaseNodesTotal={activePath?.phase_nodes_total}
+                phaseNodesDeepOrMore={activePath?.phase_nodes_deep_or_more}
+                phaseProgressPct={activePath?.phase_progress_pct}
                 activeGoalTitle={activeBlueprint?.title ?? null}
                 avgRetention={stats.avgRetention}
                 needsReview={stats.needsReview}
@@ -292,7 +291,7 @@ export function MultiDomainHubPage({
                     </span>
                     {activePath && (
                       <span className="font-mono text-on-brand-muted tabular-nums">
-                        {activePath.goal_nodes_mastered}/{activePath.goal_nodes_total} chủ đề · {Math.round(activePath.progress_pct)}%
+                        {resolveGoalProgressDisplay(activePath).bannerSummary}
                       </span>
                     )}
                   </div>
@@ -342,8 +341,13 @@ export function MultiDomainHubPage({
                       key={f.id}
                       type="button"
                       data-testid={f.testId}
-                      onClick={() => setFilterMode(f.id)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      onClick={() => {
+                        if (f.id !== filterMode) {
+                          setFilterMode(f.id)
+                          setFilterSwitchCount((c) => c + 1)
+                        }
+                      }}
+                      className={`pl-press px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         filterMode === f.id
                           ? 'bg-brand text-on-brand'
                           : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:border-brand hover:text-on-surface'
@@ -363,14 +367,17 @@ export function MultiDomainHubPage({
                 </p>
                 <button
                   type="button"
-                  onClick={() => setFilterMode('all')}
+                  onClick={() => {
+                    setFilterMode('all')
+                    setFilterSwitchCount((c) => c + 1)
+                  }}
                   className="px-4 py-2 rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-semibold cursor-pointer"
                 >
                   Hiển thị tất cả
                 </button>
               </div>
             ) : (
-              <div ref={cardsGridRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div key={filterMode} className={`${filterSwitchCount > 0 ? 'pl-tab-panel-enter ' : ''}grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5`}>
                 {visibleDomains.map((d) => {
                   const isCurrentGoal =
                     hasActiveGoal && !isSeAdaptive && activePath?.domain_slug === d.slug

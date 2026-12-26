@@ -248,13 +248,17 @@ export function PlumiPopoverContent({
             </div>
           )}
 
-          {scenarioId === 'completed' && nextTrack && (
+          {(scenarioId === 'completed' || scenarioId === 'se_phase1_completed') && nextTrack && (
             <div
               data-testid="plumi-next-track-card"
               className="rounded-2xl border border-primary/30 bg-primary-container/40 p-3 space-y-1.5 text-xs"
             >
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-primary">
-                <span>Đề xuất lộ trình kế tiếp</span>
+                <span>
+                  {scenarioId === 'se_phase1_completed'
+                    ? 'Đề xuất chuyên sâu Pha 2'
+                    : 'Đề xuất lộ trình kế tiếp'}
+                </span>
                 <span className="font-mono tabular-nums">Phù hợp {nextTrack.fit_score_pct}%</span>
                 {(nextTrack.total_nodes_count ?? 0) > 0 && (
                   <span className="font-mono text-on-surface-variant tabular-nums">
@@ -442,6 +446,24 @@ export function PlumiPopoverContent({
           >
             {primaryCtaLabel}
           </SlideActionButton>
+
+          {scenarioId === 'se_phase1_completed' && action && (
+            <button
+              type="button"
+              data-testid="plumi-continue-se-adaptive-btn"
+              onClick={() => {
+                onClose()
+                onNavigateNextStep(
+                  action.concept_slug,
+                  action.learning_mode,
+                  action.target_domain_slug ?? domainSlug,
+                )
+              }}
+              className="w-full py-1.5 px-3 rounded-full border border-outline-variant bg-surface-bright hover:border-brand text-center text-xs font-semibold text-on-surface cursor-pointer transition-colors"
+            >
+              Tiếp tục trên SE Toàn diện
+            </button>
+          )}
 
           {showSnooze && (
             <button

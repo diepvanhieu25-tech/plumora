@@ -1,6 +1,7 @@
 import type { AuthProvidersStatus, LearnerUser, PortalKind, RegisterAuthResponse } from '../types'
 import { buildHeaders, requestJson, setAuthToken } from './httpClient'
 import { clearBackofficeCache } from '../utils/backofficeCache'
+import { clearLearnerCache, setLearnerCacheScope } from '../utils/learnerQueryCache'
 
 export async function apiGetAuthProviders(): Promise<AuthProvidersStatus> {
   try {
@@ -139,13 +140,16 @@ export async function apiGetMe(): Promise<LearnerUser | null> {
     })
     if (!res.ok) {
       clearBackofficeCache()
+      clearLearnerCache()
       return null
     }
     const data = (await res.json()) as { authenticated: boolean; user: LearnerUser | null }
     if (!data.authenticated) {
       clearBackofficeCache()
+      clearLearnerCache()
       return null
     }
+    setLearnerCacheScope(data.user?.id ?? null)
     return data.user
   } catch {
     return null

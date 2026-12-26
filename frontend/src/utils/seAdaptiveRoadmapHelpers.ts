@@ -2,6 +2,7 @@ import {
   apiGetActiveLearningPath,
   apiGetDomainRoadmap,
   apiGetDomains,
+  apiGetFitAdvisor,
   apiGetGoalBlueprints,
   apiGetV2Recommendation,
 } from '../api'
@@ -9,6 +10,7 @@ import type {
   ActiveLearningPathResponse,
   DomainListItem,
   DomainRoadmapNode,
+  FitAdvisorResponse,
   SeGoalBlueprint,
   V2RecommendationResponse,
 } from '../types'
@@ -44,6 +46,7 @@ export interface SeAdaptiveRoadmapBundle {
   blueprints: SeGoalBlueprint[]
   activeGoalRes: ActiveLearningPathResponse
   seRec: V2RecommendationResponse | null
+  advisor?: FitAdvisorResponse | null
   coreSpineEntries: SeAdaptiveNodeEntry[]
   coreDagNodes: DomainRoadmapNode[]
   clusterEntries: Record<(typeof SE_CLUSTER_ORDER)[number], SeAdaptiveNodeEntry[]>
@@ -51,8 +54,10 @@ export interface SeAdaptiveRoadmapBundle {
   domainBySlug: Record<string, string>
   totalUniqueNodes: number
   coreMasteredCount: number
+  coreCompletedCount?: number
   specCompletedCount: number
   specTotalCount: number
+  specStartedCount?: number
   sePhase: 'core_spine' | 'specialization'
   sePlacementCompleted: boolean
 }
@@ -64,11 +69,12 @@ function isNodeCompleted(node: DomainRoadmapNode): boolean {
 export async function loadSeAdaptiveRoadmapBundle(
   signal?: AbortSignal,
 ): Promise<SeAdaptiveRoadmapBundle> {
-  const [domRes, bpRes, activeGoalRes, seRec, ...roadmaps] = await Promise.all([
+  const [domRes, bpRes, activeGoalRes, seRec, advisor, ...roadmaps] = await Promise.all([
     apiGetDomains(signal),
     apiGetGoalBlueprints(signal),
     apiGetActiveLearningPath(signal),
     apiGetV2Recommendation('se_adaptive', signal).catch(() => null),
+    apiGetFitAdvisor(signal).catch(() => null),
     ...SE_CLUSTER_ORDER.map((slug) => apiGetDomainRoadmap(slug, signal)),
   ])
 
@@ -126,7 +132,11 @@ export async function loadSeAdaptiveRoadmapBundle(
   const coreMasteredCount = coreSpineEntries.filter(
     ({ node }) => node.depth_level_norm >= 0.75,
   ).length
+  const coreCompletedCount = coreSpineEntries.filter(({ node }) => isNodeCompleted(node)).length
   const specCompletedCount = Array.from(seenSpec.values()).filter(isNodeCompleted).length
+  const specStartedCount = Array.from(seenSpec.values()).filter(
+    (node) => node.depth_level_norm >= 0.25 || node.playbook_completed,
+  ).length
   const specTotalCount = seenSpec.size
   const sePhase: 'core_spine' | 'specialization' =
     coreMasteredCount < coreSpineEntries.length ? 'core_spine' : 'specialization'
@@ -140,6 +150,7 @@ export async function loadSeAdaptiveRoadmapBundle(
     blueprints: bpRes.blueprints,
     activeGoalRes,
     seRec,
+    advisor,
     coreSpineEntries,
     coreDagNodes,
     clusterEntries,
@@ -147,8 +158,10 @@ export async function loadSeAdaptiveRoadmapBundle(
     domainBySlug,
     totalUniqueNodes: coreSpineEntries.length + specTotalCount,
     coreMasteredCount,
+    coreCompletedCount,
     specCompletedCount,
     specTotalCount,
+    specStartedCount,
     sePhase,
     sePlacementCompleted: Boolean(activeGoalRes.se_placement_completed || startedCore),
   }

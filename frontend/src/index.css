@@ -560,7 +560,7 @@ pre,
 @keyframes plStepEnter {
   from {
     opacity: 0;
-    transform: translateX(10px);
+    transform: translateX(14px);
   }
   to {
     opacity: 1;
@@ -569,7 +569,7 @@ pre,
 }
 
 .pl-step-enter {
-  animation: plStepEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: plStepEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes plRunnerSweep {
@@ -845,11 +845,20 @@ pre,
 }
 
 .pl-card-hover {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease, border-color 180ms ease;
 }
 
 .pl-card-hover:hover {
   transform: translateY(-2px);
+  box-shadow: 0 8px 20px -10px rgba(20, 83, 45, 0.14);
+}
+
+.pl-row-hover {
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.pl-row-hover:hover {
+  box-shadow: 0 4px 14px -8px rgba(20, 83, 45, 0.14);
 }
 
 @keyframes plMascotFloat {
@@ -915,6 +924,107 @@ pre,
   animation: plStepEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes plViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes plTabPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes plProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes plRingDraw {
+  from {
+    stroke-dashoffset: var(--ring-circ, 164);
+  }
+}
+
+@keyframes plBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes plDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes plModalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.pl-view-enter {
+  animation: plViewEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.pl-tab-panel-enter {
+  animation: plTabPanelEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.pl-progress-fill {
+  animation: plProgressFill 650ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.pl-ring-draw {
+  animation: plRingDraw 680ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.pl-backdrop-enter {
+  animation: plBackdropEnter 180ms ease-out backwards;
+}
+
+.pl-drawer-enter {
+  animation: plDrawerEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.pl-modal-enter {
+  animation: plModalEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.pl-press {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.pl-press:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bo-panel-enter,
   .bo-subtab-enter,
@@ -930,7 +1040,14 @@ pre,
   .pl-mascot-alive,
   .pl-mascot-orbit,
   .pl-plumi-beacon,
-  .pl-peek-enter {
+  .pl-peek-enter,
+  .pl-view-enter,
+  .pl-tab-panel-enter,
+  .pl-progress-fill,
+  .pl-ring-draw,
+  .pl-backdrop-enter,
+  .pl-drawer-enter,
+  .pl-modal-enter {
     animation: none !important;
   }
   .bo-card-interactive,
@@ -938,6 +1055,8 @@ pre,
   .bo-sliding-pill,
   .pl-card-lift,
   .pl-card-hover,
+  .pl-row-hover,
+  .pl-press,
   .pl-btn-slide-primary,
   .pl-btn-slide-alt {
     transition: none !important;

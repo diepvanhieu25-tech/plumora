@@ -350,7 +350,7 @@ export function OnboardingDiscoveryPage({
                   type="button"
                   aria-pressed={chosen}
                   onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.question_id]: k }))}
-                  className={`w-full text-left p-4 rounded-2xl border text-xs sm:text-sm min-w-0 transition-colors cursor-pointer flex items-start gap-3 ${
+                  className={`pl-press w-full text-left p-4 rounded-2xl border text-xs sm:text-sm min-w-0 transition-colors cursor-pointer flex items-start gap-3 ${
                     chosen
                       ? isUnsure
                         ? 'bg-ai-sunlit-bg border-tertiary ring-2 ring-tertiary/20 font-semibold'

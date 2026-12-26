@@ -161,7 +161,7 @@ describe('WP-08 Visual Grading UI & Mobile/Toast Fixes', () => {
   })
 
   it('uses distinct AI Grader title and 0% progress bar width on 0-score criterion in AiTutorRubricDrawer', () => {
-    const { container } = render(
+    render(
       <AiTutorRubricDrawer
         isOpen={true}
         onClose={() => {}}
@@ -179,10 +179,9 @@ describe('WP-08 Visual Grading UI & Mobile/Toast Fixes', () => {
       />,
     )
 
-    expect(screen.getByTestId('scr14-ai-tutor-drawer').textContent).toContain(
-      'Gia sư AI · Chấm bài & Gợi mở',
-    )
-    const zeroBar = container.querySelector('[style*="width: 0%"]')
+    const drawer = screen.getByTestId('scr14-ai-tutor-drawer')
+    expect(drawer.textContent).toContain('Gia sư AI · Chấm bài & Gợi mở')
+    const zeroBar = drawer.querySelector('[style*="width: 0%"]')
     expect(zeroBar).not.toBeNull()
   })
 

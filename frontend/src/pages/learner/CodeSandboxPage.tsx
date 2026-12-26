@@ -12,6 +12,7 @@ import { LabSubmissionHistoryTab } from '../../components/assessment/LabSubmissi
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { ConceptModeBanner } from '../../components/learner/ConceptModeBanner'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
+import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
@@ -34,6 +35,7 @@ interface CodeSandboxPageProps {
   recDomainSlug?: string
   conceptSlug: string
   onBackToRoadmap: () => void
+  onChooseNextGoal?: () => void
   onOpenHub?: () => void
   onOpenConceptPlaybook?: (conceptSlug: string) => void
   onStartDepthProbe?: (conceptSlug: string) => void
@@ -46,6 +48,8 @@ interface LabCompletionState {
   attemptId: string
   competency: UpdatedCompetencyOut
   unlockedConcepts: UnlockedConceptRef[]
+  domainCompleted?: boolean
+  sePhase1Completed?: boolean
 }
 
 export function CodeSandboxPage({
@@ -53,6 +57,7 @@ export function CodeSandboxPage({
   recDomainSlug,
   conceptSlug,
   onBackToRoadmap,
+  onChooseNextGoal,
   onOpenHub,
   onOpenConceptPlaybook,
   onStartDepthProbe,
@@ -203,6 +208,8 @@ export function CodeSandboxPage({
           attemptId: res.attempt_id,
           competency: res.updated_competency,
           unlockedConcepts: res.unlocked_concepts ?? [],
+          domainCompleted: Boolean(res.domain_completed),
+          sePhase1Completed: Boolean(res.se_phase1_completed),
         })
       } else {
         window.setTimeout(() => {
@@ -250,7 +257,7 @@ export function CodeSandboxPage({
         hasCodeChallenge
         showStepper={Boolean(!loading && challenge)}
         onSelectStep={(step) => {
-          if (step === 'playbook') setIsPlaybookOpen(true)
+          if (step === 'playbook') { if (onOpenConceptPlaybook) onOpenConceptPlaybook(conceptSlug); else setIsPlaybookOpen(true) }
           if (step === 'depth_probe' && onStartDepthProbe) onStartDepthProbe(conceptSlug)
         }}
         rightSlot={
@@ -274,12 +281,7 @@ export function CodeSandboxPage({
         }
       />
 
-      {loading && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-xl border border-outline-variant overflow-hidden">
-          <div className="lg:col-span-5 h-96 bg-surface-bright animate-pulse border-r border-outline-variant" />
-          <div className="lg:col-span-7 h-96 bg-obsidian animate-pulse" />
-        </div>
-      )}
+      {loading && <PortalTransitionLoader variant="inline" message="Plumi đang khởi tạo môi trường Engineering Lab..." subtitle="Chuẩn bị đề bài, mã nguồn khởi đầu và bộ kiểm thử cô lập." />}
 
       {!loading && !challenge && loadError && (
         <StatusAlertBanner
@@ -348,20 +350,25 @@ export function CodeSandboxPage({
           )}
 
           {showOutcomeView && completionState ? (
-            <LabOutcomeView
-              domainSlug={domainSlug}
-              recDomainSlug={recDomainSlug}
-              conceptTitle={challenge.title}
-              attemptId={completionState.attemptId}
-              competency={completionState.competency}
-              unlockedConcepts={completionState.unlockedConcepts}
-              onBackToWorkspace={() => setShowOutcomeView(false)}
-              onOpenConcept={onOpenConceptPlaybook}
-              onBackToRoadmap={onBackToRoadmap}
-              onOpenHub={onOpenHub}
-              onNavigateNextStep={onNavigateNextStep}
-              onProgressMutated={onProgressMutated}
-            />
+            <div>
+              <LabOutcomeView
+                domainSlug={domainSlug}
+                recDomainSlug={recDomainSlug}
+                conceptTitle={challenge.title}
+                attemptId={completionState.attemptId}
+                competency={completionState.competency}
+                unlockedConcepts={completionState.unlockedConcepts}
+                pathCompleted={Boolean(completionState.domainCompleted)}
+                phase1Completed={Boolean(completionState.sePhase1Completed)}
+                onBackToWorkspace={() => setShowOutcomeView(false)}
+                onOpenConcept={onOpenConceptPlaybook}
+                onBackToRoadmap={onBackToRoadmap}
+                onChooseNextGoal={onChooseNextGoal}
+                onOpenHub={onOpenHub}
+                onNavigateNextStep={onNavigateNextStep}
+                onProgressMutated={onProgressMutated}
+              />
+            </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-204px)] lg:min-h-[540px] lg:grid-rows-[minmax(0,1fr)]">
               {/* LEFT PANE (5 cols): Crisp White Problem Pane + Clean Pill Tabs */}
@@ -456,6 +463,8 @@ export function CodeSandboxPage({
                           attemptId: res.attempt_id,
                           competency: res.updated_competency,
                           unlockedConcepts: res.unlocked_concepts ?? [],
+                          domainCompleted: Boolean(res.domain_completed),
+                          sePhase1Completed: Boolean(res.se_phase1_completed),
                         })
                         void refetch()
                       }

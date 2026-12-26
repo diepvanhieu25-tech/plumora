@@ -79,21 +79,29 @@ def _load_competencies_and_attempts_safe(
     db: Session,
     *,
     user_ids: list[str] | None = None,
-) -> tuple[dict[str, list[dict[str, Any]]], dict[str, list[dict[str, Any]]], dict[str, list[str]]]:
+) -> tuple[
+    dict[str, list[dict[str, Any]]],
+    dict[str, list[dict[str, Any]]],
+    dict[str, list[str]],
+    dict[str, str | None],
+]:
     """Best-effort load of learner competencies, attempts & learning paths across schema isolation."""
     comp_by_user: dict[str, list[dict[str, Any]]] = {}
     attempts_by_user: dict[str, list[dict[str, Any]]] = {}
     goals_by_user: dict[str, list[str]] = {}
+    active_goal_by_user: dict[str, str | None] = {}
     parsed_uuids: list[uuid.UUID] = []
     for raw_uid in user_ids or []:
         try:
             parsed_uuids.append(uuid.UUID(str(raw_uid)))
         except ValueError:
             continue
+    if user_ids and not parsed_uuids:
+        return comp_by_user, attempts_by_user, goals_by_user, active_goal_by_user
     try:
         comp_stmt = select(UserNodeCompetencyModel)
         att_stmt = select(AttemptRecordModel).order_by(desc(AttemptRecordModel.created_at))
-        path_stmt = select(UserLearningPathModel)
+        path_stmt = select(UserLearningPathModel).order_by(desc(UserLearningPathModel.updated_at))
         if parsed_uuids:
             comp_stmt = comp_stmt.where(UserNodeCompetencyModel.user_id.in_(parsed_uuids))
             att_stmt = att_stmt.where(AttemptRecordModel.user_id.in_(parsed_uuids))
@@ -124,8 +132,15 @@ def _load_competencies_and_attempts_safe(
             )
         paths = db.scalars(path_stmt.limit(2000)).all()
         for p in paths:
-            if p.goal_blueprint_slug:
-                goals_by_user.setdefault(str(p.user_id), []).append(p.goal_blueprint_slug)
+            uid_s = str(p.user_id)
+            if not p.goal_blueprint_slug:
+                continue
+            goals = goals_by_user.setdefault(uid_s, [])
+            if p.status == "active" and active_goal_by_user.get(uid_s) is None:
+                active_goal_by_user[uid_s] = p.goal_blueprint_slug
+                goals.insert(0, p.goal_blueprint_slug)
+            else:
+                goals.append(p.goal_blueprint_slug)
     except SQLAlchemyError as exc:
         db.rollback()
         assess_url = os.environ.get("ASSESSMENT_SERVICE_URL", "").strip()
@@ -157,6 +172,7 @@ def _load_competencies_and_attempts_safe(
                     dict(data.get("comp_by_user", {})),
                     dict(data.get("attempts_by_user", {})),
                     dict(data.get("goals_by_user", {})),
+                    dict(data.get("active_goal_by_user", {})),
                 )
         except (urllib.error.URLError, OSError, json.JSONDecodeError) as net_exc:
             raise HTTPException(
@@ -166,7 +182,7 @@ def _load_competencies_and_attempts_safe(
                     "message": "Không thể kết nối assessment-grader-service để tổng hợp tiến độ học viên Pilot.",
                 },
             ) from net_exc
-    return comp_by_user, attempts_by_user, goals_by_user
+    return comp_by_user, attempts_by_user, goals_by_user, active_goal_by_user
 
 
 def list_admin_learners(
@@ -181,9 +197,11 @@ def list_admin_learners(
         for u in users
         if u.get("role") == "learner" and (not cohort_type or u.get("cohort_type") == cohort_type)
     ]
-    comp_by_user, attempts_by_user, goals_by_user = _load_competencies_and_attempts_safe(
-        db,
-        user_ids=[str(u["id"]) for u in target_users],
+    comp_by_user, attempts_by_user, goals_by_user, active_goal_by_user = (
+        _load_competencies_and_attempts_safe(
+            db,
+            user_ids=[str(u["id"]) for u in target_users],
+        )
     )
 
     rec_stmt = select(RecommendationLogModel).order_by(desc(RecommendationLogModel.created_at))
@@ -229,6 +247,7 @@ def list_admin_learners(
                 "display_name": u["display_name"],
                 "cohort_type": u["cohort_type"],
                 "is_active": u["is_active"],
+                "active_goal_blueprint": active_goal_by_user.get(uid),
                 "goal_blueprints": list(dict.fromkeys(goals_by_user.get(uid, []))),
                 "concepts_touched": len(comps),
                 "concepts_proficient": proficient_count,
@@ -300,6 +319,7 @@ def export_admin_pilot_csv(db: Session) -> str:
             "username",
             "display_name",
             "cohort_type",
+            "active_goal_blueprint",
             "goal_blueprints",
             "concepts_touched",
             "concepts_proficient",
@@ -320,6 +340,7 @@ def export_admin_pilot_csv(db: Session) -> str:
                 _sanitize_csv_cell(row["username"]),
                 _sanitize_csv_cell(row["display_name"]),
                 _sanitize_csv_cell(row["cohort_type"]),
+                _sanitize_csv_cell(row.get("active_goal_blueprint") or ""),
                 _sanitize_csv_cell("|".join(row["goal_blueprints"])),
                 row["concepts_touched"],
                 row.get("concepts_proficient", 0),

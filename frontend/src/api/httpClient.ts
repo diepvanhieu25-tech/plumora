@@ -1,4 +1,5 @@
 import { clearBackofficeCache } from '../utils/backofficeCache'
+import { clearLearnerCache } from '../utils/learnerQueryCache'
 
 let authToken: string | null = null
 
@@ -32,8 +33,9 @@ export class ApiDomainError<T = Record<string, unknown>> extends Error {
 }
 
 export function setAuthToken(token: string | null): void {
-  // Every session boundary (login, register, logout) drops cached Back-Office data.
+  // Every session boundary (login, register, logout) drops cached portal data.
   clearBackofficeCache()
+  clearLearnerCache()
   authToken = token
 }
 
@@ -129,6 +131,7 @@ export async function requestJson<T>(
   if (!res.ok) {
     if (res.status === 401) {
       clearBackofficeCache()
+      clearLearnerCache()
     }
     const obj = (rawData && typeof rawData === 'object' ? rawData : {}) as Record<string, unknown>
     const rawDetail = obj.detail

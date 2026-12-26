@@ -33,6 +33,7 @@ from app.modules.content.schemas_v2 import (
 from app.shared.contracts.adapters import get_competency_reader_port
 from app.shared.contracts.dtos import UserCompetencySnapshotDTO, UserNodeCompetencyDTO
 from app.shared.contracts.ports import CompetencyReaderPort
+from app.shared.playbook_sections import normalize_playbook_review_section
 
 
 def _load_user_snapshot(
@@ -54,19 +55,26 @@ def _sanitize_diagram_dsl_for_learner(
     if not isinstance(dsl, dict):
         return dsl
     checks = dsl.get("micro_checks")
-    if not isinstance(checks, list) or reveal_answers:
+    if not isinstance(checks, list):
         return dsl
     sanitized_checks: list[dict[str, Any]] = []
-    for mc in checks:
+    for idx, mc in enumerate(checks, start=1):
         if not isinstance(mc, dict):
             continue
-        sanitized_checks.append(
-            {
+        item = (
+            dict(mc)
+            if reveal_answers
+            else {
                 k: v
                 for k, v in mc.items()
                 if k not in ("correct_key", "correct_option", "explanation")
             }
         )
+        if "review_section" in item:
+            item["review_section"] = normalize_playbook_review_section(
+                item.get("review_section"), idx
+            )
+        sanitized_checks.append(item)
     return {**dsl, "micro_checks": sanitized_checks}
 
 

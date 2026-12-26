@@ -211,7 +211,14 @@ def submit_engineering_lab_review(
             stab_before = float(comp.stability_s)
             was_already_mastered = float(comp.depth_level_norm) >= 1.0 and float(comp.code_practice_score) >= 1.0
 
-            concept_completed_now, unlocked, depth_before, code_before = apply_lab_completion_in_tx(
+            (
+                concept_completed_now,
+                unlocked,
+                depth_before,
+                code_before,
+                domain_done,
+                se_phase1_done,
+            ) = apply_lab_completion_in_tx(
                 db,
                 user_id=user.id,
                 domain_slug=node.domain_slug,
@@ -243,6 +250,8 @@ def submit_engineering_lab_review(
                 updated_competency=_build_competency_out(comp, stability_before=stab_before),
                 unlocked_concepts=unlocked,
                 concept_completed_now=concept_completed_now,
+                domain_completed=domain_done,
+                se_phase1_completed=se_phase1_done,
             )
 
             if not was_already_mastered:

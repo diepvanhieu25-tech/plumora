@@ -219,6 +219,7 @@ export interface AdminPilotLearnerCase {
   display_name: string
   cohort_type: string
   is_active: boolean
+  active_goal_blueprint?: string | null
   goal_blueprints: string[]
   concepts_touched: number
   concepts_proficient?: number

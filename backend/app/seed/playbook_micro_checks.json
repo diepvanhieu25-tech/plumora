@@ -3,7 +3,7 @@
     "net-internet": [
       {
         "id": "mc-net-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Nếu bước phân giải DNS bị trễ 400ms ở lần truy cập đầu tiên, chỉ số nào bị kéo tăng trực tiếp trước khi nhận được byte HTML đầu tiên?",
         "options": {
           "A": "Thời gian Render Blocking khi trình duyệt phân tích CSSOM",
@@ -16,7 +16,7 @@
       },
       {
         "id": "mc-net-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Khi dịch vụ Backend mở rồi đóng kết nối TCP liên tục tới API đối tác mỗi request thay vì bật Keep-Alive / Connection Pool, lỗi nào thường bùng phát ở tầng OS?",
         "options": {
           "A": "Cạn kiệt Ephemeral Port do nhiều socket kẹt ở TIME_WAIT",
@@ -29,7 +29,7 @@
       },
       {
         "id": "mc-net-3",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Trước khi chuyển DNS trỏ sang cụm máy chủ mới (Blue-Green Failover), kỹ sư thường hạ DNS TTL xuống thấp (ví dụ 60s) trước 24 giờ để làm gì?",
         "options": {
           "A": "Ép mọi trình duyệt tự động gia hạn chứng chỉ TLS 1.3 trên cụm máy chủ mới",
@@ -44,7 +44,7 @@
     "os-basics": [
       {
         "id": "mc-os-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Trong một server Python FastAPI dùng `async def`, việc gọi trực tiếp hàm `requests.get()` hoặc nén ảnh CPU-bound trong coroutine sẽ gây hậu quả gì?",
         "options": {
           "A": "FastAPI tự động chuyển hàm đó sang chạy trên một tiến trình con độc lập",
@@ -57,7 +57,7 @@
       },
       {
         "id": "mc-os-2",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Tại sao Docker khuyến cáo dùng JSON Exec Form `CMD [\"uvicorn\", ...]` thay cho Shell Form `CMD uvicorn ...`?",
         "options": {
           "A": "Shell Form không hỗ trợ đọc các biến môi trường khai báo trong Docker Compose",
@@ -72,7 +72,7 @@
     "web-http": [
       {
         "id": "mc-http-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Cặp tính chất nào mô tả chính xác phương thức HTTP `PUT /orders/123` theo đặc tả HTTP?",
         "options": {
           "A": "Không Safe (thay đổi dữ liệu) nhưng Idempotent (lặp lại cho cùng kết quả)",
@@ -85,7 +85,7 @@
       },
       {
         "id": "mc-http-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Khi SPA Frontend bật `credentials: 'include'` (gửi cookie), cấu hình CORS nào ở Backend bị trình duyệt từ chối?",
         "options": {
           "A": "Trả về đúng tên miền nguồn trong `Access-Control-Allow-Origin` kèm header `Vary: Origin`",
@@ -98,7 +98,7 @@
       },
       {
         "id": "mc-http-3",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Với SPA deploy mới mỗi ngày, chiến lược Cache-Control chuẩn cho `index.html` và `/assets/app.[hash].js` là gì?",
         "options": {
           "A": "Đặt `no-store` cho mọi tài nguyên để đảm bảo trình duyệt luôn tải lại toàn bộ mã nguồn",
@@ -113,7 +113,7 @@
     "db-relational": [
       {
         "id": "mc-dbrel-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Vì sao truy vấn `WHERE LOWER(email) = 'user@plumora.vn'` thường bỏ qua B-Tree Index trên cột `email` và gây Sequential Scan?",
         "options": {
           "A": "Vì PostgreSQL không cho phép sử dụng chỉ mục B-Tree đối với các cột kiểu TEXT dài",
@@ -126,7 +126,7 @@
       },
       {
         "id": "mc-dbrel-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi chọn khóa chính UUID cho bảng hàng chục triệu dòng ghi liên tục, nhược điểm của `UUIDv4` ngẫu nhiên so với `UUIDv7` / `BIGSERIAL` trên B-Tree là gì?",
         "options": {
           "A": "Chèn vào vị trí ngẫu nhiên gây Page Split và giảm tỷ lệ trúng Buffer Cache",
@@ -139,7 +139,7 @@
       },
       {
         "id": "mc-dbrel-3",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Kỹ thuật nào giúp PostgreSQL thực thi Index-Only Scan mà không cần truy cập ngược về bảng chính (Heap Fetch) khi đọc thêm cột `title`?",
         "options": {
           "A": "Chuyển cột `title` sang kiểu JSONB và tạo chỉ mục GIN trên toàn bộ cột",
@@ -154,7 +154,7 @@
     "db-transactions": [
       {
         "id": "mc-tx-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi tắt cơ chế khóa hàng ở bước 2, điều gì xảy ra nếu 2 giao dịch cùng đọc `stock = 1` ở mức `READ COMMITTED`?",
         "options": {
           "A": "PostgreSQL tự động phát hiện trùng snapshot và hủy bỏ ngay một giao dịch bằng lỗi Serialization",
@@ -167,7 +167,7 @@
       },
       {
         "id": "mc-tx-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Trong cơ chế MVCC của PostgreSQL, nếu tiến trình `AUTOVACUUM` bị tắt hoặc quá tải kéo dài trên bảng ghi nhiều, hệ quả nghiêm trọng nào sẽ xảy ra?",
         "options": {
           "A": "Mọi câu lệnh `SELECT` bị chặn cho đến khi toàn bộ các giao dịch ghi đang mở kết thúc",
@@ -182,7 +182,7 @@
     "db-nosql": [
       {
         "id": "mc-nosql-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Đặt Partition Key theo `created_date` (ngày hiện tại) trong hệ thống ghi sự kiện mật độ cao thường gây ra sự cố gì?",
         "options": {
           "A": "Hot Partition khiến toàn bộ lưu lượng ghi trong ngày dồn vào một phân vùng",
@@ -195,7 +195,7 @@
       },
       {
         "id": "mc-nosql-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Vì sao không nên nhúng (Embed) danh sách log/bình luận tăng trưởng vô hạn (`Unbounded Array`) vào bên trong một Document chính?",
         "options": {
           "A": "Vì cơ sở dữ liệu Document không hỗ trợ đánh chỉ mục tìm kiếm trên các phần tử mảng",
@@ -210,7 +210,7 @@
     "api-rest": [
       {
         "id": "mc-rest-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi thiết kế endpoint thanh toán `POST /payments` nhận `Idempotency-Key`, điều gì phải xảy ra nếu client gửi lại cùng Key đó nhưng với `amount` khác?",
         "options": {
           "A": "Thực thi như giao dịch mới với số tiền cập nhật vì payload đầu vào đã thay đổi",
@@ -223,7 +223,7 @@
       },
       {
         "id": "mc-rest-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Nếu lưu `rate_limit` hoặc trạng thái phiên trong biến `dict` trên RAM của FastAPI worker, chuyện gì xảy ra khi scale ngang 4 replicas sau Load Balancer?",
         "options": {
           "A": "Các worker tự động đồng bộ bộ nhớ dict thông qua kênh truyền nội bộ của Uvicorn",
@@ -236,7 +236,7 @@
       },
       {
         "id": "mc-rest-3",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi client gọi API bị lỗi `400 Bad Request` / `422 Unprocessable Entity`, hành vi Retry đúng chuẩn cần như thế nào?",
         "options": {
           "A": "Không Retry lỗi 4xx (trừ 429); chỉ Retry lỗi `5xx`/network với Backoff + Jitter",
@@ -251,7 +251,7 @@
     "api-validation": [
       {
         "id": "mc-val-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Lỗi Mass Assignment (Gán hàng loạt) xảy ra khi tầng API nhận JSON từ user rồi đẩy thẳng vào ORM Model. Cách phòng tránh chuẩn trong FastAPI là gì?",
         "options": {
           "A": "Lọc bỏ các khóa nhạy cảm bằng danh sách đen (denylist) trực tiếp trên dictionary đầu vào",
@@ -264,7 +264,7 @@
       },
       {
         "id": "mc-val-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi Backend thay đổi định dạng trả về lỗi chuẩn RFC 9457 (`Problem Details`) kèm `error_code`, lợi ích chính là gì?",
         "options": {
           "A": "Giúp tầng Proxy tự động chuyển tiếp thông báo lỗi chi tiết từ DB ra ngoài trình duyệt",
@@ -279,7 +279,7 @@
     "api-data": [
       {
         "id": "mc-apidata-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Một endpoint lặp qua danh sách 50 concepts và gọi `db.query(Mastery).filter_by(slug=c.slug).first()` trong vòng `for`. Đây là lỗi gì và sửa như thế nào?",
         "options": {
           "A": "Lock Contention; sửa bằng cách chuyển mức cô lập giao dịch xuống `READ UNCOMMITTED`",
@@ -292,7 +292,7 @@
       },
       {
         "id": "mc-apidata-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Tại sao Keyset/Cursor Pagination (`WHERE created_at < :cursor ORDER BY created_at DESC LIMIT 20`) vượt trội hơn `OFFSET 100000 LIMIT 20` trên bảng lớn?",
         "options": {
           "A": "`OFFSET` phải quét rồi bỏ qua 100.000 dòng đầu; còn Cursor dùng B-Tree Seek nhảy thẳng",
@@ -305,7 +305,7 @@
       },
       {
         "id": "mc-apidata-3",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Cấu hình `pool_pre_ping=True` trên SQLAlchemy Engine giúp phòng ngừa sự cố nào trong môi trường Container/Cloud?",
         "options": {
           "A": "Tự động mở rộng kích thước Connection Pool vượt ngưỡng `max_overflow` khi tải tăng",
@@ -320,7 +320,7 @@
     "cache-redis": [
       {
         "id": "mc-redis-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Tại sao cần thêm độ lệch ngẫu nhiên (TTL Jitter) khi ghi nhiều khóa vào Redis cùng lúc?",
         "options": {
           "A": "Phân bổ lại bộ nhớ đều hơn giữa các Hash Slot bên trong cụm Redis Cluster",
@@ -333,7 +333,7 @@
       },
       {
         "id": "mc-redis-2",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Trong chiến lược Cache-Aside khi cập nhật dữ liệu DB, trình tự nào hạn chế tối đa lỗi dữ liệu cũ (Stale Cache) do Race Condition?",
         "options": {
           "A": "Xóa khóa cache trước khi mở Transaction DB để các request đọc mới tự nạp từ DB",
@@ -348,7 +348,7 @@
     "sec-authn": [
       {
         "id": "mc-authn-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Trong kiến trúc Microservices, vì sao ký JWT bằng thuật toán bất đối xứng (`RS256` / `EdDSA`) + JWKS an toàn hơn dùng chung một secret `HS256`?",
         "options": {
           "A": "Chỉ Auth giữ Private Key để ký; service khác xác minh bằng Public Key (JWKS)",
@@ -361,7 +361,7 @@
       },
       {
         "id": "mc-authn-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Cơ chế Salt ngẫu nhiên trong thuật toán băm mật khẩu (`Argon2id` / `bcrypt`) giải quyết triệt để rủi ro gì?",
         "options": {
           "A": "Ngăn kẻ tấn công dùng kỹ thuật Timing Attack để đoán độ dài mật khẩu qua API đăng nhập",
@@ -374,7 +374,7 @@
       },
       {
         "id": "mc-authn-3",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Endpoint `GET /api/orders/{order_id}` đã kiểm tra JWT hợp lệ (`401` nếu thiếu) nhưng cho phép Learner A đọc đơn hàng của Learner B khi đổi `order_id`. Đây là lỗ hổng gì?",
         "options": {
           "A": "Cấu hình sai chính sách CORS khi chia sẻ tài nguyên qua nhiều tên miền phụ",
@@ -389,7 +389,7 @@
     "sec-api": [
       {
         "id": "mc-secapi-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Ghép chuỗi `f\"SELECT * FROM users WHERE name = '{q}'\"` tạo ra lỗ hổng gì, và cách triệt để nhất để ngăn chặn là gì?",
         "options": {
           "A": "Command Injection; ngăn bằng cách lọc bỏ ký tự dấu nháy đơn trước khi gọi SQL",
@@ -402,7 +402,7 @@
       },
       {
         "id": "mc-secapi-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Thuật toán Fixed Window Counter để giới hạn tần suất (Rate Limiting) có nhược điểm biên nào so với Sliding Window / Token Bucket?",
         "options": {
           "A": "Cho phép lưu lượng đột biến gấp đôi ngưỡng tại ranh giới chuyển tiếp hai khung phút",
@@ -417,7 +417,7 @@
     "fe-dom-events": [
       {
         "id": "mc-fedom-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Thao tác đọc `element.offsetHeight` ngay sau khi thay đổi style rồi lặp lại trong vòng `for` 100 phần tử gây hiện tượng hiệu năng gì?",
         "options": {
           "A": "Làm trình duyệt tạo quá nhiều Composite Layer dẫn đến tràn bộ nhớ VRAM trên GPU",
@@ -430,7 +430,7 @@
       },
       {
         "id": "mc-fedom-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Kỹ thuật Event Delegation gắn một listener lên phần tử cha giúp giải quyết vấn đề gì cho danh sách động hàng nghìn hàng?",
         "options": {
           "A": "Giảm trễ khung hình khi cuộn bằng cách vô hiệu hóa pha Event Capturing trên phần tử con",
@@ -445,7 +445,7 @@
     "fe-js-async": [
       {
         "id": "mc-feasync-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Trong Event Loop của trình duyệt, khi Call Stack rỗng sau một Macrotask (`setTimeout`), hàng đợi nào được rút sạch hoàn toàn trước khi chạy Macrotask tiếp theo hoặc Render?",
         "options": {
           "A": "Hàng đợi sự kiện giao diện người dùng (UI Event & Input Queue)",
@@ -458,7 +458,7 @@
       },
       {
         "id": "mc-feasync-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Khi người dùng gõ ô tìm kiếm nhanh (A rồi AB) và request A trả về chậm hơn request AB, kỹ thuật nào ngăn UI bị ghi đè bởi kết quả cũ (Stale Response Race)?",
         "options": {
           "A": "Hủy request cũ qua `AbortController` hoặc đối chiếu token phiên bản request mới nhất",
@@ -473,7 +473,7 @@
     "fe-component-state": [
       {
         "id": "mc-festate-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Vì sao không nên lạm dụng `useMemo` / `useCallback` bừa bãi cho mọi biểu thức đơn giản trong React?",
         "options": {
           "A": "Vì `useMemo` giữ tham chiếu cũ vĩnh viễn khiến trình duyệt không thu hồi được bộ nhớ",
@@ -486,7 +486,7 @@
       },
       {
         "id": "mc-festate-2",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Truyền trực tiếp `arr.push(item)` vào State cũ trong React mà không tạo bản sao tham chiếu mới gây lỗi gì?",
         "options": {
           "A": "React tự động sao chép sâu mảng trước khi cập nhật nên làm tăng thời gian render gấp đôi",
@@ -501,7 +501,7 @@
     "fe-data-fetching": [
       {
         "id": "mc-fefetch-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi thực hiện Optimistic UI (cập nhật giao diện ngay lập tức trước khi API xác nhận) cho nút thích/hoàn thành, điều bắt buộc phải có nếu API trả lỗi là gì?",
         "options": {
           "A": "Gửi lại request đó lặp lại tự động dưới nền cho đến khi đồng bộ đúng trạng thái trên UI",
@@ -514,7 +514,7 @@
       },
       {
         "id": "mc-fefetch-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Khi API trả `401 Unauthorized` vs `403 Forbidden`, tầng HTTP client ở Frontend cần xử lý khác nhau như thế nào?",
         "options": {
           "A": "`401` thử làm mới phiên (Refresh/đăng nhập lại); `403` giữ phiên và báo thiếu quyền",
@@ -529,7 +529,7 @@
     "fe-xss-csrf": [
       {
         "id": "mc-fexss-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Đặt `SameSite=Strict` cho Session Cookie mang lại bất tiện UX nào mà nhiều hệ thống chọn `SameSite=Lax` + CSRF Token / Origin check?",
         "options": {
           "A": "Không gửi được cookie khi gọi các API `fetch` cùng nguồn từ bên trong Service Worker",
@@ -542,7 +542,7 @@
       },
       {
         "id": "mc-fexss-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Tại sao chính sách CORS nghiêm ngặt ở Backend VẪN không thay thế được lớp phòng chống CSRF cho `POST` form HTML truyền thống?",
         "options": {
           "A": "Vì các trình duyệt hiện đại bỏ qua chính sách CORS đối với mọi phương thức HTTP có thân body",
@@ -557,7 +557,7 @@
     "fe-perf-caching": [
       {
         "id": "mc-feperf-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Cài đặt chiều rộng/cao cố định (`aspect-ratio` / skeleton khung giữ chỗ) cho ảnh và card tải bất đồng bộ giúp cải thiện trực tiếp chỉ số Core Web Vitals nào?",
         "options": {
           "A": "Chỉ số INP (Interaction to Next Paint) bằng cách giảm khối lượng JS cần phân tích",
@@ -570,7 +570,7 @@
       },
       {
         "id": "mc-feperf-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Áp dụng Route-based Code Splitting (`React.lazy` + Dynamic Import) trong SPA cải thiện trực tiếp yếu tố nào?",
         "options": {
           "A": "Giảm kích thước Initial JS Bundle tải và parse ở trang đầu (cải thiện LCP/TTI)",
@@ -585,7 +585,7 @@
     "docker-containers": [
       {
         "id": "mc-docker-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Trong Dockerfile dưới đây:\n`COPY . .`\n`RUN pip install -r requirements.txt`\nSai lầm hiệu năng build phổ biến là gì?",
         "options": {
           "A": "Lệnh `pip install` không nhận diện được file `requirements.txt` khi copy toàn bộ thư mục",
@@ -598,7 +598,7 @@
       },
       {
         "id": "mc-docker-2",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Dữ liệu ghi thẳng vào thư mục cục bộ bên trong Writable Layer của Container (không gắn Named Volume) sẽ ra sao khi container bị thay thế bởi `docker compose up`?",
         "options": {
           "A": "Docker tự động đóng gói dữ liệu đó thành một layer mới gắn vào bản image đang chạy",
@@ -611,7 +611,7 @@
       },
       {
         "id": "mc-docker-3",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Hạn chế cô lập bảo mật cốt lõi của Docker Container truyền thống khi chạy code người học không đáng tin cậy là gì?",
         "options": {
           "A": "Container mặc định không giới hạn được RAM và số nhân CPU sử dụng thông qua Cgroups",
@@ -626,7 +626,7 @@
     "reverse-proxy-caching": [
       {
         "id": "mc-proxy-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi Nginx làm Reverse Proxy đứng trước FastAPI/Gateway, vì sao cần truyền header `X-Forwarded-For` và `X-Request-ID` xuống upstream?",
         "options": {
           "A": "Giúp ứng dụng biết IP thực client và truy vết request xuyên suốt microservices",
@@ -639,7 +639,7 @@
       },
       {
         "id": "mc-proxy-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Bật Edge Caching của Nginx cho endpoint trả dữ liệu cá nhân `/api/v2/domains` (theo JWT) mà quên cấu hình bypass/Vary sẽ gây rủi ro gì?",
         "options": {
           "A": "Nginx không lưu cache được vì chuẩn HTTP cấm cache mọi request có header Authorization",
@@ -654,7 +654,7 @@
     "ci-cd-pipelines": [
       {
         "id": "mc-cicd-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Trong Docker Compose / CI test pipeline, đặt `depends_on: postgres` mặc định (`service_started`) nhưng bỏ qua `healthcheck` + `condition: service_healthy` gây lỗi gì?",
         "options": {
           "A": "Docker Compose từ chối khởi tạo mạng cầu nối giữa service ứng dụng và PostgreSQL",
@@ -667,7 +667,7 @@
       },
       {
         "id": "mc-cicd-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Nguyên tắc Build Once, Deploy Everywhere trong CI/CD có ý nghĩa thực tế là gì?",
         "options": {
           "A": "Biên dịch lại mã nguồn trực tiếp trên từng môi trường Staging và Production cho chuẩn cấu hình",
@@ -682,7 +682,7 @@
     "k8s-orchestration": [
       {
         "id": "mc-k8s-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Gắn một PersistentVolume `ReadWriteOnce` (RWO - chỉ mount ghi được trên 1 Node tại 1 thời điểm) vào Deployment có `replicas: 3` trải trên 3 Node sẽ gây lỗi gì?",
         "options": {
           "A": "Pod trên Node khác bị kẹt ở `ContainerCreating` do Multi-Attach Error của RWO volume",
@@ -695,7 +695,7 @@
       },
       {
         "id": "mc-k8s-2",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Sự khác biệt sống còn giữa `livenessProbe` và `readinessProbe` trong Kubernetes là gì?",
         "options": {
           "A": "`readinessProbe` khởi động lại container khi lỗi, còn `livenessProbe` chỉ ngắt lưu lượng Service",
@@ -710,7 +710,7 @@
     "de-data-modeling": [
       {
         "id": "mc-demodel-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi JOIN trực tiếp bảng tổng đơn hàng `fact_orders` với bảng chi tiết `fact_order_items` (1 đơn có 4 sản phẩm) rồi tính `SUM(order_total)`, sự cố nào xảy ra?",
         "options": {
           "A": "Câu lệnh SQL bị từ chối thực thi nếu hai bảng Fact không chia sẻ cùng khóa phân vùng",
@@ -723,7 +723,7 @@
       },
       {
         "id": "mc-demodel-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi hệ thống có 50 triệu khách hàng mà thuộc tính trạng thái chiến dịch đổi hàng ngày, vì sao nên tách sang Mini-Dimension thay vì áp dụng SCD Type 2 cho cả bảng Dimension chính 40 cột?",
         "options": {
           "A": "Vì mô hình SCD Type 2 không lưu được ngày hiệu lực cho các thuộc tính phân loại nhanh",
@@ -738,7 +738,7 @@
     "de-batch-etl": [
       {
         "id": "mc-deetl-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Nếu một job Batch ETL dùng `INSERT INTO target SELECT ...` đơn thuần khi chạy lại (Backfill) phân vùng ngày hôm qua, điều gì sẽ xảy ra?",
         "options": {
           "A": "Dữ liệu bị nhân đôi; cần `DELETE + INSERT` theo partition, `MERGE`, hoặc Atomic Swap",
@@ -751,7 +751,7 @@
       },
       {
         "id": "mc-deetl-2",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Mục đích của mẫu thiết kế Staging -> Audit -> Atomic Swap (WAP) trong đường ống dữ liệu phân tích là gì?",
         "options": {
           "A": "Cho phép người dùng BI đọc song song dữ liệu cũ và dữ liệu đang tải để giảm thời gian chờ",
@@ -766,7 +766,7 @@
     "de-stream-events": [
       {
         "id": "mc-stream-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Khi broker phát lại cùng một sự kiện do mất gói ACK (At-Least-Once), thành phần nào ngăn Consumer xử lý trùng lặp?",
         "options": {
           "A": "Cơ chế tự động giảm batch size xuống 1 khi phát hiện Consumer kết nối lại sau lỗi",
@@ -779,7 +779,7 @@
       },
       {
         "id": "mc-stream-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Trong xử lý cửa sổ thời gian (Windowing) theo Event Time, nếu dữ liệu từ thiết bị di động đến trễ 10 phút sau khi đóng cửa sổ theo Watermark, giải pháp nào đúng?",
         "options": {
           "A": "Đổi hoàn toàn sang Processing Time để mọi sự kiện đến sau đều tính vào cửa sổ hiện tại",
@@ -794,7 +794,7 @@
     "de-data-warehouse": [
       {
         "id": "mc-dwh-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Vì sao định dạng lưu trữ cột (Columnar Storage như Parquet/BigQuery/ClickHouse) nhanh hơn hàng chục lần cho truy vấn phân tích tổng hợp (`SUM(revenue)` trên 5/80 cột)?",
         "options": {
           "A": "Chỉ đọc đúng 5 cột cần thiết (Projection Pushdown) và nén tốt các giá trị cùng cột",
@@ -807,7 +807,7 @@
       },
       {
         "id": "mc-dwh-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Kết hợp `PARTITION BY DATE(created_at)` và `CLUSTER BY customer_id` trong Data Warehouse giúp tiết kiệm chi phí quét bằng cách nào?",
         "options": {
           "A": "Phân chia mỗi `customer_id` thành một file riêng độc lập để tránh bước sắp xếp khi JOIN",
@@ -822,7 +822,7 @@
     "de-data-quality": [
       {
         "id": "mc-dq-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Data Contract giữa đội Producer (Backend) và Consumer (Data Platform) giải quyết dứt điểm lỗi kinh điển nào?",
         "options": {
           "A": "Hiện tượng chậm đồng bộ dữ liệu khi mạng nội bộ giữa Kafka Broker và Spark bị nghẽn",
@@ -835,7 +835,7 @@
       },
       {
         "id": "mc-dq-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Khi kiểm tra chất lượng phát hiện 5% bản ghi giao dịch bị `amount < 0` bất thường, chiến lược xử lý an toàn nhất cho pipeline là gì?",
         "options": {
           "A": "Tự động ép các giá trị âm thành 0 và ghi chú chung một dòng đếm ở log hoàn tất job",
@@ -850,7 +850,7 @@
     "de-distributed-processing": [
       {
         "id": "mc-spark-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Trong một job Spark bị treo ở `99/100 tasks done` (1 task cuối chạy mãi rồi OOM Kill), nguyên nhân điển hình và kỹ thuật xử lý chuẩn là gì?",
         "options": {
           "A": "Data Skew dồn một key lớn vào 1 reducer; khắc phục bằng Salting Key / AQE / Broadcast Join",
@@ -863,7 +863,7 @@
       },
       {
         "id": "mc-spark-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Tại sao cần hạn chế `Wide Transformation` (`groupByKey`, `repartition`) khi không cần thiết so với `Narrow Transformation` (`map`, `filter`)?",
         "options": {
           "A": "Vì `Narrow Transformation` chỉ chạy tuần tự trên một partition nên không gây tranh chấp",
@@ -878,7 +878,7 @@
     "qa-test-pyramid": [
       {
         "id": "mc-qapyramid-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Một dự án dồn 85% bài kiểm thử vào Selenium/Playwright E2E trên UI và chỉ có 10% Unit/Integration test (Ice Cream Cone Anti-pattern). Hệ quả thực tế là gì?",
         "options": {
           "A": "Tỷ lệ phủ lỗi biên nghiệp vụ tăng cao hơn nhưng chi phí viết test ban đầu hơi tốn công",
@@ -891,7 +891,7 @@
       },
       {
         "id": "mc-qapyramid-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Property-Based Testing (như Hypothesis) và Mutation Testing bổ sung giá trị gì mà Unit Test ví dụ truyền thống hay bỏ sót?",
         "options": {
           "A": "Kiểm chứng hiệu năng chịu tải của API dưới hàng nghìn kết nối đồng thời trong mạng thật",
@@ -906,7 +906,7 @@
     "qa-contract-testing": [
       {
         "id": "mc-contract-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Để đổi tên một trường JSON trong Microservice đang chạy mà không làm sập Consumer, chiến lược an toàn nào cần áp dụng?",
         "options": {
           "A": "Expand-and-Contract: thêm trường mới song song, nâng cấp hết Consumer rồi mới gỡ trường cũ",
@@ -919,7 +919,7 @@
       },
       {
         "id": "mc-contract-2",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Consumer-Driven Contract Testing (CDC) khác gì so với chạy toàn bộ môi trường E2E nhiều microservices đồng thời?",
         "options": {
           "A": "CDC yêu cầu chạy thật toàn bộ cụm Docker Compose chứa đầy đủ mọi microservice liên quan",
@@ -934,7 +934,7 @@
     "qa-integration-containers": [
       {
         "id": "mc-qaint-1",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Tại sao dùng SQLite in-memory để test backend dùng PostgreSQL multi-schema (`content_svc`, `assessment_svc`) và JSONB/RLOCK lại tạo ra 'ảo giác xanh' nguy hiểm?",
         "options": {
           "A": "SQLite luôn chạy chậm hơn container PostgreSQL nên dễ gây timeout trong các ca test đồng thời",
@@ -947,7 +947,7 @@
       },
       {
         "id": "mc-qaint-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Vì sao Unit Test frontend trên `jsdom` (Vitest/RTL) xanh hết nhưng ứng dụng vẫn có thể bị tràn ngang hoặc nút bị che khuất trên Mobile?",
         "options": {
           "A": "`jsdom` không biên dịch được các thẻ SVG hoặc component dùng thuộc tính Tailwind CSS",
@@ -962,7 +962,7 @@
     "qa-load-chaos-testing": [
       {
         "id": "mc-qaload-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Loại bài kiểm thử nào chuyên dùng để phát hiện Memory Leak hoặc cạn kiệt dần Connection Pool / File Descriptor sau nhiều giờ chạy liên tục?",
         "options": {
           "A": "Soak / Endurance Test (duy trì tải ổn định trong thời gian dài)",
@@ -975,7 +975,7 @@
       },
       {
         "id": "mc-qaload-2",
-        "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+        "review_section": "3. Thực hành Production & Bẫy Phổ biến",
         "prompt": "Chỉ báo độ trễ trung bình (`avg = 45ms`) cho thấy hệ thống rất nhanh, vì sao kỹ sư vẫn phải đặt ngưỡng SLO theo `p95` / `p99`?",
         "options": {
           "A": "Vì `p99` luôn thấp hơn `avg` nếu hệ thống được cấu hình Cache-Aside chuẩn trên Redis",
@@ -990,7 +990,7 @@
     "qa-observability-slo": [
       {
         "id": "mc-qaobs-1",
-        "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Đưa `user_id` hoặc `request_id` (hàng triệu giá trị duy nhất) làm label cho một Prometheus Metric sẽ gây thảm họa gì?",
         "options": {
           "A": "Làm mất hoàn toàn liên kết `trace_id` trong hệ thống thu thập Distributed Tracing",
@@ -1003,7 +1003,7 @@
       },
       {
         "id": "mc-qaobs-2",
-        "review_section": "5. Bảng Đánh đổi Kiến trúc",
+        "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
         "prompt": "Mối quan hệ giữa SLI, SLO và Error Budget trong quản trị độ tin cậy là gì?",
         "options": {
           "A": "SLO là chỉ số đo lường thực tế, SLI là cam kết hợp đồng, còn Error Budget là phí đền bù lỗi",

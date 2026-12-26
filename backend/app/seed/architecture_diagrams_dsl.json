@@ -76,7 +76,7 @@
       "micro_checks": [
         {
           "id": "mc-net-1",
-          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+          "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
           "prompt": "Nếu bước phân giải DNS bị trễ 400ms ở lần truy cập đầu tiên, chỉ số nào bị kéo tăng trực tiếp trước khi nhận được byte HTML đầu tiên?",
           "options": {
             "A": "Dung lượng bộ nhớ CSSOM",
@@ -89,7 +89,7 @@
         },
         {
           "id": "mc-net-2",
-          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "review_section": "3. Thực hành Production & Bẫy Phổ biến",
           "prompt": "Khi dịch vụ Backend mở rồi đóng kết nối TCP liên tục tới API đối tác mỗi request thay vì bật Keep-Alive / Connection Pool, lỗi nào thường bùng phát ở tầng OS?",
           "options": {
             "A": "Cạn kiệt cổng tạm (Ephemeral Port Exhaustion) do hàng loạt socket kẹt ở trạng thái TIME_WAIT",
@@ -102,7 +102,7 @@
         },
         {
           "id": "mc-net-3",
-          "review_section": "5. Bảng Đánh đổi Kiến trúc",
+          "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
           "prompt": "Trước khi chuyển DNS trỏ sang cụm máy chủ mới (Blue-Green Failover), kỹ sư thường hạ DNS TTL xuống thấp (ví dụ 60s) trước 24 giờ để làm gì?",
           "options": {
             "A": "Mã hóa bản ghi DNS bằng chứng chỉ TLS 1.3",
@@ -193,7 +193,7 @@
       "micro_checks": [
         {
           "id": "mc-tx-1",
-          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+          "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
           "prompt": "Khi tắt cơ chế khóa hàng ở bước 2, điều gì xảy ra nếu 2 giao dịch cùng đọc `stock = 1` ở mức `READ COMMITTED`?",
           "options": {
             "A": "PostgreSQL tự động hủy cả 2 giao dịch",
@@ -206,7 +206,7 @@
         },
         {
           "id": "mc-tx-2",
-          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "review_section": "3. Thực hành Production & Bẫy Phổ biến",
           "prompt": "Trong cơ chế MVCC của PostgreSQL, nếu tiến trình `AUTOVACUUM` bị tắt hoặc quá tải kéo dài trên bảng ghi nhiều, hệ quả nghiêm trọng nào sẽ xảy ra?",
           "options": {
             "A": "Mọi câu lệnh `SELECT` tự động khóa ghi toàn bộ bảng",
@@ -296,7 +296,7 @@
       "micro_checks": [
         {
           "id": "mc-redis-1",
-          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "review_section": "3. Thực hành Production & Bẫy Phổ biến",
           "prompt": "Tại sao cần thêm độ lệch ngẫu nhiên (TTL Jitter) khi ghi nhiều khóa vào Redis cùng lúc?",
           "options": {
             "A": "Để nén dung lượng RAM Redis xuống 50%",
@@ -309,7 +309,7 @@
         },
         {
           "id": "mc-redis-2",
-          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+          "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
           "prompt": "Trong chiến lược Cache-Aside khi cập nhật dữ liệu DB, trình tự nào hạn chế tối đa lỗi dữ liệu cũ (Stale Cache) do Race Condition?",
           "options": {
             "A": "Xóa khóa cache TRƯỚC khi bắt đầu Transaction DB",
@@ -398,7 +398,7 @@
       "micro_checks": [
         {
           "id": "mc-stream-1",
-          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+          "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
           "prompt": "Khi broker phát lại cùng một sự kiện do mất gói ACK (At-Least-Once), thành phần nào ngăn Consumer xử lý trùng lặp?",
           "options": {
             "A": "Xóa toàn bộ hàng đợi Redis",
@@ -411,7 +411,7 @@
         },
         {
           "id": "mc-stream-2",
-          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "review_section": "3. Thực hành Production & Bẫy Phổ biến",
           "prompt": "Trong xử lý cửa sổ thời gian (Windowing) theo Event Time, nếu dữ liệu từ thiết bị di động đến trễ 10 phút sau khi đóng cửa sổ theo Watermark, giải pháp nào đúng?",
           "options": {
             "A": "Chuyển toàn bộ hệ thống sang Processing Time và vĩnh viễn mất thứ tự sự kiện gốc",
@@ -501,7 +501,7 @@
       "micro_checks": [
         {
           "id": "mc-contract-1",
-          "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+          "review_section": "3. Thực hành Production & Bẫy Phổ biến",
           "prompt": "Để đổi tên một trường JSON trong Microservice đang chạy mà không làm sập Consumer, chiến lược an toàn nào cần áp dụng?",
           "options": {
             "A": "Expand-and-Contract: thêm trường mới song song trường cũ, nâng cấp hết Consumer rồi mới gỡ trường cũ",
@@ -514,7 +514,7 @@
         },
         {
           "id": "mc-contract-2",
-          "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+          "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
           "prompt": "Consumer-Driven Contract Testing (CDC) khác gì so với chạy toàn bộ môi trường E2E nhiều microservices đồng thời?",
           "options": {
             "A": "CDC chỉ chạy được trên Production sau khi sự cố đã xảy ra",

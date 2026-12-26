@@ -433,9 +433,11 @@ def submit_depth_or_review_step(
                 )
             elif grade_out.step_passed:
                 comp.last_practiced_at = now
+            domain_done = False
+            se_phase1_done = False
             if not is_mastered_practice and grade_out.step_passed and session.status in ("completed", "ceiling_reached") and comp.depth_level_norm >= 0.75:
                 apply_implicit_dag_review(db, user.id, bundle.node if bundle else None, now=now)
-                concept_completed_now, unlocked = finalize_learning_milestone(
+                concept_completed_now, unlocked, domain_done, se_phase1_done = finalize_learning_milestone(
                     db, user_id=user.id, domain_slug=session.domain_slug,
                     concept_slug=concept_slug, concept_title=bundle.node.title if bundle else concept_slug,
                     depth_before=depth_before, depth_after=float(comp.depth_level_norm),
@@ -469,6 +471,8 @@ def submit_depth_or_review_step(
                 updated_competency=_build_competency_out(comp, stability_before=stab_before),
                 tutor_feedback=effective_tutor_feedback, unlocked_concepts=unlocked,
                 concept_completed_now=concept_completed_now,
+                domain_completed=domain_done,
+                se_phase1_completed=se_phase1_done,
                 attempts_used_at_tier=int(session.consecutive_fails_at_tier),
                 max_attempts_at_tier=3,
                 steps_completed_in_session=int(session.steps_completed),

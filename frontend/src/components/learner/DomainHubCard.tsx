@@ -180,10 +180,10 @@ export function DomainHubCard({
       aria-hidden="true"
     >
       <div
-        className={`h-full rounded-full transition-[width] duration-300 ${
+        className={`h-full w-full origin-left rounded-full pl-progress-fill transition-transform duration-500 ease-out motion-reduce:transition-none ${
           isActiveGoal ? 'bg-gold-accent' : meta.barColor
         }`}
-        style={{ width: `${Math.max(pct, learnedCount > 0 ? 8 : 0)}%` }}
+        style={{ transform: `scaleX(${Math.max(pct, learnedCount > 0 ? 8 : 0) / 100})` }}
       />
     </div>
   )

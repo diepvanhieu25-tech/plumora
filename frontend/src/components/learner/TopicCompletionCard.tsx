@@ -14,12 +14,14 @@ interface TopicCompletionCardProps {
   nextReviewDueAt?: string | null
   unlockedConcepts?: UnlockedConceptRef[]
   pathCompleted?: boolean
+  phase1Completed?: boolean
   hideBackButton?: boolean
   eyebrowLabel?: string
   headerAction?: ReactNode
   footerSlot?: ReactNode
   onOpenConcept?: (conceptSlug: string) => void
   onBackToRoadmap: () => void
+  onChooseNextGoal?: () => void
   onOpenHub?: () => void
 }
 
@@ -34,19 +36,22 @@ export function TopicCompletionCard({
   nextReviewDueAt,
   unlockedConcepts = [],
   pathCompleted = false,
+  phase1Completed = false,
   hideBackButton = false,
   eyebrowLabel = 'Hoàn thành chủ đề',
   headerAction,
   footerSlot,
   onOpenConcept,
   onBackToRoadmap,
+  onChooseNextGoal,
   onOpenHub,
 }: TopicCompletionCardProps) {
   const masteryPct = Math.round(masteryNorm * 100)
   const nextReviewDate = nextReviewDueAt
     ? new Date(nextReviewDueAt).toLocaleDateString('vi-VN')
     : null
-  const hasLowerContent = unlockedConcepts.length > 0 || pathCompleted || Boolean(footerSlot)
+  const hasLowerContent =
+    unlockedConcepts.length > 0 || pathCompleted || phase1Completed || Boolean(footerSlot)
   const hasLowerZone = hasLowerContent || !hideBackButton
 
   return (
@@ -140,6 +145,35 @@ export function TopicCompletionCard({
             </div>
           )}
 
+          {phase1Completed && !pathCompleted && (
+            <div
+              data-testid="phase1-completion-banner"
+              className="rounded-2xl pl-bento-spotlight p-4 text-on-brand"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Trophy className="w-5 h-5 text-gold-accent shrink-0 mt-0.5" weight="regular" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">
+                      Hoàn thành Pha 1 (6/6 Core Spine) · Mở khóa Pha 2
+                    </p>
+                    <p className="mt-0.5 text-xs text-on-brand-muted">
+                      Cả 5 nhánh chuyên sâu đã mở khóa! Quay về lộ trình để chọn hướng đào sâu phù hợp nhất.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onBackToRoadmap}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2 text-xs font-semibold text-on-accent cursor-pointer transition-colors"
+                >
+                  <Compass className="h-4 w-4" weight="regular" aria-hidden="true" />
+                  <span>Chọn nhánh chuyên sâu Pha 2</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {pathCompleted && (
             <div
               data-testid="path-completion-banner"
@@ -157,10 +191,10 @@ export function TopicCompletionCard({
                     </p>
                   </div>
                 </div>
-                {onOpenHub && (
+                {(onChooseNextGoal || onOpenHub) && (
                   <button
                     type="button"
-                    onClick={onOpenHub}
+                    onClick={onChooseNextGoal ?? onOpenHub}
                     className="inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2 text-xs font-semibold text-on-accent cursor-pointer transition-colors"
                   >
                     <Compass className="h-4 w-4" weight="regular" aria-hidden="true" />

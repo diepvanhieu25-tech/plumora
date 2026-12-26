@@ -25,6 +25,15 @@ SE_CORE_DOMAINS: tuple[str, ...] = (
     "testing_qa",
 )
 
+CORE_SPINE_SLUGS: tuple[str, ...] = (
+    "net-internet",
+    "os-basics",
+    "web-http",
+    "db-relational",
+    "docker-containers",
+    "api-rest",
+)
+
 
 def _resolve_blueprint_path_mode(db: Session, goal_blueprint_slug: str | None) -> str:
     """Resolve persisted blueprint path_mode ('se_adaptive' vs 'focused_domain') without cross-context leakage."""
@@ -144,7 +153,7 @@ def get_user_learning_path_for_domain(
     target_slugs = list(row.target_concept_slugs_json or []) if row is not None else []
     weekly_minutes = int(row.weekly_minutes) if row is not None else 180
     subgraph = (
-        _compute_unified_se_subgraph_slugs(c_port, target_slugs)
+        _compute_unified_se_subgraph_slugs(c_port, [])
         if is_se_adaptive
         else compute_goal_subgraph_slugs(topology, target_slugs)
     )
@@ -159,7 +168,53 @@ def get_user_learning_path_for_domain(
         for slug in subgraph
         if (c := comp_map.get(slug)) is not None and c.depth_level_norm >= 0.75
     )
+    total_weight = sum(
+        min(1.0, max(0.0, float(c.depth_level_norm)))
+        for slug in subgraph
+        if (c := comp_map.get(slug)) is not None
+    )
+    if not subgraph:
+        progress_pct = 0.0
+    elif mastered_cnt == len(subgraph):
+        progress_pct = 100.0
+    else:
+        progress_pct = min(99.9, round((total_weight / len(subgraph)) * 100.0, 1))
     path_status = "completed" if (subgraph and mastered_cnt == len(subgraph)) else "active"
+
+    se_phase: str | None = None
+    phase_nodes_total: int | None = None
+    phase_nodes_deep_or_more: int | None = None
+    phase_nodes_mastered: int | None = None
+    phase_progress_pct: float | None = None
+    if is_se_adaptive:
+        core_slugs = [s for s in CORE_SPINE_SLUGS if s in subgraph]
+        phase_nodes_total = len(core_slugs)
+        phase_nodes_deep_or_more = sum(
+            1
+            for s in core_slugs
+            if (c := comp_map.get(s)) is not None and c.depth_level_norm >= 0.75
+        )
+        phase_nodes_mastered = sum(
+            1
+            for s in core_slugs
+            if (c := comp_map.get(s)) is not None and c.depth_level_norm >= 1.0
+        )
+        se_phase = (
+            "specialization"
+            if (core_slugs and phase_nodes_deep_or_more >= len(core_slugs))
+            else "core_spine"
+        )
+        core_weight = sum(
+            min(1.0, max(0.0, float(c.depth_level_norm)) / 0.75)
+            for s in core_slugs
+            if (c := comp_map.get(s)) is not None
+        )
+        if not core_slugs:
+            phase_progress_pct = 0.0
+        elif phase_nodes_deep_or_more >= len(core_slugs):
+            phase_progress_pct = 100.0
+        else:
+            phase_progress_pct = min(99.9, round((core_weight / len(core_slugs)) * 100.0, 1))
 
     return {
         "domain_slug": domain_slug,
@@ -174,7 +229,12 @@ def get_user_learning_path_for_domain(
         "goal_nodes_total": len(subgraph),
         "goal_nodes_deep_or_more": deep_or_more_cnt,
         "goal_nodes_mastered": mastered_cnt,
-        "progress_pct": round((mastered_cnt / len(subgraph)) * 100.0, 1) if subgraph else 0.0,
+        "progress_pct": progress_pct,
+        "se_phase": se_phase,
+        "phase_nodes_total": phase_nodes_total,
+        "phase_nodes_deep_or_more": phase_nodes_deep_or_more,
+        "phase_nodes_mastered": phase_nodes_mastered,
+        "phase_progress_pct": phase_progress_pct,
     }
 
 
@@ -307,14 +367,7 @@ def _is_se_placement_completed(db: Session, user_id: uuid.UUID) -> bool:
     """True when learner completed/skipped se_adaptive placement or started any Core Spine node."""
     from app.db.models import AssessmentSessionModel, UserNodeCompetencyModel
 
-    core_slugs = (
-        "net-internet",
-        "os-basics",
-        "web-http",
-        "db-relational",
-        "docker-containers",
-        "api-rest",
-    )
+    core_slugs = CORE_SPINE_SLUGS
     sess = db.scalars(
         select(AssessmentSessionModel.id)
         .where(

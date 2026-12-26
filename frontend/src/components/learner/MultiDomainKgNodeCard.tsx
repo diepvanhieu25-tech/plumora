@@ -109,19 +109,19 @@ export function MultiDomainKgNodeCard({
       data-stagger-card
       id={`concept-card-${node.slug}`}
       data-testid={`kg-node-${node.slug}`}
-      className={`rounded-2xl border px-5 py-4 transition-[border-color,background-color,box-shadow] duration-150 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 ${
+      className={`rounded-2xl border px-5 py-4 transition-[border-color,background-color,box-shadow,transform] duration-150 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 ${
         isFocused
           ? 'bg-ai-sunlit-bg/35 border-2 border-tertiary ring-2 ring-tertiary/30 shadow-md'
           : isGoalLocked
             ? 'bg-surface-container-low border-surface-container-high'
             : isRecommended
-              ? 'bg-surface-bright border-2 border-brand border-l-[5px] border-l-primary shadow-md'
+              ? 'group pl-row-hover bg-surface-bright border-2 border-brand border-l-[5px] border-l-primary shadow-md'
               : node.needs_review
-                ? 'bg-surface-bright border-tertiary/60 border-l-[5px] border-l-tertiary shadow-sm'
+                ? 'group pl-row-hover bg-surface-bright border-tertiary/60 border-l-[5px] border-l-tertiary shadow-sm'
                 : node.depth_level_norm >= 0.75
-                  ? 'pl-bento-card border-primary/50 hover:border-primary'
+                  ? 'group pl-row-hover pl-bento-card border-primary/50 hover:border-primary'
                   : node.is_eligible
-                    ? 'pl-bento-card border-surface-container-high hover:border-brand'
+                    ? 'group pl-row-hover pl-bento-card border-surface-container-high hover:border-brand'
                     : 'bg-surface-container-low border-surface-container-high'
       }`}
     >
@@ -365,7 +365,7 @@ export function MultiDomainKgNodeCard({
           <button
             type="button"
             onClick={() => onStartReview(node.slug)}
-            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-[background-color,transform] duration-150 hover:-translate-y-[1px] ${
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-[background-color,transform] duration-150 hover:-translate-y-[1px] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
               isRecommended
                 ? 'bg-tertiary hover:bg-tertiary-dim text-on-tertiary shadow-xs'
                 : 'bg-ai-sunlit-bg border border-ai-sunlit-border/50 text-ai-sunlit-text hover:bg-tertiary hover:text-white'
@@ -390,7 +390,7 @@ export function MultiDomainKgNodeCard({
               type="button"
               onClick={() => onOpenPlaybook(node)}
               data-testid={`open-playbook-${node.slug}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <BookOpenText className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
               <span>Học Lý thuyết</span>
@@ -412,7 +412,7 @@ export function MultiDomainKgNodeCard({
               type="button"
               data-testid={`start-probe-${node.slug}`}
               onClick={() => onStartDepthProbe(node.slug)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <Stack className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
               <span>Đào sâu 5 tầng</span>
@@ -432,7 +432,7 @@ export function MultiDomainKgNodeCard({
             <button
               type="button"
               onClick={() => onStartCodeSandbox(node.slug)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant hover:border-brand hover:-translate-y-[1px] text-on-surface text-xs font-semibold cursor-pointer transition-[border-color,transform] duration-150 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <Code className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
               <span>Thực hành Lab</span>
@@ -446,7 +446,7 @@ export function MultiDomainKgNodeCard({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-bright hover:bg-surface-container-low text-on-surface border border-outline-variant transition-colors text-xs font-medium cursor-pointer"
             >
               <span>Xem lại</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden="true" />
             </button>
             <button
               type="button"

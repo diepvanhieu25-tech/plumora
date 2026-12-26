@@ -34,7 +34,7 @@ def _default_diagram_dsl(
     checks = custom_micro_checks or [
         {
             "id": f"mc-{slug}-1",
-            "review_section": "2. Cơ chế Hoạt động Tầng sâu",
+            "review_section": "2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc",
             "prompt": f"Trong sơ đồ kiến trúc của «{title}», điều gì xảy ra nếu tắt lớp Kiểm soát & Giám sát khi xảy ra sự cố quá tải?",
             "options": {
                 "A": "Lỗi lan truyền dây chuyền làm ảnh hưởng độ tin cậy của toàn bộ nhánh phụ thuộc phía sau",
@@ -47,7 +47,7 @@ def _default_diagram_dsl(
         },
         {
             "id": f"mc-{slug}-2",
-            "review_section": "4. Các Sự cố & Bẫy Phổ biến",
+            "review_section": "3. Thực hành Production & Bẫy Phổ biến",
             "prompt": f"Khi triển khai «{title}» vào hệ thống sản xuất thật, yếu tố nào quyết định khả năng vận hành ổn định lâu dài?",
             "options": {
                 "A": "Bỏ qua đo lường độ trễ p95 vì chỉ cần trung bình thấp",
