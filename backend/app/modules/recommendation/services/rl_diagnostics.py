@@ -30,7 +30,10 @@ from app.modules.recommendation.services.rl_metrics_helpers import (
     _compute_zpd_and_transfer,
 )
 from app.shared.contracts.adapters import get_content_catalog_port
-from app.shared.events.internal_client import fetch_published_domains_internal
+from app.shared.events.internal_client import (
+    fetch_published_domains_internal,
+    fetch_user_cohorts_map_internal,
+)
 
 
 def _list_available_domains(db: Session) -> list[str]:
@@ -58,9 +61,16 @@ def get_admin_rl_analytics_v5(
     if user_id:
         base_q = base_q.where(RecommendationLogModel.user_id == user_id)
 
-    all_rows = db.scalars(
-        base_q.order_by(desc(RecommendationLogModel.created_at)).limit(500)
+    raw_rows = db.scalars(
+        base_q.order_by(desc(RecommendationLogModel.created_at)).limit(1000 if user_id is None else 500)
     ).all()
+    if user_id is None:
+        cohorts = fetch_user_cohorts_map_internal(db)
+        all_rows = [
+            r for r in raw_rows if cohorts.get(str(r.user_id)) not in ("demo", "qa_internal")
+        ][:500]
+    else:
+        all_rows = list(raw_rows)
     total = len(all_rows)
     policy_dist: dict[str, int] = {}
     mode_dist: dict[str, int] = {}

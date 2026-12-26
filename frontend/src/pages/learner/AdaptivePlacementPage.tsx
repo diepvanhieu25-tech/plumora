@@ -81,8 +81,9 @@ export function AdaptivePlacementPage({
       setMaxQuestions(res.max_questions)
       setQuestion(res.current_question)
       setPendingSubmissionId(generateSubmissionId())
-      setStepCount(1)
-      setAnsweredCount(0)
+      const resumedSteps = res.resumed && typeof res.steps_completed === 'number' ? res.steps_completed : 0
+      setStepCount(resumedSteps + 1)
+      setAnsweredCount(resumedSteps)
       setTierOutcomes({})
       setCompleted(false)
     } catch (err) {
@@ -196,7 +197,7 @@ export function AdaptivePlacementPage({
   }
 
   function handleBackRequest() {
-    if (!completed && answeredCount > 0 && answeredCount < 2) {
+    if (!completed && !alreadyLocked && answeredCount > 0) {
       setShowExitWarning(true)
       return
     }

@@ -84,6 +84,13 @@ def start_placement_session(
             detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{domain_slug}' not found."},
         )
 
+    # Resume an existing active placement session (e.g. after F5 reload) before locking on progress
+    from app.modules.assessment.services.placement_helpers import try_resume_active_placement
+
+    resumed = try_resume_active_placement(db, user.id, domain_slug, topo)
+    if resumed is not None:
+        return resumed
+
     # Lock repeat placement when already completed or learner already started >= 1 node in this domain
     done_session = db.scalars(
         select(AssessmentSessionModel.id)
@@ -95,21 +102,11 @@ def start_placement_session(
         )
         .limit(1)
     ).first()
-    domain_slugs = [n.concept_slug for n in topo.nodes]
-    has_progress = False
-    if domain_slugs:
-        from app.db.models import UserNodeCompetencyModel
+    from app.modules.assessment.services.placement_helpers import has_domain_placement_progress
 
-        prog_row = db.scalars(
-            select(UserNodeCompetencyModel.concept_slug)
-            .where(
-                UserNodeCompetencyModel.user_id == user.id,
-                UserNodeCompetencyModel.concept_slug.in_(domain_slugs),
-                UserNodeCompetencyModel.depth_level_norm >= 0.25,
-            )
-            .limit(1)
-        ).first()
-        has_progress = prog_row is not None
+    has_progress = has_domain_placement_progress(
+        db, user.id, domain_slug, {n.concept_slug for n in topo.nodes}, SE_CORE_SPINE_SLUGS
+    )
     if done_session is not None or has_progress:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from collections import deque
 from datetime import UTC, datetime
 from typing import Any
 
@@ -23,39 +22,15 @@ from app.modules.content.dag_validator import DagCycleError, validate_dag_acycli
 from app.modules.content.expert_schemas import ExpertDeprecateConceptRequest
 from app.modules.content.services.domain_graph import _flush_content_caches_after_commit
 from app.modules.content.services.readiness_validators import (
+    check_dag_reachability as _check_reachability,
+)
+from app.modules.content.services.readiness_validators import (
     evaluate_node_diagram_readiness,
     evaluate_node_lab_readiness,
     evaluate_node_playbook_readiness,
 )
 from app.modules.content.services.shadow_check import run_shadow_topology_check
 from app.shared.events.outbox import record_outbox_event_in_tx
-
-
-def _check_reachability(
-    node_slugs: list[str],
-    prereq_map: dict[str, list[str]],
-) -> list[str]:
-    """Verify every active node is reachable from at least one root node (in-degree == 0)."""
-    slug_set = set(node_slugs)
-    children: dict[str, list[str]] = {s: [] for s in node_slugs}
-    roots: list[str] = []
-    for slug in node_slugs:
-        internal_prereqs = [p for p in prereq_map.get(slug, []) if p in slug_set]
-        if not internal_prereqs:
-            roots.append(slug)
-        for p in internal_prereqs:
-            children[p].append(slug)
-
-    visited: set[str] = set(roots)
-    q: deque[str] = deque(roots)
-    while q:
-        cur = q.popleft()
-        for nxt in children.get(cur, []):
-            if nxt not in visited:
-                visited.add(nxt)
-                q.append(nxt)
-
-    return [s for s in node_slugs if s not in visited]
 
 
 def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
@@ -131,10 +106,13 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
 
     tiers_by_slug: dict[str, set[int]] = {s: set() for s in slugs}
     open_qs_by_slug: dict[str, list[uuid.UUID]] = {s: [] for s in slugs}
+    placement_mcq_slugs: set[str] = set()
     for q in questions:
         tiers_by_slug.setdefault(q.concept_slug, set()).add(q.depth_tier)
         if q.task_type != "mcq":
             open_qs_by_slug.setdefault(q.concept_slug, []).append(q.id)
+        elif q.depth_tier <= 2 and bool(q.is_placement_eligible):
+            placement_mcq_slugs.add(q.concept_slug)
 
     matrix: list[dict[str, Any]] = []
     missing_items: list[str] = []
@@ -159,6 +137,8 @@ def get_domain_readiness(db: Session, domain_slug: str) -> dict[str, Any]:
             node_missing.append("Sơ đồ Kiến trúc Động (DSL)")
         if not has_questions:
             node_missing.append(f"Câu hỏi 5 tầng ({len(tiers)}/5 tầng)")
+        if n.concept_slug not in placement_mcq_slugs:
+            node_missing.append("Thiếu câu MCQ định vị (Tầng 1–2)")
         if not has_rubrics:
             node_missing.append("Rubric chấm tự luận (Tầng 3–5)")
         if not has_lab and lab_missing_msg:

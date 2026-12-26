@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { AiAuthoringCopilotDrawer } from '../../components/expert/AiAuthoringCopilotDrawer'
 import { CreateConceptModal, CreateDomainModal } from '../../components/expert/CmsCreateModals'
@@ -40,6 +40,7 @@ export function ExpertDomainsPage({
   const [confirmRemoveSlug, setConfirmRemoveSlug] = useState<string | null>(null)
   const [confirmUnpublishSlug, setConfirmUnpublishSlug] = useState<string | null>(null)
   const [undoDeleteSnapshot, setUndoDeleteSnapshot] = useState<{
+    domainSlug: string
     slug: string
     nodes: EditableGraphNode[]
   } | null>(null)
@@ -50,6 +51,10 @@ export function ExpertDomainsPage({
     onNotify,
     onAuditTrigger,
   })
+  const selectedDomainKey = cms.selectedDomain
+  useEffect(() => {
+    setUndoDeleteSnapshot(null)
+  }, [selectedDomainKey])
   const {
     nodes,
     serverSlugs,
@@ -200,7 +205,7 @@ export function ExpertDomainsPage({
         />
       )}
 
-      {undoDeleteSnapshot && (
+      {undoDeleteSnapshot && undoDeleteSnapshot.domainSlug === cms.selectedDomain && (
         <div
           data-testid="draft-delete-undo-bar"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ai-sunlit-border/50 bg-ai-sunlit-bg px-4 py-2.5 text-xs text-ai-sunlit-text"
@@ -273,10 +278,12 @@ export function ExpertDomainsPage({
             sharedNodesCount={cms.sharedNodesCount}
             loadingGraph={cms.loadingGraph}
             onSelectNode={cms.handleSelectNode}
-            onOpenStudio={(slug) => {
-              cms.handleSelectNode(slug)
-              cms.setActiveSubTab('playbook')
-            }}
+            onOpenStudio={(slug) =>
+              guardAction(() => {
+                cms.handleSelectNode(slug)
+                cms.setActiveSubTab('playbook')
+              })
+            }
             onOpenCreateConcept={() => setCreateConceptOpen(true)}
             onTogglePrereq={togglePrereq}
           />
@@ -314,10 +321,12 @@ export function ExpertDomainsPage({
             }}
             allDomains={cms.domains.map((d) => ({ slug: d.slug, title: d.title }))}
             allConcepts={cms.allConcepts}
-            onSelectConcept={(slug) => {
-              cms.handleSelectNode(slug)
-              cms.setActiveSubTab('playbook')
-            }}
+            onSelectConcept={(slug) =>
+              guardAction(() => {
+                cms.handleSelectNode(slug)
+                cms.setActiveSubTab('playbook')
+              })
+            }
             onPublishConcept={(slug) => void cms.handlePublishConcept(slug)}
             onGraphChanged={() => {
               void cms.loadDomainGraph(cms.selectedDomain, selectedNode?.slug)
@@ -410,7 +419,7 @@ export function ExpertDomainsPage({
         allNodes={nodes}
         onClose={() => setConfirmRemoveSlug(null)}
         onDeleteDraftConfirm={(slug) => {
-          setUndoDeleteSnapshot({ slug, nodes: JSON.parse(JSON.stringify(nodes)) as EditableGraphNode[] })
+          setUndoDeleteSnapshot({ domainSlug: cms.selectedDomain, slug, nodes: JSON.parse(JSON.stringify(nodes)) as EditableGraphNode[] })
           removeNode(slug)
         }}
         onDeprecated={(res) => {

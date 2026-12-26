@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as adminApi from '../api/adminApi'
 import { DepthProbeSummaryCard } from '../components/assessment/DepthProbeSummaryCard'
 import { LabOutcomeView } from '../components/assessment/LabOutcomeView'
+import { ActiveMissionHero } from '../components/learner/ActiveMissionHero'
 import { AdminPilotStudyPage } from '../pages/admin/AdminPilotStudyPage'
 import { SeAdaptiveRoadmapPage } from '../pages/learner/SeAdaptiveRoadmapPage'
 import type { DomainRoadmapNode, FitAdvisorResponse, V2RecommendationResponse } from '../types'
+import { resolveLearnerNextMission } from '../utils/learnerMissionResolver'
 import { buildPlumiTransitionNudge, resolvePlumiScenario } from '../utils/plumiScenarios'
 import * as seHelpers from '../utils/seAdaptiveRoadmapHelpers'
 
@@ -581,5 +583,110 @@ describe('v11.9 Milestone Celebrations, PA 3 Progressive Unlock & Pilot Active G
     await waitFor(() => expect(screen.getByTestId('pilot-active-goal-badge')).toBeInTheDocument())
     expect(screen.getByTestId('pilot-active-goal-badge')).toHaveTextContent('Đang học: quality-devops-sre')
     expect(screen.getByText(/Trước đó: fresher-se-core, frontend-architecture/)).toBeInTheDocument()
+  })
+
+  it('stops pushing a direct Phase 2 lesson on Hub and prompts choosing next specialization goal (AC-V11.9-MILESTONE-06)', () => {
+    const sePath = {
+      domain_slug: 'backend',
+      goal_blueprint_slug: 'fresher-se-core',
+      path_mode: 'se_adaptive' as const,
+      goal_type: 'full_domain' as const,
+      target_concept_slugs: [],
+      goal_subgraph_slugs: [],
+      weekly_minutes: 240,
+      active_graph_version: 1,
+      status: 'active' as const,
+      goal_nodes_total: 33,
+      goal_nodes_deep_or_more: 6,
+      goal_nodes_mastered: 6,
+      progress_pct: 18.2,
+      se_phase: 'specialization' as const,
+      phase_nodes_total: 6,
+      phase_nodes_deep_or_more: 6,
+      phase_nodes_mastered: 6,
+      phase_progress_pct: 100,
+    }
+    const pendingRec: V2RecommendationResponse = {
+      domain_slug: 'se_adaptive',
+      status: 'active',
+      recommended_action: {
+        concept_slug: 'react-rendering',
+        title: 'React Rendering Pipeline',
+        tier: 3,
+        learning_mode: 'Learn_New',
+        reason_vi: 'Tiếp tục Pha 2',
+        target_domain_slug: 'frontend',
+      },
+      decision_factors: [],
+      policy_source: 'gnn_ppo',
+      state_source: 'postgres',
+      guardrail_applied: false,
+      retention_alert: false,
+      checkpoint_sha256: 'abc',
+      se_phase: 'specialization',
+      recommended_cluster: null,
+      se_phase1_transition_pending: true,
+    }
+
+    const pendingMission = resolveLearnerNextMission({
+      activePath: sePath,
+      rec: pendingRec,
+      discoveryCompleted: true,
+      totalProficient: 6,
+    })
+    expect(pendingMission.stage).toBe('phase1_transition')
+
+    const activeMission = resolveLearnerNextMission({
+      activePath: sePath,
+      rec: { ...pendingRec, se_phase1_transition_pending: false, recommended_cluster: 'frontend' },
+      discoveryCompleted: true,
+      totalProficient: 6,
+    })
+    expect(activeMission.stage).toBe('active_learning')
+
+    const onOpenGoalChange = vi.fn()
+    const onOpenSeRoadmap = vi.fn()
+    render(
+      <ActiveMissionHero
+        domains={[
+          {
+            slug: 'backend',
+            title: 'Backend',
+            description: 'Backend',
+            graph_version: 1,
+            total_nodes: 12,
+            shared_nodes_count: 6,
+            user_summary: {
+              surface_count: 0,
+              applied_count: 0,
+              deep_count: 0,
+              mastery_count: 6,
+              needs_review_count: 0,
+              placement_completed: true,
+            },
+          },
+        ]}
+        totalProficient={6}
+        totalNodes={33}
+        needsReview={0}
+        activePath={sePath}
+        initialRec={pendingRec}
+        discoveryCompleted
+        onSelectDomainRoadmap={vi.fn()}
+        onOpenSeRoadmap={onOpenSeRoadmap}
+        onOpenGoalChange={onOpenGoalChange}
+      />,
+    )
+
+    const stageEl = screen.getByTestId('hero-stage-phase1_transition')
+    expect(stageEl).toHaveTextContent(/Hoàn thành Pha 1/i)
+    expect(stageEl).toHaveTextContent(/Chọn mục tiêu chuyên ngành tiếp theo/i)
+    expect(screen.queryByTestId('hero-primary-next-btn')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('hero-phase1-choose-goal-btn'))
+    expect(onOpenGoalChange).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByTestId('hero-phase1-open-roadmap-btn'))
+    expect(onOpenSeRoadmap).toHaveBeenCalledTimes(1)
   })
 })

@@ -56,7 +56,7 @@ def test_compose_and_nginx_hardcode_fixes() -> None:
     assert "$http_x_forwarded_proto" in nginx
     assert "location /assets/" in nginx
     assert "immutable" in nginx
-    assert "proxy_read_timeout 95s;" in nginx
+    assert "proxy_read_timeout 110s;" in nginx
 
 
 def test_gateway_production_cors_docs_and_timeouts() -> None:
@@ -75,7 +75,7 @@ def test_gateway_production_cors_docs_and_timeouts() -> None:
     assert "http://localhost:5173" in dev_origins
 
     assert gw_mod._resolve_upstream_timeout("/api/v2/admin/online-rl/micro-batch") == 90.0
-    assert gw_mod._resolve_upstream_timeout("/api/v2/expert/copilot/draft-concept") == 55.0
+    assert gw_mod._resolve_upstream_timeout("/api/v2/expert/copilot/draft-concept") == 95.0
     assert gw_mod._resolve_upstream_timeout("/api/v2/domains") == 30.0
 
     # Reload gateway in production mode to confirm docs disabled, HSTS present & CHANGE_ME rejected

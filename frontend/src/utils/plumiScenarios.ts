@@ -172,6 +172,7 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
     discoveryCompleted,
     bootstrapSettled,
     placementCompleted,
+    sePlacementCompleted,
     learnedCount,
     hasMeasuredTelemetry: hasMeasuredClusterTelemetry(rec),
   })

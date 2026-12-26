@@ -64,6 +64,26 @@ def validate_graph_update_guards(
             },
         )
 
+    status_by_slug = {r.concept_slug: r.lifecycle_status for r in existing_rows}
+    bad_pub_edges = [
+        f"{e.concept_slug}->{e.prereq_slug}"
+        for e in payload.edges
+        if status_by_slug.get(e.concept_slug) == "published"
+        and status_by_slug.get(e.prereq_slug, "draft") != "published"
+    ]
+    if bad_pub_edges:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "PUBLISHED_DEPENDS_ON_DRAFT",
+                "message": (
+                    "Không thể tạo cạnh tiên quyết từ chủ đề đã xuất bản tới chủ đề Nháp: "
+                    f"{', '.join(bad_pub_edges[:5])}."
+                ),
+                "invalid_edges": bad_pub_edges,
+            },
+        )
+
 
 def validate_graph_edges_in_node_set(
     node_slugs: list[str],

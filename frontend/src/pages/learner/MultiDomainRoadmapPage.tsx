@@ -35,6 +35,7 @@ interface MultiDomainRoadmapPageProps {
   onStartReview: (domainSlug: string, conceptSlug: string) => void
   onStartPlacement?: (domainSlug: string) => void
   onSwitchDomain?: (domainSlug: string) => void
+  onGoalSaved?: (saved: UserLearningPathResponse) => void
   onProgressMutated?: () => void
   onNotify?: (message: string, type?: ToastType) => void
 }
@@ -49,6 +50,7 @@ export function MultiDomainRoadmapPage({
   onStartReview,
   onStartPlacement,
   onSwitchDomain,
+  onGoalSaved,
   onProgressMutated,
   onNotify,
 }: MultiDomainRoadmapPageProps) {
@@ -307,6 +309,10 @@ export function MultiDomainRoadmapPage({
               onSaved={(next) => {
                 setPathOverride(next)
                 onNotify?.('Đã chuyển mục tiêu chính thành công.', 'success')
+                if (onGoalSaved) {
+                  onGoalSaved(next)
+                  return
+                }
                 onProgressMutated?.()
                 if (next.domain_slug && next.domain_slug !== domainSlug && onSwitchDomain) {
                   onSwitchDomain(next.domain_slug)

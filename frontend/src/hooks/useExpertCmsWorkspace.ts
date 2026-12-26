@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  apiExpertCreateDomain,
-  apiExpertDeleteDraftDomain,
   apiExpertGetDomainGraph,
   apiExpertGetDomainReadiness,
   apiExpertListDomains,
@@ -9,8 +7,8 @@ import {
   apiExpertPatchPlaybook,
   apiExpertPublishConcept,
   apiExpertUnpublishConcept,
-  apiExpertUpdateDomain,
 } from '../api'
+import { createExpertDomainCrudHandlers } from './useExpertDomainCrud'
 import type {
   CopilotApplyActionResult,
   CopilotApplyMode,
@@ -135,11 +133,22 @@ export function useExpertCmsWorkspace({
     [onNotify],
   )
 
+  const studioSetDirtySource = studio?.setDirtySource
   const studioSetIsDirty = studio?.setIsDirty
+  const studioRegisterDiscard = studio?.registerDiscardHandler
+  const editorDiscard = editor.discardChanges
   useEffect(() => {
+    if (studioSetDirtySource) {
+      studioSetDirtySource('dag', isDirty)
+      return () => studioSetDirtySource('dag', false)
+    }
     studioSetIsDirty?.(isDirty)
     return () => studioSetIsDirty?.(false)
-  }, [isDirty, studioSetIsDirty])
+  }, [isDirty, studioSetDirtySource, studioSetIsDirty])
+  useEffect(() => {
+    if (!studioRegisterDiscard) return
+    return studioRegisterDiscard('dag', editorDiscard)
+  }, [studioRegisterDiscard, editorDiscard])
 
   const loadReadiness = useCallback(async (slug: string, useCache = true) => {
     const cached = useCache ? getCached<ExpertDomainReadinessResponse>(`cms-readiness:${slug}`) : null
@@ -283,11 +292,11 @@ export function useExpertCmsWorkspace({
 
   useAutoRefresh(
     () => {
-      if (!isDirty && selectedDomain) {
+      if (!isDirty && !studioRef.current?.isDirty && selectedDomain) {
         void loadDomainGraph(selectedDomain, selectedConceptRef.current || null, true)
       }
     },
-    { intervalMs: 45_000, enabled: !isDirty && Boolean(selectedDomain) },
+    { intervalMs: 45_000, enabled: !isDirty && !studio?.isDirty && Boolean(selectedDomain) },
   )
 
   useEffect(() => {
@@ -327,49 +336,27 @@ export function useExpertCmsWorkspace({
     else proceed()
   }
 
-  async function handleCreateDomain(input: { slug: string; title: string; description: string }) {
-    setErrorMsg(null)
-    setStatusMsg(null)
-    try {
-      const created = await apiExpertCreateDomain(input)
-      reportSuccess(`Đã tạo lĩnh vực nháp '${created.title}' (${created.slug}).`)
-      loadedDomainRef.current = created.slug
-      if (studio) await studio.refreshDomains()
-      else setLocalDomains(mapExpertDomainsToListItems((await apiExpertListDomains()).domains))
-      setSelectedDomain(created.slug)
-      setGraphVersion(created.graph_version)
-      loadFromServer([])
-      void loadReadiness(created.slug)
-      onAuditTrigger?.()
-    } catch (err) {
-      reportError(err instanceof Error ? err.message : 'Không thể tạo lĩnh vực mới')
-      throw err
-    }
-  }
-
-  async function handleUpdateDomain(slug: string, input: { title: string; description: string }) {
-    const updated = await apiExpertUpdateDomain(slug, input)
-    if (studio) await studio.refreshDomains()
-    else setLocalDomains(mapExpertDomainsToListItems((await apiExpertListDomains()).domains))
-    onAuditTrigger?.()
-    reportSuccess(`Đã cập nhật thông tin lĩnh vực '${updated.title}'.`)
-  }
-
-  async function handleDeleteDraftDomain(slug: string) {
-    await apiExpertDeleteDraftDomain(slug)
-    invalidateCache('cms-')
-    let nextDomains: DomainListItem[] = []
-    if (studio) nextDomains = await studio.refreshDomains()
-    else {
-      nextDomains = mapExpertDomainsToListItems((await apiExpertListDomains()).domains)
-      setLocalDomains(nextDomains)
-    }
-    const fallbackSlug = nextDomains[0]?.slug ?? 'backend'
-    setSelectedDomain(fallbackSlug)
-    await loadDomainGraph(fallbackSlug, null)
-    onAuditTrigger?.()
-    reportSuccess(`Đã xóa vĩnh viễn lĩnh vực nháp '${slug}'.`)
-  }
+  const { handleCreateDomain, handleUpdateDomain, handleDeleteDraftDomain } =
+    createExpertDomainCrudHandlers({
+      studio,
+      setLocalDomains,
+      setSelectedDomain,
+      setGraphVersion,
+      setLoadedDomain: (slug) => {
+        loadedDomainRef.current = slug
+      },
+      loadFromServer,
+      loadReadiness,
+      loadDomainGraph,
+      setErrorMsg,
+      setStatusMsg,
+      reportSuccess,
+      reportError,
+      onInvalidateCrossDomain: () => {
+        loadedDomainsKeyRef.current = ''
+      },
+      onAuditTrigger,
+    })
 
   async function handleAddNode(input: { slug: string; title: string; tier: number; isShared: boolean }): Promise<boolean> {
     const cleanSlug = input.slug.trim(), cleanTitle = input.title.trim()
@@ -378,8 +365,9 @@ export function useExpertCmsWorkspace({
     setErrorMsg(null)
     try {
       const res = await persistNewDraftConcept(selectedDomain, { slug: cleanSlug, title: cleanTitle, tier: input.tier, isShared: input.isShared })
-      invalidateCache('cms-'); syncConceptContext(cleanSlug)
+      invalidateCache('cms-'); loadedDomainsKeyRef.current = ''; syncConceptContext(cleanSlug)
       await loadDomainGraph(selectedDomain, cleanSlug, true)
+      void studioRef.current?.refreshDomains()
       onAuditTrigger?.()
       reportSuccess(`Đã tạo chủ đề Nháp '${cleanSlug}' (graph v${res.graph_version}). Bạn có thể mở Studio biên soạn ngay cả 4 bước.`)
       return true
@@ -434,7 +422,9 @@ export function useExpertCmsWorkspace({
       setGraphVersion(res.graph_version)
       commitSnapshot()
       invalidateCache('cms-')
+      loadedDomainsKeyRef.current = ''
       await loadDomainGraph(selectedDomain, selectedNode?.slug, true)
+      void studioRef.current?.refreshDomains()
       onAuditTrigger?.()
       reportSuccess(
         `Đã lưu bản nháp đồ thị '${res.domain_slug}' v${res.graph_version} (${res.total_nodes} chủ đề — chủ đề mới vẫn giữ trạng thái Nháp).`,
@@ -453,7 +443,9 @@ export function useExpertCmsWorkspace({
     try {
       const res = await apiExpertPublishConcept(selectedDomain, conceptSlug)
       invalidateCache('cms-')
+      loadedDomainsKeyRef.current = ''
       await loadDomainGraph(selectedDomain, conceptSlug, true)
+      void studioRef.current?.refreshDomains()
       onAuditTrigger?.()
       reportSuccess(`Đã kiểm duyệt đủ 5/5 trụ cột và đưa chủ đề '${res.concept_slug}' lên web Learn!`)
     } catch (err) {
@@ -470,7 +462,9 @@ export function useExpertCmsWorkspace({
     try {
       const res = await apiExpertUnpublishConcept(selectedDomain, conceptSlug)
       invalidateCache('cms-')
+      loadedDomainsKeyRef.current = ''
       await loadDomainGraph(selectedDomain, conceptSlug, true)
+      void studioRef.current?.refreshDomains()
       onAuditTrigger?.()
       reportSuccess(`Đã chuyển chủ đề '${res.concept_slug}' về Nháp (ẩn khỏi web Learn).`)
     } catch (err) {
@@ -505,7 +499,9 @@ export function useExpertCmsWorkspace({
         onUpdateNodeLocal: updateNode,
         onReload: async (slug) => {
           invalidateCache('cms-')
+          loadedDomainsKeyRef.current = ''
           await loadDomainGraph(selectedDomain, slug, true)
+          void studioRef.current?.refreshDomains()
           setActiveSubTab('playbook')
           onAuditTrigger?.()
         },

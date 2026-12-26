@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import {
   AlertTriangle,
@@ -102,6 +102,12 @@ export function ExpertRubricEditorPanel({
             ? 'Cần nhập Đáp án mẫu chuẩn (Reference Answer).'
             : null
 
+  const copyRefTimerRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (copyRefTimerRef.current !== null) window.clearTimeout(copyRefTimerRef.current)
+  }, [])
+
   useEffect(() => {
     setDryRunResult(null)
     setCopiedRef(false)
@@ -112,7 +118,11 @@ export function ExpertRubricEditorPanel({
     if (!text) return
     void navigator.clipboard?.writeText(text).catch(() => {})
     setCopiedRef(true)
-    window.setTimeout(() => setCopiedRef(false), 1800)
+    if (copyRefTimerRef.current !== null) window.clearTimeout(copyRefTimerRef.current)
+    copyRefTimerRef.current = window.setTimeout(() => {
+      copyRefTimerRef.current = null
+      setCopiedRef(false)
+    }, 1800)
   }
 
   async function handleDryRunRubric() {

@@ -361,6 +361,7 @@ function BackOfficeShellInner({
             )}
             {currentView === 'backoffice_notifications' && (
               <BackOfficeNotificationsPage
+                userRole={user.role}
                 notifications={alertState.notifications}
                 unreadCount={alertState.unreadCount}
                 loading={alertState.scanning}

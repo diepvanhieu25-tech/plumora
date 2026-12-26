@@ -15,6 +15,7 @@ import { ConceptModeBanner } from '../../components/learner/ConceptModeBanner'
 import {
   PlaybookQuickCheckPanel,
   type QuickCheckErrorFeedback,
+  type QuickCheckSelfReviewOutcome,
 } from '../../components/learner/PlaybookQuickCheckPanel'
 import { PlaybookReflectionCard } from '../../components/learner/PlaybookReflectionCard'
 import { PlaybookTocCard } from '../../components/learner/PlaybookTocCard'
@@ -53,10 +54,24 @@ export function LessonPlaybookPage({
   const [completeError, setCompleteError] = useState<string | null>(null)
   const [quickCheckError, setQuickCheckError] = useState<QuickCheckErrorFeedback | null>(null)
   const [quickCheckExplanations, setQuickCheckExplanations] = useState<Record<string, string>>({})
+  const [selfReviewOutcome, setSelfReviewOutcome] = useState<QuickCheckSelfReviewOutcome | null>(null)
+  const [selfReviewResetting, setSelfReviewResetting] = useState(false)
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const [completedOverride, setCompletedOverride] = useState(false)
   const [selfCheckConfirmed, setSelfCheckConfirmed] = useState(false)
   const [microCheckAnswers, setMicroCheckAnswers] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    setCompletedOverride(false)
+    setSelfReviewOutcome(null)
+    setSelfReviewResetting(false)
+    setMicroCheckAnswers({})
+    setQuickCheckExplanations({})
+    setQuickCheckError(null)
+    setCompleteError(null)
+    setSelfCheckConfirmed(false)
+    setCooldownSeconds(0)
+  }, [conceptSlug])
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return
@@ -83,7 +98,9 @@ export function LessonPlaybookPage({
   const isPlaybookCompleted = Boolean(
     completedOverride || node?.playbook_completed || node?.placement_cleared,
   )
-  const isQuickCheckCompleted = Boolean(completedOverride || node?.playbook_explicitly_completed)
+  const isQuickCheckCompleted = Boolean(
+    !selfReviewResetting && (completedOverride || node?.playbook_explicitly_completed),
+  )
   const microChecks = node?.diagram_dsl_json?.micro_checks ?? []
   const hasMicroChecks = microChecks.length > 0
   const showBottomCompletedBanner = Boolean(
@@ -109,7 +126,23 @@ export function LessonPlaybookPage({
       if (res.quick_check_explanations) {
         setQuickCheckExplanations(res.quick_check_explanations)
       }
-      setCompletedOverride(true)
+      if (
+        node.depth_level_norm >= 0.75 &&
+        typeof res.quick_check_total === 'number' &&
+        res.quick_check_total > 0 &&
+        typeof res.quick_check_correct === 'number'
+      ) {
+        setSelfReviewOutcome({
+          passed: Boolean(res.quick_check_passed),
+          correct: res.quick_check_correct,
+          total: res.quick_check_total,
+          correctKeys: res.quick_check_correct_keys ?? {},
+        })
+      } else {
+        setSelfReviewOutcome(null)
+      }
+      setSelfReviewResetting(false)
+      setCompletedOverride(res.quick_check_passed !== false)
       onProgressMutated?.()
     } catch (err) {
       if (err instanceof ApiDomainError && err.errorCode === 'QUICK_CHECK_NOT_PASSED') {
@@ -296,6 +329,15 @@ export function LessonPlaybookPage({
                     node.is_eligible ? () => onStartDepthProbe(node.slug) : undefined
                   }
                   explanations={quickCheckExplanations}
+                  selfReviewOutcome={selfReviewOutcome}
+                  onResetSelfReview={() => {
+                    setSelfReviewOutcome(null)
+                    setSelfReviewResetting(true)
+                    setCompletedOverride(false)
+                    setMicroCheckAnswers({})
+                    setQuickCheckExplanations({})
+                    setQuickCheckError(null)
+                  }}
                   submitting={completing}
                   cooldownSeconds={cooldownSeconds}
                   errorFeedback={quickCheckError}

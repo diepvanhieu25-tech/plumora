@@ -195,6 +195,8 @@ export interface PlacementStartResponse {
   domain_slug: string
   max_questions: number
   current_question: PlacementQuestionItem | null
+  steps_completed?: number
+  resumed?: boolean
 }
 
 export interface PlacementInitializedNode {
@@ -270,6 +272,10 @@ export interface PlaybookCompleteResponse {
   idempotent_replay: boolean
   updated_competency: UpdatedCompetencyOut
   quick_check_explanations?: Record<string, string>
+  quick_check_passed?: boolean | null
+  quick_check_correct?: number | null
+  quick_check_total?: number | null
+  quick_check_correct_keys?: Record<string, string>
   unlocked_concepts?: UnlockedConceptRef[]
 }
 

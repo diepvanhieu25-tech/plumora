@@ -105,7 +105,8 @@ export function AdminAiCenterPage({
   const handleMutatedReload = useCallback(async () => {
     invalidateCache('ai-center:')
     await loadAll(false)
-  }, [loadAll])
+    onAuditTrigger?.()
+  }, [loadAll, onAuditTrigger])
 
   useEffect(() => {
     void loadAll(false)

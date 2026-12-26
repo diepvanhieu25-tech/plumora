@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, CheckCircle2, Compass, GitBranch, Layers, List, Lock, ShieldCheck } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Compass, GitBranch, Layers, List, ShieldCheck, ArrowLeft, ArrowRight } from 'lucide-react'
 import { apiSkipPlacement } from '../../api'
 import { AdaptivePlacementCtaBanner } from '../../components/learner/AdaptivePlacementCtaBanner'
 import { DomainMasteryCelebrationCard } from '../../components/learner/DomainMasteryCelebrationCard'
 import { MultiDomainKgNodeCard } from '../../components/learner/MultiDomainKgNodeCard'
 import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
 import { RoadmapDagCanvas } from '../../components/learner/RoadmapDagCanvas'
+import { RoadmapGoalLockBanner } from '../../components/learner/RoadmapGoalLockBanner'
 import { SePhase1TransitionCard } from '../../components/learner/SePhase1TransitionCard'
+import { SeRoadmapClusterTabs } from '../../components/learner/SeRoadmapClusterTabs'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { SlideActionButton } from '../../components/ui/SlideActionButton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import type { DomainRoadmapNode, ToastType, V2RecommendedAction } from '../../types'
-import { getClusterDisplayName } from '../../utils/learningUiFormatters'
 import {
   loadSeAdaptiveRoadmapBundle,
   SE_CLUSTER_ORDER,
@@ -59,6 +60,14 @@ export function SeAdaptiveRoadmapPage({
   const [skippingPlacement, setSkippingPlacement] = useState(false)
   const [focusNodeSlug, setFocusNodeSlug] = useState<string | null>(null)
   const [initializedCluster, setInitializedCluster] = useState(false)
+  const scrollTimerRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current)
+      scrollTimerRef.current = null
+    }
+  }, [])
 
   const { data, loading, errorMessage, refetch } = useAsyncQuery(
     (signal) => loadSeAdaptiveRoadmapBundle(signal),
@@ -151,10 +160,20 @@ export function SeAdaptiveRoadmapPage({
         : `Cần hoàn thành bài tiên quyết "${prereqLabel}" trước.`,
       'warning',
     )
-    window.setTimeout(() => {
+    if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current)
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null
       document.getElementById(`concept-card-${conceptSlug}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }, 50)
   }
+
+  const activeGoalPath = data?.activeGoalRes?.active_path ?? null
+  const isLockedByOtherGoal = Boolean(
+    data?.activeGoalRes?.has_active_goal &&
+      activeGoalPath &&
+      activeGoalPath.path_mode !== 'se_adaptive' &&
+      activeGoalPath.goal_blueprint_slug !== 'fresher-se-core',
+  )
 
   const coreTotal = data?.coreSpineEntries.length ?? 6
   const coreDone = data?.coreMasteredCount ?? 0
@@ -174,7 +193,11 @@ export function SeAdaptiveRoadmapPage({
         (coreTotal > 0 && coreCompleted >= coreTotal && specTotal > 0 && specDone >= specTotal)),
   )
   const showPhase1Transition = Boolean(
-    data && !isAllSeCompleted && data.sePhase === 'specialization' && specStarted === 0 && !phase1Dismissed,
+    data &&
+      !isAllSeCompleted &&
+      data.sePhase === 'specialization' &&
+      !phase1Dismissed &&
+      (specStarted === 0 || Boolean(data.seRec?.se_phase1_transition_pending)),
   )
   const isPhase2Locked = data?.sePhase === 'core_spine'
   const coreRemaining = Math.max(0, coreTotal - coreDone)
@@ -271,6 +294,15 @@ export function SeAdaptiveRoadmapPage({
 
       {!loading && !errorMessage && data && (
         <>
+          {isLockedByOtherGoal && activeGoalPath && (
+            <RoadmapGoalLockBanner
+              activeDomainSlug={activeGoalPath.domain_slug}
+              domainTitle="Lộ trình Kỹ sư Phần mềm Toàn diện"
+              onBackToHub={onBackToHub}
+              onRequestSwitchGoal={() => onChooseGoal?.('se_adaptive')}
+            />
+          )}
+
           {/* 2-Phase Progress Card */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className={`pl-bento-card p-5 space-y-2.5 ${data.sePhase === 'core_spine' ? 'border-brand/45' : ''}`}>
@@ -328,7 +360,8 @@ export function SeAdaptiveRoadmapPage({
           </div>
 
           {/* Core Spine Placement Banner (only shown if unplaced & untouched) */}
-          {!placementDismissed &&
+          {!isLockedByOtherGoal &&
+            !placementDismissed &&
             !data.sePlacementCompleted &&
             data.coreSpineEntries.every((e) => e.node.depth_level_norm < 0.25 && !e.node.playbook_completed) && (
               <AdaptivePlacementCtaBanner
@@ -348,7 +381,7 @@ export function SeAdaptiveRoadmapPage({
               onChooseNextGoal={() => (onChooseGoal ? onChooseGoal() : onBackToHub())}
               onOpenHub={onBackToHub}
             />
-          ) : showPhase1Transition ? (
+          ) : showPhase1Transition && !isLockedByOtherGoal ? (
             <SePhase1TransitionCard
               advisor={data.advisor}
               onSelectGoal={onChooseGoal}
@@ -361,7 +394,7 @@ export function SeAdaptiveRoadmapPage({
               }}
               onDismiss={() => setPhase1Dismissed(true)}
             />
-          ) : recAction ? (
+          ) : recAction && !isLockedByOtherGoal ? (
             <div className="pl-bento-dark-hero p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1 min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold-accent">
@@ -387,120 +420,42 @@ export function SeAdaptiveRoadmapPage({
           ) : null}
 
           {/* Cluster Switcher Pills (PA 3: Soft-lock Phase 2 clusters during Phase 1) */}
-          <div className="space-y-2">
-            <div
-              data-testid="se-cluster-switcher"
-              role="tablist"
-              aria-label="Chọn nhánh trong lộ trình SE Toàn diện"
-              className="flex flex-wrap items-center gap-2"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeCluster === 'core'}
-                data-testid="se-cluster-tab-core"
-                onClick={() => {
-                  if (activeCluster !== 'core') {
-                    setActiveCluster('core')
-                    setPanelSwitchCount((c) => c + 1)
-                  }
-                }}
-                className={`pl-press px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer transition-colors whitespace-nowrap ${
-                  activeCluster === 'core'
-                    ? 'bg-brand text-on-brand border-brand'
-                    : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-brand hover:text-on-surface'
-                }`}
-              >
-                Trục nền Core ({coreDone}/{coreTotal})
-              </button>
-              {SE_CLUSTER_ORDER.map((cSlug) => {
-                const items = data.clusterNodes[cSlug]
-                const done = items.filter((n) => (n.has_code_challenge ? n.depth_level_norm >= 1.0 : n.depth_level_norm >= 0.75)).length
-                const active = activeCluster === cSlug
-                const locked = Boolean(isPhase2Locked)
-                return (
-                  <button
-                    key={cSlug}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    aria-disabled={locked || undefined}
-                    aria-describedby={locked ? 'se-phase2-lock-hint' : undefined}
-                    data-locked={locked ? 'true' : undefined}
-                    data-testid={`se-cluster-tab-${cSlug}`}
-                    onClick={() => {
-                      if (locked) {
-                        onNotify?.(
-                          `Hoàn thành thêm ${coreRemaining} chủ đề Core Spine để mở khóa nhánh ${getClusterDisplayName(cSlug)}.`,
-                          'info',
-                        )
-                        return
-                      }
-                      if (activeCluster !== cSlug) {
-                        setActiveCluster(cSlug)
-                        setPanelSwitchCount((c) => c + 1)
-                      }
-                    }}
-                    className={`pl-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap ${
-                      locked
-                        ? 'bg-surface-container-low/60 text-outline border-outline-variant/60 opacity-75 cursor-pointer'
-                        : active
-                          ? 'bg-brand text-on-brand border-brand cursor-pointer'
-                          : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-brand hover:text-on-surface cursor-pointer'
-                    }`}
-                  >
-                    {locked && <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />}
-                    <span>
-                      {getClusterDisplayName(cSlug)} ({done}/{items.length})
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            {isPhase2Locked && (
-              <p id="se-phase2-lock-hint" className="text-[11px] text-on-surface-variant">
-                Hoàn thành {coreTotal}/{coreTotal} chủ đề Core Spine (còn {coreRemaining} bài) để mở khóa 5 nhánh chuyên sâu Pha 2.
-              </p>
-            )}
-          </div>
-
-          {isActiveClusterDone && (
-            <div
-              data-testid="se-cluster-completed-banner"
-              className="rounded-2xl border border-primary/35 bg-primary-container/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
-            >
-              <span className="inline-flex items-center gap-2 font-semibold text-on-primary-container">
-                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                <span>
-                  Chúc mừng! Bạn đã hoàn thành 100% cụm {getClusterDisplayName(activeCluster)}.
-                </span>
-              </span>
-              {nextIncompleteCluster && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveCluster(nextIncompleteCluster)
-                    setPanelSwitchCount((c) => c + 1)
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand hover:bg-brand-deep text-on-brand font-semibold cursor-pointer transition-colors"
-                >
-                  <span>Sang cụm {getClusterDisplayName(nextIncompleteCluster)}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          )}
+          <SeRoadmapClusterTabs
+            activeCluster={activeCluster}
+            coreDone={coreDone}
+            coreTotal={coreTotal}
+            coreRemaining={coreRemaining}
+            isPhase2Locked={Boolean(isPhase2Locked)}
+            isActiveClusterDone={isActiveClusterDone}
+            nextIncompleteCluster={nextIncompleteCluster}
+            clusterNodes={data.clusterNodes}
+            onSelectCluster={(next) => {
+              setActiveCluster(next)
+              setPanelSwitchCount((c) => c + 1)
+            }}
+            onNotify={onNotify}
+          />
 
           <div key={`${activeCluster}:${viewMode}`} className={panelSwitchCount > 0 ? 'pl-tab-panel-enter' : ''}>
           {viewMode === 'dag' ? (
             <RoadmapDagCanvas
               nodes={currentNodes}
-              recommendedSlug={recommendedSlug}
+              recommendedSlug={isLockedByOtherGoal ? undefined : recommendedSlug}
               focusNodeSlug={focusNodeSlug}
-              onOpenPlaybook={(node) => onOpenPlaybook(resolveDomainForNode(node.slug), node)}
-              onStartDepthProbe={(slug) => onStartDepthProbe(resolveDomainForNode(slug), slug)}
-              onStartCodeSandbox={(slug) => onStartCodeSandbox(resolveDomainForNode(slug), slug)}
-              onStartReview={(slug) => onStartReview(resolveDomainForNode(slug), slug)}
+              onOpenPlaybook={(node) =>
+                isLockedByOtherGoal && node.depth_level_norm < 0.75
+                  ? onChooseGoal?.('se_adaptive')
+                  : onOpenPlaybook(resolveDomainForNode(node.slug), node)
+              }
+              onStartDepthProbe={(slug) =>
+                isLockedByOtherGoal ? onChooseGoal?.('se_adaptive') : onStartDepthProbe(resolveDomainForNode(slug), slug)
+              }
+              onStartCodeSandbox={(slug) =>
+                isLockedByOtherGoal ? onChooseGoal?.('se_adaptive') : onStartCodeSandbox(resolveDomainForNode(slug), slug)
+              }
+              onStartReview={(slug) =>
+                isLockedByOtherGoal ? onChooseGoal?.('se_adaptive') : onStartReview(resolveDomainForNode(slug), slug)
+              }
             />
           ) : (
             <div className="space-y-6">
@@ -514,14 +469,28 @@ export function SeAdaptiveRoadmapPage({
                       <MultiDomainKgNodeCard
                         key={node.slug}
                         node={node}
-                        isRecommended={node.slug === recommendedSlug}
+                        isRecommended={!isLockedByOtherGoal && node.slug === recommendedSlug}
                         isFocused={node.slug === focusNodeSlug}
                         showGoalBadge={false}
-                        onOpenPlaybook={(n) => onOpenPlaybook(resolveDomainForNode(n.slug), n)}
-                        onStartDepthProbe={(slug) => onStartDepthProbe(resolveDomainForNode(slug), slug)}
-                        onStartCodeSandbox={(slug) => onStartCodeSandbox(resolveDomainForNode(slug), slug)}
-                        onStartReview={(slug) => onStartReview(resolveDomainForNode(slug), slug)}
+                        isGoalLocked={isLockedByOtherGoal}
+                        onOpenPlaybook={(n) =>
+                          isLockedByOtherGoal && n.depth_level_norm < 0.75
+                            ? onChooseGoal?.('se_adaptive')
+                            : onOpenPlaybook(resolveDomainForNode(n.slug), n)
+                        }
+                        onStartDepthProbe={(slug) =>
+                          isLockedByOtherGoal ? onChooseGoal?.('se_adaptive') : onStartDepthProbe(resolveDomainForNode(slug), slug)
+                        }
+                        onStartCodeSandbox={(slug) =>
+                          isLockedByOtherGoal ? onChooseGoal?.('se_adaptive') : onStartCodeSandbox(resolveDomainForNode(slug), slug)
+                        }
+                        onStartReview={(slug) =>
+                          isLockedByOtherGoal && node.depth_level_norm < 0.75
+                            ? onChooseGoal?.('se_adaptive')
+                            : onStartReview(resolveDomainForNode(slug), slug)
+                        }
                         onFocusPrerequisite={handleFocusNode}
+                        onRequestSwitchGoal={() => onChooseGoal?.('se_adaptive')}
                       />
                     ))}
                   </div>

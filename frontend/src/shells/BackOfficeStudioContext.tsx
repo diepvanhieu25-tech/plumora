@@ -23,12 +23,31 @@ export function BackOfficeStudioProvider({
   const [selectedDepthTier, setSelectedDepthTier] = useState(3)
   const [isDirty, setIsDirtyState] = useState(false)
   const isDirtyRef = useRef(false)
+  const dirtySourcesRef = useRef<Set<string>>(new Set())
+  const discardHandlersRef = useRef<Map<string, () => void>>(new Map())
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
 
-  const setIsDirty = useCallback((dirty: boolean) => {
-    isDirtyRef.current = dirty
-    setIsDirtyState(dirty)
+  const setDirtySource = useCallback((sourceId: string, dirty: boolean) => {
+    if (dirty) dirtySourcesRef.current.add(sourceId)
+    else dirtySourcesRef.current.delete(sourceId)
+    const nextDirty = dirtySourcesRef.current.size > 0
+    isDirtyRef.current = nextDirty
+    setIsDirtyState(nextDirty)
   }, [])
+
+  const registerDiscardHandler = useCallback((sourceId: string, handler: () => void) => {
+    discardHandlersRef.current.set(sourceId, handler)
+    return () => {
+      if (discardHandlersRef.current.get(sourceId) === handler) {
+        discardHandlersRef.current.delete(sourceId)
+      }
+    }
+  }, [])
+
+  const setIsDirty = useCallback(
+    (dirty: boolean) => setDirtySource('default', dirty),
+    [setDirtySource],
+  )
 
   useEffect(() => {
     setSelectedDomainSlugState(initialDomainSlug)
@@ -95,6 +114,10 @@ export function BackOfficeStudioProvider({
 
   const confirmDiscard = useCallback(() => {
     const fn = pendingAction
+    for (const discard of discardHandlersRef.current.values()) {
+      discard()
+    }
+    dirtySourcesRef.current.clear()
     isDirtyRef.current = false
     setIsDirtyState(false)
     setPendingAction(null)
@@ -118,6 +141,8 @@ export function BackOfficeStudioProvider({
       setSelectedDepthTier,
       isDirty,
       setIsDirty,
+      setDirtySource,
+      registerDiscardHandler,
       requestGuardedAction,
       pendingNavigationPrompt: {
         open: pendingAction !== null,
@@ -134,8 +159,11 @@ export function BackOfficeStudioProvider({
       selectedConceptSlug,
       setSelectedConceptSlug,
       selectedDepthTier,
+      setSelectedDepthTier,
       isDirty,
       setIsDirty,
+      setDirtySource,
+      registerDiscardHandler,
       requestGuardedAction,
       pendingAction,
       confirmDiscard,

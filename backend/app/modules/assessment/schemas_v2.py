@@ -27,6 +27,8 @@ class PlacementStartResponse(BaseModel):
     domain_slug: str
     max_questions: int
     current_question: PlacementQuestionItem | None
+    steps_completed: int = 0
+    resumed: bool = False
 
 
 class PlacementSkipResponse(BaseModel):
@@ -102,6 +104,10 @@ class PlaybookCompleteResponse(BaseModel):
     idempotent_replay: bool = False
     updated_competency: UpdatedCompetencyOut
     quick_check_explanations: dict[str, str] = Field(default_factory=dict)
+    quick_check_passed: bool | None = None
+    quick_check_correct: int | None = None
+    quick_check_total: int | None = None
+    quick_check_correct_keys: dict[str, str] = Field(default_factory=dict)
     unlocked_concepts: list[dict[str, str]] = Field(default_factory=list)
 
 
@@ -380,6 +386,7 @@ class V2RecommendationRequest(BaseModel):
     """Request for POST /api/v2/recommendations."""
 
     domain_slug: str
+    preview: bool = False
 
 
 class V2RecommendedAction(BaseModel):

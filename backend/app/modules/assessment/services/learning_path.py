@@ -158,10 +158,15 @@ def get_user_learning_path_for_domain(
         else compute_goal_subgraph_slugs(topology, target_slugs)
     )
 
+    se_topo = c_port.get_domain_topology("se_adaptive") if is_se_adaptive else None
+    lab_nodes = se_topo.nodes if se_topo is not None else topology.nodes
+    has_lab_by_slug = {n.concept_slug: bool(n.has_code_challenge) for n in lab_nodes}
+
     mastered_cnt = sum(
         1
         for slug in subgraph
-        if (c := comp_map.get(slug)) is not None and c.depth_level_norm >= 1.0
+        if (c := comp_map.get(slug)) is not None
+        and c.depth_level_norm >= (1.0 if has_lab_by_slug.get(slug, True) else 0.75)
     )
     deep_or_more_cnt = sum(
         1
@@ -169,7 +174,7 @@ def get_user_learning_path_for_domain(
         if (c := comp_map.get(slug)) is not None and c.depth_level_norm >= 0.75
     )
     total_weight = sum(
-        min(1.0, max(0.0, float(c.depth_level_norm)))
+        min(1.0, max(0.0, float(c.depth_level_norm)) / (1.0 if has_lab_by_slug.get(slug, True) else 0.75))
         for slug in subgraph
         if (c := comp_map.get(slug)) is not None
     )

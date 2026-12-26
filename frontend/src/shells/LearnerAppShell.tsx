@@ -1,12 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  apiGetActiveLearningPath,
-  apiGetDiscoveryStatus,
-  apiGetDomains,
-  apiGetGoalBlueprints,
-  apiGetV2Recommendation,
-  type DiscoveryStatusResponse,
-} from '../api'
+import { useEffect, useState } from 'react'
 import { GoalChangeModal } from '../components/learner/GoalChangeModal'
 import { LearnerFloatingRail, MobileOverviewNav } from '../components/learner/LearnerFloatingRail'
 import { LearnerTopHeader } from '../components/learner/LearnerTopHeader'
@@ -15,8 +7,9 @@ import { PlumiCompanionDock } from '../components/learner/PlumiCompanionDock'
 import { LearnerSyncProgressBar, PortalTransitionLoader } from '../components/learner/PortalTransitionLoader'
 import { StatusAlertBanner } from '../components/ui/StatusAlertBanner'
 import { parseLearnerInternalUrl, type AssessmentSessionMode } from '../core/router'
+import { useLearnerPortalBootstrap } from '../hooks/useLearnerPortalBootstrap'
 import { getDomainDisplayName } from '../utils/learningUiFormatters'
-import { setLearnerCacheScope } from '../utils/learnerQueryCache'
+import { invalidateLearnerCache, setLearnerCacheScope } from '../utils/learnerQueryCache'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
 import { CodeSandboxPage } from '../pages/learner/CodeSandboxPage'
 import { DepthProbePage } from '../pages/learner/DepthProbePage'
@@ -29,12 +22,9 @@ import type {
   ActiveLearningPathResponse,
   ActiveView,
   DomainRoadmapNode,
-  DomainsListResponse,
   LearnerUser,
-  SeGoalBlueprint,
   ToastType,
   UserLearningPathResponse,
-  V2RecommendationResponse,
 } from '../types'
 
 interface LearnerAppShellProps {
@@ -59,12 +49,6 @@ interface LearnerAppShellProps {
   onNotify?: (message: string, type?: ToastType) => void
 }
 
-interface PortalBootstrapBundle {
-  domainsData: DomainsListResponse
-  blueprints: SeGoalBlueprint[]
-  activePathRes: ActiveLearningPathResponse
-  initialRec: V2RecommendationResponse | null
-}
 
 export function LearnerAppShell({
   user,
@@ -81,12 +65,6 @@ export function LearnerAppShell({
   // Scope learner SWR cache synchronously before child hooks read it on initial render.
   setLearnerCacheScope(user.id)
   const [playbookNode, setPlaybookNode] = useState<DomainRoadmapNode | null>(null)
-  const [discoveryStatus, setDiscoveryStatus] = useState<DiscoveryStatusResponse | null>(null)
-  const [bootstrapBundle, setBootstrapBundle] = useState<PortalBootstrapBundle | null>(null)
-  const [activePathOverride, setActivePathOverride] = useState<ActiveLearningPathResponse | null>(null)
-  const [bootstrapError, setBootstrapError] = useState<string | null>(null)
-  const [retryBootstrapTick, setRetryBootstrapTick] = useState(0)
-  const [portalReady, setPortalReady] = useState<boolean>(activeView !== 'domains' || skipInitialLoader)
   const [progressVersion, setProgressVersion] = useState(0)
   const [returnToSeRoadmap, setReturnToSeRoadmap] = useState(false)
   const [goalSwitchOpen, setGoalSwitchOpen] = useState(false)
@@ -96,7 +74,25 @@ export function LearnerAppShell({
       ? window.matchMedia('(min-width: 1024px)').matches
       : true,
   )
-  const discoveryCheckedRef = useRef<string | null>(null)
+
+  const {
+    discoveryStatus,
+    setDiscoveryStatus,
+    bootstrapBundle,
+    setBootstrapBundle,
+    activePathOverride,
+    setActivePathOverride,
+    bootstrapError,
+    retryBootstrap,
+    portalReady,
+  } = useLearnerPortalBootstrap({
+    userId: user.id,
+    activeView,
+    skipInitialLoader,
+    progressVersion,
+    onRedirectDiscovery: () => onNavigate('onboarding_discover'),
+    onInitialReady,
+  })
 
   useEffect(() => {
     const mq = typeof window !== 'undefined' ? window.matchMedia?.('(min-width: 1024px)') : null
@@ -106,7 +102,12 @@ export function LearnerAppShell({
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  const handleProgressMutated = () => setProgressVersion((v) => v + 1)
+  const handleProgressMutated = () => {
+    invalidateLearnerCache('learner:playbook:')
+    invalidateLearnerCache('learner:')
+    setPlaybookNode(null)
+    setProgressVersion((v) => v + 1)
+  }
   const markDiscovery = (key: 'skipped' | 'completed') =>
     setDiscoveryStatus((prev) => ({ ...(prev ?? { completed: false, skipped: false, profile: null }), [key]: true, should_prompt_discovery: false }))
   const applySavedGoal = (savedPath: UserLearningPathResponse, skipPlacement = false) => {
@@ -129,95 +130,6 @@ export function LearnerAppShell({
     if (mode === 'Code_Practice') return onNavigate('code_sandbox', { domainSlug: dest, conceptSlug: slug })
     onNavigate('depth_probe', { domainSlug: dest, conceptSlug: slug, sessionMode: mode === 'Spaced_Review' ? 'spaced_review' : 'depth_probe' })
   }
-
-  const activeViewRef = useRef(activeView)
-  activeViewRef.current = activeView
-  const onNavigateRef = useRef(onNavigate)
-  onNavigateRef.current = onNavigate
-  const skipInitialLoaderRef = useRef(skipInitialLoader)
-  skipInitialLoaderRef.current = skipInitialLoader
-  const onInitialReadyRef = useRef(onInitialReady)
-  onInitialReadyRef.current = onInitialReady
-
-  useEffect(() => {
-    let active = true
-    const startedAt = Date.now()
-    const isInitialEnter = discoveryCheckedRef.current !== user.id
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-    const isTestEnv = import.meta.env?.MODE === 'test'
-    const minTransitionMs = isInitialEnter && activeViewRef.current === 'domains' && !skipInitialLoaderRef.current && !isTestEnv && !prefersReducedMotion ? 320 : 0
-
-    setBootstrapError(null)
-    Promise.all([
-      apiGetDiscoveryStatus(),
-      apiGetDomains(),
-      apiGetActiveLearningPath(),
-      apiGetGoalBlueprints(),
-    ])
-      .then(async ([st, domainsRes, activePathRes, bpRes]) => {
-        if (!active) return
-        setDiscoveryStatus(st)
-        const shouldRedirectDiscovery =
-          activeViewRef.current === 'domains' &&
-          discoveryCheckedRef.current !== user.id &&
-          st.should_prompt_discovery
-
-        discoveryCheckedRef.current = user.id
-
-        if (shouldRedirectDiscovery) {
-          setActivePathOverride(null)
-          setBootstrapBundle({
-            domainsData: domainsRes,
-            blueprints: bpRes.blueprints,
-            activePathRes,
-            initialRec: null,
-          })
-          onNavigateRef.current('onboarding_discover')
-          return
-        }
-
-        const activePath = activePathRes.active_path
-        const isSeGoal =
-          activePath?.path_mode === 'se_adaptive' ||
-          activePath?.goal_blueprint_slug === 'fresher-se-core'
-        const targetRecSlug = isSeGoal ? 'se_adaptive' : activePath?.domain_slug || null
-        const initialRec = targetRecSlug
-          ? await apiGetV2Recommendation(targetRecSlug).catch(() => null)
-          : null
-        if (!active) return
-        setActivePathOverride(null)
-        setBootstrapBundle({
-          domainsData: domainsRes,
-          blueprints: bpRes.blueprints,
-          activePathRes,
-          initialRec,
-        })
-      })
-      .catch((err: unknown) => {
-        if (!active) return
-        setBootstrapError(
-          err instanceof Error ? err.message : 'Không thể tải dữ liệu lộ trình học tập.',
-        )
-      })
-      .finally(() => {
-        if (!active) return
-        const remaining = minTransitionMs - (Date.now() - startedAt)
-        if (remaining > 0) {
-          window.setTimeout(() => {
-            if (active) { setPortalReady(true); onInitialReadyRef.current?.() }
-          }, remaining)
-        } else {
-          setPortalReady(true)
-          onInitialReadyRef.current?.()
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [user.id, progressVersion, retryBootstrapTick])
 
   const effectiveActivePathRes = activePathOverride ?? bootstrapBundle?.activePathRes ?? null
   const resolvedActivePath = effectiveActivePathRes?.active_path ?? null
@@ -266,6 +178,7 @@ export function LearnerAppShell({
 
   const renderPlumi = (placement: 'rail' | 'topbar') => (
     <PlumiCompanionDock
+      userId={user.id}
       activeView={activeView}
       domainSlug={isSeAdaptiveGoal && activeView === 'se_roadmap' ? 'se_adaptive' : effectiveDomainSlug}
       conceptSlug={conceptSlug}
@@ -363,7 +276,7 @@ export function LearnerAppShell({
             variant="error"
             title="Không thể tải dữ liệu học tập"
             message={bootstrapError}
-            onRetry={() => setRetryBootstrapTick((t) => t + 1)}
+            onRetry={retryBootstrap}
             data-testid="shell-bootstrap-error-banner"
           />
         ) : null}
@@ -458,6 +371,14 @@ export function LearnerAppShell({
             progressVersion={progressVersion}
             onBackToHub={() => onNavigate('domains')}
             onSwitchDomain={(slug) => onNavigate('domain_roadmap', { domainSlug: slug })}
+            onGoalSaved={(saved) => {
+              applySavedGoal(saved)
+              if (saved.path_mode === 'se_adaptive' || saved.goal_blueprint_slug === 'fresher-se-core') {
+                onNavigate('se_roadmap')
+              } else if (saved.domain_slug && saved.domain_slug !== domainSlug) {
+                onNavigate('domain_roadmap', { domainSlug: saved.domain_slug })
+              }
+            }}
             onProgressMutated={handleProgressMutated}
             onNotify={onNotify}
             onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
@@ -524,6 +445,7 @@ export function LearnerAppShell({
       {blueprints.length > 0 && (
         <GoalChangeModal
           open={goalSwitchOpen}
+          mode={resolvedActivePath ? 'change' : 'select_initial'}
           blueprints={blueprints}
           currentDomainSlug={resolvedActivePath?.domain_slug}
           currentBlueprintSlug={resolvedActivePath?.goal_blueprint_slug}

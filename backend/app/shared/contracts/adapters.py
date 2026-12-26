@@ -139,7 +139,7 @@ class SqlContentCatalogAdapter:
 
             return build_se_adaptive_topology_from_sql(self._db)
         dom = self._db.get(DomainModel, domain_slug)
-        if dom is None:
+        if dom is None or not dom.is_published:
             return None
         db_nodes = self._db.scalars(
             select(DomainConceptMapModel)
@@ -223,7 +223,13 @@ class SqlContentCatalogAdapter:
 
     def get_concept_bundle(self, concept_slug: str) -> ConceptBundleDTO | None:
         node = self._db.scalars(
-            select(DomainConceptMapModel).where(DomainConceptMapModel.concept_slug == concept_slug)
+            select(DomainConceptMapModel)
+            .join(DomainModel, DomainModel.slug == DomainConceptMapModel.domain_slug)
+            .where(
+                DomainConceptMapModel.concept_slug == concept_slug,
+                DomainModel.is_published.is_(True),
+                DomainConceptMapModel.lifecycle_status == "published",
+            )
         ).first()
         if node is None:
             return None
@@ -309,23 +315,32 @@ class CachedHttpContentCatalogAdapter:
         self._redis_url = redis_url or settings.redis_url
 
     def get_domain_topology(self, domain_slug: str) -> DomainTopologyDTO | None:
+        from app.shared.events.internal_client import _get_current_kg_epoch
+
         key = _kg_redis_key(domain_slug)
-        try:
-            r_client = get_redis_client(self._redis_url, decode_responses=True, socket_timeout=0.3)
-            raw = r_client.get(key)
-            if isinstance(raw, str):
-                return _domain_dto_from_bundle(json.loads(raw))
-        except (redis.RedisError, OSError, ValueError, KeyError) as exc:
-            logger.warning("Redis KG cache read failed for '%s': %s", domain_slug, exc)
+        current_epoch = _get_current_kg_epoch()
+        if current_epoch is not None:
+            try:
+                r_client = get_redis_client(self._redis_url, decode_responses=True, socket_timeout=0.3)
+                raw = r_client.get(key)
+                if isinstance(raw, str):
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, dict) and parsed.get("_kg_epoch") == current_epoch:
+                        return _domain_dto_from_bundle(parsed)
+            except (redis.RedisError, OSError, ValueError, KeyError) as exc:
+                logger.warning("Redis KG cache read failed for '%s': %s", domain_slug, exc)
 
         bundle = fetch_domain_bundle_internal(domain_slug)
         if bundle is None:
             return None
-        try:
-            r_client = get_redis_client(self._redis_url, decode_responses=True, socket_timeout=0.3)
-            r_client.set(key, json.dumps(bundle), ex=KG_REDIS_TTL_SECONDS)
-        except (redis.RedisError, OSError) as exc:
-            logger.warning("Redis KG cache warm failed for '%s': %s", domain_slug, exc)
+        if current_epoch is not None:
+            try:
+                r_client = get_redis_client(self._redis_url, decode_responses=True, socket_timeout=0.3)
+                tagged = dict(bundle)
+                tagged["_kg_epoch"] = current_epoch
+                r_client.set(key, json.dumps(tagged), ex=KG_REDIS_TTL_SECONDS)
+            except (redis.RedisError, OSError) as exc:
+                logger.warning("Redis KG cache warm failed for '%s': %s", domain_slug, exc)
         return _domain_dto_from_bundle(bundle)
 
     def get_concept_bundle(self, concept_slug: str) -> ConceptBundleDTO | None:
@@ -341,7 +356,7 @@ class CachedHttpContentCatalogAdapter:
                 concept_slug=str(ch_d["concept_slug"]),
                 title=str(ch_d["title"]),
                 language=str(ch_d["language"]),
-                lab_type=str(ch_d.get("lab_type", "pr_audit")),
+                lab_type=str(ch_d.get("lab_type", "code_fix")),
                 lab_config_json=dict(ch_d.get("lab_config_json") or {}),
                 prompt=str(ch_d["prompt"]),
                 buggy_starter_code=str(ch_d["buggy_starter_code"]),
@@ -365,6 +380,7 @@ class CachedHttpContentCatalogAdapter:
                 title=str(n["title"]),
                 tier=int(n["tier"]),
                 is_shared=bool(n.get("is_shared", False)),
+                sdlc_cluster=str(n.get("sdlc_cluster") or n["domain_slug"]),
                 prerequisites=tuple(str(p) for p in n.get("prerequisites_json", [])),
                 lesson_markdown=str(n.get("lesson_markdown", "")),
                 diagram_dsl_json=n.get("diagram_dsl_json"),

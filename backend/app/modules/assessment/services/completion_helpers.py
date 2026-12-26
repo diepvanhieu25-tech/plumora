@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from plumora_rl.domain import LearningMode, MultiObjectiveRewardCalculator
@@ -109,6 +109,7 @@ def emit_competency_outbox_event_in_tx(
             "has_lab_mask": has_lab_mask,
             "obs_before": obs_before,
             "obs_after": obs_after,
+            "occurred_at": datetime.now(UTC).isoformat(),
         },
     )
 
@@ -386,6 +387,7 @@ def evaluate_quick_check_with_guidance(
             "passed": True,
             "review_sections": [],
             "explanations": {},
+            "correct_keys": {},
         }
 
     answers_by_id = {
@@ -397,10 +399,12 @@ def evaluate_quick_check_with_guidance(
     evaluated_cnt = 0
     review_sections: list[str] = []
     explanations: dict[str, str] = {}
+    correct_keys: dict[str, str] = {}
 
     for idx, mc in enumerate(valid_checks, start=1):
         qid = str(mc["id"])
         expected = str(mc.get("correct_key") or mc.get("correct_option") or "").strip().upper()
+        correct_keys[qid] = expected
         sel = answers_by_id.get(qid, "")
         if sel:
             evaluated_cnt += 1
@@ -416,13 +420,15 @@ def evaluate_quick_check_with_guidance(
 
     total = len(valid_checks)
     passed = evaluated_cnt == total and (correct_cnt / total) >= 0.80
+    reveal = passed or reveal_explanations
     return {
         "total": total,
         "evaluated": evaluated_cnt,
         "correct": correct_cnt,
         "passed": passed,
         "review_sections": review_sections,
-        "explanations": explanations if (passed or reveal_explanations) else {},
+        "explanations": explanations if reveal else {},
+        "correct_keys": correct_keys if reveal else {},
     }
 
 

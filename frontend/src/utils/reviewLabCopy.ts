@@ -8,6 +8,35 @@ export interface PersistedReviewSubmission {
   reviewResult: EngineeringLabReviewSubmitResponse
 }
 
+export function getInitialReviewState(
+  challenge: CodeChallengeOut,
+  isPracticeMode: boolean,
+  persistedReview: PersistedReviewSubmission | null,
+  restoredReview: EngineeringLabReviewSubmitResponse | null,
+): {
+  selectedLines: number[]
+  selectedCauses: string[]
+  explanation: string
+  reviewResult: EngineeringLabReviewSubmitResponse | null
+} {
+  if (isPracticeMode) return { selectedLines: [], selectedCauses: [], explanation: '', reviewResult: null }
+  if (persistedReview) {
+    return {
+      selectedLines: [...persistedReview.selectedLines],
+      selectedCauses: [...persistedReview.selectedCauses],
+      explanation: persistedReview.explanation,
+      reviewResult: persistedReview.reviewResult,
+    }
+  }
+  const saved = challenge.already_passed ? challenge.last_passed_review : null
+  return {
+    selectedLines: saved ? [...(saved.selected_lines ?? [])] : [],
+    selectedCauses: saved ? [...(saved.selected_causes ?? [])] : [],
+    explanation: saved?.review_explanation ?? '',
+    reviewResult: restoredReview,
+  }
+}
+
 export const REVIEW_TOKEN_COLOR_CLASS: Record<SyntaxTokenType, string> = {
   keyword: 'text-syntax-keyword font-semibold',
   string: 'text-syntax-string',

@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -80,21 +80,47 @@ def persist_competency_experience_in_tx(
     c_val = str(payload["concept_slug"])
     mode_val = str(payload["action_mode"])
 
+    occurred_at: datetime | None = None
+    raw_occurred = payload.get("occurred_at")
+    if isinstance(raw_occurred, str) and raw_occurred.strip():
+        try:
+            parsed = datetime.fromisoformat(raw_occurred.replace("Z", "+00:00"))
+            occurred_at = parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+        except (ValueError, OverflowError):
+            occurred_at = None
+
     behavior_prob = 1.0
     try:
         with db.begin_nested():
-            # AC-V11.9-ADHERENCE-01..03: Match pending recommendations across both the completed
-            # sub-cluster and cross-domain "se_adaptive"; resolve once and supersede remaining stale rows.
+            # AC-V11.9-ADHERENCE-01..04: Match recommendations across both the completed sub-cluster
+            # and cross-domain "se_adaptive". When occurred_at is present, enforce causality
+            # (created_at <= occurred_at) and allow recovering pre-action rows superseded after
+            # occurred_at so an eager frontend refetch never turns a correct step into a false override.
             candidate_domains = list({dom_val, "se_adaptive"})
+            if occurred_at is not None:
+                status_filter = or_(
+                    RecommendationLogModel.outcome_status == "pending",
+                    and_(
+                        RecommendationLogModel.outcome_status == "superseded",
+                        RecommendationLogModel.resolved_at.is_not(None),
+                        RecommendationLogModel.resolved_at >= occurred_at,
+                    ),
+                )
+                query = select(RecommendationLogModel).where(
+                    RecommendationLogModel.user_id == uid_val,
+                    RecommendationLogModel.domain_slug.in_(candidate_domains),
+                    RecommendationLogModel.created_at <= occurred_at,
+                    status_filter,
+                )
+            else:
+                query = select(RecommendationLogModel).where(
+                    RecommendationLogModel.user_id == uid_val,
+                    RecommendationLogModel.domain_slug.in_(candidate_domains),
+                    RecommendationLogModel.outcome_status == "pending",
+                )
             pending_rows = list(
                 db.scalars(
-                    select(RecommendationLogModel)
-                    .where(
-                        RecommendationLogModel.user_id == uid_val,
-                        RecommendationLogModel.domain_slug.in_(candidate_domains),
-                        RecommendationLogModel.outcome_status == "pending",
-                    )
-                    .order_by(RecommendationLogModel.created_at.desc())
+                    query.order_by(RecommendationLogModel.created_at.desc())
                 ).all()
             )
             if pending_rows:
@@ -115,7 +141,9 @@ def persist_competency_experience_in_tx(
                 for other in pending_rows:
                     if other.id != target_rec.id:
                         other.outcome_status = "superseded"
-                        other.resolved_at = now_utc
+                        # Leave resolved_at=None when superseded by an action event so an out-of-order
+                        # event cannot resurrect this row via the refetch-recovery (resolved_at >= occurred_at) check.
+                        other.resolved_at = None
                 rec_prob = float(getattr(target_rec, "behavior_prob", 1.0) or 1.0)
                 if matched:
                     behavior_prob = round(max(1e-6, min(1.0, rec_prob)), 6)

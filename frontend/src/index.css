@@ -458,48 +458,8 @@
     transform: translateY(-1px);
   }
 
-  .pl-bo-spotlight,
-  .pl-brand-panel,
-  .pl-learn-hero-banner,
-  .pl-ai-spotlight {
-    background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-deep) 100%);
-    color: var(--color-on-brand);
-    border-radius: 1rem;
-    border: 1px solid var(--color-brand-border);
-    box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--color-brand) 42%, transparent);
-  }
-
-  .pl-cta-lizard {
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-    font-weight: 600;
-    border: 1px solid color-mix(in srgb, var(--color-brand) 16%, transparent);
-    box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--color-brand) 18%, transparent);
-    transition: background-color 150ms var(--ease-unslop), transform 120ms var(--ease-unslop);
-  }
-
-  .pl-cta-lizard:hover:not(:disabled) {
-    background-color: var(--color-accent-hover);
-  }
-
-  .pl-cta-lizard:active:not(:disabled) {
-    transform: scale(0.985);
-  }
-
   .pl-gradient-bar {
     background: var(--gradient-brand-bar);
-  }
-
-  .pl-nav-pill {
-    box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--color-brand) 22%, transparent);
-  }
-
-  .pl-public-grid {
-    background-image: radial-gradient(
-      color-mix(in srgb, var(--color-outline-variant) 75%, transparent) 1px,
-      transparent 1px
-    );
-    background-size: 24px 24px;
   }
 
   .pl-card-lift {
@@ -900,11 +860,6 @@ pre,
   transform-origin: center 75%;
 }
 
-.pl-mascot-orbit {
-  transform-origin: 32px 38px;
-  animation: plMascotOrbit 5.5s linear infinite;
-}
-
 @keyframes plPlumiBeacon {
   0% {
     transform: scale(0.96);
@@ -1038,7 +993,6 @@ pre,
   .pl-flash-fail,
   .pl-mascot-float,
   .pl-mascot-alive,
-  .pl-mascot-orbit,
   .pl-plumi-beacon,
   .pl-peek-enter,
   .pl-view-enter,

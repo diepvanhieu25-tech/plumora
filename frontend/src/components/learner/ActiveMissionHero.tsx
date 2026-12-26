@@ -34,6 +34,7 @@ interface ActiveMissionHeroProps {
   activeBlueprint?: SeGoalBlueprint | null
   initialRec?: V2RecommendationResponse | null
   discoveryCompleted?: boolean
+  sePlacementCompleted?: boolean
   onSelectDomainRoadmap: (domainSlug: string) => void
   onOpenSeRoadmap?: () => void
   onStartPlacement?: (domainSlug: string) => void
@@ -58,6 +59,7 @@ export function ActiveMissionHero({
   activeBlueprint = null,
   initialRec = null,
   discoveryCompleted = false,
+  sePlacementCompleted = true,
   onSelectDomainRoadmap,
   onOpenSeRoadmap,
   onStartPlacement,
@@ -79,7 +81,11 @@ export function ActiveMissionHero({
     rec,
     discoveryCompleted,
     placementCompleted: Boolean(
-      dismissedPlacementSlug && dismissedPlacementSlug === activePath?.domain_slug,
+      dismissedPlacementSlug &&
+        dismissedPlacementSlug === (activePath?.path_mode === 'se_adaptive' ? 'se_adaptive' : activePath?.domain_slug),
+    ),
+    sePlacementCompleted: Boolean(
+      sePlacementCompleted || dismissedPlacementSlug === 'se_adaptive',
     ),
     totalProficient,
   })
@@ -140,11 +146,12 @@ export function ActiveMissionHero({
   }
 
   async function handleSkipPlacement() {
-    if (!primaryDomain || skippingPlacement) return
+    const targetSlug = mission.isSeAdaptive ? 'se_adaptive' : primaryDomain?.slug
+    if (!targetSlug || skippingPlacement) return
     setSkippingPlacement(true)
     try {
-      await apiSkipPlacement(primaryDomain.slug)
-      setDismissedPlacementSlug(primaryDomain.slug)
+      await apiSkipPlacement(targetSlug)
+      setDismissedPlacementSlug(targetSlug)
       onNotify?.('Đã bỏ qua định vị đầu vào. Bạn có thể bắt đầu học ngay từ Tầng 1.', 'info')
       onProgressMutated?.()
     } catch {
@@ -154,14 +161,16 @@ export function ActiveMissionHero({
     }
   }
 
-  const heroStage: 'discovery' | 'no_goal' | 'placement' | 'active' =
+  const heroStage: 'discovery' | 'no_goal' | 'placement' | 'phase1_transition' | 'active' =
     mission.stage === 'discovery'
       ? 'discovery'
       : mission.stage === 'no_goal'
         ? 'no_goal'
-        : mission.stage === 'pre_placement' && primaryDomain && onStartPlacement
-          ? 'placement'
-          : 'active'
+        : mission.stage === 'phase1_transition'
+          ? 'phase1_transition'
+          : mission.stage === 'pre_placement' && primaryDomain && onStartPlacement
+            ? 'placement'
+            : 'active'
 
   if (mission.stage === 'completed') {
     return (
@@ -186,9 +195,11 @@ export function ActiveMissionHero({
       ? 'Định hướng cùng Plumi'
       : heroStage === 'no_goal'
         ? 'Chọn mục tiêu'
-        : heroStage === 'placement'
-          ? 'Định vị'
-          : (modeInfo?.label ?? 'Lộ trình thích ứng')
+        : heroStage === 'phase1_transition'
+          ? 'Chọn chuyên ngành Pha 2'
+          : heroStage === 'placement'
+            ? 'Định vị'
+            : (modeInfo?.label ?? 'Lộ trình thích ứng')
 
   return (
     <section
@@ -237,10 +248,15 @@ export function ActiveMissionHero({
                 <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
                 <span>Bước 1 · Chọn mục tiêu</span>
               </p>
+            ) : heroStage === 'phase1_transition' ? (
+              <p className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-on-brand/12 border border-on-brand/15 text-on-brand text-[11px] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
+                <span>Hoàn thành Pha 1 (6/6 Core Spine)</span>
+              </p>
             ) : heroStage === 'placement' ? (
               <p className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-on-brand/12 border border-on-brand/15 text-on-brand text-[11px] font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full bg-gold-accent shrink-0" aria-hidden="true" />
-                <span>Bước 2/2 · Định vị · {primaryDomain?.title}</span>
+                <span>Bước 2/2 · Định vị · {mission.isSeAdaptive ? 'SE Toàn diện' : primaryDomain?.title}</span>
               </p>
             ) : (
               recAction &&
@@ -263,9 +279,11 @@ export function ActiveMissionHero({
                   ? 'Chẩn đoán sở thích & mục tiêu nghề nghiệp'
                   : heroStage === 'no_goal'
                     ? 'Chưa chọn mục tiêu học tập'
-                    : heroStage === 'placement'
-                      ? 'Kiểm tra Định vị Đầu vào'
-                      : (recAction?.title ?? activeBlueprint?.title ?? 'Tiếp tục lộ trình học tập')}
+                    : heroStage === 'phase1_transition'
+                      ? 'Chọn mục tiêu chuyên ngành tiếp theo'
+                      : heroStage === 'placement'
+                        ? 'Kiểm tra Định vị Đầu vào'
+                        : (recAction?.title ?? activeBlueprint?.title ?? 'Tiếp tục lộ trình học tập')}
               </h2>
 
               <svg viewBox="0 0 64 64" className="w-14 h-14 shrink-0" aria-hidden="true">
@@ -310,9 +328,11 @@ export function ActiveMissionHero({
                 ? 'Trò chuyện 4 câu ngắn cùng Plumi (chưa tới 1 phút) để chọn đúng lộ trình khởi đầu vừa sức nhất.'
                 : heroStage === 'no_goal'
                   ? 'Chọn một mục tiêu nghề nghiệp phù hợp hoặc trò chuyện nhanh cùng Plumi để khởi tạo lộ trình riêng cho bạn.'
-                  : heroStage === 'placement'
-                    ? 'Đo nhanh tối đa 6 câu để xác định các khái niệm đã vững và bỏ qua phần cơ bản.'
-                    : 'Hoàn thành bước này để mở khóa khái niệm kế tiếp. Mở Plumi trên thanh trái để xem giải thích 3 bước.'}
+                  : heroStage === 'phase1_transition'
+                    ? 'Bạn đã vững 6/6 nền tảng cốt lõi. Chọn 1 trong 5 chuyên ngành để đào sâu tiếp, hoặc mở Lộ trình SE xem Top gợi ý phù hợp nhất.'
+                    : heroStage === 'placement'
+                      ? 'Đo nhanh tối đa 6 câu để xác định các khái niệm đã vững và bỏ qua phần cơ bản.'
+                      : 'Hoàn thành bước này để mở khóa khái niệm kế tiếp. Mở Plumi trên thanh trái để xem giải thích 3 bước.'}
             </p>
           </div>
         )}
@@ -356,11 +376,40 @@ export function ActiveMissionHero({
                 </div>
               )}
             </>
+          ) : heroStage === 'phase1_transition' ? (
+            <>
+              {(onOpenGoalChange || onToggleGoals) && (
+                <SlideActionButton
+                  variant="lime"
+                  onClick={() => (onOpenGoalChange ? onOpenGoalChange() : onToggleGoals?.())}
+                  testId="hero-phase1-choose-goal-btn"
+                  leadingIcon={<Target className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
+                  className="w-full px-5 py-3 text-xs sm:text-sm"
+                >
+                  Chọn mục tiêu chuyên ngành
+                </SlideActionButton>
+              )}
+              {(onOpenSeRoadmap || primaryDomain) && (
+                <div className="text-center pt-0.5">
+                  <button
+                    type="button"
+                    data-testid="hero-phase1-open-roadmap-btn"
+                    onClick={() => {
+                      if (onOpenSeRoadmap) onOpenSeRoadmap()
+                      else if (primaryDomain) onSelectDomainRoadmap(primaryDomain.slug)
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-on-brand-muted hover:text-on-brand hover:bg-on-brand/10 cursor-pointer transition-colors"
+                  >
+                    <span>Xem Top gợi ý trên Lộ trình SE</span>
+                  </button>
+                </div>
+              )}
+            </>
           ) : heroStage === 'placement' && primaryDomain && onStartPlacement ? (
             <>
               <SlideActionButton
                 variant="lime"
-                onClick={() => onStartPlacement(primaryDomain.slug)}
+                onClick={() => onStartPlacement(mission.isSeAdaptive ? 'se_adaptive' : primaryDomain.slug)}
                 testId="hero-start-placement-btn"
                 leadingIcon={<Compass className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
                 className="w-full px-5 py-3 text-xs sm:text-sm"
@@ -400,7 +449,11 @@ export function ActiveMissionHero({
           <span className="font-mono tabular-nums">
             {goalDisplay ? goalDisplay.footerLabel : `${totalProficient}/${totalNodes} hoàn thành`}
           </span>
-          {heroStage === 'active' && (primaryDomain || (mission.isSeAdaptive && onOpenSeRoadmap)) ? (
+          {(heroStage === 'active' ||
+            ((heroStage === 'phase1_transition' || heroStage === 'placement') &&
+              mission.isSeAdaptive &&
+              onOpenSeRoadmap)) &&
+          (primaryDomain || (mission.isSeAdaptive && onOpenSeRoadmap)) ? (
             <button
               type="button"
               onClick={() => {

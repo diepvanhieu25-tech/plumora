@@ -113,6 +113,8 @@ def register_user(
 
     repo = UserRepository(db)
     email = payload.email
+    if email is None and settings.app_env.strip().lower() == "production":
+        return JSONResponse(status_code=422, content={"error_code": "EMAIL_REQUIRED_IN_PRODUCTION", "message": "Môi trường production bắt buộc nhập địa chỉ email để xác thực OTP 6 số.", "details": {}})
     if email is not None and repo.get_by_email(email) is not None:
         return JSONResponse(
             status_code=409,
@@ -275,25 +277,17 @@ def resend_verification(payload: ResendVerificationRequest, db: DbSession) -> JS
             },
         )
     user = UserRepository(db).get_by_email(payload.email)
+    uniform_provider = "smtp" if getattr(settings, "smtp_host", "") else "console_fallback"
+    uniform_body = {
+        "sent": True,
+        "resend_cooldown_s": 60,
+        "delivery_provider": uniform_provider,
+        "message": "Nếu địa chỉ email tồn tại và chưa xác thực, chúng tôi đã gửi lại mã xác thực 6 số mới.",
+    }
     if user is None or user.email_verified:
-        return JSONResponse(
-            status_code=200,
-            content={
-                "sent": True,
-                "resend_cooldown_s": 60,
-                "message": "Nếu địa chỉ email tồn tại và chưa xác thực, chúng tôi đã gửi lại mã xác thực 6 số mới.",
-            },
-        )
-    delivery = issue_and_send_verification(db, user)
-    return JSONResponse(
-        status_code=200,
-        content={
-            "sent": bool(delivery["delivered"]),
-            "email_masked": delivery["email_masked"],
-            "resend_cooldown_s": delivery["resend_cooldown_s"],
-            "message": "Đã gửi lại mã xác thực 6 số. Vui lòng kiểm tra hộp thư đến (và mục Spam).",
-        },
-    )
+        return JSONResponse(status_code=200, content=uniform_body)
+    issue_and_send_verification(db, user)
+    return JSONResponse(status_code=200, content=uniform_body)
 
 
 @router.get("/oauth/{provider}/start")
@@ -379,22 +373,16 @@ def login_user(
         )
 
     if not getattr(user, "is_active", True):
-        return JSONResponse(
-            status_code=403,
-            content={
-                "error_code": "ACCOUNT_DISABLED",
-                "message": "Tài khoản này đã bị vô hiệu hóa bởi quản trị viên.",
-                "details": {},
-            },
-        )
+        return JSONResponse(status_code=403, content={"error_code": "ACCOUNT_DISABLED", "message": "Tài khoản này đã bị vô hiệu hóa bởi quản trị viên.", "details": {}})
 
     if user.email and not getattr(user, "email_verified", True):
+        provider = "smtp" if getattr(settings, "smtp_host", "") else "console_fallback"
         return JSONResponse(
             status_code=403,
             content={
                 "error_code": "EMAIL_NOT_VERIFIED",
                 "message": "Tài khoản chưa được xác thực email. Vui lòng nhập mã xác thực 6 số đã gửi tới hộp thư hoặc yêu cầu gửi lại mã mới.",
-                "details": {"email": user.email, "email_masked": mask_email(user.email)},
+                "details": {"email": user.email, "email_masked": mask_email(user.email), "delivery_provider": provider},
             },
         )
 

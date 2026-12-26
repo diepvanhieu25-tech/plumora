@@ -111,6 +111,31 @@ def delete_expert_draft_domain(
             )
         ).all()
     )
+    if domain_concept_slugs:
+        other_refs = set(
+            db.scalars(
+                select(DomainConceptMapModel.concept_slug).where(
+                    DomainConceptMapModel.concept_slug.in_(domain_concept_slugs),
+                    DomainConceptMapModel.domain_slug != slug,
+                )
+            ).all()
+        )
+        candidate_orphans = {s for s in domain_concept_slugs if s not in other_refs}
+        if candidate_orphans:
+            for other_bp in db.scalars(select(SeGoalBlueprintModel)).all():
+                bp_nodes = {str(x) for x in (other_bp.goal_nodes_json or [])}
+                overlap = sorted(candidate_orphans & bp_nodes)
+                if overlap:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail={
+                            "error_code": "DOMAIN_REFERENCED_BY_BLUEPRINT",
+                            "message": (
+                                f"Không thể xóa lĩnh vực vì Goal Blueprint '{other_bp.slug}' "
+                                f"đang tham chiếu chủ đề ({', '.join(overlap[:3])})."
+                            ),
+                        },
+                    )
     db.execute(delete(DomainConceptMapModel).where(DomainConceptMapModel.domain_slug == slug))
     if domain_concept_slugs:
         still_referenced = set(

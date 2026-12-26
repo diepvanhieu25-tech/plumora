@@ -356,7 +356,7 @@ export function DepthProbePage({
         }}
         rightSlot={
           <div className="flex flex-wrap items-center gap-2">
-            {!loading && stepItem && !isSpacedReview && (
+            {!loading && sessionStatus === 'active' && stepItem && !isSpacedReview && (
               <button
                 type="button"
                 disabled={submitting}

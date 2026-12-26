@@ -77,12 +77,12 @@ export function CodeSyntaxEditor({
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault()
-      if (readOnly) return
+      if (editorBlocked) return
       if (e.shiftKey) {
-        if (!editorBlocked) onRun()
+        onRun()
       } else if (onTryRun) {
         onTryRun()
-      } else if (!editorBlocked) {
+      } else {
         onRun()
       }
       return

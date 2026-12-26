@@ -63,7 +63,11 @@ def resolve_se_adaptive_goals_and_phase(
         incomplete = [
             n
             for n in c_nodes
-            if (comp_map.get(n.concept_slug) is None or float(comp_map[n.concept_slug].depth_level_norm) < 1.0)
+            if (
+                comp_map.get(n.concept_slug) is None
+                or float(comp_map[n.concept_slug].depth_level_norm)
+                < (1.0 if n.has_code_challenge else 0.75)
+            )
         ]
         if not incomplete:
             continue
@@ -80,6 +84,26 @@ def resolve_se_adaptive_goals_and_phase(
     _, best_cluster = max(started_candidates, key=lambda pair: (pair[0], pair[1]))
     spec_slugs = [n.concept_slug for n in ordered_nodes if n.sdlc_cluster == best_cluster]
     return list(dict.fromkeys([*core_slugs, *spec_slugs])), "specialization", best_cluster
+
+
+def has_completed_any_se_specialization_cluster(
+    ordered_nodes: list[ConceptNodeDTO],
+    comp_map: dict[str, UserNodeCompetencyDTO],
+) -> bool:
+    """Return True if at least one Phase 2 specialization cluster has reached 100% completion."""
+    node_slugs = {n.concept_slug for n in ordered_nodes}
+    core_set = {s for s in CORE_SPINE_SLUGS if s in node_slugs}
+    for c_name in ("backend", "frontend", "devops", "data_engineering", "testing_qa"):
+        c_nodes = [n for n in ordered_nodes if n.concept_slug not in core_set and n.sdlc_cluster == c_name]
+        if not c_nodes:
+            continue
+        if all(
+            (c := comp_map.get(n.concept_slug)) is not None
+            and float(c.depth_level_norm) >= (1.0 if n.has_code_challenge else 0.75)
+            for n in c_nodes
+        ):
+            return True
+    return False
 
 
 def build_cluster_attempt_stats(
@@ -107,6 +131,12 @@ def build_fallback_recommendation(
     state_source: str,
     snapshot: list[list[float]],
     attempt_stats: dict[str, ClusterAccuracyStatOut] | None = None,
+    *,
+    se_phase: str | None = None,
+    recommended_cluster: str | None = None,
+    se_phase1_transition_pending: bool = False,
+    cluster_pass_rates: dict[str, float] | None = None,
+    session_fatigue_signal: float = 0.0,
 ) -> V2RecommendationResponse:
     """Deterministic pedagogical fallback when checkpoint is missing/corrupt (never labeled gnn_ppo)."""
     feats = obs.node_features
@@ -141,7 +171,12 @@ def build_fallback_recommendation(
             retention_alert=True,
             checkpoint_sha256="",
             node_features_snapshot=snapshot,
+            se_phase=se_phase,
+            recommended_cluster=recommended_cluster,
+            se_phase1_transition_pending=se_phase1_transition_pending,
+            cluster_pass_rates=cluster_pass_rates or {},
             cluster_attempt_stats=attempt_stats or {},
+            session_fatigue_signal=session_fatigue_signal,
         )
 
     eligible_incomplete = [
@@ -160,7 +195,12 @@ def build_fallback_recommendation(
             retention_alert=False,
             checkpoint_sha256="",
             node_features_snapshot=snapshot,
+            se_phase=se_phase,
+            recommended_cluster=recommended_cluster,
+            se_phase1_transition_pending=se_phase1_transition_pending,
+            cluster_pass_rates=cluster_pass_rates or {},
             cluster_attempt_stats=attempt_stats or {},
+            session_fatigue_signal=session_fatigue_signal,
         )
 
     idx, target = min(
@@ -212,7 +252,12 @@ def build_fallback_recommendation(
         checkpoint_sha256="",
         node_features_snapshot=snapshot,
         decision_factors=factors,
+        se_phase=se_phase,
+        recommended_cluster=recommended_cluster,
+        se_phase1_transition_pending=se_phase1_transition_pending,
+        cluster_pass_rates=cluster_pass_rates or {},
         cluster_attempt_stats=attempt_stats or {},
+        session_fatigue_signal=session_fatigue_signal,
     )
 
 

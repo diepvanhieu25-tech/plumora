@@ -13,6 +13,7 @@ import type { BackOfficeNotificationItem } from '../../api/backofficeNotificatio
 import { resolveNotificationTarget, type NotificationNavTarget } from '../../hooks/useBackOfficeAlerts'
 
 interface BackOfficeNotificationsPageProps {
+  userRole?: string
   notifications: BackOfficeNotificationItem[]
   unreadCount: number
   loading: boolean
@@ -37,6 +38,7 @@ const TAB_LABELS_VN: Record<string, string> = {
   overview: 'Hiệu quả RL',
   llm: 'Giám sát LLM',
   governance: 'Kiểm duyệt CMS',
+  playbook: 'Bài giảng Playbook',
   questions: 'Câu hỏi 5 tầng',
   code: 'Code Lab',
   diagram: 'Sơ đồ DSL',
@@ -53,8 +55,8 @@ const CATEGORY_TABS: Array<{ id: string; label: string }> = [
 ]
 
 export function BackOfficeNotificationsPage({
+  userRole = 'admin',
   notifications,
-  unreadCount,
   loading,
   onMarkRead,
   onMarkAllRead,
@@ -65,6 +67,11 @@ export function BackOfficeNotificationsPage({
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [markingAll, setMarkingAll] = useState(false)
+
+  const totalUnreadCount = useMemo(
+    () => notifications.filter((n) => !n.read_at).length,
+    [notifications],
+  )
 
   const filtered = useMemo(
     () =>
@@ -91,6 +98,16 @@ export function BackOfficeNotificationsPage({
     return map
   }, [notifications])
 
+  const visibleTabs = useMemo(() => {
+    const baseAllowed =
+      userRole === 'expert'
+        ? new Set(['all', 'cms_readiness'])
+        : new Set(['all', 'cms_readiness', 'rl_ops', 'llm_ops'])
+    return CATEGORY_TABS.filter(
+      (tab) => baseAllowed.has(tab.id) || (countsByCategory[tab.id] ?? 0) > 0,
+    )
+  }, [userRole, countsByCategory])
+
   const handleOpenItem = async (item: BackOfficeNotificationItem) => {
     if (!item.read_at) {
       await onMarkRead(item.id)
@@ -105,7 +122,7 @@ export function BackOfficeNotificationsPage({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs font-mono text-outline tabular-nums">
-          {unreadCount} chưa đọc / {notifications.length} thông báo
+          {totalUnreadCount} chưa đọc / {notifications.length} thông báo
         </span>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -122,7 +139,7 @@ export function BackOfficeNotificationsPage({
 
           <button
             type="button"
-            disabled={markingAll || unreadCount === 0}
+            disabled={markingAll || totalUnreadCount === 0}
             data-testid="notif-mark-all-read-btn"
             onClick={() => {
               setMarkingAll(true)
@@ -138,7 +155,7 @@ export function BackOfficeNotificationsPage({
 
       {/* Category Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-outline-variant pb-3">
-        {CATEGORY_TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const active = category === tab.id
           return (
             <button

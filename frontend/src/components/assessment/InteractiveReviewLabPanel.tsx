@@ -18,6 +18,7 @@ import type {
 import { validateExplanation } from '../../utils/explanationValidation'
 import {
   buildRestoredReviewResult,
+  getInitialReviewState,
   getReviewLabCopy,
   type PersistedReviewSubmission,
   REVIEW_TOKEN_COLOR_CLASS,
@@ -92,20 +93,13 @@ export function InteractiveReviewLabPanel({
     [challenge, isPracticeMode],
   )
 
-  const [selectedLines, setSelectedLines] = useState<number[]>(() =>
-    !isPracticeMode && persistedReview ? [...persistedReview.selectedLines] : (!isPracticeMode && challenge.already_passed && challenge.last_passed_review ? [...(challenge.last_passed_review.selected_lines ?? [])] : []),
-  )
-  const [selectedCauses, setSelectedCauses] = useState<string[]>(() =>
-    !isPracticeMode && persistedReview ? [...persistedReview.selectedCauses] : (!isPracticeMode && challenge.already_passed && challenge.last_passed_review ? [...(challenge.last_passed_review.selected_causes ?? [])] : []),
-  )
-  const [explanation, setExplanation] = useState<string>(() =>
-    !isPracticeMode && persistedReview ? persistedReview.explanation : (!isPracticeMode && challenge.already_passed && challenge.last_passed_review ? challenge.last_passed_review.review_explanation ?? '' : ''),
-  )
+  const initialState = getInitialReviewState(challenge, isPracticeMode, persistedReview, restoredReview)
+  const [selectedLines, setSelectedLines] = useState<number[]>(initialState.selectedLines)
+  const [selectedCauses, setSelectedCauses] = useState<string[]>(initialState.selectedCauses)
+  const [explanation, setExplanation] = useState<string>(initialState.explanation)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [reviewResult, setReviewResult] = useState<EngineeringLabReviewSubmitResponse | null>(
-    () => (!isPracticeMode && persistedReview ? persistedReview.reviewResult : restoredReview),
-  )
+  const [reviewResult, setReviewResult] = useState<EngineeringLabReviewSubmitResponse | null>(initialState.reviewResult)
   const feedbackRef = useRef<HTMLDivElement | null>(null)
   const shouldScrollFeedbackRef = useRef(false)
 
@@ -116,24 +110,25 @@ export function InteractiveReviewLabPanel({
     }
   }, [reviewResult])
 
+  const prevChallengeIdRef = useRef(challenge.challenge_id)
+  const prevPracticeRef = useRef(isPracticeMode)
+
   useEffect(() => {
-    if (isPracticeMode) {
-      setSelectedLines([])
-      setSelectedCauses([])
-      setExplanation('')
-      setReviewResult(null)
-    } else if (persistedReview) {
-      setSelectedLines([...persistedReview.selectedLines])
-      setSelectedCauses([...persistedReview.selectedCauses])
-      setExplanation(persistedReview.explanation)
-      setReviewResult(persistedReview.reviewResult)
-    } else if (challenge.already_passed && challenge.last_passed_review) {
-      setSelectedLines([...(challenge.last_passed_review.selected_lines ?? [])])
-      setSelectedCauses([...(challenge.last_passed_review.selected_causes ?? [])])
-      setExplanation(challenge.last_passed_review.review_explanation ?? '')
-      setReviewResult(buildRestoredReviewResult(challenge))
+    const challengeChanged = prevChallengeIdRef.current !== challenge.challenge_id
+    const practiceChanged = prevPracticeRef.current !== isPracticeMode
+    prevChallengeIdRef.current = challenge.challenge_id
+    prevPracticeRef.current = isPracticeMode
+
+    if (isPracticeMode || persistedReview || (challenge.already_passed && challenge.last_passed_review)) {
+      if (isPracticeMode && !practiceChanged && !challengeChanged) return
+      if (!isPracticeMode && !persistedReview && !challengeChanged && !practiceChanged) return
+      const next = getInitialReviewState(challenge, isPracticeMode, persistedReview, buildRestoredReviewResult(challenge))
+      setSelectedLines(next.selectedLines)
+      setSelectedCauses(next.selectedCauses)
+      setExplanation(next.explanation)
+      setReviewResult(next.reviewResult)
+      setSubmitError(null)
     }
-    setSubmitError(null)
   }, [challenge, isPracticeMode, persistedReview])
 
   const expCheck = useMemo(() => validateExplanation(explanation), [explanation])

@@ -10,6 +10,7 @@ const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const
 
 function normalizeCheck(raw: DiagramMicroCheck, index: number): DiagramMicroCheck {
   return {
+    ...raw,
     id: raw.id || `mc-${index + 1}`,
     question: raw.question ?? raw.prompt ?? '',
     options: {
@@ -20,6 +21,7 @@ function normalizeCheck(raw: DiagramMicroCheck, index: number): DiagramMicroChec
     },
     correct_key: raw.correct_key ?? 'A',
     explanation: raw.explanation ?? '',
+    review_section: raw.review_section ?? '',
   }
 }
 
@@ -195,6 +197,17 @@ export function PlaybookMicroChecksEditor({
                   />
                 </label>
               </div>
+              <label className="block text-[11px] font-medium text-on-surface-variant">
+                Mục ôn tập liên quan (review_section)
+                <input
+                  type="text"
+                  aria-label={`Mục ôn tập câu ${idx + 1}`}
+                  value={mc.review_section ?? ''}
+                  onChange={(e) => updateAt(idx, { review_section: e.target.value })}
+                  placeholder="vd: 2. Cơ chế Cốt lõi & Đánh đổi Kiến trúc"
+                  className="mt-1 w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1 text-[11px] text-on-surface focus:bg-surface-bright focus:border-primary focus:outline-none"
+                />
+              </label>
             </div>
           ))}
         </div>

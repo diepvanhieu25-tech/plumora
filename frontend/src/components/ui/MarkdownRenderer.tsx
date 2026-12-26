@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, Copy, Info, Lightbulb } from 'lucide-react'
 import { cleanMathText } from '../../utils/learningUiFormatters'
 
@@ -61,11 +61,20 @@ export function InlineMarkdownText({ text }: { text: string }) {
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+  }, [])
 
   function handleCopy() {
     void navigator.clipboard?.writeText(code)
     setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null
+      setCopied(false)
+    }, 1500)
   }
 
   return (

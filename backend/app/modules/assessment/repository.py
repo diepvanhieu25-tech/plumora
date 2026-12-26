@@ -97,7 +97,7 @@ class AssessmentRepository:
         }
         counts: dict[tuple[str, int], int] = {}
         for s in sessions:
-            if cohorts.get(str(s.user_id)) == "demo":
+            if cohorts.get(str(s.user_id)) in ("demo", "qa_internal"):
                 continue
             if not s.concept_slug or resolved_by_uc.get((s.user_id, str(s.concept_slug)), False):
                 continue

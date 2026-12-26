@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import {
   apiGetFitAdvisor,
@@ -46,6 +46,7 @@ function writeStoredKeySet(storageKey: string, keys: Set<string>): void {
 }
 
 export interface PlumiCompanionDockProps {
+  userId?: string
   activeView: ActiveView
   domainSlug: string
   conceptSlug: string
@@ -72,6 +73,7 @@ export interface PlumiCompanionDockProps {
 }
 
 export function PlumiCompanionDock({
+  userId,
   activeView,
   domainSlug,
   conceptSlug,
@@ -102,14 +104,25 @@ export function PlumiCompanionDock({
   const [advisor, setAdvisor] = useState<FitAdvisorResponse | null>(null)
   const [transitionNudge, setTransitionNudge] = useState<PlumiNudge | null>(null)
   const [railCoords, setRailCoords] = useState<FloatingPopoverCoords>({ left: 92, top: 140 })
-  const [seenPeekKeys, setSeenPeekKeys] = useState<Set<string>>(() => readStoredKeySet(PEEK_SEEN_STORAGE_KEY))
-  const [readNudgeKeys, setReadNudgeKeys] = useState<Set<string>>(() => readStoredKeySet(NUDGE_READ_STORAGE_KEY))
+  const peekStorageKey = `${PEEK_SEEN_STORAGE_KEY}:${userId || 'anon'}`
+  const readStorageKey = `${NUDGE_READ_STORAGE_KEY}:${userId || 'anon'}`
+  const [seenPeekKeys, setSeenPeekKeys] = useState<Set<string>>(() => readStoredKeySet(peekStorageKey))
+  const [readNudgeKeys, setReadNudgeKeys] = useState<Set<string>>(() => readStoredKeySet(readStorageKey))
   const [peekHovered, setPeekHovered] = useState(false)
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null)
   const popoverRef = useRef<HTMLElement | null>(null)
   const prevProgressRef = useRef(progressVersion)
   const initialRecRef = useRef(initialRec)
   initialRecRef.current = initialRec
+
+  useEffect(() => {
+    setSeenPeekKeys(readStoredKeySet(peekStorageKey))
+    setReadNudgeKeys(readStoredKeySet(readStorageKey))
+  }, [peekStorageKey, readStorageKey])
+
+  useEffect(() => {
+    setTransitionNudge(null)
+  }, [recDomainSlug, activeView])
 
   useEffect(() => {
     if (progressVersion === 0 && initialRec && initialRec.domain_slug === recDomainSlug) {
@@ -133,7 +146,7 @@ export function PlumiCompanionDock({
       ? Promise.resolve(null)
       : skipRecFetch
         ? Promise.resolve(cachedInitialRec)
-        : apiGetV2Recommendation(recDomainSlug, controller.signal).catch(() => null)
+        : apiGetV2Recommendation(recDomainSlug, controller.signal, isLockedByOtherGoal).catch(() => null)
     const advisorPromise = apiGetFitAdvisor(controller.signal).catch(() => null)
 
     void Promise.all([recPromise, advisorPromise]).then(([nextRec, nextAdv]) => {
@@ -146,12 +159,12 @@ export function PlumiCompanionDock({
         )
         const topNext = incomplete.find((b) => b.is_recommended_next) ?? incomplete[0] ?? null
         const nudge = buildPlumiTransitionNudge(nextRec, progressVersion, topNext, nextAdv)
-        if (nudge) setTransitionNudge(nudge)
+        setTransitionNudge(nudge)
       }
     })
 
     return () => controller.abort()
-  }, [recDomainSlug, progressVersion])
+  }, [recDomainSlug, progressVersion, isLockedByOtherGoal])
 
   useEffect(() => {
     if (!open) return
@@ -209,32 +222,32 @@ export function PlumiCompanionDock({
   const hasUnreadSuggestion = Boolean(!isFocus && activeNudge && nudgeKey && !readNudgeKeys.has(nudgeKey) && !open)
   const showPeekBubble = Boolean(hasUnreadSuggestion && nudgeKey && !seenPeekKeys.has(nudgeKey))
 
-  const markPeekSeen = (key: string) => {
+  const markPeekSeen = useCallback((key: string) => {
     setSeenPeekKeys((prev) => {
       if (prev.has(key)) return prev
       const next = new Set(prev)
       next.add(key)
-      writeStoredKeySet(PEEK_SEEN_STORAGE_KEY, next)
+      writeStoredKeySet(peekStorageKey, next)
       return next
     })
-  }
+  }, [peekStorageKey])
 
-  const markNudgeRead = (key: string) => {
+  const markNudgeRead = useCallback((key: string) => {
     markPeekSeen(key)
     setReadNudgeKeys((prev) => {
       if (prev.has(key)) return prev
       const next = new Set(prev)
       next.add(key)
-      writeStoredKeySet(NUDGE_READ_STORAGE_KEY, next)
+      writeStoredKeySet(readStorageKey, next)
       return next
     })
-  }
+  }, [markPeekSeen, readStorageKey])
 
   useEffect(() => {
     if (!showPeekBubble || peekHovered || !nudgeKey) return
     const timer = window.setTimeout(() => markPeekSeen(nudgeKey), PEEK_AUTO_DISMISS_MS)
     return () => window.clearTimeout(timer)
-  }, [showPeekBubble, peekHovered, nudgeKey])
+  }, [showPeekBubble, peekHovered, nudgeKey, markPeekSeen])
 
   function handlePrimaryAction() {
     setOpen(false)

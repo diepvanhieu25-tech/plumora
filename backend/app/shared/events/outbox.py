@@ -385,6 +385,7 @@ def consume_domain_events_stream_once(
                                 db.rollback()
                     if domain_slug:
                         client.delete(f"plumora:kg:{domain_slug}")
+                        client.delete("plumora:kg:se_adaptive")
                         bump_kg_cache_epoch([domain_slug])
                     else:
                         bump_kg_cache_epoch(None)

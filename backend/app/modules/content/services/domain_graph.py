@@ -351,13 +351,18 @@ def update_expert_domain_graph(
                 )
             ).all()
             if sibling_domains:
+                sync_vals: dict[str, Any] = {"title": n.title}
+                if n.lesson_markdown is not None and n.lesson_markdown.strip():
+                    sync_vals["lesson_markdown"] = n.lesson_markdown
+                if n.diagram_dsl_json is not None:
+                    sync_vals["diagram_dsl_json"] = n.diagram_dsl_json
                 db.execute(
                     update(DomainConceptMapModel)
                     .where(
                         DomainConceptMapModel.concept_slug == n.slug,
                         DomainConceptMapModel.domain_slug != domain_slug,
                     )
-                    .values(title=n.title)
+                    .values(**sync_vals)
                 )
                 for sd in sibling_domains:
                     if sd not in synced_domains:

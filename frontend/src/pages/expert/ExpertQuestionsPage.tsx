@@ -142,7 +142,9 @@ export function ExpertQuestionsPage({
         }),
       )
       if (shouldFocus && typeof document !== 'undefined') {
-        window.setTimeout(() => {
+        if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+        focusTimerRef.current = window.setTimeout(() => {
+          focusTimerRef.current = null
           document.getElementById('scr16-prompt-textarea')?.focus()
         }, 0)
       }
@@ -150,6 +152,10 @@ export function ExpertQuestionsPage({
     [studioSetDepthTier],
   )
 
+  const focusTimerRef = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+  }, [])
   const loadQuestionIntoEditor = useCallback(
     (q: ExpertQuestionItem) => {
       const nextMcq = {

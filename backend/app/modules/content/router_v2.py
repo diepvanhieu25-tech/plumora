@@ -126,7 +126,7 @@ def get_domain_bundle_internal(slug: str, db: DbSession) -> dict[str, Any]:
             return se_bundle
     repo = ContentRepository(db)
     dom = repo.get_domain(slug)
-    if dom is None:
+    if dom is None or not dom.is_published:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error_code": "DOMAIN_NOT_FOUND", "message": f"Domain '{slug}' not found."},
@@ -213,6 +213,7 @@ def get_concept_bundle_internal(
             "title": node.title,
             "tier": node.tier,
             "is_shared": node.is_shared,
+            "sdlc_cluster": node.sdlc_cluster,
             "prerequisites_json": list(node.prerequisites_json or []),
             "lesson_markdown": node.lesson_markdown,
             "diagram_dsl_json": node.diagram_dsl_json,
@@ -225,6 +226,7 @@ def get_concept_bundle_internal(
                 "concept_slug": q.concept_slug,
                 "depth_tier": q.depth_tier,
                 "task_type": q.task_type,
+                "question_role": q.question_role,
                 "prompt": q.prompt,
                 "options_json": q.options_json,
                 "correct_option_key": q.correct_option_key,

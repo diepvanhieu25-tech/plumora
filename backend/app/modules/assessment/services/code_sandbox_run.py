@@ -81,13 +81,31 @@ def run_code_sandbox_readonly(
             },
         )
 
+    if payload.language.strip().lower() != str(ch.language).strip().lower():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "LANGUAGE_MISMATCH",
+                "message": f"Bài thực hành yêu cầu ngôn ngữ '{ch.language}', không chấp nhận '{payload.language}'.",
+            },
+        )
+
     public_tests = [tc for tc in ch.test_cases_json if not tc.get("is_hidden", False)]
     if not public_tests:
-        public_tests = list(ch.test_cases_json)
+        return CodeSandboxRunResponse(
+            challenge_id=ch.id,
+            language=ch.language,
+            passed_tests=0,
+            total_tests=0,
+            all_public_passed=False,
+            runtime_ms=0,
+            memory_kb=0,
+            test_results=[],
+        )
 
     try:
         exec_res = _SANDBOX_WORKER.execute(
-            language=payload.language,
+            language=ch.language,
             source_code=payload.source_code,
             test_cases=public_tests,
             timeout_ms=ch.timeout_ms,
@@ -107,7 +125,7 @@ def run_code_sandbox_readonly(
 
     return CodeSandboxRunResponse(
         challenge_id=ch.id,
-        language=payload.language,
+        language=ch.language,
         passed_tests=exec_res.passed_tests,
         total_tests=exec_res.total_tests,
         all_public_passed=exec_res.passed_tests == exec_res.total_tests and exec_res.total_tests > 0,

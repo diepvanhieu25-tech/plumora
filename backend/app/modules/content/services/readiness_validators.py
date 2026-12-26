@@ -2,9 +2,37 @@
 
 from __future__ import annotations
 
+from collections import deque
 from typing import Any
 
 from app.db.models import CodeChallengeModel
+
+
+def check_dag_reachability(
+    node_slugs: list[str],
+    prereq_map: dict[str, list[str]],
+) -> list[str]:
+    """Verify every active node is reachable from at least one root node (in-degree == 0)."""
+    slug_set = set(node_slugs)
+    children: dict[str, list[str]] = {s: [] for s in node_slugs}
+    roots: list[str] = []
+    for slug in node_slugs:
+        internal_prereqs = [p for p in prereq_map.get(slug, []) if p in slug_set]
+        if not internal_prereqs:
+            roots.append(slug)
+        for p in internal_prereqs:
+            children[p].append(slug)
+
+    visited: set[str] = set(roots)
+    q: deque[str] = deque(roots)
+    while q:
+        cur = q.popleft()
+        for nxt in children.get(cur, []):
+            if nxt not in visited:
+                visited.add(nxt)
+                q.append(nxt)
+
+    return [s for s in node_slugs if s not in visited]
 
 
 def evaluate_node_lab_readiness(challenge: CodeChallengeModel | None) -> tuple[bool, str | None]:

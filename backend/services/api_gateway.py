@@ -68,7 +68,7 @@ def _resolve_upstream_timeout(full_path: str) -> float:
     if full_path.endswith("/online-rl/micro-batch"):
         return 90.0
     if full_path.endswith("/copilot/draft-concept"):
-        return 55.0
+        return 95.0
     return 30.0
 
 
@@ -148,7 +148,12 @@ def _normalize_rate_limit_path(raw_path: str) -> str:
 
 
 def _match_rate_limit_rule(path: str) -> tuple[str, int, str] | None:
-    if path in ("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/verify-email"):
+    if path in (
+        "/api/v1/auth/login",
+        "/api/v1/auth/register",
+        "/api/v1/auth/verify-email",
+        "/api/v1/auth/resend-verification",
+    ):
         return (
             "auth",
             int(os.environ.get("GATEWAY_AUTH_RATE_LIMIT_PER_MIN", "20")),

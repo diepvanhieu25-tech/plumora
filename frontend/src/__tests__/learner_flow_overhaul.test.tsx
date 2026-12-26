@@ -99,8 +99,8 @@ describe('Web Learn Overhaul UI Behaviors', () => {
       <GoalChangeModal
         open
         blueprints={SAMPLE_BLUEPRINTS}
-        currentDomainSlug="backend"
-        currentBlueprintSlug="backend-api-architect"
+        currentDomainSlug="frontend"
+        currentBlueprintSlug="frontend-architecture"
         onClose={vi.fn()}
         onSaved={vi.fn()}
       />,

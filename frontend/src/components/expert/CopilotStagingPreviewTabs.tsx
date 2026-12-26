@@ -63,6 +63,7 @@ function toRenderableDsl(
 
 export function CopilotStagingPreviewTabs({
   draft,
+  draftVersionKey = 0,
   pillars,
   onChangePillars,
   onUpdateDraft,
@@ -70,6 +71,7 @@ export function CopilotStagingPreviewTabs({
   onRegeneratePillar,
 }: {
   draft: ExpertCopilotDraftResponse['draft']
+  draftVersionKey?: string | number
   pillars: CopilotApplyOptions
   onChangePillars: (next: CopilotApplyOptions) => void
   onUpdateDraft?: (
@@ -88,9 +90,19 @@ export function CopilotStagingPreviewTabs({
   const [instruction, setInstruction] = useState('')
 
   useEffect(() => {
-    setDiagramJsonText(JSON.stringify(draft.diagram_dsl_json ?? {}, null, 2))
+    const incoming = JSON.stringify(draft.diagram_dsl_json ?? {}, null, 2)
+    setDiagramJsonText((curr) => {
+      try {
+        if (JSON.stringify(JSON.parse(curr)) === JSON.stringify(draft.diagram_dsl_json ?? {})) {
+          return curr
+        }
+      } catch {
+        // Invalid mid-edit JSON is handled only when concept/version changes
+      }
+      return incoming
+    })
     setDiagramJsonErr(null)
-  }, [draft.concept_slug, draft.diagram_dsl_json])
+  }, [draft.concept_slug, draftVersionKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const renderableDsl = toRenderableDsl(draft.diagram_dsl_json, draft.title)
   const microChecks = Array.isArray(draft.diagram_dsl_json?.micro_checks)
@@ -330,6 +342,7 @@ export function CopilotStagingPreviewTabs({
       {activeTab === 'questions' && (
         <CopilotQuestionsInlineEditor
           questions={draft.questions}
+          draftVersionKey={`${draft.concept_slug}:${draftVersionKey}`}
           onChangeQuestions={(next) => patchDraft((prev) => ({ ...prev, questions: next }))}
         />
       )}
@@ -337,6 +350,7 @@ export function CopilotStagingPreviewTabs({
       {activeTab === 'lab' && (
         <CopilotLabInlineEditor
           lab={lab}
+          draftVersionKey={`${draft.concept_slug}:${draftVersionKey}`}
           onChangeLab={(next) => patchDraft((prev) => ({ ...prev, engineering_lab: next }))}
         />
       )}

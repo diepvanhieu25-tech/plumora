@@ -328,6 +328,17 @@ def run_micro_batch_online_rl(
         if (int(getattr(s, "graph_version", 1)), int(getattr(s, "content_version", 1)))
         == latest_ver_by_domain.get(s.domain_slug, (1, 1))
     ][: payload.batch_size]
+    if len(samples) < payload.batch_size:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "INSUFFICIENT_BUFFER_SAMPLES",
+                "message": (
+                    f"Only {len(samples)} latest-version samples available after filtering "
+                    f"by (graph_version, content_version), requires >= {payload.batch_size}."
+                ),
+            },
+        )
 
     mean_buf_reward = sum(s.reward for s in samples) / max(1, len(samples))
     cand_id = uuid.uuid4()

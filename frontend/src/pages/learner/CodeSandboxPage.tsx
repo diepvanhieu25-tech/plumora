@@ -16,7 +16,6 @@ import { PortalTransitionLoader } from '../../components/learner/PortalTransitio
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
-import { useStaggerGrid } from '../../hooks/useMotion'
 import { useStagedTestRunner } from '../../hooks/useStagedTestRunner'
 import type {
   CodeSandboxRunResponse,
@@ -97,8 +96,12 @@ export function CodeSandboxPage({
 
   const openedAtRef = useRef<number>(Date.now())
   const preloadedPassedRef = useRef<string | null>(null)
+  const initializedChallengeIdRef = useRef<string | null>(null)
+  const consoleScrollTimerRef = useRef<number | null>(null)
   const testRowsRef = useRef<HTMLDivElement | null>(null)
   const consoleRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => () => { if (consoleScrollTimerRef.current !== null) window.clearTimeout(consoleScrollTimerRef.current) }, [])
 
   useEffect(() => {
     setPreferCodeMode(false)
@@ -113,6 +116,8 @@ export function CodeSandboxPage({
     setLastSubmittedReview(null)
     setShowOutcomeView(false)
     resetStaged()
+    initializedChallengeIdRef.current = null
+    preloadedPassedRef.current = null
     openedAtRef.current = Date.now()
   }, [conceptSlug, domainSlug, resetStaged])
 
@@ -124,17 +129,15 @@ export function CodeSandboxPage({
     }
     if (challenge.already_passed && challenge.last_passed_code && !isLabPracticeMode && preloadedPassedRef.current !== challenge.challenge_id) {
       preloadedPassedRef.current = challenge.challenge_id
+      initializedChallengeIdRef.current = challenge.challenge_id
       setCode(challenge.last_passed_code)
       return
     }
-    if (!code) setCode(challenge.buggy_starter_code)
+    if (initializedChallengeIdRef.current !== challenge.challenge_id) {
+      initializedChallengeIdRef.current = challenge.challenge_id
+      if (!code) setCode(challenge.buggy_starter_code)
+    }
   }, [challenge, code, isLabPracticeMode, result, setCode])
-
-  useStaggerGrid(
-    testRowsRef,
-    '[data-test-result-row]',
-    [(result as CodeSandboxSubmitResponse | null)?.attempt_id, runCount],
-  )
 
   const hasInteractiveArtifact = Boolean(
     challenge &&
@@ -212,9 +215,8 @@ export function CodeSandboxPage({
           sePhase1Completed: Boolean(res.se_phase1_completed),
         })
       } else {
-        window.setTimeout(() => {
-          consoleRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
-        }, 60)
+        if (consoleScrollTimerRef.current !== null) window.clearTimeout(consoleScrollTimerRef.current)
+        consoleScrollTimerRef.current = window.setTimeout(() => { consoleScrollTimerRef.current = null; consoleRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }) }, 60)
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Lỗi thực thi mã nguồn'
@@ -314,15 +316,9 @@ export function CodeSandboxPage({
               retryLabel="Tự luyện lại"
               retryTestId="sandbox-retry-from-scratch-btn"
               onRetry={() => {
-                setIsLabPracticeMode(true)
-                clearCodeDraft()
-                setResult(null)
-                setRunError(null)
-                setCompletionState(null)
-                setLastSubmittedReview(null)
-                setShowOutcomeView(false)
-                setCode(challenge.buggy_starter_code)
-                setReviewResetKey((k) => k + 1)
+                setIsLabPracticeMode(true); clearCodeDraft(); setResult(null); setRunError(null)
+                setCompletionState(null); setLastSubmittedReview(null); setShowOutcomeView(false)
+                setCode(challenge.buggy_starter_code); setReviewResetKey((k) => k + 1)
               }}
             />
           )}
@@ -458,6 +454,7 @@ export function CodeSandboxPage({
                       }
                       setHistoryRefreshTick((t) => t + 1)
                       if (res.passed) {
+                        setIsLabPracticeMode(false)
                         onProgressMutated?.()
                         setCompletionState({
                           attemptId: res.attempt_id,

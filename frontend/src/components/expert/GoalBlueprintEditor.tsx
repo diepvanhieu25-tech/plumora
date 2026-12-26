@@ -143,11 +143,13 @@ export function GoalBlueprintEditor({
     )
   }
 
-  const startCreate = () =>
-    guardAction(() => {
-      applyResetState()
-      window.setTimeout(() => slugInputRef.current?.focus(), 0)
-    })
+  const focusTimerRef = useRef<number | null>(null)
+  useEffect(() => () => { if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current) }, [])
+  const startCreate = () => guardAction(() => {
+    applyResetState()
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+    focusTimerRef.current = window.setTimeout(() => { focusTimerRef.current = null; slugInputRef.current?.focus() }, 0)
+  })
 
   const startEdit = (bp: ExpertGoalBlueprintItem) =>
     guardAction(() => {
@@ -272,7 +274,7 @@ export function GoalBlueprintEditor({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-on-surface">{bp.title}</span>
                 <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[11px] font-medium text-secondary shrink-0">
-                  {bp.goal_subgraph_count} nút IS_GOAL_PATH
+                  {bp.goal_subgraph_count} chủ đề (khớp Learn)
                 </span>
               </div>
               <div className="mt-1 text-xs text-on-surface-variant">
@@ -290,7 +292,7 @@ export function GoalBlueprintEditor({
                   ))}
                   {bp.goal_subgraph_slugs.length > 6 && (
                     <span className="rounded bg-surface-container-low px-1.5 py-0.5 font-mono text-[10px] text-outline">
-                      +{bp.goal_subgraph_slugs.length - 6} nút
+                      +{bp.goal_subgraph_slugs.length - 6} chủ đề
                     </span>
                   )}
                 </div>

@@ -13,6 +13,8 @@ export interface BackOfficeStudioContextValue {
   setSelectedDepthTier: (tier: number) => void
   isDirty: boolean
   setIsDirty: (dirty: boolean) => void
+  setDirtySource?: (sourceId: string, dirty: boolean) => void
+  registerDiscardHandler?: (sourceId: string, handler: () => void) => () => void
   requestGuardedAction: (action: () => void) => void
   pendingNavigationPrompt: {
     open: boolean

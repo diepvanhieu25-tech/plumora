@@ -74,7 +74,7 @@ export function ReadinessMatrixTable({
                   : 'bg-ai-sunlit-bg text-ai-sunlit-text'
               }`}
             >
-              {readiness.is_published ? 'Published' : 'Draft'}
+              {readiness.is_published ? 'Lĩnh vực đang mở trên Learn' : 'Lĩnh vực Nháp (ẩn trên Learn)'}
             </span>
           </div>
           <p className="mt-1.5 text-xs text-on-surface-variant">
@@ -136,13 +136,41 @@ export function ReadinessMatrixTable({
         </div>
       )}
 
-      {displayedRows.length === 0 ? (
-        <div className="rounded-xl border border-primary/25 bg-primary-container/40 p-4 text-xs text-on-primary-container flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-          <span>
-            Toàn bộ {publishedReadyRows.length} chủ đề trong lĩnh vực này đều đã đạt 5/5 trụ cột và xuất bản lên Web Learn.
-          </span>
+      {!showReadyRows && attentionRows.length > 0 && publishedReadyRows.length > 0 && (
+        <div
+          data-testid="readiness-exceptions-hint"
+          className="rounded-xl border border-outline-variant bg-surface-container-low/60 px-3.5 py-2 text-xs text-on-surface-variant"
+        >
+          Đang ưu tiên hiển thị <strong>{attentionRows.length} chủ đề Nháp / thiếu trụ cột</strong> cần xử lý. Bấm nút bên phải để xem thêm <strong>{publishedReadyRows.length} chủ đề đã mở trên Learn</strong>.
         </div>
+      )}
+
+      {displayedRows.length === 0 ? (
+        readiness.total_active_nodes === 0 ? (
+          <div
+            data-testid="readiness-empty-draft-banner"
+            className="rounded-xl border border-ai-sunlit-border/60 bg-ai-sunlit-bg p-4 text-xs text-ai-sunlit-text flex items-center gap-2"
+          >
+            <AlertTriangle className="h-4 w-4 text-tertiary shrink-0" aria-hidden="true" />
+            <span>
+              Lĩnh vực Nháp này chưa có chủ đề nào. Hãy thêm chủ đề đầu tiên trong Đồ thị Kiến thức.
+            </span>
+          </div>
+        ) : readiness.is_published && publishedReadyRows.length > 0 ? (
+          <div className="rounded-xl border border-primary/25 bg-primary-container/40 p-4 text-xs text-on-primary-container flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+            <span>
+              Toàn bộ {publishedReadyRows.length} chủ đề trong lĩnh vực này đều đã đạt 5/5 trụ cột và xuất bản lên Web Learn.
+            </span>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-outline-variant bg-surface-container-low/70 p-4 text-xs text-on-surface-variant flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-tertiary shrink-0" aria-hidden="true" />
+            <span>
+              Không có chủ đề nào đang chờ xử lý trong lĩnh vực Nháp này ({publishedReadyRows.length} chủ đề sẵn sàng).
+            </span>
+          </div>
+        )
       ) : (
         <div className="w-full max-w-full overflow-x-auto">
           <table className="pl-data-table min-w-[700px] text-left text-xs tabular-nums">
