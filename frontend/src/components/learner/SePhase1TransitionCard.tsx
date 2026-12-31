@@ -5,17 +5,19 @@ import { PlumoraMascot } from '../ui/PlumoraMascot'
 interface SePhase1TransitionCardProps {
   advisor?: FitAdvisorResponse | null
   onSelectGoal?: (domainSlug: string) => void
+  onSelectFocusCluster?: (domainSlug: string) => void
   onInspectCluster: (domainSlug: string) => void
   onDismiss: () => void
 }
 
 /**
  * Celebrates completing Phase 1 (6/6 Core Spine) on SE Adaptive roadmap and guides learners
- * into either a focused specialization goal or continued AI-guided exploration.
+ * to prioritize a Phase 2 branch while staying inside the 33-topic SE Toàn diện track.
  */
 export function SePhase1TransitionCard({
   advisor,
   onSelectGoal,
+  onSelectFocusCluster,
   onInspectCluster,
   onDismiss,
 }: SePhase1TransitionCardProps) {
@@ -44,7 +46,7 @@ export function SePhase1TransitionCard({
               Bạn đã vững toàn bộ 6 nền tảng cốt lõi!
             </h2>
             <p className="text-xs text-on-brand-muted leading-relaxed">
-              Cả 5 nhánh chuyên sâu đã mở khóa. Chọn 1 chuyên ngành để cán mốc 100% nhanh hơn, hoặc để AI tiếp tục dẫn đường trên SE Toàn diện.
+              Cả 5 nhánh chuyên sâu đã mở khóa. Chọn 1 nhánh ưu tiên để đào sâu trọn vẹn trước, rồi tiếp tục học các nhánh còn lại cho tới khi hoàn thành cả 33 chủ đề SE Toàn diện.
             </p>
           </div>
         </div>
@@ -92,15 +94,19 @@ export function SePhase1TransitionCard({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  {onSelectGoal && (
+                  {(onSelectFocusCluster || onSelectGoal) && (
                     <button
                       type="button"
                       data-testid={`se-phase1-select-goal-${bp.domain_slug}`}
-                      onClick={() => onSelectGoal(bp.domain_slug)}
+                      onClick={() =>
+                        onSelectFocusCluster
+                          ? onSelectFocusCluster(bp.domain_slug)
+                          : onSelectGoal?.(bp.domain_slug)
+                      }
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-brand hover:bg-brand-deep text-on-brand text-xs font-semibold cursor-pointer transition-colors"
                     >
                       <Target className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Chọn làm mục tiêu</span>
+                      <span>{onSelectFocusCluster ? 'Ưu tiên đào sâu nhánh này' : 'Chọn làm mục tiêu'}</span>
                     </button>
                   )}
                   <button

@@ -602,4 +602,73 @@ describe('Expert Domains Studio v6.3 Fixes', () => {
       )
     })
   })
+
+  it('writes canonical prompt key when editing Playbook micro_checks so Readiness Gate accepts it', async () => {
+    vi.mocked(api.apiExpertListDomains).mockResolvedValue({
+      domains: [{ slug: 'backend', title: 'Backend', description: 'BE', concept_count: 1, is_published: false }],
+    } as never)
+    vi.mocked(api.apiExpertGetDomainGraph).mockResolvedValue({
+      domain_slug: 'backend',
+      graph_version: 1,
+      nodes: [
+        {
+          slug: 'http-protocol',
+          title: 'HTTP Protocol',
+          tier: 1,
+          lifecycle_status: 'draft',
+          lesson_markdown: '## HTTP Protocol\n\nNội dung chi tiết tối thiểu bốn mươi ký tự để lưu Playbook.',
+          diagram_dsl_json: {
+            title: 'HTTP Flow',
+            nodes: [{ id: 'c', label: 'Client' }, { id: 's', label: 'Server' }],
+            edges: [{ from: 'c', to: 's', label: 'req' }],
+            steps: [{ step: 1, title: 'Send', description: 'send', highlight_nodes: ['c', 's'] }],
+            micro_checks: [],
+          },
+          prerequisites: [],
+          question_counts_by_tier: { '1': 1, '2': 1, '3': 1, '4': 1, '5': 1 },
+          has_code_challenge: true,
+        },
+      ],
+    } as never)
+    vi.mocked(api.apiExpertGetDomainReadiness).mockResolvedValue({
+      domain_slug: 'backend',
+      ready_count: 0,
+      total_count: 1,
+      can_publish: false,
+      missing_items: [],
+      matrix: [],
+    } as never)
+    vi.mocked(api.apiExpertPatchPlaybook).mockResolvedValue({
+      concept_slug: 'http-protocol',
+      markdown_length: 70,
+      updated_domains_count: 1,
+    } as never)
+    vi.mocked(api.apiExpertPatchDiagram).mockResolvedValue({ concept_slug: 'http-protocol' } as never)
+
+    render(<ExpertDomainsPage onNavigate={vi.fn()} onNotify={vi.fn()} />)
+    fireEvent.click(await screen.findByTestId('open-concept-studio-btn'))
+    fireEvent.click(await screen.findByTestId('add-micro-check-btn'))
+    fireEvent.change(screen.getByLabelText('Nội dung câu kiểm nhanh 1'), {
+      target: { value: 'Idempotency key giải quyết vấn đề gì?' },
+    })
+    fireEvent.change(screen.getByLabelText('Đáp án A câu 1'), { target: { value: 'Tránh xử lý lặp' } })
+    fireEvent.change(screen.getByLabelText('Đáp án B câu 1'), { target: { value: 'Tăng latency' } })
+    fireEvent.click(screen.getByTestId('quick-save-playbook-btn'))
+
+    await waitFor(() => {
+      expect(api.apiExpertPatchDiagram).toHaveBeenCalledWith(
+        'http-protocol',
+        expect.objectContaining({
+          micro_checks: [
+            expect.objectContaining({
+              prompt: 'Idempotency key giải quyết vấn đề gì?',
+              correct_key: 'A',
+            }),
+          ],
+        }),
+      )
+      const sentChecks = vi.mocked(api.apiExpertPatchDiagram).mock.calls[0][1].micro_checks as Array<Record<string, unknown>>
+      expect(sentChecks[0].question).toBeUndefined()
+    })
+  })
 })

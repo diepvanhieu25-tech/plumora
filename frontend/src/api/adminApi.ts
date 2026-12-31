@@ -78,6 +78,40 @@ export async function apiAdminActivateModel(
   )
 }
 
+export async function apiAdminStartOnlineRlJob(
+  batchSize = 128,
+  klTargetMax = 0.02,
+): Promise<import('../types/admin').OnlineRlJobResponse> {
+  return requestJson(
+    '/api/v2/admin/online-rl/jobs',
+    {
+      method: 'POST',
+      body: JSON.stringify({ batch_size: batchSize, kl_target_max: klTargetMax }),
+    },
+    'Không thể khởi chạy tiến trình tinh chỉnh Online RL',
+  )
+}
+
+export async function apiAdminGetLatestOnlineRlJob(): Promise<{
+  job: import('../types/admin').OnlineRlJobResponse | null
+}> {
+  return requestJson(
+    '/api/v2/admin/online-rl/jobs/latest',
+    {},
+    'Không thể kiểm tra tiến trình Online RL gần nhất',
+  )
+}
+
+export async function apiAdminGetOnlineRlJob(
+  jobId: string,
+): Promise<import('../types/admin').OnlineRlJobResponse> {
+  return requestJson(
+    `/api/v2/admin/online-rl/jobs/${encodeURIComponent(jobId)}`,
+    {},
+    'Không thể cập nhật tiến độ tiến trình Online RL',
+  )
+}
+
 export async function apiAdminRollbackModel(
   reason: string = 'Rollback from Admin Console',
 ): Promise<ModelSwitchResponse> {

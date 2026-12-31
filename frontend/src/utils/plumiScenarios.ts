@@ -71,6 +71,8 @@ export interface PlumiScenarioInput {
   activeView: ActiveView
   domainSlug: string
   conceptSlug: string
+  conceptTitle?: string
+  displayName?: string
   activePath: UserLearningPathResponse | null
   rec: V2RecommendationResponse | null
   advisor: FitAdvisorResponse | null
@@ -138,6 +140,9 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
   const {
     activeView,
     domainSlug,
+    conceptSlug,
+    conceptTitle,
+    displayName,
     activePath,
     rec,
     advisor,
@@ -202,8 +207,10 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
 
   // 1. Focus Mode (quiet nudge & non-disruptive CTA during active work)
   if (isFocus) {
-    const focusInfo = getFocusGuidance(activeView, rec)
+    const resolvedTitle = conceptTitle?.trim() || (conceptSlug ? conceptSlug.replace(/-/g, ' ') : undefined)
+    const focusInfo = getFocusGuidance(activeView, rec, resolvedTitle)
     const isOnboarding = activeView === 'onboarding_discover'
+    const greetingPrefix = displayName?.trim() ? `${displayName.trim()} ơi, ` : ''
     return makeScenario(base, {
       scenarioId: 'focus_in_progress',
       mood: 'guiding',
@@ -212,7 +219,7 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
       isFatigued,
       focusStageIndex: getFocusStageIndex(activeView),
       headline: focusInfo.headline,
-      guidanceText: focusInfo.guidance,
+      guidanceText: greetingPrefix ? `${greetingPrefix}${focusInfo.guidance.charAt(0).toLowerCase()}${focusInfo.guidance.slice(1)}` : focusInfo.guidance,
       primaryCtaLabel: isOnboarding ? 'Tiếp tục định hướng' : 'Tiếp tục bài hiện tại',
       primaryActionType: 'dismiss',
     })
@@ -306,10 +313,10 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
       statusCaption: 'Hoàn thành Pha 1 · Mở Pha 2',
       headline: 'Chúc mừng! Bạn đã vững 6/6 nền tảng Core Spine',
       guidanceText: nextTrack
-        ? `Cả 5 nhánh chuyên sâu Pha 2 đã mở khóa! Dựa trên năng lực hiện tại, nhánh phù hợp nhất là ${nextTrack.title} (${nextTrack.fit_score_pct}% phù hợp). Bạn có thể chuyển sang học chuyên sâu hoặc tiếp tục để Plumi dẫn đường trên SE Toàn diện.`
-        : 'Cả 5 nhánh chuyên sâu Pha 2 đã mở khóa! Bạn có thể chọn 1 chuyên ngành để đào sâu hoặc tiếp tục để Plumi dẫn đường trên SE Toàn diện.',
-      primaryCtaLabel: nextTrack ? 'Chuyển sang chuyên ngành gợi ý' : 'Chọn nhánh chuyên sâu Pha 2',
-      primaryActionType: 'switch_goal_next_track',
+        ? `Cả 5 nhánh chuyên sâu Pha 2 đã mở khóa ngay trong SE Toàn diện! Gợi ý bắt đầu với nhánh ${nextTrack.title} (${nextTrack.fit_score_pct}% phù hợp) rồi tiếp tục các nhánh còn lại cho tới khi hoàn tất đủ 33 chủ đề.`
+        : 'Cả 5 nhánh chuyên sâu Pha 2 đã mở khóa ngay trong SE Toàn diện! Chọn 1 nhánh ưu tiên để đào sâu trước rồi học tiếp tới đủ 33 chủ đề.',
+      primaryCtaLabel: 'Chọn nhánh Pha 2 trên SE Toàn diện',
+      primaryActionType: 'open_roadmap',
       nextTrack,
       showPlannedSteps: Boolean((rec.planned_next_steps?.length ?? 0) > 0),
       showDecisionFactors: Boolean((rec.decision_factors?.length ?? 0) > 0),
@@ -317,8 +324,8 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
         key: `se-phase1-done-${nextTrack?.domain_slug ?? 'hub'}`,
         badge: 'Hoàn thành Pha 1 (6/6) · Chọn nhánh Pha 2',
         text: nextTrack
-          ? `Gợi ý Pha 2: ${nextTrack.title} (${nextTrack.fit_score_pct}% phù hợp)`
-          : 'Đã mở khóa 5 nhánh chuyên sâu Pha 2',
+          ? `Ưu tiên Pha 2 trên SE Toàn diện: ${nextTrack.title} (${nextTrack.fit_score_pct}% phù hợp)`
+          : 'Đã mở khóa 5 nhánh chuyên sâu Pha 2 trong SE Toàn diện',
       },
     })
   }
@@ -384,15 +391,16 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
 
   // 7. Fit Advisor Pivot Suggested (#6)
   if (advisor?.should_suggest_pivot) {
+    const softLead = pivotCandidate
+      ? `Plumi thấy nhánh hiện tại đang khá căng — bạn vẫn có thể đi tiếp ở đây, hoặc cân nhắc đổi sang ${pivotCandidate.title} (${pivotCandidate.fit_score_pct}% phù hợp) để giảm áp lực.`
+      : 'Plumi thấy nhánh hiện tại đang khá căng — mình vẫn giữ bước tiếp theo ở đây, bạn cứ học chậm và chắc nhé.'
     return makeScenario(base, {
       ...activeShared,
       scenarioId: 'pivot_suggested',
       mood: 'supporting',
       statusCaption: 'Hỗ trợ đổi hướng',
       headline: action?.title ?? 'Điều chỉnh nhịp & hướng học phù hợp',
-      guidanceText:
-        action?.reason_vi ??
-        'Plumi vẫn giữ bước tiếp theo ở nhánh hiện tại, đồng thời gợi ý hướng phù hợp hơn để giảm áp lực.',
+      guidanceText: action?.reason_vi ? `${softLead} ${action.reason_vi}` : softLead,
       primaryCtaLabel: action ? PLUMI_MODE_CTA[mode] ?? 'Đi tới bước đề xuất' : 'Xem bản đồ lộ trình',
       primaryActionType: action ? 'navigate_rec' : 'open_roadmap',
       navNudge: {
@@ -408,13 +416,15 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
 
   // 8. Fatigue Support (#5)
   if (isFatigued) {
+    const fatigueLead =
+      'Nhịp vừa rồi có mật độ thử thách cao nên Plumi tự động hạ nhịp nhẹ hơn để bạn giữ vững độ hiểu.'
     return makeScenario(base, {
       ...activeShared,
       scenarioId: 'zpd_fatigue',
       mood: 'supporting',
       statusCaption: 'Giảm tải nhịp học',
       headline: action?.title ?? 'Bước học vừa sức tiếp theo',
-      guidanceText: action?.reason_vi ?? 'Nhịp vừa rồi có mật độ thử thách cao. Plumi tự động chuyển sang bước nhẹ hơn để giữ vững độ hiểu.',
+      guidanceText: action?.reason_vi ? `${fatigueLead} ${action.reason_vi}` : fatigueLead,
       primaryCtaLabel: action ? PLUMI_MODE_CTA[mode] ?? 'Đi tới bước đề xuất' : 'Xem bản đồ lộ trình',
       primaryActionType: action ? 'navigate_rec' : 'open_roadmap',
       navNudge: action ? { key: `zpd-${action.concept_slug}-${mode}`, badge: 'Đang giảm tải nhịp học', text: action.title, tone: 'alert' } : null,
@@ -424,15 +434,14 @@ export function resolvePlumiScenario(input: PlumiScenarioInput): PlumiScenarioMo
   // 9. SE Adaptive Cross-Domain (#7)
   if (seCrossDomainAction) {
     const targetDomainName = getDomainDisplayName(seCrossDomainAction.target_domain_slug)
+    const crossLead = `Trên lộ trình SE Toàn diện, bước khớp nhất lúc này đang nằm ở nhánh ${targetDomainName}.`
     return makeScenario(base, {
       ...activeShared,
       scenarioId: 'se_cross_domain',
       mood: 'guiding',
       statusCaption: 'Điều phối SE đa ngành',
       headline: seCrossDomainAction.title,
-      guidanceText:
-        seCrossDomainAction.reason_vi ||
-        `Lộ trình SE Toàn diện đang ưu tiên bước tiếp theo tại nhánh ${targetDomainName}.`,
+      guidanceText: seCrossDomainAction.reason_vi ? `${crossLead} ${seCrossDomainAction.reason_vi}` : crossLead,
       primaryCtaLabel: PLUMI_MODE_CTA[seCrossDomainAction.learning_mode] ?? 'Đi tới bước ưu tiên',
       primaryActionType: 'navigate_rec',
       navNudge: {

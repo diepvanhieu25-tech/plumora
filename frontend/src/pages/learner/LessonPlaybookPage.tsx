@@ -19,7 +19,7 @@ import {
 } from '../../components/learner/PlaybookQuickCheckPanel'
 import { PlaybookReflectionCard } from '../../components/learner/PlaybookReflectionCard'
 import { PlaybookTocCard } from '../../components/learner/PlaybookTocCard'
-import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
+import { LearnPageSkeleton } from '../../components/learner/LearnPageSkeleton'
 import { DepthBadge } from '../../components/ui/DepthBadge'
 import { MarkdownRenderer } from '../../components/ui/MarkdownRenderer'
 import { ProgressBar } from '../../components/ui/ProgressBar'
@@ -242,10 +242,10 @@ export function LessonPlaybookPage({
       />
 
       {loading && !node && (
-        <PortalTransitionLoader
-          variant="inline"
-          message="Plumi đang chuẩn bị bài giảng Playbook..."
-          subtitle="Tải sơ đồ kiến trúc tương tác và câu hỏi kiểm tra nhanh."
+        <LearnPageSkeleton
+          variant="playbook"
+          testId="playbook-loading"
+          label="Đang chuẩn bị bài giảng Playbook..."
         />
       )}
 
@@ -254,7 +254,7 @@ export function LessonPlaybookPage({
       )}
 
       {node && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="pl-view-enter grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Editorial Playbook Reader (8 cols) crisp card on sunlit paper canvas */}
           <article className="lg:col-span-8 pl-bento-shell p-6 sm:p-8 space-y-6">
             {!node.is_eligible && (

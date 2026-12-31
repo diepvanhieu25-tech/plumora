@@ -16,6 +16,7 @@ export interface ParsedRoute {
   domainSlug?: string
   conceptSlug?: string
   sessionMode?: AssessmentSessionMode
+  cluster?: string
 }
 
 export function defaultPathForRole(role?: LearnerUser['role']): string {
@@ -58,11 +59,13 @@ export function parseRoute(pathname: string, search: string = ''): ParsedRoute {
     }
   }
   if (clean === '/se-roadmap') {
+    const cluster = params.get('cluster') || undefined
     return {
       portal: 'learner',
       view: 'se_roadmap',
       isLoginPath: false,
       isRegisterPath: false,
+      cluster,
     }
   }
 
@@ -353,6 +356,7 @@ export function pathForView(
     conceptSlug?: string
     sessionMode?: AssessmentSessionMode
     blueprintSlug?: string
+    cluster?: string
   },
 ): string {
   const domain = encodeURIComponent(params?.domainSlug || 'backend')
@@ -367,7 +371,9 @@ export function pathForView(
         ? `/domains/${domain}/placement?blueprint=${encodeURIComponent(params.blueprintSlug)}`
         : `/domains/${domain}/placement`
     case 'se_roadmap':
-      return '/se-roadmap'
+      return params?.cluster
+        ? `/se-roadmap?cluster=${encodeURIComponent(params.cluster)}`
+        : '/se-roadmap'
     case 'domain_roadmap':
       return `/domains/${domain}/roadmap`
     case 'playbook':

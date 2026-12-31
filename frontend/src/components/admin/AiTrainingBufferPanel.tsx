@@ -2,12 +2,10 @@ import { Database } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { OnlineRlBufferSummaryResponse } from '../../types/admin'
 import {
-  CHART_ANIMATION,
   CHART_AXIS_TICK,
   CHART_COLORS,
   CHART_GRID_PROPS,
   DOMAIN_PALETTE,
-  shouldAnimateChart,
 } from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 import { InfoTooltip } from '../ui/InfoTooltip'
@@ -196,9 +194,7 @@ export function AiTrainingBufferPanel({
                       <Bar
                         dataKey="count"
                         radius={[0, 8, 8, 0]}
-                        isAnimationActive={shouldAnimateChart()}
-                        animationDuration={CHART_ANIMATION.duration}
-                        animationEasing={CHART_ANIMATION.easing}
+                        isAnimationActive={false}
                       >
                         {domainChartData.map((d) => (
                           <Cell

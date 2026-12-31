@@ -21,6 +21,7 @@ from app.db.v10_schema_upgrade import apply_v10_schema
 from app.db.v11_1_schema_upgrade import apply_v11_1_schema
 from app.db.v11_9_schema_upgrade import apply_v11_9_schema
 from app.db.v11_schema_upgrade import apply_v11_schema
+from app.db.v12_0_schema_upgrade import apply_v12_0_schema
 
 logger = logging.getLogger(__name__)
 
@@ -459,6 +460,7 @@ MIGRATIONS: list[tuple[str, Callable[[Connection], None]]] = [
     ("0016_v11_db_hardening_and_parity", apply_v11_schema),
     ("0017_v11_1_learn_ux_and_snooze", apply_v11_1_schema),
     ("0018_v11_9_llm_observability", apply_v11_9_schema),
+    ("0019_v12_0_se_focus_and_online_rl_jobs", apply_v12_0_schema),
 ]
 
 

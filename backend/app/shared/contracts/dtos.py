@@ -150,6 +150,7 @@ class UserCompetencySnapshotDTO(BaseModel):
     competencies: tuple[UserNodeCompetencyDTO, ...] = ()
     active_goal_domain_slug: str | None = None
     active_goal_path_mode: str = "focused_domain"
+    preferred_cluster_slug: str | None = None
     goal_targets_by_domain: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     cluster_pass_rates: dict[str, float] = Field(default_factory=dict)
     cluster_attempt_counts: dict[str, tuple[int, int]] = Field(default_factory=dict)

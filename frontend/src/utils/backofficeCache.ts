@@ -9,7 +9,19 @@ interface CacheEntry<T> {
 }
 
 const DEFAULT_TTL_MS = 30_000
+export const DEFAULT_STALE_TIME_MS = 15_000
 const store = new Map<string, CacheEntry<unknown>>()
+let cacheEpoch = 0
+
+export function getBackofficeCacheEpoch(): number {
+  return cacheEpoch
+}
+
+export function isCacheFresh(key: string, staleTimeMs = DEFAULT_STALE_TIME_MS): boolean {
+  const entry = store.get(key)
+  if (!entry) return false
+  return Date.now() - entry.updatedAt <= staleTimeMs
+}
 
 export function getCached<T>(key: string, maxAgeMs = DEFAULT_TTL_MS): T | null {
   const entry = store.get(key)
@@ -26,6 +38,7 @@ export function setCached<T>(key: string, data: T): void {
 }
 
 export function invalidateCache(prefix?: string): void {
+  cacheEpoch += 1
   if (!prefix) {
     store.clear()
     return
@@ -36,5 +49,6 @@ export function invalidateCache(prefix?: string): void {
 }
 
 export function clearBackofficeCache(): void {
+  cacheEpoch += 1
   store.clear()
 }

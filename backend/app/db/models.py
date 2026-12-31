@@ -30,6 +30,7 @@ from app.modules.recommendation.models import (
     LlmUsageLogModel,
     ModelRegistryModel,
     OnlineEvalRunModel,
+    OnlineRlJobModel,
     RecommendationLogModel,
     RlExperienceBufferModel,
 )
@@ -52,6 +53,7 @@ __all__ = [
     "LlmUsageLogModel",
     "ModelRegistryModel",
     "OnlineEvalRunModel",
+    "OnlineRlJobModel",
     "OutboxEventModel",
     "RecommendationLogModel",
     "RlExperienceBufferModel",

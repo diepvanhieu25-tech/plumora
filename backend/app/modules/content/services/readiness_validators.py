@@ -93,7 +93,12 @@ def evaluate_node_playbook_readiness(
             if not isinstance(item, dict):
                 issues.append(f"Quick Check #{idx} sai định dạng")
                 break
-            prompt = str(item.get("prompt") or "").strip()
+            raw_prompt = item.get("prompt")
+            raw_question = item.get("question")
+            prompt = (
+                (raw_prompt.strip() if isinstance(raw_prompt, str) else "")
+                or (raw_question.strip() if isinstance(raw_question, str) else "")
+            )
             options = item.get("options")
             correct_key = str(item.get("correct_key") or "").strip().upper()
             option_keys = (

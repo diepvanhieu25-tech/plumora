@@ -441,6 +441,7 @@ class V2RecommendationResponse(BaseModel):
     policy_entropy: float = 0.0
     se_phase: str | None = None
     recommended_cluster: str | None = None
+    preferred_cluster_slug: str | None = None
     se_phase1_transition_pending: bool = False
     cluster_pass_rates: dict[str, float] = Field(default_factory=dict)
     cluster_attempt_stats: dict[str, ClusterAccuracyStatOut] = Field(default_factory=dict)
@@ -451,6 +452,12 @@ class SnoozeReviewRequest(BaseModel):
     """Request for POST /api/v2/concepts/{slug}/snooze-review."""
 
     hours: int = Field(default=24, ge=1, le=72)
+
+
+class SeFocusClusterRequest(BaseModel):
+    """Request for PATCH /api/v2/learning-paths/se-focus-cluster (D-83)."""
+
+    cluster_slug: str | None = Field(default=None, max_length=64)
 
 
 class SnoozeReviewResponse(BaseModel):

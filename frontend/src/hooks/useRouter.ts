@@ -24,9 +24,14 @@ export function useRouter() {
 
   const pushPath = useCallback((nextPath: string) => {
     if (typeof window !== 'undefined') {
-      const currentFull = `${window.location.pathname}${window.location.search}`
+      const prevPathname = window.location.pathname
+      const nextPathname = nextPath.split('?')[0] || '/'
+      const currentFull = `${prevPathname}${window.location.search}`
       if (currentFull !== nextPath) {
         window.history.pushState({}, '', nextPath)
+      }
+      if (nextPathname !== prevPathname && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'instant' })
       }
       setRoute(readCurrentRoute())
     } else {
@@ -42,12 +47,16 @@ export function useRouter() {
         domainSlug?: string
         conceptSlug?: string
         sessionMode?: AssessmentSessionMode
+        blueprintSlug?: string
+        cluster?: string
       },
     ) => {
       const nextPath = pathForView(view, {
         domainSlug: params?.domainSlug ?? route.domainSlug,
         conceptSlug: params?.conceptSlug ?? route.conceptSlug,
         sessionMode: params?.sessionMode ?? route.sessionMode,
+        blueprintSlug: params?.blueprintSlug,
+        cluster: params?.cluster,
       })
       pushPath(nextPath)
     },

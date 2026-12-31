@@ -27,7 +27,7 @@ interface MultiDomainHubPageProps {
   initialActivePathRes?: ActiveLearningPathResponse | null
   initialRec?: V2RecommendationResponse | null
   onSelectDomainRoadmap: (domainSlug: string) => void
-  onOpenSeRoadmap?: () => void
+  onOpenSeRoadmap?: (initialCluster?: string) => void
   onStartPlacement: (domainSlug: string) => void
   onStartDiscovery?: () => void
   onStartReview?: (domainSlug: string, conceptSlug: string) => void
@@ -323,7 +323,7 @@ export function MultiDomainHubPage({
                 </h2>
                 <p className="text-xs text-on-surface-variant">
                   {isSeAdaptive
-                    ? 'Toàn bộ lộ trình 2 pha của bạn được điều phối tập trung ở trên. Chỉ chọn thẻ bên dưới nếu bạn muốn tách ra học riêng 1 chuyên ngành.'
+                    ? 'Toàn bộ lộ trình 2 pha của bạn được điều phối tập trung ở trên. Nhấn bất kỳ thẻ nào để mở ngay nhánh đó trong lộ trình SE Toàn diện.'
                     : `${stats.totalMappings} lượt bài học (${stats.sharedMappings} liên thông). ${hasActiveGoal ? 'Đang tập trung vào 1 mục tiêu chính.' : 'Chọn 1 chuyên ngành bên dưới để bắt đầu.'}`}
                 </p>
               </div>
@@ -383,7 +383,9 @@ export function MultiDomainHubPage({
                   const isCurrentGoal =
                     hasActiveGoal && !isSeAdaptive && activePath?.domain_slug === d.slug
                   const isLockedByGoal =
-                    isSeAdaptive || (hasActiveGoal && activePath?.domain_slug !== d.slug)
+                    !isSeAdaptive && hasActiveGoal && activePath?.domain_slug !== d.slug
+                  const isPreferredSeCluster =
+                    isSeAdaptive && activePath?.preferred_cluster_slug === d.slug
                   return (
                     <DomainHubCard
                       key={d.slug}
@@ -392,8 +394,13 @@ export function MultiDomainHubPage({
                       hasActiveGoal={hasActiveGoal}
                       isActiveGoal={isCurrentGoal}
                       isSeMember={isSeAdaptive}
+                      isPreferredSeCluster={isPreferredSeCluster}
                       isLockedByGoal={isLockedByGoal}
                       onSelectDomainRoadmap={(slug) => handleDomainCardClick(slug)}
+                      onSelectSeCluster={(slug) => {
+                        if (onOpenSeRoadmap) onOpenSeRoadmap(slug)
+                        else onSelectDomainRoadmap(slug)
+                      }}
                       onRequestSwitchGoal={(slug) => {
                         setSwitchTargetDomain(slug)
                         setGoalModalOpen(true)

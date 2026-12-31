@@ -224,6 +224,7 @@ def get_user_learning_path_for_domain(
     return {
         "domain_slug": domain_slug,
         "goal_blueprint_slug": goal_bp,
+        "preferred_cluster_slug": getattr(row, "preferred_cluster_slug", None) if row is not None else None,
         "path_mode": "se_adaptive" if is_se_adaptive else "focused_domain",
         "goal_type": goal_type,
         "target_concept_slugs": target_slugs,
@@ -331,6 +332,55 @@ def upsert_user_learning_path(
 
     _invalidate_user_competency_cache(user_id)
     return get_user_learning_path_for_domain(db, user_id, domain_slug)
+
+
+def set_se_focus_cluster(
+    db: Session,
+    user_id: uuid.UUID,
+    cluster_slug: str | None,
+) -> dict[str, Any]:
+    """Persist sticky Phase 2 focus cluster inside active se_adaptive path without leaving SE Toàn diện."""
+    normalized = cluster_slug.strip().lower() if isinstance(cluster_slug, str) and cluster_slug.strip() else None
+    if normalized is not None and normalized not in SE_CORE_DOMAINS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error_code": "INVALID_CLUSTER_SLUG",
+                "message": f"Nhánh '{normalized}' không thuộc 5 chuyên ngành của SE Toàn diện.",
+            },
+        )
+    now = datetime.now(UTC)
+    with SqlAlchemyUnitOfWork(db).atomic_user_mutation(user_id):
+        active_row = db.scalars(
+            select(UserLearningPathModel)
+            .where(
+                UserLearningPathModel.user_id == user_id,
+                UserLearningPathModel.status == "active",
+            )
+            .order_by(desc(UserLearningPathModel.updated_at))
+            .limit(1)
+        ).first()
+        if active_row is None or not _is_se_adaptive_row(active_row):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error_code": "SE_ADAPTIVE_NOT_ACTIVE",
+                    "message": "Bạn cần đang học lộ trình SE Toàn diện để chọn nhánh ưu tiên Pha 2.",
+                },
+            )
+        active_row.preferred_cluster_slug = normalized
+        active_row.updated_at = now
+        active_domain = active_row.domain_slug
+        if normalized is not None:
+            from app.modules.assessment.services.notifications import (
+                resolve_user_notifications_by_dedupe,
+            )
+
+            resolve_user_notifications_by_dedupe(db, user_id, ("se_phase1_complete",))
+    from app.modules.assessment.services.competency_helpers import _invalidate_user_competency_cache
+
+    _invalidate_user_competency_cache(user_id)
+    return get_user_learning_path_for_domain(db, user_id, active_domain)
 
 
 def enforce_active_goal_domain(

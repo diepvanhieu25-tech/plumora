@@ -50,8 +50,10 @@ export interface DomainHubCardProps {
   hasActiveGoal?: boolean
   isActiveGoal?: boolean
   isSeMember?: boolean
+  isPreferredSeCluster?: boolean
   isLockedByGoal?: boolean
   onSelectDomainRoadmap: (domainSlug: string) => void
+  onSelectSeCluster?: (domainSlug: string) => void
   onRequestSwitchGoal?: (domainSlug: string) => void
 }
 
@@ -61,8 +63,10 @@ export function DomainHubCard({
   hasActiveGoal = true,
   isActiveGoal = false,
   isSeMember = false,
+  isPreferredSeCluster = false,
   isLockedByGoal = false,
   onSelectDomainRoadmap,
+  onSelectSeCluster,
   onRequestSwitchGoal,
 }: DomainHubCardProps) {
   const s = d.user_summary
@@ -81,7 +85,23 @@ export function DomainHubCard({
     ? 'pl-bento-card shadow-md'
     : 'pl-bento-card hover:border-surface-container-high'
 
-  const actionButton = isLockedByGoal ? (
+  const actionButton = isSeMember ? (
+    <button
+      type="button"
+      onClick={() =>
+        onSelectSeCluster ? onSelectSeCluster(d.slug) : onSelectDomainRoadmap(d.slug)
+      }
+      data-testid={`open-se-cluster-${d.slug}`}
+      className={`group/btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+        isPreferredSeCluster
+          ? 'bg-brand text-on-brand hover:bg-brand-deep'
+          : 'bg-surface-bright hover:bg-surface-container border border-surface-container-high hover:border-brand text-on-surface'
+      }`}
+    >
+      <Target className={`w-3.5 h-3.5 ${isPreferredSeCluster ? 'text-on-brand' : 'text-brand'}`} weight="regular" aria-hidden="true" />
+      <span>{isPreferredSeCluster ? 'Đang đào sâu nhánh' : 'Mở nhánh trên SE Toàn diện'}</span>
+    </button>
+  ) : isLockedByGoal ? (
     <button
       type="button"
       onClick={() =>
@@ -93,7 +113,7 @@ export function DomainHubCard({
       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface-bright hover:bg-surface-container border border-surface-container-high hover:border-brand text-on-surface text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors"
     >
       <Target className="w-3.5 h-3.5 text-brand" weight="regular" aria-hidden="true" />
-      <span>{isSeMember ? 'Học riêng ngành này' : 'Đổi sang mục tiêu này'}</span>
+      <span>Đổi sang mục tiêu này</span>
     </button>
   ) : isActiveGoal ? (
     <SlideActionButton
@@ -231,8 +251,12 @@ export function DomainHubCard({
                   <span>Mục tiêu đang theo</span>
                 </span>
               ) : isSeMember ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container/70 border border-primary/20 text-on-primary-container text-[10px] font-semibold">
-                  <span>Thuộc Pha 2 · SE Toàn diện</span>
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                  isPreferredSeCluster
+                    ? 'bg-brand text-on-brand'
+                    : 'bg-primary-container/70 border border-primary/20 text-on-primary-container'
+                }`}>
+                  <span>{isPreferredSeCluster ? 'Đang ưu tiên đào sâu · SE Toàn diện' : 'Thuộc Pha 2 · SE Toàn diện'}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-surface-bright border border-outline-variant text-on-surface-variant text-[10px] font-medium">

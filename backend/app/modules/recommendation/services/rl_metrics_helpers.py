@@ -5,14 +5,13 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import (
     AttemptRecordModel,
     ModelRegistryModel,
-    RlExperienceBufferModel,
 )
 from app.shared.contracts.adapters import get_content_catalog_port
 from app.shared.events.internal_client import (
@@ -27,6 +26,7 @@ def _compute_zpd_and_transfer(
     *,
     domain_slug: str | None = None,
     user_id: uuid.UUID | None = None,
+    cohorts: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], float | None]:
     """Read real AttemptRecord outcomes & 1-click Pilot ZPD feedback scoped by domain/user."""
     zpd_self = {"just_right": 0, "too_hard": 0, "too_easy": 0}
@@ -76,10 +76,14 @@ def _compute_zpd_and_transfer(
                 limit=500,
             ) or []
 
-    cohorts = fetch_user_cohorts_map_internal(db) if user_id is None else {}
+    resolved_cohorts = (
+        cohorts
+        if cohorts is not None
+        else (fetch_user_cohorts_map_internal(db) if user_id is None else {})
+    )
     binary_groups: dict[tuple[str, str], list[bool]] = {}
     for a in rows_data or ():
-        if user_id is None and cohorts.get(str(a.get("user_id") or "")) in ("demo", "qa_internal"):
+        if user_id is None and resolved_cohorts.get(str(a.get("user_id") or "")) in ("demo", "qa_internal"):
             continue
         fb = a.get("zpd_feedback")
         if isinstance(fb, str) and fb in zpd_self:
@@ -150,58 +154,28 @@ def _compute_training_data_quality_gate(
     db: Session,
     active_model: ModelRegistryModel | None,
 ) -> dict[str, Any]:
-    """Evaluate Training Data Quality Gate for Safe Micro-batch Online RL (D-46, D-47)."""
-    rows = db.scalars(
-        select(RlExperienceBufferModel)
-        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
-        .order_by(desc(RlExperienceBufferModel.created_at))
-        .limit(500)
-    ).all()
-    excluded_demo = int(
-        db.scalar(
-            select(func.count())
-            .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type.in_(["demo", "qa_internal", "legacy_archive"]))
-        )
-        or 0
+    """Evaluate Training Data Quality Gate using the single source-of-truth buffer helper."""
+    from app.modules.recommendation.services.online_rl_buffer import (
+        PILOT_BATCH_MIN_SAMPLES,
+        get_eligible_online_rl_buffer_stats,
     )
-    by_graph_version: dict[str, int] = {}
-    valid_behavior_prob = 0
-    pilot_samples = 0
-    non_trivial_state_change = 0
 
-    for r in rows:
-        gv_key = f"{r.domain_slug}@v{r.graph_version}.c{int(getattr(r, 'content_version', 1) or 1)}"
-        by_graph_version[gv_key] = by_graph_version.get(gv_key, 0) + 1
-        if float(r.behavior_prob) > 0.0:
-            valid_behavior_prob += 1
-        if r.cohort_type == "pilot":
-            pilot_samples += 1
-        if r.obs_before_json != r.obs_after_json:
-            non_trivial_state_change += 1
-
-    total = int(
-        db.scalar(
-            select(func.count())
-            .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
-        )
-        or 0
-    )
-    sample_len = len(rows)
-    max_single_gv_count = max(by_graph_version.values()) if by_graph_version else 0
+    stats = get_eligible_online_rl_buffer_stats(db)
     retrain_recommended = bool(active_model.retrain_recommended) if active_model is not None else False
-    ready_for_online_rl = max_single_gv_count >= 16 and not retrain_recommended
+    ready_for_online_rl = bool(stats["ready_for_pilot_batch"]) and not retrain_recommended
 
     return {
-        "total_buffer_samples": total,
-        "excluded_demo_samples": excluded_demo,
-        "pilot_samples": pilot_samples,
-        "by_graph_version": by_graph_version,
-        "max_homogeneous_batch": max_single_gv_count,
-        "min_pilot_batch_size": 16,
-        "behavior_prob_valid_rate": round(valid_behavior_prob / max(1, sample_len), 4) if sample_len else 1.0,
-        "non_trivial_transition_rate": round(non_trivial_state_change / max(1, sample_len), 4) if sample_len else 1.0,
+        "total_buffer_samples": int(stats["eligible_latest_version_count"]),
+        "total_non_demo_all_versions": int(stats["total_non_demo_all_versions"]),
+        "new_samples_since_last_train": int(stats["new_samples_since_last_train"]),
+        "last_online_train_at": stats["last_online_train_at"],
+        "excluded_demo_samples": int(stats["excluded_demo_samples"]),
+        "pilot_samples": int(stats["pilot_samples"]),
+        "by_graph_version": dict(stats["by_graph_version"]),
+        "max_homogeneous_batch": int(stats["max_single_domain_version_count"]),
+        "min_pilot_batch_size": PILOT_BATCH_MIN_SAMPLES,
+        "behavior_prob_valid_rate": float(stats["behavior_prob_valid_rate"]),
+        "non_trivial_transition_rate": float(stats["non_trivial_transition_rate"]),
         "retrain_recommended": retrain_recommended,
         "status": (
             "RETRAIN_RECOMMENDED"

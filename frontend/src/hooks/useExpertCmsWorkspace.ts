@@ -26,7 +26,7 @@ import {
   runCopilotApplyWorkflow,
   saveExpertDraftGraph,
 } from '../utils/copilotBundle'
-import { getCached, invalidateCache, setCached } from '../utils/backofficeCache'
+import { getCached, invalidateCache, isCacheFresh, setCached } from '../utils/backofficeCache'
 import { useAutoRefresh } from './useAutoRefresh'
 import { useDagTopologyEditor } from './useDagTopologyEditor'
 
@@ -75,9 +75,13 @@ export function useExpertCmsWorkspace({
   const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalSelectedDomain
 
   const [activeSubTab, setActiveSubTabState] = useState<StudioSubTab>(initialTab)
+  const [prevInitialTab, setPrevInitialTab] = useState<StudioSubTab>(initialTab)
+  if (prevInitialTab !== initialTab) {
+    setPrevInitialTab(initialTab)
+    setActiveSubTabState(initialTab)
+  }
   const activeSubTabRef = useRef<StudioSubTab>(activeSubTab)
   activeSubTabRef.current = activeSubTab
-  const prevInitialTabRef = useRef<StudioSubTab>(initialTab)
   const setActiveSubTab = useCallback(
     (tab: StudioSubTab) => {
       const proceed = () => {
@@ -92,15 +96,14 @@ export function useExpertCmsWorkspace({
     },
     [onNavigate, selectedDomain],
   )
-  useEffect(() => {
-    if (prevInitialTabRef.current !== initialTab) {
-      prevInitialTabRef.current = initialTab
-      setActiveSubTabState(initialTab)
-    }
-  }, [initialTab])
-  const [graphVersion, setGraphVersion] = useState<number>(1)
-  const [loadingGraph, setLoadingGraph] = useState(false)
-  const [readiness, setReadiness] = useState<ExpertDomainReadinessResponse | null>(null)
+  const [initialGraphCache] = useState(() =>
+    getCached<Awaited<ReturnType<typeof apiExpertGetDomainGraph>>>(`cms-graph:${selectedDomain}`),
+  )
+  const [graphVersion, setGraphVersion] = useState<number>(() => initialGraphCache?.graph_version ?? 1)
+  const [loadingGraph, setLoadingGraph] = useState<boolean>(() => !initialGraphCache)
+  const [readiness, setReadiness] = useState<ExpertDomainReadinessResponse | null>(() =>
+    getCached<ExpertDomainReadinessResponse>(`cms-readiness:${selectedDomain}`),
+  )
   const [loadingReadiness, setLoadingReadiness] = useState(false)
   const [allConcepts, setAllConcepts] = useState<CrossDomainConceptOption[]>([])
   const studioRef = useRef(studio)
@@ -115,7 +118,7 @@ export function useExpertCmsWorkspace({
   const [savingPlaybook, setSavingPlaybook] = useState(false)
   const [publishingConcept, setPublishingConcept] = useState(false)
 
-  const editor = useDagTopologyEditor()
+  const editor = useDagTopologyEditor(initialGraphCache?.nodes, studio?.selectedConceptSlug)
   const { nodes, selectedNode, isDirty, cycleAnalysis, loadFromServer, selectNode, updateNode, syncNodeSnapshot, commitSnapshot } = editor
 
   const reportSuccess = useCallback(
@@ -151,14 +154,16 @@ export function useExpertCmsWorkspace({
   }, [studioRegisterDiscard, editorDiscard])
 
   const loadReadiness = useCallback(async (slug: string, useCache = true) => {
-    const cached = useCache ? getCached<ExpertDomainReadinessResponse>(`cms-readiness:${slug}`) : null
+    const key = `cms-readiness:${slug}`
+    const cached = useCache ? getCached<ExpertDomainReadinessResponse>(key) : null
     if (cached) {
       setReadiness(cached)
       setLoadingReadiness(false)
+      if (isCacheFresh(key, 15_000)) return
     } else setLoadingReadiness(true)
     try {
       const data = await apiExpertGetDomainReadiness(slug)
-      setCached(`cms-readiness:${slug}`, data)
+      setCached(key, data)
       setReadiness(data)
     } catch {
       if (!cached) setReadiness(null)
@@ -170,6 +175,7 @@ export function useExpertCmsWorkspace({
   const loadDomainGraph = useCallback(
     async (slug: string, preferredConcept?: string | null, silent = false) => {
       loadedDomainRef.current = slug
+      const graphKey = `cms-graph:${slug}`
       const applyGraph = (graph: Awaited<ReturnType<typeof apiExpertGetDomainGraph>>) => {
         setGraphVersion(graph.graph_version)
         const tgt = preferredConcept === undefined ? selectedConceptRef.current || null : preferredConcept
@@ -182,18 +188,25 @@ export function useExpertCmsWorkspace({
         }
       }
       const cached = !silent
-        ? getCached<Awaited<ReturnType<typeof apiExpertGetDomainGraph>>>(`cms-graph:${slug}`)
+        ? getCached<Awaited<ReturnType<typeof apiExpertGetDomainGraph>>>(graphKey)
         : null
       if (cached) {
         applyGraph(cached)
         setLoadingGraph(false)
+        if (isCacheFresh(graphKey, 15_000)) {
+          void loadReadiness(slug, true)
+          return
+        }
       } else if (!silent) {
         setLoadingGraph(true)
         setErrorMsg(null)
       }
       try {
-        const graph = await apiExpertGetDomainGraph(slug)
-        setCached(`cms-graph:${slug}`, graph)
+        const [graph] = await Promise.all([
+          apiExpertGetDomainGraph(slug),
+          loadReadiness(slug, !silent),
+        ])
+        setCached(graphKey, graph)
         applyGraph(graph)
       } catch (err) {
         if (!silent && !cached) {
@@ -203,7 +216,6 @@ export function useExpertCmsWorkspace({
       } finally {
         if (!silent) setLoadingGraph(false)
       }
-      void loadReadiness(slug, !silent)
     },
     [loadFromServer, loadReadiness],
   )
@@ -474,47 +486,30 @@ export function useExpertCmsWorkspace({
     }
   }
 
-  const reportCopilotResult = (headline: string, stats: Parameters<typeof formatCopilotSummary>[1]) => {
-    const out = formatCopilotSummary(headline, stats)
-    if (out.hasWarnings) reportError(out.text)
-    else reportSuccess(out.text)
+  const reportCopilotResult = (h: string, s: Parameters<typeof formatCopilotSummary>[1]) => {
+    const out = formatCopilotSummary(h, s)
+    if (out.hasWarnings) reportError(out.text); else reportSuccess(out.text)
   }
 
   async function handleApplyCopilotDraft(
-    draft: ExpertCopilotDraftResponse['draft'],
-    mode: CopilotApplyMode,
-    options: CopilotApplyOptions,
+    draft: ExpertCopilotDraftResponse['draft'], mode: CopilotApplyMode, options: CopilotApplyOptions,
   ): Promise<CopilotApplyActionResult> {
-    setErrorMsg(null)
-    setSubmitting(true)
+    setErrorMsg(null); setSubmitting(true)
     try {
       return await runCopilotApplyWorkflow({
-        mode,
-        domainSlug: selectedDomain,
-        selectedNode,
-        existingNodes: nodes,
+        mode, domainSlug: selectedDomain, selectedNode, existingNodes: nodes,
         isServerPersisted: Boolean(selectedNode && editor.serverSlugs.has(selectedNode.slug)),
-        draft,
-        options,
-        onUpdateNodeLocal: updateNode,
+        draft, options, onUpdateNodeLocal: updateNode,
         onReload: async (slug) => {
-          invalidateCache('cms-')
-          loadedDomainsKeyRef.current = ''
+          invalidateCache('cms-'); loadedDomainsKeyRef.current = ''
           await loadDomainGraph(selectedDomain, slug, true)
-          void studioRef.current?.refreshDomains()
-          setActiveSubTab('playbook')
-          onAuditTrigger?.()
+          void studioRef.current?.refreshDomains(); setActiveSubTab('playbook'); onAuditTrigger?.()
         },
         onAfterSave: reportCopilotResult,
-        onLocalSuccess: (msg) => {
-          setActiveSubTab('playbook')
-          reportSuccess(msg)
-        },
+        onLocalSuccess: (msg) => { setActiveSubTab('playbook'); reportSuccess(msg) },
         onFail: reportError,
       })
-    } finally {
-      setSubmitting(false)
-    }
+    } finally { setSubmitting(false) }
   }
 
   function handleCmsNavigate(view: BackOfficeView, params?: { domainSlug?: string; conceptSlug?: string }) {

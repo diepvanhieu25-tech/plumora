@@ -12,7 +12,7 @@ import { LabSubmissionHistoryTab } from '../../components/assessment/LabSubmissi
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
 import { ConceptModeBanner } from '../../components/learner/ConceptModeBanner'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
-import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
+import { LearnPageSkeleton } from '../../components/learner/LearnPageSkeleton'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useAsyncQuery } from '../../hooks/useAsyncQuery'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
@@ -67,6 +67,7 @@ export function CodeSandboxPage({
   const { data: challenge, loading, errorMessage: loadError, refetch } = useAsyncQuery(
     (signal) => apiGetCodeChallenge(conceptSlug, domainSlug, signal),
     [conceptSlug, domainSlug],
+    { cacheKey: `learner:lab:${domainSlug}:${conceptSlug}` },
   )
 
   const draftKey = challenge ? `plumora_draft_code_${conceptSlug}_${challenge.challenge_id}` : ''
@@ -283,7 +284,13 @@ export function CodeSandboxPage({
         }
       />
 
-      {loading && <PortalTransitionLoader variant="inline" message="Plumi đang khởi tạo môi trường Engineering Lab..." subtitle="Chuẩn bị đề bài, mã nguồn khởi đầu và bộ kiểm thử cô lập." />}
+      {loading && !challenge && (
+        <LearnPageSkeleton
+          variant="code_sandbox"
+          testId="code-sandbox-loading"
+          label="Đang khởi tạo môi trường Engineering Lab..."
+        />
+      )}
 
       {!loading && !challenge && loadError && (
         <StatusAlertBanner
@@ -303,8 +310,8 @@ export function CodeSandboxPage({
         />
       )}
 
-      {!loading && challenge && (
-        <>
+      {challenge && (
+        <div className="pl-view-enter space-y-4">
           {challenge.already_passed && (
             <ConceptModeBanner
               bannerTestId="sandbox-already-passed-banner"
@@ -526,7 +533,7 @@ export function CodeSandboxPage({
               </div>
             </div>
           )}
-        </>
+        </div>
       )}
 
       <PlaybookQuickDrawer

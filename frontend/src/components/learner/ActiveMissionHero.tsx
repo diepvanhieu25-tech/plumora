@@ -378,29 +378,27 @@ export function ActiveMissionHero({
             </>
           ) : heroStage === 'phase1_transition' ? (
             <>
+              <SlideActionButton
+                variant="lime"
+                onClick={() => {
+                  if (onOpenSeRoadmap) onOpenSeRoadmap()
+                  else if (primaryDomain) onSelectDomainRoadmap(primaryDomain.slug)
+                }}
+                testId="hero-phase1-choose-goal-btn"
+                leadingIcon={<Target className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
+                className="w-full px-5 py-3 text-xs sm:text-sm"
+              >
+                Chọn nhánh đào sâu trên SE Toàn diện
+              </SlideActionButton>
               {(onOpenGoalChange || onToggleGoals) && (
-                <SlideActionButton
-                  variant="lime"
-                  onClick={() => (onOpenGoalChange ? onOpenGoalChange() : onToggleGoals?.())}
-                  testId="hero-phase1-choose-goal-btn"
-                  leadingIcon={<Target className="w-4 h-4 shrink-0" weight="regular" aria-hidden="true" />}
-                  className="w-full px-5 py-3 text-xs sm:text-sm"
-                >
-                  Chọn mục tiêu chuyên ngành
-                </SlideActionButton>
-              )}
-              {(onOpenSeRoadmap || primaryDomain) && (
                 <div className="text-center pt-0.5">
                   <button
                     type="button"
                     data-testid="hero-phase1-open-roadmap-btn"
-                    onClick={() => {
-                      if (onOpenSeRoadmap) onOpenSeRoadmap()
-                      else if (primaryDomain) onSelectDomainRoadmap(primaryDomain.slug)
-                    }}
+                    onClick={() => (onOpenGoalChange ? onOpenGoalChange() : onToggleGoals?.())}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-on-brand-muted hover:text-on-brand hover:bg-on-brand/10 cursor-pointer transition-colors"
                   >
-                    <span>Xem Top gợi ý trên Lộ trình SE</span>
+                    <span>Hoặc đổi hẳn sang mục tiêu đơn ngành</span>
                   </button>
                 </div>
               )}

@@ -50,6 +50,10 @@ class OnlineRlStatusResponse(BaseModel):
     """Response for GET /api/v2/admin/online-rl/status."""
 
     buffer_count: int
+    total_buffer_count: int = 0
+    new_samples_since_last_train: int = 0
+    last_online_train_at: str | None = None
+    recommended_batch_preset: int = 128
     kl_target_max: float
     active_model: ModelRegistryItemOut | None
     models: list[ModelRegistryItemOut]

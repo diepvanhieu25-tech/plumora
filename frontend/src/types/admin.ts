@@ -70,6 +70,10 @@ export interface BenchmarkReportData {
 
 export interface OnlineRlStatusResponse {
   buffer_count: number
+  total_buffer_count?: number
+  new_samples_since_last_train?: number
+  last_online_train_at?: string | null
+  recommended_batch_preset?: number
   kl_target_max: number
   active_model: ModelRegistryItem | null
   models: ModelRegistryItem[]
@@ -88,6 +92,29 @@ export interface MicroBatchTrainResponse {
     mean_reward_ratio_vs_prod: number
     block_reasons?: string[]
   }
+}
+
+export type OnlineRlJobStatus =
+  | 'queued'
+  | 'preparing_batch'
+  | 'ppo_training'
+  | 'evaluating_safety'
+  | 'completed'
+  | 'failed'
+
+export interface OnlineRlJobResponse {
+  id: string
+  status: OnlineRlJobStatus
+  progress_pct: number
+  stage_detail: string
+  batch_size: number
+  kl_target_max: number
+  candidate_model_id?: string | null
+  result?: MicroBatchTrainResponse | null
+  error_message?: string | null
+  started_at: string
+  updated_at: string
+  finished_at?: string | null
 }
 
 export interface ModelSwitchResponse {
@@ -289,7 +316,7 @@ export interface AdminRlAnalyticsResponse {
   policy_source_distribution?: Record<string, number>
   by_mode: Array<{ mode: string; count: number; share_pct?: number; ratio?: number }>
   by_domain: Array<{ domain_slug: string; count: number; share_pct?: number; ratio?: number }>
-  top_concepts: Array<{ concept_slug: string; count: number; share_pct?: number }>
+  top_concepts: Array<{ concept_slug: string; title?: string; count: number; share_pct?: number }>
   recent_decisions: AdminRlAnalyticsDecisionItem[]
 }
 

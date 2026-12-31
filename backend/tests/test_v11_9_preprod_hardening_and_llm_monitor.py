@@ -212,11 +212,17 @@ def test_create_admin_cli_validation_and_creation(monkeypatch: pytest.MonkeyPatc
 
 
 def test_online_rl_excludes_qa_internal_from_candidate_pool() -> None:
-    """AC-V11.9-04: online_rl.py excludes qa_internal in both count and candidate pool."""
+    """AC-V11.9-04: online_rl.py reuses unified EXCLUDED_ONLINE_RL_COHORTS for count and candidate pool."""
     src = (REPO_ROOT / "backend" / "app" / "modules" / "recommendation" / "services" / "online_rl.py").read_text(
         encoding="utf-8"
     )
-    assert src.count('cohort_type.notin_(["demo", "qa_internal", "legacy_archive"])') >= 2
+    buf_src = (
+        REPO_ROOT / "backend" / "app" / "modules" / "recommendation" / "services" / "online_rl_buffer.py"
+    ).read_text(encoding="utf-8")
+    assert "get_eligible_online_rl_buffer_stats(db)" in src
+    assert "EXCLUDED_ONLINE_RL_COHORTS" in src
+    assert '"qa_internal"' in buf_src
+    assert '"unverified_cohort"' in buf_src
 
     db, engine = _make_sqlite_session()
     try:

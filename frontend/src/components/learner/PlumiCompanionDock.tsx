@@ -20,6 +20,7 @@ import {
 } from '../../utils/plumiScenarios'
 import { computeRailSidePanelStyle, type FloatingPopoverCoords } from '../../utils/floatingPosition'
 import { PlumoraMascot } from '../ui/PlumoraMascot'
+import { usePlumiSharedState } from './PlumiStateContext'
 import { PlumiPopoverContent } from './PlumiPopoverContent'
 
 const PEEK_SEEN_STORAGE_KEY = 'plumora_plumi_peek_seen'
@@ -47,6 +48,8 @@ function writeStoredKeySet(storageKey: string, keys: Set<string>): void {
 
 export interface PlumiCompanionDockProps {
   userId?: string
+  displayName?: string
+  conceptTitle?: string
   activeView: ActiveView
   domainSlug: string
   conceptSlug: string
@@ -74,6 +77,8 @@ export interface PlumiCompanionDockProps {
 
 export function PlumiCompanionDock({
   userId,
+  displayName,
+  conceptTitle,
   activeView,
   domainSlug,
   conceptSlug,
@@ -98,11 +103,15 @@ export function PlumiCompanionDock({
   onProgressMutated,
   onNotify,
 }: PlumiCompanionDockProps) {
+  const shared = usePlumiSharedState()
   const [open, setOpen] = useState(false)
   const [snoozing, setSnoozing] = useState(false)
-  const [rec, setRec] = useState<V2RecommendationResponse | null>(initialRec)
-  const [advisor, setAdvisor] = useState<FitAdvisorResponse | null>(null)
-  const [transitionNudge, setTransitionNudge] = useState<PlumiNudge | null>(null)
+  const [localRec, setLocalRec] = useState<V2RecommendationResponse | null>(initialRec)
+  const [localAdvisor, setLocalAdvisor] = useState<FitAdvisorResponse | null>(null)
+  const [localTransitionNudge, setLocalTransitionNudge] = useState<PlumiNudge | null>(null)
+  const rec = shared ? shared.rec : localRec
+  const advisor = shared ? shared.advisor : localAdvisor
+  const transitionNudge = shared ? shared.transitionNudge : localTransitionNudge
   const [railCoords, setRailCoords] = useState<FloatingPopoverCoords>({ left: 92, top: 140 })
   const peekStorageKey = `${PEEK_SEEN_STORAGE_KEY}:${userId || 'anon'}`
   const readStorageKey = `${NUDGE_READ_STORAGE_KEY}:${userId || 'anon'}`
@@ -121,16 +130,19 @@ export function PlumiCompanionDock({
   }, [peekStorageKey, readStorageKey])
 
   useEffect(() => {
-    setTransitionNudge(null)
-  }, [recDomainSlug, activeView])
+    if (shared) return
+    setLocalTransitionNudge(null)
+  }, [shared, recDomainSlug, activeView])
 
   useEffect(() => {
+    if (shared) return
     if (progressVersion === 0 && initialRec && initialRec.domain_slug === recDomainSlug) {
-      setRec(initialRec)
+      setLocalRec(initialRec)
     }
-  }, [initialRec, progressVersion, recDomainSlug])
+  }, [shared, initialRec, progressVersion, recDomainSlug])
 
   useEffect(() => {
+    if (shared) return
     const controller = new AbortController()
     const isTransition = progressVersion > prevProgressRef.current
     prevProgressRef.current = progressVersion
@@ -151,20 +163,20 @@ export function PlumiCompanionDock({
 
     void Promise.all([recPromise, advisorPromise]).then(([nextRec, nextAdv]) => {
       if (controller.signal.aborted) return
-      if (nextAdv) setAdvisor(nextAdv)
-      setRec(nextRec)
+      if (nextAdv) setLocalAdvisor(nextAdv)
+      setLocalRec(nextRec)
       if (nextRec && isTransition) {
         const incomplete = (nextAdv?.blueprints ?? []).filter(
           (b) => !b.is_completed && !b.is_active && b.path_mode !== 'se_adaptive',
         )
         const topNext = incomplete.find((b) => b.is_recommended_next) ?? incomplete[0] ?? null
         const nudge = buildPlumiTransitionNudge(nextRec, progressVersion, topNext, nextAdv)
-        setTransitionNudge(nudge)
+        setLocalTransitionNudge(nudge)
       }
     })
 
     return () => controller.abort()
-  }, [recDomainSlug, progressVersion, isLockedByOtherGoal])
+  }, [shared, recDomainSlug, progressVersion, isLockedByOtherGoal])
 
   useEffect(() => {
     if (!open) return
@@ -202,6 +214,8 @@ export function PlumiCompanionDock({
     activeView,
     domainSlug,
     conceptSlug,
+    conceptTitle,
+    displayName,
     activePath,
     rec,
     advisor,
@@ -464,6 +478,7 @@ export function PlumiCompanionDock({
           popoverRef={popoverRef}
           activeView={activeView}
           domainSlug={domainSlug}
+          displayName={displayName}
           placement={placement}
           anchorStyle={isRail ? railCoords : undefined}
           rec={rec}

@@ -22,6 +22,7 @@ import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
 import { useExpertDomainConcepts } from '../../hooks/useExpertDomainConcepts'
+import { getCached, invalidateCache, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import type {
   CodeLanguage,
   EngineeringLabType,
@@ -51,7 +52,9 @@ export function ExpertCodeChallengesPage({
     setConceptQuery,
     matchingConcepts,
   } = useExpertDomainConcepts('net-internet', embedded)
-  const [existingChallenges, setExistingChallenges] = useState<ExpertCodeChallengeItem[]>([])
+  const [existingChallenges, setExistingChallenges] = useState<ExpertCodeChallengeItem[]>(
+    () => (conceptSlug ? getCached<ExpertCodeChallengeItem[]>(`cms-labs:${conceptSlug}`) : null) ?? [],
+  )
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null)
 
   const [title, setTitle] = useState('')
@@ -74,7 +77,9 @@ export function ExpertCodeChallengesPage({
 
   const [submitting, setSubmitting] = useState(false)
   const [dryRunning, setDryRunning] = useState(false)
-  const [loadingChallenges, setLoadingChallenges] = useState(false)
+  const [loadingChallenges, setLoadingChallenges] = useState(
+    () => Boolean(conceptSlug) && !getCached<ExpertCodeChallengeItem[]>(`cms-labs:${conceptSlug}`),
+  )
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [verificationResults, setVerificationResults] = useState<SandboxTestResultItem[]>([])
@@ -230,22 +235,28 @@ export function ExpertCodeChallengesPage({
   const loadChallenges = useCallback(
     async (slug: string, silent = false) => {
       if (!slug) return
-      if (!silent) {
+      const key = `cms-labs:${slug}`
+      const cached = !silent ? getCached<ExpertCodeChallengeItem[]>(key) : null
+      const hydrate = (list: ExpertCodeChallengeItem[]) => {
+        if (list.length > 0) hydrateFromChallenge(list[0])
+        else resetToNewChallenge('python')
+      }
+      if (cached) {
+        setExistingChallenges(cached)
+        hydrate(cached)
+        setLoadingChallenges(false)
+        if (isCacheFresh(key, 15_000)) return
+      } else if (!silent) {
         setErrorMsg(null)
         setLoadingChallenges(true)
       }
       try {
         const res = await apiExpertListCodeChallenges(slug)
+        setCached(key, res.challenges)
         setExistingChallenges(res.challenges)
-        if (!silent) {
-          if (res.challenges.length > 0) {
-            hydrateFromChallenge(res.challenges[0])
-          } else {
-            resetToNewChallenge('python')
-          }
-        }
+        if (!silent && !cached) hydrate(res.challenges)
       } catch (err) {
-        if (!silent) {
+        if (!silent && !cached) {
           setExistingChallenges([])
           setErrorMsg(err instanceof Error ? err.message : 'Không thể tải bài tập Engineering Lab')
         }
@@ -376,7 +387,9 @@ export function ExpertCodeChallengesPage({
       if (onNotify) onNotify(msg, 'success')
       else setStatusMsg(msg)
       setBaselineSnapshot(currentSnapshot)
+      invalidateCache(`cms-labs:${conceptSlug}`)
       const refreshed = await apiExpertListCodeChallenges(conceptSlug)
+      setCached(`cms-labs:${conceptSlug}`, refreshed.challenges)
       setExistingChallenges(refreshed.challenges)
       setSelectedChallengeId(res.item_id)
       onDataMutated?.()
@@ -399,6 +412,7 @@ export function ExpertCodeChallengesPage({
       const msg = `Đã lưu trữ bài Lab v${ch.version} cho '${conceptSlug}'.`
       if (onNotify) onNotify(msg, 'success')
       else setStatusMsg(msg)
+      invalidateCache(`cms-labs:${conceptSlug}`)
       await loadChallenges(conceptSlug, false)
       onDataMutated?.()
     } catch (err) {
@@ -468,7 +482,7 @@ export function ExpertCodeChallengesPage({
           <div className="h-64 rounded-xl bg-surface-container-low animate-pulse" />
         </div>
       ) : (
-        <div key={`${conceptSlug}:${labType}:${selectedChallengeId ?? 'new'}`} className="space-y-5 bo-subtab-enter">
+        <div className="space-y-5">
           {isReviewMode && (
             <ExpertReviewLabConfigPanel
               labType={labType}
@@ -488,25 +502,16 @@ export function ExpertCodeChallengesPage({
           {(!isReviewMode || Boolean(labConfig.allow_code_sandbox_fallback)) && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <ExpertChallengeCodeEditor
-                starterCode={starterCode}
-                solutionCode={solutionCode}
-                onStarterCodeChange={setStarterCode}
-                onSolutionCodeChange={setSolutionCode}
+                starterCode={starterCode} solutionCode={solutionCode}
+                onStarterCodeChange={setStarterCode} onSolutionCodeChange={setSolutionCode}
               />
 
               <ExpertChallengeTestCasesPanel
-                conceptSlug={conceptSlug}
-                language={language}
-                testCases={testCases}
-                onTestCasesChange={setTestCases}
-                errorMsg={errorMsg}
-                statusMsg={statusMsg}
-                verificationResults={verificationResults}
-                verificationMeta={verificationMeta}
-                dryRunning={dryRunning}
-                submitting={submitting}
-                onDryRun={() => void handleDryRun()}
-                onPublish={() => void handlePublish()}
+                conceptSlug={conceptSlug} language={language} testCases={testCases}
+                onTestCasesChange={setTestCases} errorMsg={errorMsg} statusMsg={statusMsg}
+                verificationResults={verificationResults} verificationMeta={verificationMeta}
+                dryRunning={dryRunning} submitting={submitting}
+                onDryRun={() => void handleDryRun()} onPublish={() => void handlePublish()}
               />
             </div>
           )}
@@ -520,13 +525,8 @@ export function ExpertCodeChallengesPage({
         confirmLabel="Xác nhận lưu trữ"
         errorMessage={archiveError}
         isSubmitting={archivingLab}
-        onCancel={() => {
-          setArchiveError(null)
-          setConfirmArchiveChallenge(null)
-        }}
-        onConfirm={() => {
-          if (confirmArchiveChallenge) void handleConfirmArchiveLab(confirmArchiveChallenge)
-        }}
+        onCancel={() => { setArchiveError(null); setConfirmArchiveChallenge(null) }}
+        onConfirm={() => { if (confirmArchiveChallenge) void handleConfirmArchiveLab(confirmArchiveChallenge) }}
       />
 
       <SafetyConfirmModal
@@ -537,11 +537,7 @@ export function ExpertCodeChallengesPage({
         cancelLabel="Ở lại chỉnh sửa"
         confirmLabel="Hủy thay đổi & Chuyển"
         onCancel={() => setPendingGuardAction(null)}
-        onConfirm={() => {
-          const fn = pendingGuardAction
-          setPendingGuardAction(null)
-          fn?.()
-        }}
+        onConfirm={() => { const fn = pendingGuardAction; setPendingGuardAction(null); fn?.() }}
       />
     </section>
   )

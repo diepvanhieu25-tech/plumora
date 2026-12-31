@@ -42,6 +42,15 @@ async def _rec_ai_stream_consumer_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    try:
+        with SessionLocal() as db:
+            from app.modules.recommendation.services.model_registry import (
+                _ensure_prod_model_seeded,
+            )
+
+            _ensure_prod_model_seeded(db)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Startup prod model seed skipped: %s", exc)
     task = asyncio.create_task(_rec_ai_stream_consumer_loop())
     try:
         yield

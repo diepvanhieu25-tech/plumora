@@ -57,7 +57,7 @@ describe('WP-D CMS & Back-Office Regressions (AC-V11.9-STAB-D01..D10)', () => {
       target: { value: 'Q1 updated?' },
     })
     expect(onChange).toHaveBeenCalledWith([
-      expect.objectContaining({ review_section: '2. Cơ chế Cốt lõi', question: 'Q1 updated?' }),
+      expect.objectContaining({ review_section: '2. Cơ chế Cốt lõi', prompt: 'Q1 updated?' }),
     ])
   })
 

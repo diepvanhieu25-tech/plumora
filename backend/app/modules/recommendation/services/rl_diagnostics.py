@@ -46,6 +46,34 @@ def _list_available_domains(db: Session) -> list[str]:
     return sorted(base | {str(s) for s in seen if s})
 
 
+_CONCEPT_TITLE_CACHE: dict[str, str] | None = None
+
+
+def _get_canonical_concept_titles() -> dict[str, str]:
+    """Load concept_slug -> title mapping from master_se_dag.json once into RAM."""
+    global _CONCEPT_TITLE_CACHE
+    if _CONCEPT_TITLE_CACHE is not None:
+        return _CONCEPT_TITLE_CACHE
+    import json
+
+    from app.core.config import REPO_ROOT
+
+    mapping: dict[str, str] = {}
+    seed_path = REPO_ROOT / "backend" / "app" / "seed" / "master_se_dag.json"
+    if seed_path.exists():
+        try:
+            raw = json.loads(seed_path.read_text(encoding="utf-8"))
+            for item in raw.get("canonical_concepts", []):
+                slug = str(item.get("slug") or "").strip()
+                title = str(item.get("title") or "").strip()
+                if slug and title:
+                    mapping[slug] = title
+        except (OSError, json.JSONDecodeError, TypeError):
+            pass
+    _CONCEPT_TITLE_CACHE = mapping
+    return mapping
+
+
 def get_admin_rl_analytics_v5(
     db: Session,
     *,
@@ -64,6 +92,7 @@ def get_admin_rl_analytics_v5(
     raw_rows = db.scalars(
         base_q.order_by(desc(RecommendationLogModel.created_at)).limit(1000 if user_id is None else 500)
     ).all()
+    cohorts: dict[str, str] | None = None
     if user_id is None:
         cohorts = fetch_user_cohorts_map_internal(db)
         all_rows = [
@@ -109,7 +138,7 @@ def get_admin_rl_analytics_v5(
         select(ModelRegistryModel).where(ModelRegistryModel.is_active.is_(True)).limit(1)
     ).first()
     zpd_dist, delayed_transfer = _compute_zpd_and_transfer(
-        db, domain_slug=domain_slug, user_id=user_id
+        db, domain_slug=domain_slug, user_id=user_id, cohorts=cohorts
     )
     quality_gate = _compute_training_data_quality_gate(db, active_model)
 
@@ -164,9 +193,11 @@ def get_admin_rl_analytics_v5(
         }
         for k, v in sorted(domain_dist.items(), key=lambda kv: kv[1], reverse=True)
     ]
+    title_map = _get_canonical_concept_titles()
     top_concepts = [
         {
             "concept_slug": k,
+            "title": title_map.get(k, k.replace("-", " ").title()),
             "count": v,
             "share_pct": round((v / total) * 100.0, 1) if total else 0.0,
         }

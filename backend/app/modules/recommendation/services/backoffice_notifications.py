@@ -15,13 +15,19 @@ from app.db.models import (
     BackOfficeNotificationModel,
     DbSession,
     ModelRegistryModel,
-    RlExperienceBufferModel,
     UserModel,
 )
 from app.modules.auth.rbac import require_roles
 from app.modules.recommendation.models import LlmUsageLogModel
+from app.modules.recommendation.services.backoffice_notif_cache import (
+    fetch_cms_readiness_gaps_cached,
+    invalidate_backoffice_notif_sync_throttle,
+    should_run_notif_sync,
+)
 from app.shared.events.internal_client import fetch_cms_readiness_gaps_internal
 from app.shared.llm_gateway import SharedLlmGatewayAdapter
+
+__all__ = ["invalidate_backoffice_notif_sync_throttle", "router", "sync_and_list_backoffice_notifications"]
 
 BackOfficeStaff = Annotated[UserModel, Depends(require_roles("admin", "expert"))]
 router = APIRouter(prefix="/api/v2/backoffice/notifications", tags=["backoffice_notifications"])
@@ -172,7 +178,11 @@ def _build_llm_alert_candidates(db: Session) -> list[dict[str, Any]]:
     return out
 
 
-def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], bool]:
+def _build_live_alert_candidates(
+    db: Session,
+    *,
+    use_cms_cache: bool = False,
+) -> tuple[list[dict[str, Any]], bool]:
     """Collect active system/CMS/RL/LLM alerts with deterministic dedupe_key & CMS sync health."""
     candidates: list[dict[str, Any]] = _build_llm_alert_candidates(db)
 
@@ -224,24 +234,30 @@ def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], boo
             }
         )
 
-    non_demo_buf = db.scalars(
-        select(RlExperienceBufferModel)
-        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
-        .order_by(desc(RlExperienceBufferModel.created_at))
-        .limit(200)
-    ).all()
-    by_gv: dict[str, int] = {}
-    for row in non_demo_buf:
-        k = f"{row.domain_slug}@v{row.graph_version}.c{int(getattr(row, 'content_version', 1) or 1)}"
-        by_gv[k] = by_gv.get(k, 0) + 1
-    if max(by_gv.values(), default=0) >= 16 and not (active_model and active_model.retrain_recommended):
+    from app.modules.recommendation.services.online_rl_buffer import (
+        get_eligible_online_rl_buffer_stats,
+    )
+
+    buf_stats = get_eligible_online_rl_buffer_stats(db)
+    if bool(buf_stats["ready_for_pilot_batch"]) and not (active_model and active_model.retrain_recommended):
+        new_cnt = int(buf_stats["new_samples_since_last_train"])
+        elig_cnt = int(buf_stats["eligible_latest_version_count"])
+        marker = str(buf_stats["last_online_train_marker"])
+        batch_hint = (
+            "Đủ ngưỡng chạy lô Tiêu chuẩn (128 mẫu) hoặc Pilot (16 mẫu)."
+            if bool(buf_stats["ready_for_standard_batch"])
+            else "Sẵn sàng chạy lô Pilot (16 mẫu) hoặc chờ tích lũy thêm tới 128 mẫu."
+        )
         candidates.append(
             {
-                "dedupe_key": "rl:online_ready",
+                "dedupe_key": f"rl:online_ready:{marker}",
                 "category": "rl_ops",
                 "severity": "info",
-                "title": "Bộ đệm Online RL đã đủ mẫu đồng nhất sẵn sàng tinh chỉnh",
-                "message": f"Đã tích lũy {max(by_gv.values())} mẫu hợp lệ cùng phiên bản đồ thị để chạy micro-batch.",
+                "title": "Bộ đệm Online RL đã có mẫu học thật sẵn sàng tinh chỉnh",
+                "message": (
+                    f"Ghi nhận {new_cnt} lượt học thật mới (tổng {elig_cnt} mẫu đồng nhất phiên bản đồ thị mới nhất) "
+                    f"từ Playbook/5-Depth/Lab kể từ lần tinh chỉnh gần nhất. {batch_hint}"
+                ),
                 "target_role": "admin",
                 "target_view": "admin_ai_center",
                 "target_tab": "training",
@@ -252,7 +268,9 @@ def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], boo
         )
 
     # 2. CMS readiness gaps (bounded to 12 actionable concepts; guard None on upstream error)
-    cms_gaps = fetch_cms_readiness_gaps_internal(db)
+    cms_gaps = fetch_cms_readiness_gaps_cached(
+        db, fetcher=fetch_cms_readiness_gaps_internal, use_cache=use_cms_cache
+    )
     cms_sync_ok = cms_gaps is not None
     for gap in (cms_gaps or [])[:12]:
         d_slug = str(gap["domain_slug"])
@@ -288,16 +306,10 @@ def _build_live_alert_candidates(db: Session) -> tuple[list[dict[str, Any]], boo
     return candidates, cms_sync_ok
 
 
-def sync_and_list_backoffice_notifications(
-    db: Session,
-    *,
-    role: str,
-    category: str | None = None,
-    unread_only: bool = False,
-) -> dict[str, Any]:
-    """Synchronize server-derived alert states via dedupe_key and list active Back-Office notices."""
+def _sync_backoffice_notifications_to_db(db: Session, *, use_cms_cache: bool = False) -> None:
+    """Upsert and auto-resolve server-derived Back-Office alerts."""
     now = datetime.now(UTC)
-    candidates, cms_sync_ok = _build_live_alert_candidates(db)
+    candidates, cms_sync_ok = _build_live_alert_candidates(db, use_cms_cache=use_cms_cache)
     active_keys = {c["dedupe_key"] for c in candidates}
 
     existing_rows = db.scalars(
@@ -349,6 +361,20 @@ def sync_and_list_backoffice_notifications(
         db.commit()
     except IntegrityError:
         db.rollback()
+
+
+def sync_and_list_backoffice_notifications(
+    db: Session,
+    *,
+    role: str,
+    category: str | None = None,
+    unread_only: bool = False,
+    force_sync: bool = True,
+    use_cms_cache: bool = False,
+) -> dict[str, Any]:
+    """Synchronize server-derived alert states (throttled on HTTP GETs) and list active notices."""
+    if should_run_notif_sync(db, force_sync=force_sync):
+        _sync_backoffice_notifications_to_db(db, use_cms_cache=use_cms_cache)
 
     allowed_roles = ("all", "admin", "expert") if role == "admin" else ("all", "expert")
     stmt = (
@@ -402,6 +428,8 @@ def get_backoffice_notifications(
         role=user.role,
         category=category,
         unread_only=unread_only,
+        force_sync=False,
+        use_cms_cache=True,
     )
 
 

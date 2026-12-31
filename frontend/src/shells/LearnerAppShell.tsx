@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
+import { apiPatchSeFocusCluster } from '../api'
 import { GoalChangeModal } from '../components/learner/GoalChangeModal'
 import { LearnerFloatingRail, MobileOverviewNav } from '../components/learner/LearnerFloatingRail'
 import { LearnerTopHeader } from '../components/learner/LearnerTopHeader'
 import { NotificationPopover } from '../components/learner/NotificationPopover'
 import { PlumiCompanionDock } from '../components/learner/PlumiCompanionDock'
-import { LearnerSyncProgressBar, PortalTransitionLoader } from '../components/learner/PortalTransitionLoader'
+import { PlumiStateProvider } from '../components/learner/PlumiStateContext'
+import { PortalTransitionLoader } from '../components/learner/PortalTransitionLoader'
 import { StatusAlertBanner } from '../components/ui/StatusAlertBanner'
 import { parseLearnerInternalUrl, type AssessmentSessionMode } from '../core/router'
 import { useLearnerPortalBootstrap } from '../hooks/useLearnerPortalBootstrap'
 import { getDomainDisplayName } from '../utils/learningUiFormatters'
-import { invalidateLearnerCache, setLearnerCacheScope } from '../utils/learnerQueryCache'
+import { invalidateLearnerCache, markLearnerCacheStale, setLearnerCacheScope } from '../utils/learnerQueryCache'
 import { AdaptivePlacementPage } from '../pages/learner/AdaptivePlacementPage'
 import { CodeSandboxPage } from '../pages/learner/CodeSandboxPage'
 import { DepthProbePage } from '../pages/learner/DepthProbePage'
@@ -34,6 +36,7 @@ interface LearnerAppShellProps {
   conceptSlug?: string
   sessionMode?: AssessmentSessionMode
   blueprintSlug?: string
+  cluster?: string
   skipInitialLoader?: boolean
   onInitialReady?: () => void
   onNavigate: (
@@ -43,6 +46,7 @@ interface LearnerAppShellProps {
       conceptSlug?: string
       sessionMode?: AssessmentSessionMode
       blueprintSlug?: string
+      cluster?: string
     },
   ) => void
   onLogout: () => Promise<void>
@@ -56,6 +60,7 @@ export function LearnerAppShell({
   domainSlug = 'backend',
   conceptSlug = 'net-internet',
   sessionMode = 'depth_probe',
+  cluster,
   skipInitialLoader = false,
   onInitialReady,
   onNavigate,
@@ -103,8 +108,11 @@ export function LearnerAppShell({
   }, [])
 
   const handleProgressMutated = () => {
-    invalidateLearnerCache('learner:playbook:')
-    invalidateLearnerCache('learner:')
+    invalidateLearnerCache('learner:se_roadmap')
+    invalidateLearnerCache('learner:roadmap:')
+    invalidateLearnerCache('learner:hub')
+    invalidateLearnerCache('learner:lab:')
+    markLearnerCacheStale('learner:playbook:')
     setPlaybookNode(null)
     setProgressVersion((v) => v + 1)
   }
@@ -122,6 +130,28 @@ export function LearnerAppShell({
     setActivePathOverride(nextRes)
     setBootstrapBundle((prev) => (prev ? { ...prev, activePathRes: nextRes, initialRec: null } : prev))
     handleProgressMutated()
+  }
+
+  const handleSelectSeFocusCluster = async (clusterSlug: string | null) => {
+    try {
+      const saved = await apiPatchSeFocusCluster(clusterSlug)
+      const nextRes: ActiveLearningPathResponse = {
+        has_active_goal: true,
+        active_path: saved,
+        se_placement_completed: Boolean(effectiveActivePathRes?.se_placement_completed ?? true),
+      }
+      setActivePathOverride(nextRes)
+      setBootstrapBundle((prev) => (prev ? { ...prev, activePathRes: nextRes, initialRec: null } : prev))
+      handleProgressMutated()
+      onNotify?.(
+        clusterSlug
+          ? `Đã ưu tiên đào sâu nhánh ${getDomainDisplayName(clusterSlug)} trong SE Toàn diện.`
+          : 'Đã bật chế độ AI tự điều phối toàn 33 chủ đề.',
+        'success',
+      )
+    } catch (e) {
+      onNotify?.(e instanceof Error ? e.message : 'Không thể lưu nhánh ưu tiên Pha 2.', 'error')
+    }
   }
 
   const handleNavigateNextStep = (slug: string, mode: string, targetDomainSlug?: string) => {
@@ -179,6 +209,8 @@ export function LearnerAppShell({
   const renderPlumi = (placement: 'rail' | 'topbar') => (
     <PlumiCompanionDock
       userId={user.id}
+      displayName={user.display_name}
+      conceptTitle={playbookNode && playbookNode.slug === conceptSlug ? playbookNode.title : undefined}
       activeView={activeView}
       domainSlug={isSeAdaptiveGoal && activeView === 'se_roadmap' ? 'se_adaptive' : effectiveDomainSlug}
       conceptSlug={conceptSlug}
@@ -233,8 +265,13 @@ export function LearnerAppShell({
   }
 
   return (
+    <PlumiStateProvider
+      recDomainSlug={recDomainSlug}
+      isLockedByOtherGoal={isLockedByOtherGoal}
+      initialRec={bootstrapBundle?.initialRec ?? null}
+      progressVersion={progressVersion}
+    >
     <div data-portal="learner" className="min-h-screen bg-background text-on-surface font-sans antialiased flex flex-col overflow-x-clip w-full">
-      <LearnerSyncProgressBar />
       <LearnerTopHeader
         user={user}
         isFocusView={isFocusView}
@@ -248,7 +285,7 @@ export function LearnerAppShell({
         onLogout={onLogout}
       />
 
-      <div className={`flex-1 w-full mx-auto flex gap-5 pb-12 ${isFocusView ? 'max-w-[1640px] px-4 sm:px-6 lg:px-8 pt-4' : 'max-w-[1560px] px-4 sm:px-6 lg:px-8 pt-3'}`}>
+      <div className="flex-1 w-full max-w-[1560px] mx-auto flex gap-5 px-4 sm:px-6 lg:px-8 pt-3 pb-12">
         {showFloatingRail && (
           <LearnerFloatingRail
             activeView={activeView}
@@ -316,7 +353,7 @@ export function LearnerAppShell({
             initialRec={bootstrapBundle?.initialRec ?? null}
             onGoalSaved={(saved) => applySavedGoal(saved)}
             onSelectDomainRoadmap={(slug) => { setReturnToSeRoadmap(false); onNavigate('domain_roadmap', { domainSlug: slug }) }}
-            onOpenSeRoadmap={() => { setReturnToSeRoadmap(true); onNavigate('se_roadmap') }}
+            onOpenSeRoadmap={(initCluster) => { setReturnToSeRoadmap(true); onNavigate('se_roadmap', initCluster ? { cluster: initCluster } : undefined) }}
             onStartPlacement={(slug) => onNavigate('placement', { domainSlug: slug })}
             onStartDiscovery={() => onNavigate('onboarding_discover')}
             onNavigateNextStep={(dSlug, cSlug, mode) => handleNavigateNextStep(cSlug, mode, dSlug)}
@@ -350,12 +387,14 @@ export function LearnerAppShell({
         {activeView === 'se_roadmap' && (
           <SeAdaptiveRoadmapPage
             progressVersion={progressVersion}
+            initialCluster={cluster}
             onBackToHub={() => onNavigate('domains')}
             onStartPlacement={(dSlug) => onNavigate('placement', { domainSlug: dSlug })}
             onChooseGoal={(preferredDomain) => {
               setGoalSwitchTarget(preferredDomain ?? null)
               setGoalSwitchOpen(true)
             }}
+            onSelectFocusCluster={handleSelectSeFocusCluster}
             onOpenPlaybook={(dSlug, node) => { setReturnToSeRoadmap(true); setPlaybookNode(node); onNavigate('playbook', { domainSlug: dSlug, conceptSlug: node.slug }) }}
             onStartDepthProbe={(dSlug, cSlug) => { setReturnToSeRoadmap(true); onNavigate('depth_probe', { domainSlug: dSlug, conceptSlug: cSlug, sessionMode: 'depth_probe' }) }}
             onStartCodeSandbox={(dSlug, cSlug) => { setReturnToSeRoadmap(true); onNavigate('code_sandbox', { domainSlug: dSlug, conceptSlug: cSlug }) }}
@@ -466,5 +505,6 @@ export function LearnerAppShell({
         />
       )}
     </div>
+    </PlumiStateProvider>
   )
 }

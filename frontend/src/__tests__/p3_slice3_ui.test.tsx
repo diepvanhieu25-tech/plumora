@@ -53,11 +53,17 @@ describe('Back-Office Consolidated Studio & Admin AI Center (SCR-15..SCR-18)', (
     const { AdminAiCenterPage } = await import('../pages/admin/AdminAiCenterPage')
     render(<AdminAiCenterPage initialTab="training" />)
 
+    // D-83: buffer_count=22 auto-selects Pilot (16) preset so CTA is immediately usable from rl:online_ready
+    const btn = (await screen.findByTestId('run-micro-batch-btn')) as HTMLButtonElement
+    await waitFor(() => {
+      expect(btn.disabled).toBe(false)
+    })
+
+    // Switching to Standard (128) preset disables CTA because 22 < 128
+    fireEvent.click(screen.getByTestId('batch-preset-128'))
     await waitFor(() => {
       expect(screen.getByText(/22 \/ 128 mẫu/i)).toBeTruthy()
     })
-
-    const btn = screen.getByTestId('run-micro-batch-btn') as HTMLButtonElement
     expect(btn.disabled).toBe(true)
 
     const batchInput = screen.getByLabelText(/Số mẫu mỗi lô/i) as HTMLInputElement

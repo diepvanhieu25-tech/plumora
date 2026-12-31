@@ -14,7 +14,7 @@ export function useAutoRefresh(
   {
     intervalMs = 30_000,
     enabled = true,
-    minFocusGapMs = 5_000,
+    minFocusGapMs = 30_000,
   }: UseAutoRefreshOptions = {},
 ): void {
   const callbackRef = useRef(callback)

@@ -218,10 +218,11 @@ def test_rem03_competency_state_version_monotonic_and_redis_first_cache_invalida
             cache_key,
             json.dumps(
                 {
-                    "schema_version": 3,
+                    "schema_version": 4,
                     "state_version": 999,
                     "graph_version": 1,
                     "cluster_attempt_counts": {},
+                    "preferred_cluster_slug": None,
                     "competencies": {},
                 }
             ),

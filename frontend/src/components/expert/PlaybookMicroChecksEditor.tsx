@@ -9,10 +9,12 @@ interface PlaybookMicroChecksEditorProps {
 const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const
 
 function normalizeCheck(raw: DiagramMicroCheck, index: number): DiagramMicroCheck {
+  const { question: legacyQuestion, ...rest } = raw
+  const promptText = raw.prompt?.trim() ? raw.prompt : (legacyQuestion ?? '')
   return {
-    ...raw,
+    ...rest,
     id: raw.id || `mc-${index + 1}`,
-    question: raw.question ?? raw.prompt ?? '',
+    prompt: promptText,
     options: {
       A: raw.options?.A ?? '',
       B: raw.options?.B ?? '',
@@ -48,7 +50,7 @@ export function PlaybookMicroChecksEditor({
       ...normalized,
       {
         id: `mc-${Date.now()}-${idx}`,
-        question: '',
+        prompt: '',
         options: { A: '', B: '', C: '', D: '' },
         correct_key: 'A',
         explanation: '',
@@ -147,8 +149,8 @@ export function PlaybookMicroChecksEditor({
               <textarea
                 rows={2}
                 aria-label={`Nội dung câu kiểm nhanh ${idx + 1}`}
-                value={mc.question ?? ''}
-                onChange={(e) => updateAt(idx, { question: e.target.value })}
+                value={mc.prompt ?? ''}
+                onChange={(e) => updateAt(idx, { prompt: e.target.value })}
                 placeholder="Nhập câu hỏi kiểm nhanh..."
                 className="w-full rounded-lg border border-outline-variant bg-background px-2.5 py-1.5 text-xs text-on-surface leading-relaxed focus:bg-surface-bright focus:border-primary focus:outline-none resize-y"
               />

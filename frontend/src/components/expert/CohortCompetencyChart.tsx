@@ -9,7 +9,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { CohortConceptMetric } from '../../types/expert'
-import { CHART_ANIMATION, CHART_AXIS_TICK, CHART_GRID_PROPS, shouldAnimateChart } from '../ui/chartTheme'
+import { CHART_AXIS_TICK, CHART_GRID_PROPS } from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 
 interface CohortCompetencyChartProps {
@@ -355,9 +355,7 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                   fill="url(#riskAmberGrad)"
                   radius={[8, 8, 2, 2]}
                   barSize={16}
-                  isAnimationActive={shouldAnimateChart()}
-                  animationDuration={CHART_ANIMATION.duration}
-                  animationEasing={CHART_ANIMATION.easing}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="bottleneck"
@@ -365,9 +363,7 @@ export function CohortCompetencyChart({ concepts }: CohortCompetencyChartProps) 
                   fill="url(#riskRoseGrad)"
                   radius={[8, 8, 2, 2]}
                   barSize={16}
-                  isAnimationActive={shouldAnimateChart()}
-                  animationDuration={CHART_ANIMATION.duration}
-                  animationEasing={CHART_ANIMATION.easing}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>

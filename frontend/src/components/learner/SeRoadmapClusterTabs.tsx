@@ -10,9 +10,11 @@ interface SeRoadmapClusterTabsProps {
   coreRemaining: number
   isPhase2Locked: boolean
   isActiveClusterDone: boolean
+  preferredClusterSlug?: string | null
   nextIncompleteCluster: (typeof SE_CLUSTER_ORDER)[number] | null
   clusterNodes: Record<(typeof SE_CLUSTER_ORDER)[number], DomainRoadmapNode[]>
   onSelectCluster: (cluster: SeClusterKey) => void
+  onPinFocusCluster?: (clusterSlug: string) => void
   onNotify?: (message: string, type?: ToastType) => void
 }
 
@@ -23,9 +25,11 @@ export function SeRoadmapClusterTabs({
   coreRemaining,
   isPhase2Locked,
   isActiveClusterDone,
+  preferredClusterSlug = null,
   nextIncompleteCluster,
   clusterNodes,
   onSelectCluster,
+  onPinFocusCluster,
   onNotify,
 }: SeRoadmapClusterTabsProps) {
   return (
@@ -91,11 +95,31 @@ export function SeRoadmapClusterTabs({
                 {locked && <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />}
                 <span>
                   {getClusterDisplayName(cSlug)} ({done}/{items.length})
+                  {preferredClusterSlug === cSlug ? ' · Ưu tiên' : ''}
                 </span>
               </button>
             )
           })}
         </div>
+        {!isPhase2Locked && activeCluster !== 'core' && !isActiveClusterDone && onPinFocusCluster && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="text-on-surface-variant">
+              {preferredClusterSlug === activeCluster
+                ? `Đang ưu tiên đào sâu nhánh ${getClusterDisplayName(activeCluster)} — khi hoàn thành 100% sẽ tự chuyển sang nhánh tiếp theo tới đủ 33 chủ đề.`
+                : `Đang xem nhánh ${getClusterDisplayName(activeCluster)} trong SE Toàn diện.`}
+            </span>
+            {preferredClusterSlug !== activeCluster && (
+              <button
+                type="button"
+                data-testid={`se-pin-focus-${activeCluster}`}
+                onClick={() => onPinFocusCluster(activeCluster)}
+                className="px-3 py-1 rounded-full border border-brand/40 bg-primary-container/50 hover:bg-primary-container text-on-primary-container font-semibold cursor-pointer transition-colors"
+              >
+                Ưu tiên học nhánh này trước
+              </button>
+            )}
+          </div>
+        )}
         {isPhase2Locked && (
           <p id="se-phase2-lock-hint" className="text-[11px] text-on-surface-variant">
             Hoàn thành {coreTotal}/{coreTotal} chủ đề Core Spine (còn {coreRemaining} bài) để mở khóa 5 nhánh chuyên sâu Pha 2.
@@ -117,7 +141,11 @@ export function SeRoadmapClusterTabs({
           {nextIncompleteCluster && (
             <button
               type="button"
-              onClick={() => onSelectCluster(nextIncompleteCluster)}
+              data-testid="se-cluster-next-incomplete-btn"
+              onClick={() => {
+                onSelectCluster(nextIncompleteCluster)
+                onPinFocusCluster?.(nextIncompleteCluster)
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand hover:bg-brand-deep text-on-brand font-semibold cursor-pointer transition-colors"
             >
               <span>Sang cụm {getClusterDisplayName(nextIncompleteCluster)}</span>

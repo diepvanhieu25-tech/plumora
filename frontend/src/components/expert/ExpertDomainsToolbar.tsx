@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bot,
@@ -61,35 +60,6 @@ export function ExpertDomainsToolbar({
   selectedDomainIsDraft = false,
   onRequestDeleteDraftDomain,
 }: ExpertDomainsToolbarProps) {
-  const tabListRef = useRef<HTMLDivElement | null>(null)
-  const [pillRect, setPillRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
-
-  useLayoutEffect(() => {
-    const container = tabListRef.current
-    if (!container) return
-    const measure = () => {
-      const activeBtn = container.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-      if (!activeBtn || activeBtn.offsetWidth === 0) {
-        setPillRect(null)
-        return
-      }
-      setPillRect({
-        x: activeBtn.offsetLeft,
-        y: activeBtn.offsetTop,
-        w: activeBtn.offsetWidth,
-        h: activeBtn.offsetHeight,
-      })
-    }
-    measure()
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-    observer?.observe(container)
-    window.addEventListener('resize', measure)
-    return () => {
-      observer?.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [activeSubTab, nodesCount, readinessSummary])
-
   const domainTabs: ReadonlyArray<{
     id: 'graph' | 'governance' | 'blueprints'
     label: string
@@ -104,15 +74,15 @@ export function ExpertDomainsToolbar({
 
   return (
     <div className="pl-surface-card px-4 py-2.5 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className={`flex flex-wrap ${!selectedDomainIsDraft && !isDirty ? 'xl:flex-nowrap' : '2xl:flex-nowrap'} items-center justify-between gap-2`}>
         {/* Left: Compact Domain Switcher + Create Domain + Graph Meta */}
-        <div className="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-w-0 w-full sm:w-auto">
           <select
             aria-label="Chọn lĩnh vực DAG"
             data-testid="expert-domain-switcher"
             value={selectedDomain}
             onChange={(e) => onSelectDomain(e.target.value)}
-            className="w-full sm:w-auto max-w-full sm:max-w-[185px] min-w-0 truncate rounded-lg border border-outline-variant bg-surface-container-low px-2.5 py-1.5 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+            className="w-full sm:w-[156px] min-w-0 truncate rounded-lg border border-outline-variant bg-surface-container-low px-2 py-1.5 text-xs font-semibold text-on-surface focus:border-primary focus:outline-none cursor-pointer"
           >
             {domains.map((d) => (
               <option key={d.slug} value={d.slug}>
@@ -126,7 +96,7 @@ export function ExpertDomainsToolbar({
             onClick={onOpenCreateDomain}
             data-testid="expert-open-create-domain-btn"
             title="Thêm lĩnh vực mới"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Lĩnh vực</span>
@@ -138,7 +108,7 @@ export function ExpertDomainsToolbar({
               onClick={onOpenManageDomain}
               data-testid="expert-open-manage-domain-btn"
               title="Cài đặt thông tin lĩnh vực hoặc xóa lĩnh vực nháp"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-outline-variant bg-surface-bright hover:bg-surface-container-low text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Cài đặt ngành</span>
@@ -168,22 +138,10 @@ export function ExpertDomainsToolbar({
 
         {/* Center: 3 Domain-Level Tabs */}
         <div
-          ref={tabListRef}
           role="tablist"
           aria-label="Phân khu Cấp Lĩnh vực"
-          className="relative inline-flex flex-wrap items-center gap-1 rounded-xl bg-surface-container-low p-1 border border-outline-variant"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-surface-container-low p-1 border border-outline-variant"
         >
-          {pillRect && (
-            <span
-              aria-hidden="true"
-              className="bo-sliding-pill pointer-events-none absolute top-0 left-0 rounded-lg bg-brand shadow-xs"
-              style={{
-                width: `${pillRect.w}px`,
-                height: `${pillRect.h}px`,
-                transform: `translate3d(${pillRect.x}px, ${pillRect.y}px, 0)`,
-              }}
-            />
-          )}
           {domainTabs.map((tab) => {
             const Icon = tab.icon
             const active = activeSubTab === tab.id
@@ -195,9 +153,9 @@ export function ExpertDomainsToolbar({
                 aria-selected={active}
                 data-testid={tab.testId}
                 onClick={() => onSelectSubTab(tab.id)}
-                className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   active
-                    ? `${pillRect ? 'bg-transparent' : 'bg-brand shadow-xs'} text-on-brand font-semibold`
+                    ? 'bg-brand shadow-xs text-on-brand font-semibold'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
@@ -215,7 +173,7 @@ export function ExpertDomainsToolbar({
 
         {/* Right: Graph Actions (strictly scoped to Bản đồ DAG) */}
         {activeSubTab === 'graph' ? (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
             <InfoTooltip
               mode="click"
               icon="info"
@@ -236,7 +194,7 @@ export function ExpertDomainsToolbar({
               type="button"
               onClick={onOpenCopilot}
               data-testid="expert-open-copilot-btn"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-border bg-brand hover:bg-brand-soft text-on-brand text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-brand-border bg-brand hover:bg-brand-soft text-on-brand text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Bot className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>AI Copilot</span>
@@ -258,7 +216,7 @@ export function ExpertDomainsToolbar({
               disabled={submitting || nodesCount === 0 || cycleAnalysis.hasCycle}
               onClick={onSaveGraph}
               title="Lưu cấu trúc đồ thị lên Studio"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               data-testid="expert-publish-dag-btn"
             >
               <Save className="w-3.5 h-3.5" aria-hidden="true" />

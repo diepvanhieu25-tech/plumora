@@ -58,7 +58,10 @@ def get_online_rl_buffer_summary(
     recent_limit: int = 20,
 ) -> dict[str, Any]:
     """Return Experience Buffer distribution by domain/mode/reward excluding demo/legacy rows."""
-    non_demo_filter = RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"])
+    from app.modules.recommendation.services.online_rl_buffer import EXCLUDED_ONLINE_RL_COHORTS
+
+    excluded = list(EXCLUDED_ONLINE_RL_COHORTS)
+    non_demo_filter = RlExperienceBufferModel.cohort_type.notin_(excluded)
     non_demo_count = int(
         db.scalar(select(func.count()).select_from(RlExperienceBufferModel).where(non_demo_filter)) or 0
     )
@@ -66,7 +69,7 @@ def get_online_rl_buffer_summary(
         db.scalar(
             select(func.count())
             .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type.in_(["demo", "qa_internal", "legacy_archive"]))
+            .where(RlExperienceBufferModel.cohort_type.in_(excluded))
         )
         or 0
     )

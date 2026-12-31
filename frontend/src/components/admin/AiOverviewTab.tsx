@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
 import { Activity, BarChart3, BookOpen, CheckCircle2, Target } from 'lucide-react'
-import { apiExpertGetDomainGraph } from '../../api/expertApi'
+import { useDelayedFlag } from '../../hooks/useDelayedFlag'
 import type { AdminRlAnalyticsResponse } from '../../types/admin'
-import { getCached, setCached } from '../../utils/backofficeCache'
 import { getDomainDisplayName } from '../../utils/learningUiFormatters'
 import { AnimatedCounter } from '../ui/AnimatedCounter'
 import { BackOfficeKpiCard } from '../ui/BackOfficeKpiCard'
@@ -11,15 +9,18 @@ import { RlModeDonutChart } from './RlModeDonutChart'
 
 interface AiOverviewTabProps {
   analytics: AdminRlAnalyticsResponse | null
+  loading?: boolean
   domainFilter: string
   onDomainFilterChange: (domainSlug: string) => void
 }
 
 export function AiOverviewTab({
   analytics,
+  loading = false,
   domainFilter,
   onDomainFilterChange,
 }: AiOverviewTabProps) {
+  const showSkeleton = useDelayedFlag(loading && !analytics)
   const domains = analytics?.available_domains ?? [
     'backend',
     'frontend',
@@ -27,41 +28,6 @@ export function AiOverviewTab({
     'data_engineering',
     'testing_qa',
   ]
-  const [titleMap, setTitleMap] = useState<Record<string, string>>({})
-
-  useEffect(() => {
-    let active = true
-    const cacheKey = 'ai-overview:concept-titles'
-    const cached = getCached<Record<string, string>>(cacheKey)
-    if (cached) {
-      setTitleMap(cached)
-      return
-    }
-    const targetDomains = domains.filter((d) => d !== 'se_adaptive')
-    void Promise.all(
-      targetDomains.map((slug) =>
-        apiExpertGetDomainGraph(slug)
-          .then((g) => g.nodes.map((n) => [n.slug, n.title] as const))
-          .catch(() => [] as ReadonlyArray<readonly [string, string]>),
-      ),
-    ).then((groups) => {
-      if (!active) return
-      const map: Record<string, string> = {}
-      for (const pairs of groups) {
-        for (const [slug, title] of pairs) {
-          map[slug] = title
-        }
-      }
-      if (Object.keys(map).length > 0) {
-        setCached(cacheKey, map)
-        setTitleMap(map)
-      }
-    })
-    return () => {
-      active = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [domains.join(',')])
 
   const topConcepts = (analytics?.top_concepts ?? []).slice(0, 6)
   const totalRecs = Math.max(1, analytics?.total_recommendations ?? 0)
@@ -122,6 +88,28 @@ export function AiOverviewTab({
           ))}
         </select>
       </div>
+
+      {loading && !analytics && (
+        showSkeleton ? (
+        <div
+          data-testid="ai-overview-skeleton"
+          role="status"
+          aria-busy="true"
+          className="space-y-5 animate-pulse motion-reduce:animate-none"
+        >
+          <span className="sr-only">Đang tải tổng quan AI khuyến nghị...</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-[154px] rounded-[18px] bg-surface-container border border-outline-variant" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-5 h-[280px] rounded-2xl bg-surface-container border border-outline-variant" />
+            <div className="lg:col-span-7 h-[280px] rounded-2xl bg-surface-container border border-outline-variant" />
+          </div>
+        </div>
+        ) : <div className="min-h-[320px]" aria-hidden="true" />
+      )}
 
       {analytics && (
         <>
@@ -230,7 +218,8 @@ export function AiOverviewTab({
                   {topConcepts.map((c, idx) => {
                     const share = c.share_pct ?? Math.round((c.count / totalRecs) * 1000) / 10
                     const relWidth = Math.max(8, Math.round((c.count / maxConceptCount) * 100))
-                    const displayTitle = titleMap[c.concept_slug] ?? c.concept_slug
+                    const displayTitle = c.title || c.concept_slug
+                    const hasSeparateTitle = Boolean(c.title && c.title !== c.concept_slug)
                     const rankBadgeClass =
                       idx === 0
                         ? 'bg-on-surface text-surface-bright'
@@ -255,7 +244,7 @@ export function AiOverviewTab({
                               <div className="font-semibold text-on-surface truncate">
                                 {displayTitle}
                               </div>
-                              {titleMap[c.concept_slug] && (
+                              {hasSeparateTitle && (
                                 <div className="font-mono text-[10px] text-outline truncate">
                                   {c.concept_slug}
                                 </div>

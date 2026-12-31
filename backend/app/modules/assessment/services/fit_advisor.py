@@ -106,10 +106,12 @@ def build_internal_competencies_payload(db: Session, user_id: uuid.UUID) -> dict
     ).all()
     active_goal_domain: str | None = None
     active_goal_path_mode = "focused_domain"
+    active_preferred_cluster: str | None = None
     goal_targets_by_domain: dict[str, list[str]] = {}
     for lp in lp_rows:
         if lp.status == "active" and active_goal_domain is None:
             active_goal_domain = lp.domain_slug
+            active_preferred_cluster = getattr(lp, "preferred_cluster_slug", None)
             raw_mode = getattr(lp, "path_mode", None)
             if raw_mode in ("se_adaptive", "focused_domain"):
                 active_goal_path_mode = raw_mode
@@ -125,6 +127,7 @@ def build_internal_competencies_payload(db: Session, user_id: uuid.UUID) -> dict
         "completed_placement_domains": completed_placements,
         "active_goal_domain_slug": active_goal_domain,
         "active_goal_path_mode": active_goal_path_mode,
+        "preferred_cluster_slug": active_preferred_cluster,
         "goal_targets_by_domain": goal_targets_by_domain,
         "cluster_pass_rates": c_rates,
         "cluster_attempt_counts": {k: [p, t] for k, (p, t) in c_counts.items()},

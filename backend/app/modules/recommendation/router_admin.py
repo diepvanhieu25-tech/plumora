@@ -138,6 +138,41 @@ def post_admin_micro_batch(
     return run_micro_batch_online_rl(db, payload)
 
 
+@router.post("/online-rl/jobs", status_code=202)
+def post_admin_start_online_rl_job(
+    user: AdminUser,
+    payload: MicroBatchTrainRequest,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Start async multi-worker-safe Online RL micro-batch job (202 Accepted)."""
+    from app.modules.recommendation.services.online_rl_jobs import start_online_rl_job
+
+    return start_online_rl_job(db, payload, triggered_by_user_id=user.id)
+
+
+@router.get("/online-rl/jobs/latest")
+def get_admin_latest_online_rl_job(
+    _user: AdminUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Get the most recent async Online RL job for seamless UI recovery."""
+    from app.modules.recommendation.services.online_rl_jobs import get_latest_online_rl_job
+
+    return {"job": get_latest_online_rl_job(db)}
+
+
+@router.get("/online-rl/jobs/{job_id}")
+def get_admin_online_rl_job(
+    job_id: uuid.UUID,
+    _user: AdminUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Poll status and progress of a specific async Online RL job."""
+    from app.modules.recommendation.services.online_rl_jobs import get_online_rl_job_by_id
+
+    return get_online_rl_job_by_id(db, job_id)
+
+
 @router.post("/models/{model_id}/activate")
 def post_admin_activate_model(
     model_id: uuid.UUID,

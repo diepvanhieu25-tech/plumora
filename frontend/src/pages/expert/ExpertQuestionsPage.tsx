@@ -19,6 +19,7 @@ import { ExpertQuestionsTopBar } from '../../components/expert/ExpertTierCoverag
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useExpertDomainConcepts } from '../../hooks/useExpertDomainConcepts'
+import { getCached, invalidateCache, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import type {
   ExpertQuestionItem,
   ExpertTaskType,
@@ -46,8 +47,12 @@ export function ExpertQuestionsPage({
     setConceptQuery,
     matchingConcepts,
   } = useExpertDomainConcepts('net-internet', embedded)
-  const [questions, setQuestions] = useState<ExpertQuestionItem[]>([])
-  const [loadingQuestions, setLoadingQuestions] = useState(false)
+  const [questions, setQuestions] = useState<ExpertQuestionItem[]>(
+    () => (conceptSlug ? getCached<ExpertQuestionItem[]>(`cms-questions:${conceptSlug}`) : null) ?? [],
+  )
+  const [loadingQuestions, setLoadingQuestions] = useState(
+    () => Boolean(conceptSlug) && !getCached<ExpertQuestionItem[]>(`cms-questions:${conceptSlug}`),
+  )
 
   // Master-Detail Editing State (null => CREATE mode, string => EDIT mode)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -217,24 +222,30 @@ export function ExpertQuestionsPage({
   const loadQuestions = useCallback(
     async (slug: string, silent = false, autoHydrateTier = false) => {
       if (!slug) return
-      if (!silent) {
+      const key = `cms-questions:${slug}`
+      const cached = !silent ? getCached<ExpertQuestionItem[]>(key) : null
+      const hydrate = (list: ExpertQuestionItem[]) => {
+        const activeTier = depthTierRef.current
+        const firstInTier = list.find((q) => q.depth_tier === activeTier)
+        if (firstInTier) loadQuestionIntoEditor(firstInTier)
+        else resetToNewQuestion(activeTier)
+      }
+      if (cached) {
+        setQuestions(cached)
+        if (autoHydrateTier) hydrate(cached)
+        setLoadingQuestions(false)
+        if (isCacheFresh(key, 15_000)) return
+      } else if (!silent) {
         setLoadingQuestions(true)
         setErrorMsg(null)
       }
       try {
         const res = await apiExpertListQuestions(slug)
+        setCached(key, res.questions)
         setQuestions(res.questions)
-        if (autoHydrateTier) {
-          const activeTier = depthTierRef.current
-          const firstInTier = res.questions.find((q) => q.depth_tier === activeTier)
-          if (firstInTier) {
-            loadQuestionIntoEditor(firstInTier)
-          } else {
-            resetToNewQuestion(activeTier)
-          }
-        }
+        if (autoHydrateTier && !cached) hydrate(res.questions)
       } catch (err) {
-        if (!silent) {
+        if (!silent && !cached) {
           setErrorMsg(err instanceof Error ? err.message : 'Không thể tải ngân hàng câu hỏi')
           setQuestions([])
         }
@@ -345,6 +356,7 @@ export function ExpertQuestionsPage({
         setEditingId(res.item_id)
       }
       setBaselineSnapshot(currentSnapshot)
+      invalidateCache(`cms-questions:${conceptSlug}`)
       await loadQuestions(conceptSlug, false, false)
       onDataMutated?.()
     } catch (err) {
@@ -370,6 +382,7 @@ export function ExpertQuestionsPage({
       const msg = 'Đã xóa câu hỏi khỏi ngân hàng đề đang hoạt động.'
       if (onNotify) onNotify(msg, 'success')
       else setStatusMsg(msg)
+      invalidateCache(`cms-questions:${conceptSlug}`)
       await loadQuestions(conceptSlug)
       onDataMutated?.()
     } catch (err) {
@@ -408,10 +421,7 @@ export function ExpertQuestionsPage({
       />
 
       {/* Master-Detail Layout */}
-      <div
-        key={`${conceptSlug}:${depthTier}`}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start bo-subtab-enter"
-      >
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <ExpertQuestionListSidebar
           conceptSlug={conceptSlug}
           depthTier={depthTier}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, ChevronDown, ChevronUp, GitMerge, Plus, Search, X } from 'lucide-react'
+import { useDelayedFlag } from '../../hooks/useDelayedFlag'
 import type {
   DagCycleAnalysis,
   DagEdgeItem,
@@ -44,6 +45,7 @@ export function ExpertDagCanvas({
   const [canvasFilter, setCanvasFilter] = useState<'all' | 'shared' | 'draft'>('all')
   const [topicQuery, setTopicQuery] = useState('')
   const [showEdgesList, setShowEdgesList] = useState(false)
+  const showGraphSkeleton = useDelayedFlag(loadingGraph && nodes.length === 0)
 
   useEffect(() => {
     if (cycleAnalysis.hasCycle) setShowEdgesList(true)
@@ -134,12 +136,16 @@ export function ExpertDagCanvas({
 
         {/* Minimalist 3-Line Tiered Concept Cards */}
         <div className="p-5 space-y-5">
-          {loadingGraph ? (
-            <div className="space-y-3">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="h-24 rounded-xl bg-surface-container-low animate-pulse" />
-              ))}
-            </div>
+          {loadingGraph && nodes.length === 0 ? (
+            showGraphSkeleton ? (
+              <div className="space-y-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-24 rounded-xl bg-surface-container-low animate-pulse" />
+                ))}
+              </div>
+            ) : (
+              <div className="min-h-[320px]" aria-hidden="true" />
+            )
           ) : nodes.length === 0 ? (
             <div className="p-8 rounded-xl border border-dashed border-outline-variant text-center text-xs text-outline">
               Đồ thị chưa có khái niệm nào. Hãy bấm &ldquo;+ Thêm chủ đề&rdquo; hoặc dùng AI Copilot.

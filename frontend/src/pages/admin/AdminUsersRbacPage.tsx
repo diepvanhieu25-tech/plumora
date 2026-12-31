@@ -14,7 +14,7 @@ import {
 import { PillSelectMenu } from '../../components/ui/PillSelectMenu'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
-import { getCached, invalidateCache, setCached } from '../../utils/backofficeCache'
+import { getCached, invalidateCache, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import type { AdminUserItem } from '../../types/admin'
 
 interface AdminUsersRbacPageProps {
@@ -26,9 +26,12 @@ const PAGE_SIZE = 15
 type UserSortKey = 'name' | 'role' | 'cohort' | 'active'
 
 export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
-  const [users, setUsers] = useState<AdminUserItem[]>([])
-  const [totalCount, setTotalCount] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [initialUsersCache] = useState(() =>
+    getCached<{ users: AdminUserItem[]; total: number }>('admin-users:::'),
+  )
+  const [users, setUsers] = useState<AdminUserItem[]>(() => initialUsersCache?.users ?? [])
+  const [totalCount, setTotalCount] = useState(() => initialUsersCache?.total ?? 0)
+  const [loading, setLoading] = useState(() => !initialUsersCache)
   const [roleFilter, setRoleFilter] = useState('')
   const [cohortFilter, setCohortFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -64,6 +67,7 @@ export function AdminUsersRbacPage({ onNotify }: AdminUsersRbacPageProps) {
         setUsers(cached.users)
         setTotalCount(cached.total)
         setLoading(false)
+        if (isCacheFresh(cacheKey, 15_000)) return
       } else if (!silent) {
         setLoading(true)
       }
