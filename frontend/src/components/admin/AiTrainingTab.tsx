@@ -1,13 +1,28 @@
-import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Play } from 'lucide-react'
-import { apiAdminRunMicroBatch } from '../../api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Loader2, Play } from 'lucide-react'
+import {
+  ApiDomainError,
+  apiAdminGetLatestOnlineRlJob,
+  apiAdminGetOnlineRlJob,
+  apiAdminStartOnlineRlJob,
+} from '../../api'
 import type {
-  MicroBatchTrainResponse,
   OnlineRlBufferSummaryResponse,
+  OnlineRlJobResponse,
   OnlineRlStatusResponse,
 } from '../../types/admin'
-import { AiTrainingBufferPanel } from './AiTrainingBufferPanel'
 import { InfoTooltip } from '../ui/InfoTooltip'
+import { AiTrainingBufferPanel } from './AiTrainingBufferPanel'
+import { OnlineRlJobProgressCard } from './OnlineRlJobProgressCard'
+
+function isOnlineRlJobActive(status?: OnlineRlJobResponse['status'] | null): boolean {
+  return (
+    status === 'queued' ||
+    status === 'preparing_batch' ||
+    status === 'ppo_training' ||
+    status === 'evaluating_safety'
+  )
+}
 
 interface AiTrainingTabProps {
   status: OnlineRlStatusResponse | null
@@ -28,45 +43,116 @@ export function AiTrainingTab({
 }: AiTrainingTabProps) {
   const [batchSize, setBatchSize] = useState(128)
   const [klTargetMax, setKlTargetMax] = useState(0.02)
-  const [running, setRunning] = useState(false)
-  const [batchResult, setBatchResult] = useState<MicroBatchTrainResponse | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [job, setJob] = useState<OnlineRlJobResponse | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const presetInitializedRef = useRef(false)
+  const lastNotifiedJobRef = useRef<string | null>(null)
 
   const bufferCount = status?.buffer_count ?? 0
+  const newSamplesCount = status?.new_samples_since_last_train ?? bufferCount
+
+  // Auto-select Pilot (16) when 16 <= newSamples < 128 so clicking from rl:online_ready alert works immediately
+  useEffect(() => {
+    if (!status || presetInitializedRef.current) return
+    presetInitializedRef.current = true
+    const recPreset = status.recommended_batch_preset
+    const freshCount = status.new_samples_since_last_train ?? status.buffer_count
+    if (recPreset === 16 || recPreset === 128) {
+      setBatchSize(recPreset)
+    } else if (freshCount >= 16 && freshCount < 128) {
+      setBatchSize(16)
+    }
+  }, [status])
+
+  const loadLatestJob = useCallback(async () => {
+    try {
+      const res = await apiAdminGetLatestOnlineRlJob()
+      if (res?.job) {
+        setJob(res.job)
+        if (!isOnlineRlJobActive(res.job.status)) {
+          lastNotifiedJobRef.current = `${res.job.id}:${res.job.status}`
+        }
+      }
+    } catch {
+      // ignore on mount if endpoint unavailable
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadLatestJob()
+  }, [loadLatestJob])
+
+  const activeJobId = isOnlineRlJobActive(job?.status) ? (job?.id ?? null) : null
+
+  // Poll every 2s while job is active (survives F5 and tab switches)
+  useEffect(() => {
+    if (!activeJobId) return
+    let cancelled = false
+    const timer = window.setInterval(() => {
+      void apiAdminGetOnlineRlJob(activeJobId)
+        .then((updated) => {
+          if (cancelled) return
+          setJob(updated)
+          const doneKey = `${updated.id}:${updated.status}`
+          if (!isOnlineRlJobActive(updated.status) && lastNotifiedJobRef.current !== doneKey) {
+            lastNotifiedJobRef.current = doneKey
+            if (updated.status === 'completed' && updated.result) {
+              const passed = updated.result.safety_eval.gate_verdict === 'PASSED'
+              onNotify?.(
+                `Đã tạo phiên bản ứng viên ${updated.result.version_tag} (${passed ? 'Đạt chuẩn an toàn' : 'Chưa đạt chuẩn'}).`,
+                passed ? 'success' : 'info',
+              )
+              void onTrained()
+            } else if (updated.status === 'failed') {
+              onNotify?.(updated.error_message || 'Tiến trình tinh chỉnh thất bại', 'error')
+            }
+          }
+        })
+        .catch(() => null)
+    }, 2000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [activeJobId, onNotify, onTrained])
+
+  const jobRunning = Boolean(activeJobId)
   const validBatchSize = Number.isFinite(batchSize) && batchSize >= 16 && batchSize <= 2048
   const validKlTarget = Number.isFinite(klTargetMax) && klTargetMax >= 0.005 && klTargetMax <= 0.05
   const insufficientBuffer = validBatchSize && bufferCount < batchSize
+  const insufficientNewSamples = validBatchSize && !insufficientBuffer && newSamplesCount < batchSize
   const targetBatch = validBatchSize ? batchSize : 128
   const fillWidthPct = Math.min(100, Math.round((bufferCount / Math.max(targetBatch, 1)) * 1000) / 10)
-  const batchDelta = bufferCount - targetBatch
+  const batchDelta = Math.min(bufferCount, newSamplesCount) - targetBatch
 
   const validationError = !validBatchSize
     ? 'Số mẫu mỗi lô phải nằm trong khoảng 16 – 2048.'
     : !validKlTarget
       ? 'Giới hạn độ lệch chính sách (KL Max) chỉ cho phép từ 0.005 đến 0.05 để đảm bảo an toàn.'
       : insufficientBuffer
-        ? `Chưa đủ dữ liệu tương tác thật (${bufferCount} / ${batchSize} mẫu).`
-        : null
+        ? `Chưa đủ dữ liệu tương tác thật đồng nhất phiên bản (${bufferCount} / ${batchSize} mẫu).`
+        : insufficientNewSamples
+          ? `Chỉ có ${newSamplesCount} / ${batchSize} mẫu học thật mới kể từ lần tinh chỉnh gần nhất (tránh học lặp lại lô cũ).`
+          : null
 
   async function handleRunBatch() {
-    if (validationError) return
+    if (validationError || jobRunning || starting) return
     setErr(null)
-    setBatchResult(null)
-    setRunning(true)
+    setStarting(true)
     try {
-      const res = await apiAdminRunMicroBatch(batchSize, klTargetMax)
-      setBatchResult(res)
-      onNotify?.(
-        `Đã tạo phiên bản ứng viên ${res.version_tag} (${res.safety_eval.gate_verdict === 'PASSED' ? 'Đạt chuẩn an toàn' : 'Chưa đạt chuẩn'}).`,
-        res.safety_eval.gate_verdict === 'PASSED' ? 'success' : 'info',
-      )
-      await onTrained()
+      const started = await apiAdminStartOnlineRlJob(batchSize, klTargetMax)
+      setJob(started)
+      onNotify?.('Đã khởi chạy tiến trình tinh chỉnh Online RL chạy ngầm.', 'info')
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Không đủ mẫu hoặc lỗi khi tinh chỉnh mô hình'
+      if (e instanceof ApiDomainError && e.status === 409) {
+        await loadLatestJob()
+      }
+      const msg = e instanceof Error ? e.message : 'Không đủ mẫu hoặc lỗi khi khởi chạy tinh chỉnh mô hình'
       setErr(msg)
       onNotify?.(msg, 'error')
     } finally {
-      setRunning(false)
+      setStarting(false)
     }
   }
 
@@ -82,34 +168,58 @@ export function AiTrainingTab({
                   <InfoTooltip
                     mode="click"
                     icon="info"
-                    label="Cách hoạt động tinh chỉnh Online RL"
-                    title="Tinh chỉnh micro-batch an toàn"
-                    text="Gom các lượt tương tác học tập hợp lệ (đã loại trừ Demo/QA) theo từng lô để huấn luyện phiên bản Candidate mới có giới hạn độ lệch chính sách KL Max."
+                    label="Nguồn dữ liệu và cách hoạt động Online RL"
+                    title="Tinh chỉnh micro-batch chạy ngầm an toàn"
+                    text="Dữ liệu lấy từ lượt học thật (Playbook, Đào sâu 5 tầng, Lab) của học viên standard/pilot qua Outbox → Redis Streams, lọc theo đúng phiên bản đồ thị mới nhất (loại Demo/QA/lưu trữ cũ). Chạy ngầm không khóa giao diện."
                     testId="online-rl-info-tip"
                   />
                 </h2>
                 <p className="text-xs font-mono text-outline mt-0.5">
-                  Sẵn sàng: <strong className="text-on-surface">{bufferCount}</strong> / {targetBatch} mẫu
+                  Hợp lệ mới nhất: <strong className="text-on-surface">{bufferCount}</strong> / {targetBatch} mẫu
+                  {' · '}Mới từ lần train trước: <strong className="text-primary">{newSamplesCount}</strong>
                 </p>
               </div>
               <span
                 className={`px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold tabular-nums ${
                   !validBatchSize || !validKlTarget
                     ? 'bg-error-container text-error'
-                    : !insufficientBuffer
+                    : !insufficientBuffer && !insufficientNewSamples
                       ? 'bg-primary-container text-primary'
                       : 'bg-ai-sunlit-bg text-ai-sunlit-text'
                 }`}
               >
                 {!validBatchSize || !validKlTarget
                   ? 'Tham số không hợp lệ'
-                  : batchDelta >= 0
-                    ? `Đủ điều kiện (+${batchDelta} mẫu)`
-                    : `Thiếu ${Math.abs(batchDelta)} mẫu`}
+                  : insufficientBuffer || insufficientNewSamples
+                    ? `Thiếu ${Math.abs(batchDelta)} mẫu${insufficientNewSamples ? ' mới' : ''}`
+                    : `Đủ điều kiện (+${batchDelta} mẫu)`}
               </span>
             </div>
 
-            {/* Clear 0 -> Threshold Progress Meter (no artificial 1.35x display cap) */}
+            {/* Preset chips aligning with rl:online_ready alert (16 Pilot vs 128 Standard) */}
+            <div className="flex flex-wrap items-center gap-2" data-testid="online-rl-batch-presets">
+              <span className="text-[11px] text-outline font-medium">Mức lô nhanh:</span>
+              {([
+                { value: 16, label: 'Pilot (16 mẫu)' },
+                { value: 128, label: 'Tiêu chuẩn (128 mẫu)' },
+              ] as const).map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  data-testid={`batch-preset-${preset.value}`}
+                  onClick={() => setBatchSize(preset.value)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    batchSize === preset.value
+                      ? 'bg-primary-container text-on-primary-container border-primary/40'
+                      : 'bg-surface-bright text-on-surface-variant border-outline-variant hover:border-primary/40'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 0 -> Threshold Progress Meter */}
             <div className="rounded-xl bg-surface-container-low p-3.5 space-y-2" data-testid="online-rl-batch-meter">
               <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
                 <span className="text-on-surface font-semibold">
@@ -173,7 +283,7 @@ export function AiTrainingTab({
             </div>
           </div>
 
-          {validationError && (
+          {validationError && !jobRunning && (
             <div className="p-2.5 rounded-xl bg-ai-sunlit-bg border border-ai-sunlit-border/50 text-xs font-medium text-ai-sunlit-text flex items-center gap-2">
               <AlertTriangle className="w-3.5 h-3.5 text-tertiary shrink-0" aria-hidden="true" />
               <span>{validationError}</span>
@@ -191,53 +301,31 @@ export function AiTrainingTab({
 
           <button
             type="button"
-            disabled={running || loading || !status || Boolean(validationError)}
+            disabled={starting || jobRunning || loading || !status || Boolean(validationError)}
             onClick={() => void handleRunBatch()}
             data-testid="run-micro-batch-btn"
             className="w-full py-2.5 px-5 rounded-xl bg-primary hover:bg-primary-dim text-on-primary disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            {running ? (
+            {starting || jobRunning ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
               <Play className="w-4 h-4" aria-hidden="true" />
             )}
             <span>
-              {running
-                ? 'Đang tinh chỉnh & kiểm định an toàn...'
-                : 'Chạy tinh chỉnh AI từ dữ liệu thật'}
+              {starting
+                ? 'Đang xếp hàng tiến trình...'
+                : jobRunning
+                  ? `Đang tinh chỉnh ngầm (${job?.progress_pct ?? 0}%)...`
+                  : 'Chạy tinh chỉnh AI từ dữ liệu thật'}
             </span>
           </button>
 
-          {batchResult && (
-            <div className="p-3.5 rounded-xl bg-primary-container/50 border border-primary/40 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between gap-2 font-bold text-on-primary-container">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-primary" aria-hidden="true" />
-                  <span>Đã tạo {batchResult.version_tag}</span>
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded font-mono text-[10px] ${
-                    batchResult.safety_eval.gate_verdict === 'PASSED'
-                      ? 'bg-primary-container text-on-primary-container'
-                      : 'bg-error-container text-error'
-                  }`}
-                >
-                  {batchResult.safety_eval.gate_verdict === 'PASSED' ? 'ĐẠT CHUẨN' : 'BỊ CHẶN'}
-                </span>
-              </div>
-              <div className="font-mono text-[11px] text-on-surface-variant">
-                Độ lệch KL: {batchResult.kl_divergence.toFixed(4)} • Hiệu quả vs Prod:{' '}
-                {batchResult.safety_eval.mean_reward_ratio_vs_prod.toFixed(3)}
-              </div>
-              <button
-                type="button"
-                onClick={onOpenRegistryTab}
-                className="text-primary font-bold hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                <span>Sang tab Kiểm duyệt &amp; Phiên bản để kích hoạt</span>
-                <ExternalLink className="w-3 h-3" aria-hidden="true" />
-              </button>
-            </div>
+          {job && (
+            <OnlineRlJobProgressCard
+              job={job}
+              onOpenRegistryTab={onOpenRegistryTab}
+              onRetry={!validationError ? () => void handleRunBatch() : undefined}
+            />
           )}
         </div>
 

@@ -62,30 +62,19 @@ def emit_competency_outbox_event_in_tx(
     )
     topo = catalog.get_domain_topology(domain_slug)
     goal_mastered = check_domain_or_goal_completed(db, user_id, domain_slug, catalog)
+    from app.shared.events.internal_client import auth_service_url
+
     cohorts = fetch_user_cohorts_map_internal(db)
-    cohort_type = cohorts.get(str(user_id), "standard")
+    cohort_type = cohorts.get(str(user_id)) or ("unverified_cohort" if auth_service_url() else "standard")
     reward_bd = MultiObjectiveRewardCalculator.compute(
-        depth_before=depth_before,
-        depth_after=float(comp.depth_level_norm),
-        retention_before=ret_before,
-        retention_after=_compute_real_retention(comp),
-        code_before=code_before,
-        code_after=float(comp.code_practice_score),
-        mode=rl_mode,
-        step_passed=step_passed,
-        goal_mastered=goal_mastered,
+        depth_before=depth_before, depth_after=float(comp.depth_level_norm),
+        retention_before=ret_before, retention_after=_compute_real_retention(comp),
+        code_before=code_before, code_after=float(comp.code_practice_score),
+        mode=rl_mode, step_passed=step_passed, goal_mastered=goal_mastered,
         fail_streak_before=int(getattr(comp, "fail_streak", 0) or 0),
     )
-    node_order = (
-        [str(s) for s in obs_before.get("node_order", [])]
-        if isinstance(obs_before, dict)
-        else []
-    )
-    adj_snapshot = (
-        {"edges": [{"concept": n.concept_slug, "prereqs": list(n.prerequisites)} for n in topo.nodes]}
-        if topo is not None
-        else {}
-    )
+    node_order = [str(s) for s in obs_before.get("node_order", [])] if isinstance(obs_before, dict) else []
+    adj_snapshot = {"edges": [{"concept": n.concept_slug, "prereqs": list(n.prerequisites)} for n in topo.nodes]} if topo is not None else {}
     has_lab_mask = [bool(n.has_code_challenge) for n in topo.nodes] if topo is not None else []
     record_outbox_event_in_tx(
         db,

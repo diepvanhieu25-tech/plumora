@@ -166,14 +166,39 @@ export function DiscoverySurveyPanel({
           : 'supporting'
         : 'guiding'
 
-  const plumiPrompt =
-    step === 0
-      ? 'Khi cùng nhóm làm một sản phẩm phần mềm, phần việc nào khiến bạn hào hứng nhất?'
-      : step === 1
-        ? 'Khi gặp một mảng kỹ thuật mới hoặc hơi khoai, bạn muốn đi theo nhịp học nào?'
-        : step === 2
-          ? 'Mỗi tuần bạn có thể dành khoảng bao nhiêu thời gian cho việc học?'
-          : 'Câu cuối của phần hỏi nhanh — hiện tại bạn đang ở mức nào trong lập trình / kỹ thuật phần mềm?'
+  const plumiPrompt = (() => {
+    const selectedTrack = TRACK_CHOICES.find((t) => t.key === primaryTrack)
+    if (step === 0) {
+      return 'Khi cùng nhóm làm một sản phẩm phần mềm, phần việc nào khiến bạn hào hứng nhất?'
+    }
+    if (step === 1) {
+      return selectedTrack
+        ? `Hay quá! Với mảng «${selectedTrack.title}», khi gặp phần kỹ thuật mới hoặc hơi khoai, bạn muốn đi theo nhịp học nào?`
+        : 'Khi gặp một mảng kỹ thuật mới hoặc hơi khoai, bạn muốn đi theo nhịp học nào?'
+    }
+    if (step === 2) {
+      return 'Mỗi tuần bạn có thể dành khoảng bao nhiêu thời gian để giữ nhịp học đều đặn?'
+    }
+    return 'Câu cuối của phần hỏi nhanh — hiện tại bạn đang ở mức nào trong lập trình / kỹ thuật phần mềm?'
+  })()
+
+  const q1Reaction = (() => {
+    const selected = TRACK_CHOICES.find((t) => t.key === primaryTrack)
+    if (!selected) return null
+    return `Rất rõ hướng! Plumi sẽ ưu tiên nhóm bài gần với «${selected.title}» trong gợi ý lộ trình của bạn.`
+  })()
+
+  const q3Reaction =
+    weeklyMinutes <= 180
+      ? 'Mỗi ngày khoảng 20–25 phút là quá đẹp — Plumi sẽ chia nhỏ bước học để bạn không bị ngợp.'
+      : weeklyMinutes <= 360
+        ? 'Nhịp 4–6 giờ/tuần rất bền vững! Đủ để bạn vừa nắm lý thuyết vừa hoàn thiện đều bài Lab.'
+        : 'Tốc độ tăng tốc tốt đấy — Plumi sẽ nối mạch các bài bản lề giúp bạn tiến nhanh mà vẫn chắc nền.'
+
+  const q4Reaction =
+    experience === 'beginner'
+      ? 'Hoàn toàn ổn! Mình bỏ qua bài kiểm nhanh và gợi ý ngay 3 lộ trình dễ khởi động nhất cho bạn.'
+      : 'Tuyệt! Ngay sau bước này mình làm 5 câu nhanh để đo chính xác điểm xuất phát phù hợp nhất.'
 
   return (
     <div
@@ -207,46 +232,53 @@ export function DiscoverySurveyPanel({
 
       {/* Q1: Single-select product work preference */}
       {step === 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-step-enter">
-          {TRACK_CHOICES.map((item) => {
-            const Icon = item.icon
-            const selected = primaryTrack === item.key
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={selected}
-                data-testid={`discovery-track-card-${item.key}`}
-                onClick={() => onSelectPrimaryTrack(item.key)}
-                className={`text-left p-4 rounded-2xl border flex items-start gap-3 transition-colors cursor-pointer ${
-                  selected
-                    ? 'bg-primary-container/50 border-primary ring-2 ring-primary/15'
-                    : 'bg-surface-bright border-outline-variant hover:border-brand/45'
-                }`}
-              >
-                <span
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    selected ? 'bg-brand text-on-brand' : 'bg-surface-container-low text-primary'
+        <div className="space-y-4 pl-step-enter">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {TRACK_CHOICES.map((item) => {
+              const Icon = item.icon
+              const selected = primaryTrack === item.key
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={selected}
+                  data-testid={`discovery-track-card-${item.key}`}
+                  onClick={() => onSelectPrimaryTrack(item.key)}
+                  className={`text-left p-4 rounded-2xl border flex items-start gap-3 transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-primary-container/50 border-primary ring-2 ring-primary/15'
+                      : 'bg-surface-bright border-outline-variant hover:border-brand/45'
                   }`}
                 >
-                  <Icon className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs sm:text-sm font-semibold text-on-surface leading-snug">
-                      {item.title}
-                    </span>
-                    {selected && (
-                      <CheckCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" weight="fill" aria-hidden="true" />
-                    )}
-                  </div>
-                  <span className="block text-[11px] text-on-surface-variant leading-snug">
-                    {item.hint}
+                  <span
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      selected ? 'bg-brand text-on-brand' : 'bg-surface-container-low text-primary'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
                   </span>
-                </div>
-              </button>
-            )
-          })}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-semibold text-on-surface leading-snug">
+                        {item.title}
+                      </span>
+                      {selected && (
+                        <CheckCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" weight="fill" aria-hidden="true" />
+                      )}
+                    </div>
+                    <span className="block text-[11px] text-on-surface-variant leading-snug">
+                      {item.hint}
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+          {q1Reaction && (
+            <div data-testid="discovery-q1-reaction" className="rounded-2xl bg-surface-container-low/80 border border-outline-variant/80 px-4 py-3 text-xs text-on-surface-variant">
+              <strong className="text-primary">Plumi:</strong> {q1Reaction}
+            </div>
+          )}
         </div>
       )}
 
@@ -286,37 +318,42 @@ export function DiscoverySurveyPanel({
 
       {/* Q3: Weekly time budget */}
       {step === 2 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pl-step-enter">
-          {WEEKLY_OPTIONS.map((w) => {
-            const active = weeklyMinutes === w.minutes
-            return (
-              <button
-                key={w.minutes}
-                type="button"
-                aria-pressed={active}
-                data-testid={`weekly-minutes-${w.minutes}`}
-                onClick={() => onChangeWeeklyMinutes(w.minutes)}
-                className={`text-left p-5 rounded-2xl border transition-colors cursor-pointer space-y-2 ${
-                  active
-                    ? 'bg-primary-container/55 border-primary ring-2 ring-primary/15'
-                    : 'bg-surface-bright border-outline-variant hover:border-brand/45'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                      active ? 'bg-brand text-on-brand' : 'bg-surface-container-low text-primary'
-                    }`}
-                  >
-                    <Clock className="w-4 h-4" weight="regular" aria-hidden="true" />
-                  </span>
-                  {active && <CheckCircle className="w-4 h-4 text-primary shrink-0" weight="fill" aria-hidden="true" />}
-                </div>
-                <div className="text-sm font-semibold text-on-surface">{w.label}</div>
-                <p className="text-xs text-on-surface-variant leading-snug">{w.desc}</p>
-              </button>
-            )
-          })}
+        <div className="space-y-4 pl-step-enter">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {WEEKLY_OPTIONS.map((w) => {
+              const active = weeklyMinutes === w.minutes
+              return (
+                <button
+                  key={w.minutes}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`weekly-minutes-${w.minutes}`}
+                  onClick={() => onChangeWeeklyMinutes(w.minutes)}
+                  className={`text-left p-5 rounded-2xl border transition-colors cursor-pointer space-y-2 ${
+                    active
+                      ? 'bg-primary-container/55 border-primary ring-2 ring-primary/15'
+                      : 'bg-surface-bright border-outline-variant hover:border-brand/45'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                        active ? 'bg-brand text-on-brand' : 'bg-surface-container-low text-primary'
+                      }`}
+                    >
+                      <Clock className="w-4 h-4" weight="regular" aria-hidden="true" />
+                    </span>
+                    {active && <CheckCircle className="w-4 h-4 text-primary shrink-0" weight="fill" aria-hidden="true" />}
+                  </div>
+                  <div className="text-sm font-semibold text-on-surface">{w.label}</div>
+                  <p className="text-xs text-on-surface-variant leading-snug">{w.desc}</p>
+                </button>
+              )
+            })}
+          </div>
+          <div data-testid="discovery-q3-reaction" className="rounded-2xl bg-surface-container-low/80 border border-outline-variant/80 px-4 py-3 text-xs text-on-surface-variant">
+            <strong className="text-primary">Plumi:</strong> {q3Reaction}
+          </div>
         </div>
       )}
 
@@ -357,6 +394,9 @@ export function DiscoverySurveyPanel({
               </button>
             )
           })}
+          <div data-testid="discovery-q4-reaction" className="rounded-2xl bg-surface-container-low/80 border border-outline-variant/80 px-4 py-3 text-xs text-on-surface-variant">
+            <strong className="text-primary">Plumi:</strong> {q4Reaction}
+          </div>
         </div>
       )}
 

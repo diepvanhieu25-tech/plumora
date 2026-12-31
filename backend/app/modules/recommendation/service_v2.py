@@ -160,9 +160,14 @@ def _project_planned_steps(
     sim_feats = obs.node_features.copy()
     cur_v, cur_mode = first_v, first_mode
 
+    prev_concept_slug: str | None = None
     for step_idx in range(1, max_steps + 1):
         node = ordered_nodes[cur_v]
-        est_min, goal_summary = PedagogicalRationaleBuilder.goal_summary_for_mode(cur_mode)
+        same_as_prev = prev_concept_slug == node.concept_slug
+        est_min, goal_summary = PedagogicalRationaleBuilder.goal_summary_for_mode(
+            cur_mode, step_order=step_idx, same_as_prev=same_as_prev
+        )
+        prev_concept_slug = node.concept_slug
         steps.append(
             V2PlannedStep(
                 step_order=step_idx,
@@ -278,7 +283,7 @@ def recommend_gnn_ppo_v2(
         )
 
     ordered_nodes = sorted(topology.nodes, key=lambda n: n.node_idx)
-    comp_map, port_goal_targets, state_source, snap_rates, snap_counts, snap_fatigue = (
+    comp_map, port_goal_targets, state_source, snap_rates, snap_counts, snap_fatigue, preferred_cluster_slug = (
         _read_through_state_and_goals_v2(user_id, domain_slug, topology, u_port)
     )
     if snap_rates:
@@ -304,10 +309,14 @@ def recommend_gnn_ppo_v2(
         )
 
         goal_targets, se_phase, recommended_cluster = resolve_se_adaptive_goals_and_phase(
-            ordered_nodes, comp_map, effective_rates
+            ordered_nodes,
+            comp_map,
+            effective_rates,
+            preferred_cluster_slug=preferred_cluster_slug,
         )
         se_phase1_transition_pending = bool(
             se_phase == "specialization"
+            and preferred_cluster_slug is None
             and recommended_cluster is None
             and not has_completed_any_se_specialization_cluster(ordered_nodes, comp_map)
         )
@@ -406,21 +415,44 @@ def recommend_gnn_ppo_v2(
         recommended_cluster = selected_node.sdlc_cluster
     retention_alert = bool(np.any(needs_rev))
 
+    sel_comp = comp_map.get(selected_node.concept_slug)
+    sel_cluster_rate = float(cluster_rates.get(selected_node.concept_slug, 0.5)) if cluster_rates else None
+    sel_fail_streak = int(getattr(sel_comp, "fail_streak", 0) or 0) if sel_comp else 0
+    sel_days_since: float | None = None
+    if sel_comp is not None and sel_comp.last_practiced_at is not None:
+        lp_dt = sel_comp.last_practiced_at
+        if lp_dt.tzinfo is None:
+            lp_dt = lp_dt.replace(tzinfo=UTC)
+        sel_days_since = max(0.0, (datetime.now(UTC) - lp_dt).total_seconds() / 86400.0)
+    sel_retention = float(obs.node_features[sel_v, NodeFeatureIdx.RETENTION])
+
     reason_vi = PedagogicalRationaleBuilder.build_reason(
         target_node=selected_node,
         mode=sel_mode,
         all_nodes=ordered_nodes,
         comp_map=comp_map,
-        retention=float(obs.node_features[sel_v, NodeFeatureIdx.RETENTION]),
+        retention=sel_retention,
+        session_fatigue_signal=fatigue_sig,
+        cluster_pass_rate=sel_cluster_rate,
+        fail_streak=sel_fail_streak,
+        days_since_practice=sel_days_since,
+        guardrail_applied=guardrail_applied,
+        se_phase=se_phase,
+        recommended_cluster=recommended_cluster,
     )
     factors = PedagogicalRationaleBuilder.build_decision_factors(
         target_node=selected_node,
         mode=sel_mode,
         all_nodes=ordered_nodes,
         comp_map=comp_map,
-        retention=float(obs.node_features[sel_v, NodeFeatureIdx.RETENTION]),
+        retention=sel_retention,
         is_goal_node=float(obs.node_features[sel_v, NodeFeatureIdx.IS_GOAL_PATH]) > 0.5,
         has_custom_goal=bool(goal_targets),
+        session_fatigue_signal=fatigue_sig,
+        cluster_pass_rate=sel_cluster_rate,
+        fail_streak=sel_fail_streak,
+        days_since_practice=sel_days_since,
+        guardrail_applied=guardrail_applied,
     )
     planned_steps = _project_planned_steps(
         ordered_nodes=ordered_nodes,
@@ -458,6 +490,7 @@ def recommend_gnn_ppo_v2(
         policy_entropy=round(policy_entropy, 4),
         se_phase=se_phase,
         recommended_cluster=recommended_cluster,
+        preferred_cluster_slug=preferred_cluster_slug if domain_slug == "se_adaptive" else None,
         se_phase1_transition_pending=se_phase1_transition_pending,
         cluster_pass_rates=effective_rates,
         cluster_attempt_stats=attempt_stats,

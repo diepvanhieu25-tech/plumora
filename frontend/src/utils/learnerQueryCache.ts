@@ -62,6 +62,12 @@ export function setLearnerCacheScope(userId: string | null): void {
   }
 }
 
+export function isLearnerCacheFresh(key: string, staleTimeMs = 15_000): boolean {
+  const entry = store.get(key)
+  if (!entry) return false
+  return Date.now() - entry.updatedAt <= staleTimeMs
+}
+
 export function getLearnerCached<T>(key: string, maxAgeMs = DEFAULT_TTL_MS): T | null {
   const entry = store.get(key)
   if (!entry) return null
@@ -77,13 +83,22 @@ export function setLearnerCached<T>(key: string, data: T): void {
 }
 
 export function invalidateLearnerCache(prefix?: string): void {
+  cacheEpoch += 1
   if (!prefix) {
     store.clear()
-    cacheEpoch += 1
     return
   }
   for (const k of Array.from(store.keys())) {
     if (k.startsWith(prefix)) store.delete(k)
+  }
+}
+
+export function markLearnerCacheStale(prefix?: string): void {
+  cacheEpoch += 1
+  for (const [k, entry] of store.entries()) {
+    if (!prefix || k.startsWith(prefix)) {
+      store.set(k, { ...entry, updatedAt: 0 })
+    }
   }
 }
 

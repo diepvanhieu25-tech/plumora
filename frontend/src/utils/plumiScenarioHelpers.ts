@@ -44,29 +44,35 @@ export function getFocusStageIndex(activeView: ActiveView): 1 | 2 | 3 | null {
   return null
 }
 
-export function getFocusGuidance(activeView: ActiveView, rec: V2RecommendationResponse | null) {
+export function getFocusGuidance(
+  activeView: ActiveView,
+  rec: V2RecommendationResponse | null,
+  conceptTitle?: string,
+) {
+  const topic = conceptTitle?.trim() || rec?.recommended_action?.title || ''
+  const topicTag = topic ? `«${topic}»` : 'bài này'
   if (activeView === 'playbook') {
     return {
-      headline: 'Chặng 1/3 · Nắm vững Lý thuyết & Kiến trúc',
-      guidance: 'Đọc playbook và đạt >= 80% Kiểm tra nhanh cuối bài để mở khóa Đào sâu 5 tầng.',
+      headline: topic ? `Chặng 1/3 · Đọc Playbook «${topic}»` : 'Chặng 1/3 · Nắm vững Lý thuyết & Kiến trúc',
+      guidance: `Nắm luồng kiến trúc chính của ${topicTag} và đạt >= 80% câu kiểm nhanh cuối bài để mở khóa phần Đào sâu 5 tầng nhé.`,
     }
   }
   if (activeView === 'depth_probe') {
     return {
-      headline: 'Chặng 2/3 · Đào sâu 5 tầng bản chất',
-      guidance: 'Hoàn tất đến Tầng 5 (>= 75%) để xác lập Hiểu bản chất và mở khóa Thực hành Lab.',
+      headline: topic ? `Chặng 2/3 · Đào sâu «${topic}»` : 'Chặng 2/3 · Đào sâu 5 tầng bản chất',
+      guidance: `Bạn đang kiểm chứng bản chất của ${topicTag}. Vượt Tầng 5 (>= 75%) là mở ngay Engineering Lab thực chiến — cần gợi ý thì mở khung Gia sư trong bài làm.`,
     }
   }
   if (activeView === 'code_sandbox') {
     return {
-      headline: 'Chặng 3/3 · Thực hành Engineering Lab',
-      guidance: 'Vượt qua toàn bộ kiểm thử trong Lab để chốt 100% Mastery và mở khóa chủ đề kế tiếp.',
+      headline: topic ? `Chặng 3/3 · Lab «${topic}»` : 'Chặng 3/3 · Thực hành Engineering Lab',
+      guidance: `Chặng cuối của ${topicTag}! Đọc kỹ yêu cầu rồi chạy thử từng bước cho tới khi xanh hết test để chốt 100% Làm chủ.`,
     }
   }
   if (activeView === 'placement') {
     return {
       headline: 'Định vị năng lực đầu vào',
-      guidance: 'Hệ thống đang đo nhanh kiến thức nền (tối đa 6 câu) để bỏ qua phần đã vững và đặt đúng điểm xuất phát.',
+      guidance: 'Mình kiểm tra nhanh kiến thức nền (tối đa 6 câu) để bạn khỏi phải học lại những bài đã vững.',
     }
   }
   if (activeView === 'onboarding_discover') {

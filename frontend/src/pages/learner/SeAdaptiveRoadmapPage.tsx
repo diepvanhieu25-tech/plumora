@@ -22,6 +22,7 @@ import {
 
 interface SeAdaptiveRoadmapPageProps {
   progressVersion?: number
+  initialCluster?: string
   onBackToHub: () => void
   onOpenPlaybook: (domainSlug: string, node: DomainRoadmapNode) => void
   onStartDepthProbe: (domainSlug: string, conceptSlug: string) => void
@@ -29,6 +30,7 @@ interface SeAdaptiveRoadmapPageProps {
   onStartReview: (domainSlug: string, conceptSlug: string) => void
   onStartPlacement: (domainSlug: string) => void
   onChooseGoal?: (preferredDomainSlug?: string) => void
+  onSelectFocusCluster?: (clusterSlug: string | null) => Promise<void> | void
   onProgressMutated?: () => void
   onNotify?: (message: string, type?: ToastType) => void
 }
@@ -42,6 +44,7 @@ const MODE_LABELS: Record<string, string> = {
 
 export function SeAdaptiveRoadmapPage({
   progressVersion = 0,
+  initialCluster,
   onBackToHub,
   onOpenPlaybook,
   onStartDepthProbe,
@@ -49,6 +52,7 @@ export function SeAdaptiveRoadmapPage({
   onStartReview,
   onStartPlacement,
   onChooseGoal,
+  onSelectFocusCluster,
   onProgressMutated,
   onNotify,
 }: SeAdaptiveRoadmapPageProps) {
@@ -84,13 +88,13 @@ export function SeAdaptiveRoadmapPage({
     }
     if (initializedCluster) return
     setInitializedCluster(true)
+    const prefTarget = data.activeGoalRes?.active_path?.preferred_cluster_slug ?? data.seRec?.preferred_cluster_slug
     const recTarget = data.seRec?.recommended_action?.target_domain_slug
-    if (recTarget && (SE_CLUSTER_ORDER as readonly string[]).includes(recTarget)) {
-      setActiveCluster(recTarget as SeClusterKey)
-    } else {
-      setActiveCluster('backend')
-    }
-  }, [data, initializedCluster, activeCluster])
+    const candidate = [initialCluster, prefTarget, recTarget].find(
+      (s): s is string => Boolean(s && (SE_CLUSTER_ORDER as readonly string[]).includes(s)),
+    )
+    setActiveCluster((candidate as SeClusterKey) ?? 'backend')
+  }, [data, initializedCluster, activeCluster, initialCluster])
 
   const currentNodes = useMemo(() => {
     if (!data) return []
@@ -192,11 +196,14 @@ export function SeAdaptiveRoadmapPage({
       (data.seRec?.status === 'completed' ||
         (coreTotal > 0 && coreCompleted >= coreTotal && specTotal > 0 && specDone >= specTotal)),
   )
+  const preferredClusterSlug =
+    activeGoalPath?.preferred_cluster_slug ?? data?.seRec?.preferred_cluster_slug ?? null
   const showPhase1Transition = Boolean(
     data &&
       !isAllSeCompleted &&
       data.sePhase === 'specialization' &&
       !phase1Dismissed &&
+      !preferredClusterSlug &&
       (specStarted === 0 || Boolean(data.seRec?.se_phase1_transition_pending)),
   )
   const isPhase2Locked = data?.sePhase === 'core_spine'
@@ -384,6 +391,14 @@ export function SeAdaptiveRoadmapPage({
           ) : showPhase1Transition && !isLockedByOtherGoal ? (
             <SePhase1TransitionCard
               advisor={data.advisor}
+              onSelectFocusCluster={(dSlug) => {
+                void onSelectFocusCluster?.(dSlug)
+                if ((SE_CLUSTER_ORDER as readonly string[]).includes(dSlug)) {
+                  setActiveCluster(dSlug as SeClusterKey)
+                  setPanelSwitchCount((c) => c + 1)
+                }
+                setPhase1Dismissed(true)
+              }}
               onSelectGoal={onChooseGoal}
               onInspectCluster={(dSlug) => {
                 if ((SE_CLUSTER_ORDER as readonly string[]).includes(dSlug)) {
@@ -427,12 +442,14 @@ export function SeAdaptiveRoadmapPage({
             coreRemaining={coreRemaining}
             isPhase2Locked={Boolean(isPhase2Locked)}
             isActiveClusterDone={isActiveClusterDone}
+            preferredClusterSlug={preferredClusterSlug}
             nextIncompleteCluster={nextIncompleteCluster}
             clusterNodes={data.clusterNodes}
             onSelectCluster={(next) => {
               setActiveCluster(next)
               setPanelSwitchCount((c) => c + 1)
             }}
+            onPinFocusCluster={(cSlug) => void onSelectFocusCluster?.(cSlug)}
             onNotify={onNotify}
           />
 

@@ -17,19 +17,21 @@ import { PublicAboutPage } from './pages/public/PublicAboutPage'
 import { PublicCurriculumPage } from './pages/public/PublicCurriculumPage'
 import { PublicHomePage } from './pages/public/PublicHomePage'
 import { PublicHowItWorksPage } from './pages/public/PublicHowItWorksPage'
-import { LearnerAppShell } from './shells/LearnerAppShell'
+const loadBackOfficeAppShell = () =>
+  import('./shells/BackOfficeAppShell').then((m) => ({ default: m.BackOfficeAppShell }))
+const loadLearnerAppShell = () =>
+  import('./shells/LearnerAppShell').then((m) => ({ default: m.LearnerAppShell }))
+const BackOfficeAppShell = lazy(loadBackOfficeAppShell)
+const LearnerAppShell = lazy(loadLearnerAppShell)
 import { PublicShowcaseShell } from './shells/PublicShowcaseShell'
 import { defaultViewForRole } from './types'
 import type { ActiveView, LearnerUser, ToastNotification, ToastType } from './types'
 import { readPendingVerification, writePendingVerification } from './utils/authPendingStorage'
 
-const BackOfficeAppShell = lazy(() =>
-  import('./shells/BackOfficeAppShell').then((m) => ({ default: m.BackOfficeAppShell })),
-)
-
 function BackOfficeLoader({ message = 'Đang tải không gian Back-Office...' }: { message?: string }) {
   return (
     <div
+      data-portal="backoffice"
       data-testid="auth-bootstrap-loader"
       role="status"
       aria-live="polite"
@@ -90,6 +92,14 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
   const isBackOfficeRoute = route.portal === 'admin' || route.portal === 'expert'
   const isBackOfficeRef = useRef(isBackOfficeRoute)
   isBackOfficeRef.current = isBackOfficeRoute
+
+  useEffect(() => {
+    if (isBackOfficeRoute) {
+      void loadBackOfficeAppShell()
+    } else if (!route.publicPage && !route.isLoginPath && !route.isRegisterPath && !route.isVerifyEmailPath) {
+      void loadLearnerAppShell()
+    }
+  }, [isBackOfficeRoute, route.isLoginPath, route.isRegisterPath, route.isVerifyEmailPath, route.publicPage])
 
   const showToast = useCallback((message: string, type: ToastType = 'info'): void => {
     const key = `${type}:${message}`
@@ -301,19 +311,31 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         {user && (
           <>
             <Toast toasts={toasts} onClose={dismissToast} />
-            <LearnerAppShell
-              user={user}
-              activeView={initialView ?? route.view}
-              domainSlug={route.domainSlug}
-              conceptSlug={route.conceptSlug}
-              sessionMode={route.sessionMode}
-              blueprintSlug={route.blueprintSlug}
-              skipInitialLoader={didBootstrapSessionRef.current}
-              onInitialReady={handleLearnerInitialReady}
-              onNavigate={navigate}
-              onLogout={handleLogout}
-              onNotify={showToast}
-            />
+            <Suspense
+              fallback={
+                learnerShellReady ? (
+                  <PortalTransitionLoader
+                    testId="auth-bootstrap-loader"
+                    message="Plumi đang đồng bộ phiên học tập..."
+                  />
+                ) : null
+              }
+            >
+              <LearnerAppShell
+                user={user}
+                activeView={initialView ?? route.view}
+                domainSlug={route.domainSlug}
+                conceptSlug={route.conceptSlug}
+                sessionMode={route.sessionMode}
+                blueprintSlug={route.blueprintSlug}
+                cluster={route.cluster}
+                skipInitialLoader={didBootstrapSessionRef.current}
+                onInitialReady={handleLearnerInitialReady}
+                onNavigate={navigate}
+                onLogout={handleLogout}
+                onNotify={showToast}
+              />
+            </Suspense>
           </>
         )}
       </>
@@ -433,6 +455,7 @@ export function App({ initialUser = null, initialView }: AppProps = {}) {
         conceptSlug={route.conceptSlug}
         sessionMode={route.sessionMode}
         blueprintSlug={route.blueprintSlug}
+        cluster={route.cluster}
         skipInitialLoader={didBootstrapSessionRef.current}
         onNavigate={navigate}
         onLogout={handleLogout}

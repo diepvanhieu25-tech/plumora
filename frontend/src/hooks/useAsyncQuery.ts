@@ -3,6 +3,7 @@ import { ApiDomainError } from '../api/httpClient'
 import {
   getLearnerCached,
   getLearnerCacheEpoch,
+  isLearnerCacheFresh,
   notifyLearnerFetchEnd,
   notifyLearnerFetchStart,
   setLearnerCached,
@@ -24,9 +25,10 @@ export function useAsyncQuery<T>(
     initialData?: T | null
     cacheKey?: string
     cacheTtlMs?: number
+    staleTimeMs?: number
   } = {},
 ): AsyncQueryResult<T> {
-  const { enabled = true, initialData = null, cacheKey, cacheTtlMs } = options
+  const { enabled = true, initialData = null, cacheKey, cacheTtlMs, staleTimeMs = 0 } = options
   const seeded =
     (cacheKey ? getLearnerCached<T>(cacheKey, cacheTtlMs) : null) ?? initialData
   const [data, setData] = useState<T | null>(seeded)
@@ -55,6 +57,15 @@ export function useAsyncQuery<T>(
       setLoading(enabled && nextSeed === null)
     }
     if (!enabled) {
+      setLoading(false)
+      return
+    }
+    if (
+      cacheKey &&
+      reloadTick === 0 &&
+      hasDataRef.current &&
+      isLearnerCacheFresh(cacheKey, staleTimeMs)
+    ) {
       setLoading(false)
       return
     }
@@ -101,7 +112,7 @@ export function useAsyncQuery<T>(
       finishFetchTrack()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, reloadTick, cacheKey, cacheTtlMs, ...deps])
+  }, [enabled, reloadTick, cacheKey, cacheTtlMs, staleTimeMs, ...deps])
 
   return {
     data,

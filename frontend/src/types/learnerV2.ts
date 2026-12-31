@@ -49,6 +49,7 @@ export interface SeGoalBlueprint {
 export interface UserLearningPathResponse {
   domain_slug: string
   goal_blueprint_slug: string | null
+  preferred_cluster_slug?: string | null
   goal_type: 'full_domain' | 'target_concept' | string
   path_mode?: 'se_adaptive' | 'focused_domain'
   target_concept_slugs: string[]
@@ -395,6 +396,7 @@ export interface V2RecommendationResponse {
   policy_entropy?: number
   se_phase?: 'core_spine' | 'specialization' | string | null
   recommended_cluster?: string | null
+  preferred_cluster_slug?: string | null
   se_phase1_transition_pending?: boolean
   cluster_pass_rates?: Record<string, number>
   cluster_attempt_stats?: Record<string, ClusterAccuracyStat>

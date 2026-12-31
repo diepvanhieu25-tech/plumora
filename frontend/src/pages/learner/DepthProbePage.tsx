@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, LogOut } from 'lucide-react'
 import {
-  apiAbandonAssessmentV2,
-  apiGetConceptPlaybook,
-  apiStartAssessmentV2,
-  apiSubmitAssessmentV2,
+  apiAbandonAssessmentV2, apiStartAssessmentV2, apiSubmitAssessmentV2,
 } from '../../api'
 import { AiTutorRubricDrawer } from '../../components/learner/AiTutorRubricDrawer'
 import { ConceptWorkspaceBar } from '../../components/learner/ConceptWorkspaceBar'
@@ -13,7 +10,9 @@ import { DepthProbeSidebar } from '../../components/assessment/DepthProbeSidebar
 import { DepthProbeStepperBar } from '../../components/assessment/DepthProbeStepperBar'
 import { DepthProbeSummaryCard } from '../../components/assessment/DepthProbeSummaryCard'
 import { PlaybookQuickDrawer } from '../../components/learner/PlaybookQuickDrawer'
-import { PortalTransitionLoader } from '../../components/learner/PortalTransitionLoader'
+import { LearnPageSkeleton } from '../../components/learner/LearnPageSkeleton'
+import { resolveDepthProbePlaybookMeta } from '../../utils/depthProbeMeta'
+import { getLearnerCacheEpoch, notifyLearnerFetchEnd, notifyLearnerFetchStart } from '../../utils/learnerQueryCache'
 import { SafetyConfirmModal } from '../../components/ui/SafetyConfirmModal'
 import { StatusAlertBanner } from '../../components/ui/StatusAlertBanner'
 import { useDraftStorage } from '../../hooks/useDraftStorage'
@@ -115,16 +114,20 @@ export function DepthProbePage({
     setLastAttemptId(null); setLastSubmittedTier(1); setAlreadyCompletedMode(false); setAttemptsUsed(0)
     setMaxAttempts(3); setStepsCompletedInSession(0); setPriorCriteriaStatus(null); setRemediationPlan(null); setRetryBannerText(null); setInlineRetryFeedback(null)
     setSePhase1Completed(false); setDomainCompleted(false)
+    const fetchEpoch = getLearnerCacheEpoch()
+    notifyLearnerFetchStart()
     try {
-      const [res, pbRes] = await Promise.all([
-        apiStartAssessmentV2(domainSlug, conceptSlug, sessionMode, forceRestart),
-        apiGetConceptPlaybook(domainSlug, conceptSlug).catch(() => null),
-      ])
+      resolveDepthProbePlaybookMeta(
+        domainSlug,
+        conceptSlug,
+        (title, hasLab) => {
+          setConceptTitle(title)
+          setHasCodeChallenge(hasLab)
+        },
+        () => mountedRef.current,
+      )
+      const res = await apiStartAssessmentV2(domainSlug, conceptSlug, sessionMode, forceRestart)
       if (!mountedRef.current) return
-      if (pbRes?.node?.title) {
-        setConceptTitle(pbRes.node.title)
-        setHasCodeChallenge(Boolean(pbRes.node.has_code_challenge ?? true))
-      }
       setSessionId(res.session_id)
       setPendingSubmissionId(generateSubmissionId())
       setAttemptsUsed(res.attempts_used_at_tier ?? 0)
@@ -156,6 +159,7 @@ export function DepthProbePage({
       setNeedsPlaybookGate(mapped.needsPlaybook)
       setError(mapped.message)
     } finally {
+      notifyLearnerFetchEnd(fetchEpoch)
       if (mountedRef.current) setLoading(false)
     }
   }, [domainSlug, conceptSlug, sessionMode])
@@ -476,7 +480,7 @@ export function DepthProbePage({
           ) : (
             <div className="bg-surface-bright rounded-2xl p-6 border border-outline-variant space-y-5">
               {loading && (
-                <PortalTransitionLoader variant="inline" message={isSpacedReview ? 'Plumi đang mở phiên Ôn tập Ebbinghaus...' : 'Plumi đang mở phiên Kiểm tra Đào sâu 5 tầng...'} />
+                <LearnPageSkeleton variant="depth_probe" testId="depth-probe-loading" label={isSpacedReview ? 'Đang mở phiên Ôn tập Ebbinghaus...' : 'Đang mở phiên Kiểm tra Đào sâu 5 tầng...'} />
               )}
 
               {error && (
@@ -493,7 +497,7 @@ export function DepthProbePage({
                 />
               )}
 
-              {!loading && questionCard}
+              {!loading && questionCard && <div className="pl-view-enter">{questionCard}</div>}
             </div>
           )}
         </div>

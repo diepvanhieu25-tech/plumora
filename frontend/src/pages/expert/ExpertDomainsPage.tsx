@@ -229,7 +229,7 @@ export function ExpertDomainsPage({
       )}
 
       {isStudioMode && (
-        <div key="cms-space-studio" className="bo-subtab-enter">
+        <div key="cms-space-studio">
           <ConceptAuthoringStepper
             domainTitle={selectedDomainTitle}
             activeSubTab={cms.activeSubTab}
@@ -259,7 +259,7 @@ export function ExpertDomainsPage({
             onSaveGraph={() => void cms.handleSaveGraph()}
             onOpenCopilot={() => setCopilotOpen(true)}
           >
-            <div key={`${cms.activeSubTab}:${selectedNode?.slug ?? 'none'}`} className="bo-subtab-enter">
+            <div>
               {activeStudioEditor}
             </div>
           </ConceptAuthoringStepper>
@@ -267,7 +267,7 @@ export function ExpertDomainsPage({
       )}
 
       {cms.activeSubTab === 'graph' && (
-        <div key="cms-space-graph" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start bo-subtab-enter">
+        <div key="cms-space-graph" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <ExpertDagCanvas
             selectedDomain={cms.selectedDomain}
             nodes={nodes}
@@ -308,7 +308,7 @@ export function ExpertDomainsPage({
       )}
 
       {(cms.activeSubTab === 'governance' || cms.activeSubTab === 'blueprints') && (
-        <div key={cms.activeSubTab} className="bo-subtab-enter">
+        <div key={cms.activeSubTab}>
           <ExpertGovernancePanel
             domainSlug={cms.selectedDomain}
             mode={cms.activeSubTab === 'blueprints' ? 'blueprints' : 'readiness'}

@@ -629,13 +629,14 @@ describe('Plumora v11.8 Pure 6-Digit OTP & Adaptive Single-Flow Plumi Discovery'
     expect(screen.getByTestId('hub-se-adaptive-banner')).toBeInTheDocument()
     expect(screen.queryByTestId('filter-domains-active')).toBeNull()
     expect(screen.getByText('Thuộc Pha 2 · SE Toàn diện')).toBeInTheDocument()
-    expect(screen.getByTestId('switch-goal-backend')).toHaveTextContent('Học riêng ngành này')
+    expect(screen.getByTestId('open-se-cluster-backend')).toHaveTextContent('Mở nhánh trên SE Toàn diện')
 
     fireEvent.click(screen.getByTestId('hub-open-se-roadmap-btn'))
     expect(onOpenSeRoadmap).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByTestId('switch-goal-backend'))
-    await waitFor(() => expect(screen.getByTestId('goal-change-modal')).toBeInTheDocument())
+    // D-83: clicking an SE member card opens that branch inside SE Toàn diện instead of leaving it
+    fireEvent.click(screen.getByTestId('open-se-cluster-backend'))
+    expect(onOpenSeRoadmap).toHaveBeenCalledWith('backend')
     expect(onSelectDomainRoadmap).not.toHaveBeenCalled()
   })
 })

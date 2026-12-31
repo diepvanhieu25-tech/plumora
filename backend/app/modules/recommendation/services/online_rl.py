@@ -22,7 +22,7 @@ from plumora_rl.domain import (
     PolicyGuardrailStrategy,
 )
 from plumora_rl.inference import ActorTransition, NumpyGnnPredictor
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import REPO_ROOT
@@ -203,6 +203,7 @@ def _derive_candidate_checkpoint(
     *,
     kl_target_max: float = 0.02,
     expected_sha256: str | None = None,
+    progress_hook: Any = None,
 ) -> tuple[str, str, dict[str, Any]]:
     """Derive a candidate checkpoint via KL-regularized NumpyGnnPredictor.micro_batch_ppo_update & 200-scenario eval."""
     if not is_allowed_checkpoint_path(base_ckpt_path):
@@ -271,6 +272,18 @@ def _derive_candidate_checkpoint(
         zout.writestr("metadata.json", json.dumps(meta))
 
     cand_sha = hashlib.sha256(cand_file.read_bytes()).hexdigest()
+    if callable(progress_hook):
+        progress_hook("evaluating_safety", 50, "Bắt đầu kiểm định an toàn 200 kịch bản (tận dụng cache baseline)...")
+
+    def _on_eval_progress(done_ep: int, total_ep: int) -> None:
+        if callable(progress_hook):
+            pct = 50 + int((done_ep / max(1, total_ep)) * 42)
+            progress_hook(
+                "evaluating_safety",
+                min(92, pct),
+                f"Đang kiểm định an toàn ứng viên: {done_ep}/{total_ep} kịch bản...",
+            )
+
     eval_report = _evaluate_candidate_against_active(
         db,
         candidate_checkpoint_path=cand_file,
@@ -278,6 +291,7 @@ def _derive_candidate_checkpoint(
         eval_episodes=200,
         seed=2026,
         kl_override=measured_buffer_kl,
+        progress_callback=_on_eval_progress,
     )
 
     rel_path = (
@@ -291,17 +305,21 @@ def _derive_candidate_checkpoint(
 def run_micro_batch_online_rl(
     db: Session,
     payload: MicroBatchTrainRequest,
+    *,
+    progress_hook: Any = None,
 ) -> dict[str, Any]:
     """Run KL-constrained micro-batch update, write real checkpoint zip, and run 200-scenario Safety Gate."""
+    if callable(progress_hook):
+        progress_hook("preparing_batch", 15, "Đang lọc và chuẩn hóa lô mẫu đồng nhất theo phiên bản đồ thị...")
     _ensure_prod_model_seeded(db)
-    buf_count = int(
-        db.scalar(
-            select(func.count())
-            .select_from(RlExperienceBufferModel)
-            .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
-        )
-        or 0
+    from app.modules.recommendation.services.online_rl_buffer import (
+        EXCLUDED_ONLINE_RL_COHORTS,
+        filter_latest_version_buffer_rows,
+        get_eligible_online_rl_buffer_stats,
     )
+
+    buf_stats = get_eligible_online_rl_buffer_stats(db)
+    buf_count = int(buf_stats["eligible_latest_version_count"])
     if buf_count < payload.batch_size:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -311,23 +329,17 @@ def run_micro_batch_online_rl(
             },
         )
 
-    candidate_pool = db.scalars(
-        select(RlExperienceBufferModel)
-        .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
-        .order_by(RlExperienceBufferModel.created_at.desc())
-        .limit(max(payload.batch_size * 4, 256))
-    ).all()
-    latest_ver_by_domain: dict[str, tuple[int, int]] = {}
-    for s in candidate_pool:
-        ver = (int(getattr(s, "graph_version", 1)), int(getattr(s, "content_version", 1)))
-        if ver > latest_ver_by_domain.get(s.domain_slug, (0, 0)):
-            latest_ver_by_domain[s.domain_slug] = ver
-    samples = [
-        s
-        for s in candidate_pool
-        if (int(getattr(s, "graph_version", 1)), int(getattr(s, "content_version", 1)))
-        == latest_ver_by_domain.get(s.domain_slug, (1, 1))
-    ][: payload.batch_size]
+    excluded = list(EXCLUDED_ONLINE_RL_COHORTS)
+    candidate_pool = list(
+        db.scalars(
+            select(RlExperienceBufferModel)
+            .where(RlExperienceBufferModel.cohort_type.notin_(excluded))
+            .order_by(RlExperienceBufferModel.created_at.desc())
+            .limit(max(payload.batch_size * 4, 256))
+        ).all()
+    )
+    filtered_pool, _latest_ver_by_domain = filter_latest_version_buffer_rows(candidate_pool)
+    samples = filtered_pool[: payload.batch_size]
     if len(samples) < payload.batch_size:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -374,6 +386,8 @@ def run_micro_batch_online_rl(
             baseline_sha = str(active_row.checkpoint_sha256 or "").strip() or baseline_sha
 
     if baseline_path.exists():
+        if callable(progress_hook):
+            progress_hook("ppo_training", 35, f"Đang tinh chỉnh trọng số PPO trên {len(samples)} mẫu (KL <= {payload.kl_target_max})...")
         try:
             cand_path, cand_sha, eval_report = _derive_candidate_checkpoint(
                 db,
@@ -383,6 +397,7 @@ def run_micro_batch_online_rl(
                 samples=list(samples),
                 kl_target_max=payload.kl_target_max,
                 expected_sha256=baseline_sha,
+                progress_hook=progress_hook,
             )
         except ValueError as exc:
             raise HTTPException(
@@ -457,6 +472,11 @@ def run_micro_batch_online_rl(
         )
     )
     db.commit()
+    from app.modules.recommendation.services.backoffice_notif_cache import (
+        invalidate_backoffice_notif_sync_throttle,
+    )
+
+    invalidate_backoffice_notif_sync_throttle()
 
     return {
         "candidate_model_id": str(cand.id),

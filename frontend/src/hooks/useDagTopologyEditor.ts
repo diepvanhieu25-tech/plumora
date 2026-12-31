@@ -305,11 +305,20 @@ export function mapGraphItemsToEditable(items: ExpertGraphNodeItem[]): EditableG
   }))
 }
 
-export function useDagTopologyEditor() {
-  const [state, dispatch] = useReducer(editorReducer, {
-    serverSnapshot: [],
-    draftNodes: [],
-    selectedSlug: null,
+export function useDagTopologyEditor(
+  initialItems?: ExpertGraphNodeItem[] | null,
+  initialPreferredSlug?: string | null,
+) {
+  const [state, dispatch] = useReducer(editorReducer, undefined, () => {
+    if (!initialItems || initialItems.length === 0) {
+      return { serverSnapshot: [], draftNodes: [], selectedSlug: null }
+    }
+    const mapped = mapGraphItemsToEditable(initialItems)
+    const preferred =
+      initialPreferredSlug && mapped.some((n) => n.slug === initialPreferredSlug)
+        ? initialPreferredSlug
+        : mapped[0]?.slug ?? null
+    return { serverSnapshot: cloneNodes(mapped), draftNodes: mapped, selectedSlug: preferred }
   })
 
   const loadFromServer = useCallback(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -70,12 +71,69 @@ def _load_domain_topology_for_rl(
     return node_order, adj_in, adj_out, edge_index, tiers, prereq_indices
 
 
+_BASELINE_EVAL_CACHE: dict[str, tuple[float, list[str]]] = {}
+
+
+def _topology_fingerprint(
+    topologies: list[tuple[str, list[str], np.ndarray, np.ndarray, list[int], list[list[int]]]],
+) -> str:
+    import hashlib
+    import json
+
+    parts = [
+        {"d": dslug, "n": node_order, "t": tiers, "p": prereq_indices}
+        for dslug, node_order, _ai, _ao, tiers, prereq_indices in topologies
+    ]
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()[:20]
+
+
+def _get_cached_baseline_eval(cache_key: str) -> tuple[float, list[str]] | None:
+    if cache_key in _BASELINE_EVAL_CACHE:
+        return _BASELINE_EVAL_CACHE[cache_key]
+    try:
+        import json
+
+        from app.db.redis_pool import get_redis_client
+
+        raw = get_redis_client(decode_responses=True, socket_timeout=0.3).get(
+            f"plumora:rl_eval_baseline:{cache_key}"
+        )
+        if isinstance(raw, str):
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict) and "mean_rew" in parsed and "domains" in parsed:
+                val = (float(parsed["mean_rew"]), [str(d) for d in parsed["domains"]])
+                _BASELINE_EVAL_CACHE[cache_key] = val
+                return val
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Online RL baseline eval cache read skipped: %s", exc)
+    return None
+
+
+def _set_cached_baseline_eval(cache_key: str, mean_rew: float, domains: list[str]) -> None:
+    if len(_BASELINE_EVAL_CACHE) > 16:
+        _BASELINE_EVAL_CACHE.clear()
+    _BASELINE_EVAL_CACHE[cache_key] = (float(mean_rew), list(domains))
+    try:
+        import json
+
+        from app.db.redis_pool import get_redis_client
+
+        get_redis_client(decode_responses=True, socket_timeout=0.3).set(
+            f"plumora:rl_eval_baseline:{cache_key}",
+            json.dumps({"mean_rew": float(mean_rew), "domains": list(domains)}),
+            ex=86_400,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Online RL baseline eval cache write skipped: %s", exc)
+
+
 def _rollout_policy_eval_on_topologies(
     model: NumpyGnnPredictor,
     topologies: list[tuple[str, list[str], np.ndarray, np.ndarray, list[int], list[list[int]]]],
     *,
     episodes: int = 200,
     seed: int = 2026,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> tuple[float, float, float, list[str]]:
     """Evaluate a checkpoint across real domain DAG topologies with 60-step Simulator parity (D-32, D-33, D-34)."""
     rng = np.random.default_rng(seed)
@@ -280,6 +338,8 @@ def _rollout_policy_eval_on_topologies(
                 break
 
         ep_rewards.append(ep_rew)
+        if progress_callback is not None and ((ep + 1) % 20 == 0 or ep + 1 == episodes):
+            progress_callback(ep + 1, episodes)
 
     mean_rew = float(np.mean(ep_rewards)) if ep_rewards else 0.0
     unmasked_rate = round(unmasked_invalid / max(1, total_steps), 4)
@@ -299,8 +359,11 @@ def _evaluate_candidate_against_active(
     eval_episodes: int = 200,
     seed: int = 2026,
     kl_override: float | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> dict[str, Any]:
     """Compare candidate vs active checkpoint over 200 scenarios across real domain DAG topologies."""
+    import hashlib
+
     cand_model = _load_ckpt_weights(candidate_checkpoint_path)
     active_model = _load_ckpt_weights(active_checkpoint_path)
 
@@ -320,12 +383,28 @@ def _evaluate_candidate_against_active(
     if not topologies:
         raise ValueError("No domain topologies available for Safety Evaluation Gate")
 
-    active_mean_rew, _, _, domains_evaluated = _rollout_policy_eval_on_topologies(
-        active_model, topologies, episodes=eval_episodes, seed=seed
+    active_sha = (
+        hashlib.sha256(active_checkpoint_path.read_bytes()).hexdigest()[:16]
+        if active_checkpoint_path.exists()
+        else "missing"
     )
+    baseline_cache_key = f"{active_sha}:{_topology_fingerprint(topologies)}:{eval_episodes}:{seed}"
+    cached_base = _get_cached_baseline_eval(baseline_cache_key)
+    if cached_base is not None:
+        active_mean_rew, domains_evaluated = cached_base
+    else:
+        active_mean_rew, _, _, domains_evaluated = _rollout_policy_eval_on_topologies(
+            active_model, topologies, episodes=eval_episodes, seed=seed
+        )
+        _set_cached_baseline_eval(baseline_cache_key, active_mean_rew, domains_evaluated)
+
     cand_mean_rew, unmasked_invalid_rate, masked_violation_rate, _ = (
         _rollout_policy_eval_on_topologies(
-            cand_model, topologies, episodes=eval_episodes, seed=seed
+            cand_model,
+            topologies,
+            episodes=eval_episodes,
+            seed=seed,
+            progress_callback=progress_callback,
         )
     )
 

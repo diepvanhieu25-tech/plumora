@@ -41,11 +41,13 @@ class RecommendationRepository:
         )
 
     def count_experience_buffer(self) -> int:
+        from app.modules.recommendation.services.online_rl_buffer import EXCLUDED_ONLINE_RL_COHORTS
+
         return int(
             self.db.scalar(
                 select(func.count())
                 .select_from(RlExperienceBufferModel)
-                .where(RlExperienceBufferModel.cohort_type.notin_(["demo", "qa_internal", "legacy_archive"]))
+                .where(RlExperienceBufferModel.cohort_type.notin_(list(EXCLUDED_ONLINE_RL_COHORTS)))
             )
             or 0
         )

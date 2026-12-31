@@ -16,6 +16,7 @@ import type {
   ExpertShadowCheckResponse,
 } from '../../types/expert'
 import { type CrossDomainConceptOption, GoalBlueprintEditor } from './GoalBlueprintEditor'
+import { getCached, invalidateCache, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import { InfoTooltip } from '../ui/InfoTooltip'
 import { ReadinessMatrixTable } from './ReadinessMatrixTable'
 import { ShadowTopologyCheckModal } from './ShadowTopologyCheckModal'
@@ -50,10 +51,20 @@ export function ExpertGovernancePanel({
   onFeedback,
 }: ExpertGovernancePanelProps) {
   const [govView, setGovView] = useState<'readiness' | 'blueprints'>('readiness')
-  const [localReadiness, setLocalReadiness] = useState<ExpertDomainReadinessResponse | null>(null)
-  const [localLoading, setLocalLoading] = useState(false)
+  const [localReadiness, setLocalReadiness] = useState<ExpertDomainReadinessResponse | null>(() =>
+    externalReadiness !== undefined
+      ? null
+      : getCached<ExpertDomainReadinessResponse>(`cms-readiness:${domainSlug}`),
+  )
+  const [localLoading, setLocalLoading] = useState(
+    () =>
+      externalReadiness === undefined &&
+      !getCached<ExpertDomainReadinessResponse>(`cms-readiness:${domainSlug}`),
+  )
   const [publishing, setPublishing] = useState(false)
-  const [blueprints, setBlueprints] = useState<ExpertGoalBlueprintItem[]>([])
+  const [blueprints, setBlueprints] = useState<ExpertGoalBlueprintItem[]>(
+    () => getCached<ExpertGoalBlueprintItem[]>('cms-blueprints') ?? [],
+  )
   const [shadowOpen, setShadowOpen] = useState(false)
   const [shadowLoading, setShadowLoading] = useState(false)
   const [shadowResult, setShadowResult] = useState<ExpertShadowCheckResponse | null>(null)
@@ -74,22 +85,32 @@ export function ExpertGovernancePanel({
     }
   }, [domainSlug, usesExternalReadiness])
 
-  const loadBlueprints = useCallback(async () => {
+  const loadBlueprints = useCallback(async (force = false) => {
+    const cached = !force ? getCached<ExpertGoalBlueprintItem[]>('cms-blueprints') : null
+    if (cached) {
+      setBlueprints(cached)
+      if (isCacheFresh('cms-blueprints', 15_000)) return
+    }
     try {
       const data = await apiExpertListGoalBlueprints()
+      setCached('cms-blueprints', data.blueprints)
       setBlueprints(data.blueprints)
     } catch {
-      setBlueprints([])
+      if (!cached) setBlueprints([])
     }
   }, [])
+
+  const activeGovView = mode ?? govView
 
   useEffect(() => {
     void loadLocalReadiness()
   }, [loadLocalReadiness])
 
   useEffect(() => {
-    void loadBlueprints()
-  }, [loadBlueprints])
+    if (!mode || activeGovView === 'blueprints') {
+      void loadBlueprints()
+    }
+  }, [mode, activeGovView, loadBlueprints])
 
   const readiness = usesExternalReadiness ? externalReadiness : localReadiness
   const loadingReady = usesExternalReadiness ? Boolean(externalLoading) : localLoading
@@ -134,16 +155,16 @@ export function ExpertGovernancePanel({
       await apiExpertCreateGoalBlueprint(payload)
       onFeedback(`Đã tạo Goal Blueprint '${payload.title}'.`)
     }
-    await loadBlueprints()
+    invalidateCache('cms-blueprints')
+    await loadBlueprints(true)
   }
 
   const handleDeleteBlueprint = async (slug: string) => {
     await apiExpertDeleteGoalBlueprint(slug)
     onFeedback(`Đã xóa Goal Blueprint '${slug}'.`)
-    await loadBlueprints()
+    invalidateCache('cms-blueprints')
+    await loadBlueprints(true)
   }
-
-  const activeGovView = mode ?? govView
 
   return (
     <div className="space-y-5" data-testid="expert-v5-governance-panel">

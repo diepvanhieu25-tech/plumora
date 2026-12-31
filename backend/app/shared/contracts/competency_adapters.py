@@ -103,6 +103,7 @@ class SqlCompetencyReaderAdapter:
 
         active_goal_dom: str | None = None
         active_goal_mode = "focused_domain"
+        active_preferred_cluster: str | None = None
         goal_targets: dict[str, tuple[str, ...]] = {}
         try:
             with self._db.begin_nested():
@@ -114,6 +115,7 @@ class SqlCompetencyReaderAdapter:
                 for lp in lp_rows:
                     if lp.status == "active" and active_goal_dom is None:
                         active_goal_dom = lp.domain_slug
+                        active_preferred_cluster = getattr(lp, "preferred_cluster_slug", None)
                         lp_mode = getattr(lp, "path_mode", None)
                         if lp_mode in ("se_adaptive", "focused_domain"):
                             active_goal_mode = str(lp_mode)
@@ -132,6 +134,7 @@ class SqlCompetencyReaderAdapter:
             competencies=tuple(merged.values()),
             active_goal_domain_slug=active_goal_dom,
             active_goal_path_mode=active_goal_mode,
+            preferred_cluster_slug=active_preferred_cluster,
             goal_targets_by_domain=goal_targets,
             cluster_pass_rates=c_rates,
             cluster_attempt_counts=c_counts,
@@ -205,6 +208,11 @@ class HttpCompetencyReaderAdapter:
                 else None
             ),
             active_goal_path_mode=str(payload.get("active_goal_path_mode") or "focused_domain"),
+            preferred_cluster_slug=(
+                str(payload["preferred_cluster_slug"])
+                if payload.get("preferred_cluster_slug")
+                else None
+            ),
             goal_targets_by_domain=goal_targets,
             cluster_pass_rates=c_rates,
             cluster_attempt_counts=c_counts,

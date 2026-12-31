@@ -156,7 +156,7 @@ describe('v11.9 Milestone Celebrations, PA 3 Progressive Unlock & Pilot Active G
 
     expect(scenario.scenarioId).toBe('se_phase1_completed')
     expect(scenario.mood).toBe('celebrating')
-    expect(scenario.primaryActionType).toBe('switch_goal_next_track')
+    expect(scenario.primaryActionType).toBe('open_roadmap')
     expect(scenario.nextTrack?.blueprint_slug).toBe('backend-microservices')
 
     const nudge = buildPlumiTransitionNudge(recPhase1Done, 2, SAMPLE_ADVISOR.blueprints[0], SAMPLE_ADVISOR)
@@ -273,6 +273,7 @@ describe('v11.9 Milestone Celebrations, PA 3 Progressive Unlock & Pilot Active G
       sePlacementCompleted: true,
     })
 
+    const onSelectFocusCluster = vi.fn()
     render(
       <SeAdaptiveRoadmapPage
         onBackToHub={vi.fn()}
@@ -282,6 +283,7 @@ describe('v11.9 Milestone Celebrations, PA 3 Progressive Unlock & Pilot Active G
         onStartReview={vi.fn()}
         onStartPlacement={vi.fn()}
         onChooseGoal={onChooseGoal}
+        onSelectFocusCluster={onSelectFocusCluster}
       />,
     )
 
@@ -289,7 +291,7 @@ describe('v11.9 Milestone Celebrations, PA 3 Progressive Unlock & Pilot Active G
     expect(screen.getByTestId('se-cluster-tab-backend')).not.toHaveAttribute('data-locked', 'true')
     expect(screen.getByText('Kỹ sư Backend & Microservices')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('se-phase1-select-goal-backend'))
-    expect(onChooseGoal).toHaveBeenCalledWith('backend')
+    expect(onSelectFocusCluster).toHaveBeenCalledWith('backend')
   })
 
   it('renders DomainMasteryCelebrationCard at 100% SE completion and cluster banner when 1 cluster is complete', async () => {
@@ -683,10 +685,11 @@ describe('v11.9 Milestone Celebrations, PA 3 Progressive Unlock & Pilot Active G
     expect(stageEl).toHaveTextContent(/Chọn mục tiêu chuyên ngành tiếp theo/i)
     expect(screen.queryByTestId('hero-primary-next-btn')).toBeNull()
 
+    // D-83: primary CTA opens SE roadmap to pick a Phase 2 branch; secondary CTA switches goal away
     fireEvent.click(screen.getByTestId('hero-phase1-choose-goal-btn'))
-    expect(onOpenGoalChange).toHaveBeenCalledTimes(1)
+    expect(onOpenSeRoadmap).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByTestId('hero-phase1-open-roadmap-btn'))
-    expect(onOpenSeRoadmap).toHaveBeenCalledTimes(1)
+    expect(onOpenGoalChange).toHaveBeenCalledTimes(1)
   })
 })

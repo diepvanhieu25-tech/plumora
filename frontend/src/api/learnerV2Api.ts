@@ -292,6 +292,19 @@ export async function apiSubmitEngineeringLabReview(
   )
 }
 
+export async function apiPatchSeFocusCluster(
+  clusterSlug: string | null,
+): Promise<UserLearningPathResponse> {
+  return requestJson(
+    '/api/v2/learning-paths/se-focus-cluster',
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ cluster_slug: clusterSlug }),
+    },
+    'Không thể cập nhật nhánh ưu tiên Pha 2 trên SE Toàn diện',
+  )
+}
+
 export async function apiGetV2Recommendation(
   domainSlug: string,
   signal?: AbortSignal,

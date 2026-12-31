@@ -16,7 +16,8 @@ import { BackOfficeKpiCard } from '../../components/ui/BackOfficeKpiCard'
 import { InfoTooltip } from '../../components/ui/InfoTooltip'
 import { buildHeaders } from '../../api/httpClient'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
-import { getCached, setCached } from '../../utils/backofficeCache'
+import { useDelayedFlag } from '../../hooks/useDelayedFlag'
+import { getCached, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import type { AdminPilotSummaryResponse } from '../../types/admin'
 import type { BackOfficeView } from '../../types/expert'
 
@@ -37,10 +38,15 @@ function getInitials(name: string, username: string): string {
 }
 
 export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPageProps) {
-  const [summary, setSummary] = useState<AdminPilotSummaryResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [summary, setSummary] = useState<AdminPilotSummaryResponse | null>(() =>
+    getCached<AdminPilotSummaryResponse>('admin-pilot'),
+  )
+  const [loading, setLoading] = useState(
+    () => !getCached<AdminPilotSummaryResponse>('admin-pilot'),
+  )
   const [sortKey, setSortKey] = useState<PilotSortKey>('mastery')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const showSkeleton = useDelayedFlag(loading && !summary)
 
   const loadSummary = useCallback(
     async (silent = false) => {
@@ -48,6 +54,7 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
       if (cached) {
         setSummary(cached)
         setLoading(false)
+        if (isCacheFresh('admin-pilot', 15_000)) return
       } else if (!silent) {
         setLoading(true)
       }
@@ -368,9 +375,22 @@ export function AdminPilotStudyPage({ onNotify, onNavigate }: AdminPilotStudyPag
       )}
 
       {loading && !summary && (
-        <div className="pl-surface-card p-6 text-center text-sm text-outline">
-          Đang tổng hợp số liệu Pilot Study...
+        showSkeleton ? (
+        <div
+          data-testid="pilot-study-skeleton"
+          role="status"
+          aria-busy="true"
+          className="space-y-5 animate-pulse motion-reduce:animate-none"
+        >
+          <span className="sr-only">Đang tổng hợp số liệu Pilot Study...</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-[154px] rounded-[18px] bg-surface-container border border-outline-variant" />
+            ))}
+          </div>
+          <div className="h-72 rounded-2xl bg-surface-container border border-outline-variant" />
         </div>
+        ) : <div className="min-h-[320px]" aria-hidden="true" />
       )}
     </div>
   )

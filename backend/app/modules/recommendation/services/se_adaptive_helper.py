@@ -36,13 +36,19 @@ def resolve_se_adaptive_goals_and_phase(
     ordered_nodes: list[ConceptNodeDTO],
     comp_map: dict[str, UserNodeCompetencyDTO],
     cluster_rates: dict[str, float],
+    *,
+    preferred_cluster_slug: str | None = None,
 ) -> tuple[list[str] | None, str, str | None]:
     """Return (goal_target_slugs, se_phase, recommended_cluster) for unified 33-node SE graph.
 
     Phase 1 (`core_spine`): lock targets to incomplete 6 Core Spine concepts.
-    Phase 2 (`specialization`): if learner has already started an incomplete specialized cluster,
-    stay sticky to that branch; otherwise pass `goal_targets=None` so `GNN-PPO v6.1` chooses the
-    branch directly from its 14-dim observation (matching training in sim_dynamics.py).
+    Phase 2 (`specialization`):
+      1. If `preferred_cluster_slug` is set and incomplete, stay strictly sticky to it.
+      2. If `preferred_cluster_slug` is set and now 100% mastered, auto-advance to the next
+         incomplete branch with highest (cluster_pass_rate, -canonical_idx) until 33/33 done.
+      3. Otherwise if learner started any incomplete branch (depth >= 0.25), stay sticky to
+         the best one (deterministic canonical tie-break, NOT reverse alphabetical).
+      4. Otherwise return `goal_targets=None` so the Phase 1 -> 2 transition invites choosing.
     """
     node_slugs = {n.concept_slug for n in ordered_nodes}
     core_slugs = [s for s in CORE_SPINE_SLUGS if s in node_slugs]
@@ -55,8 +61,8 @@ def resolve_se_adaptive_goals_and_phase(
 
     core_set = set(core_slugs)
     clusters = ("backend", "frontend", "devops", "data_engineering", "testing_qa")
-    started_candidates: list[tuple[float, str]] = []
-    for c_name in clusters:
+    incomplete_clusters: list[tuple[int, str, bool]] = []
+    for idx, c_name in enumerate(clusters):
         c_nodes = [n for n in ordered_nodes if n.concept_slug not in core_set and n.sdlc_cluster == c_name]
         if not c_nodes:
             continue
@@ -75,13 +81,32 @@ def resolve_se_adaptive_goals_and_phase(
             (c := comp_map.get(n.concept_slug)) is not None and float(c.depth_level_norm) >= 0.25
             for n in c_nodes
         )
-        if has_started:
-            started_candidates.append((float(cluster_rates.get(c_name, 0.5)), c_name))
+        incomplete_clusters.append((idx, c_name, has_started))
 
-    if not started_candidates:
+    if not incomplete_clusters:
         return None, "specialization", None
 
-    _, best_cluster = max(started_candidates, key=lambda pair: (pair[0], pair[1]))
+    pref_clean = preferred_cluster_slug.strip().lower() if preferred_cluster_slug else None
+    if pref_clean and any(c_name == pref_clean for _, c_name, _ in incomplete_clusters):
+        best_cluster = pref_clean
+    else:
+        started_candidates = [
+            (float(cluster_rates.get(c_name, 0.5)), -idx, c_name)
+            for idx, c_name, started in incomplete_clusters
+            if started
+        ]
+        if started_candidates:
+            _, _, best_cluster = max(started_candidates)
+        elif pref_clean:
+            # Preferred cluster reached 100% -> auto-advance to next incomplete branch until 33/33
+            remaining = [
+                (float(cluster_rates.get(c_name, 0.5)), -idx, c_name)
+                for idx, c_name, _ in incomplete_clusters
+            ]
+            _, _, best_cluster = max(remaining)
+        else:
+            return None, "specialization", None
+
     spec_slugs = [n.concept_slug for n in ordered_nodes if n.sdlc_cluster == best_cluster]
     return list(dict.fromkeys([*core_slugs, *spec_slugs])), "specialization", best_cluster
 

@@ -19,6 +19,7 @@ from app.modules.assessment.models import (
     UserNotificationModel,
 )
 from app.modules.assessment.repository import AssessmentRepository
+from app.modules.assessment.router_se_focus import router as _se_focus_router
 from app.modules.assessment.schemas_v2 import (
     AssessmentAbandonResponse,
     AssessmentStartRequest,
@@ -82,6 +83,7 @@ from app.modules.assessment.services.onboarding_discovery import (
 )
 
 router = APIRouter(prefix="/api/v2", tags=["assessment_v2"])
+router.include_router(_se_focus_router)
 
 
 class InternalCohortRequest(BaseModel):
@@ -509,11 +511,7 @@ def post_onboarding_discovery_start(user: CurrentUser, db: DbSession) -> dict[st
 
 
 @router.post("/onboarding/discover/submit")
-def post_onboarding_discovery_submit(
-    payload: DiscoverySubmitRequest,
-    user: CurrentUser,
-    db: DbSession,
-) -> dict[str, Any]:
+def post_onboarding_discovery_submit(payload: DiscoverySubmitRequest, user: CurrentUser, db: DbSession) -> dict[str, Any]:
     """Submit Step 1 Discovery survey + answers and receive Top 3 transparent Goal Blueprints (D-51)."""
     return submit_discovery_diagnostic(db, user, payload)
 

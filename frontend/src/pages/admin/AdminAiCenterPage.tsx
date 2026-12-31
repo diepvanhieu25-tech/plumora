@@ -12,7 +12,7 @@ import { AiRegistryTab } from '../../components/admin/AiRegistryTab'
 import { AiTrainingTab } from '../../components/admin/AiTrainingTab'
 import { SubTabBar } from '../../components/ui/SubTabBar'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
-import { getCached, invalidateCache, setCached } from '../../utils/backofficeCache'
+import { getCached, invalidateCache, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import type {
   AdminLlmObservabilityResponse,
   AdminRlAnalyticsResponse,
@@ -29,69 +29,92 @@ export interface AdminAiCenterPageProps {
   onAuditTrigger?: () => void
 }
 
+type AiCenterCacheBundle = {
+  analytics: AdminRlAnalyticsResponse
+  status: OnlineRlStatusResponse
+  bufferSummary: OnlineRlBufferSummaryResponse | null
+  llmObs: AdminLlmObservabilityResponse | null
+}
+
 export function AdminAiCenterPage({
   initialTab = 'overview',
   onChangeTab,
   onNotify,
   onAuditTrigger,
 }: AdminAiCenterPageProps) {
-  const [activeTab, setActiveTabState] = useState<AiCenterTab>(initialTab)
+  const [activeTab, setActiveTab] = useState<AiCenterTab>(initialTab)
+  const [prevInitialTab, setPrevInitialTab] = useState<AiCenterTab>(initialTab)
+  const [visitedTabs, setVisitedTabs] = useState<Partial<Record<AiCenterTab, true>>>(() => ({
+    [initialTab]: true,
+  }))
+  if (prevInitialTab !== initialTab) {
+    setPrevInitialTab(initialTab)
+    setActiveTab(initialTab)
+  }
+  if (!visitedTabs[activeTab]) {
+    setVisitedTabs((prev) => ({ ...prev, [activeTab]: true }))
+  }
   const [domainFilter, setDomainFilter] = useState('')
-  const [analytics, setAnalytics] = useState<AdminRlAnalyticsResponse | null>(null)
-  const [status, setStatus] = useState<OnlineRlStatusResponse | null>(null)
-  const [bufferSummary, setBufferSummary] = useState<OnlineRlBufferSummaryResponse | null>(null)
-  const [llmObs, setLlmObs] = useState<AdminLlmObservabilityResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [initialCache] = useState<AiCenterCacheBundle | null>(() =>
+    getCached<AiCenterCacheBundle>('ai-center:all'),
+  )
+  const [analytics, setAnalytics] = useState<AdminRlAnalyticsResponse | null>(
+    () => initialCache?.analytics ?? null,
+  )
+  const [status, setStatus] = useState<OnlineRlStatusResponse | null>(
+    () => initialCache?.status ?? null,
+  )
+  const [bufferSummary, setBufferSummary] = useState<OnlineRlBufferSummaryResponse | null>(
+    () => initialCache?.bufferSummary ?? null,
+  )
+  const [llmObs, setLlmObs] = useState<AdminLlmObservabilityResponse | null>(
+    () => initialCache?.llmObs ?? null,
+  )
+  const [loading, setLoading] = useState(() => !initialCache)
   const [err, setErr] = useState<string | null>(null)
-
-  useEffect(() => {
-    setActiveTabState(initialTab)
-  }, [initialTab])
 
   const handleSelectTab = useCallback(
     (next: AiCenterTab) => {
-      setActiveTabState(next)
+      setActiveTab(next)
       onChangeTab?.(next)
     },
     [onChangeTab],
   )
 
   const loadAll = useCallback(
-    async (silent = false) => {
+    async (silent = false, force = false) => {
       const cacheKey = `ai-center:${domainFilter || 'all'}`
-      const cached = !silent
-        ? getCached<{
-            analytics: AdminRlAnalyticsResponse
-            status: OnlineRlStatusResponse
-            bufferSummary: OnlineRlBufferSummaryResponse | null
-          }>(cacheKey)
-        : null
-      if (cached) {
+      const cached = getCached<AiCenterCacheBundle>(cacheKey)
+      if (cached && !force) {
         setAnalytics(cached.analytics)
         setStatus(cached.status)
         setBufferSummary(cached.bufferSummary)
+        if (cached.llmObs) setLlmObs(cached.llmObs)
         setLoading(false)
-      } else if (!silent) {
+        if (!silent && isCacheFresh(cacheKey, 15_000)) {
+          return
+        }
+      } else if (!silent && !cached) {
         setLoading(true)
       }
       setErr(null)
       try {
-        const shouldFetchLlm = activeTab !== 'llm'
         const [analyticsRes, statusRes, bufRes, llmRes] = await Promise.all([
           apiAdminGetRlAnalytics({ domainSlug: domainFilter || undefined, limit: 30 }),
           apiAdminGetOnlineRlStatus(),
           apiAdminGetBufferSummary(10).catch(() => null),
-          shouldFetchLlm ? apiAdminGetLlmObservability(5).catch(() => null) : Promise.resolve(null),
+          apiAdminGetLlmObservability(5).catch(() => null),
         ])
         setCached(cacheKey, {
           analytics: analyticsRes,
           status: statusRes,
           bufferSummary: bufRes,
+          llmObs: llmRes,
         })
         setAnalytics(analyticsRes)
         setStatus(statusRes)
         setBufferSummary(bufRes)
-        if (shouldFetchLlm) setLlmObs(llmRes)
+        setLlmObs(llmRes)
       } catch (e) {
         const msg = e instanceof Error ? e.message : 'Không thể tải dữ liệu Trung tâm AI Khuyến nghị'
         if (!silent && !cached) setErr(msg)
@@ -99,12 +122,12 @@ export function AdminAiCenterPage({
         if (!silent) setLoading(false)
       }
     },
-    [activeTab, domainFilter],
+    [domainFilter],
   )
 
   const handleMutatedReload = useCallback(async () => {
     invalidateCache('ai-center:')
-    await loadAll(false)
+    await loadAll(false, true)
     onAuditTrigger?.()
   }, [loadAll, onAuditTrigger])
 
@@ -270,42 +293,52 @@ export function AdminAiCenterPage({
         </div>
       )}
 
-      <div key={activeTab} className="bo-panel-enter">
-        {activeTab === 'overview' && (
-          <AiOverviewTab
-            analytics={analytics}
-            domainFilter={domainFilter}
-            onDomainFilterChange={setDomainFilter}
-          />
+      <div>
+        {visitedTabs.overview && (
+          <div hidden={activeTab !== 'overview'}>
+            <AiOverviewTab
+              analytics={analytics}
+              loading={loading}
+              domainFilter={domainFilter}
+              onDomainFilterChange={setDomainFilter}
+            />
+          </div>
         )}
 
-        {activeTab === 'training' && (
-          <AiTrainingTab
-            status={status}
-            bufferSummary={bufferSummary}
-            loading={loading}
-            onTrained={handleMutatedReload}
-            onOpenRegistryTab={() => handleSelectTab('registry')}
-            onNotify={onNotify}
-          />
+        {visitedTabs.training && (
+          <div hidden={activeTab !== 'training'}>
+            <AiTrainingTab
+              status={status}
+              bufferSummary={bufferSummary}
+              loading={loading}
+              onTrained={handleMutatedReload}
+              onOpenRegistryTab={() => handleSelectTab('registry')}
+              onNotify={onNotify}
+            />
+          </div>
         )}
 
-        {activeTab === 'registry' && (
-          <AiRegistryTab
-            status={status}
-            loading={loading}
-            availableDomains={analytics?.available_domains}
-            onChanged={handleMutatedReload}
-            onNotify={onNotify}
-          />
+        {visitedTabs.registry && (
+          <div hidden={activeTab !== 'registry'}>
+            <AiRegistryTab
+              status={status}
+              loading={loading}
+              availableDomains={analytics?.available_domains}
+              onChanged={handleMutatedReload}
+              onNotify={onNotify}
+            />
+          </div>
         )}
 
-        {activeTab === 'llm' && (
-          <AiLlmMonitorTab
-            onNotify={onNotify}
-            onObsChange={setLlmObs}
-            onLlmMutated={onAuditTrigger}
-          />
+        {visitedTabs.llm && (
+          <div hidden={activeTab !== 'llm'}>
+            <AiLlmMonitorTab
+              isActive={activeTab === 'llm'}
+              onNotify={onNotify}
+              onObsChange={setLlmObs}
+              onLlmMutated={onAuditTrigger}
+            />
+          </div>
         )}
       </div>
     </section>

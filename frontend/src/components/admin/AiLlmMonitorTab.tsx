@@ -17,11 +17,14 @@ import {
   apiAdminResetLlmCircuit,
 } from '../../api'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
+import { useDelayedFlag } from '../../hooks/useDelayedFlag'
 import type { AdminLlmObservabilityResponse, AdminLlmPingResponse } from '../../types/admin'
+import { getCached, invalidateCache, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import { BackOfficeKpiCard } from '../ui/BackOfficeKpiCard'
 import { InfoTooltip } from '../ui/InfoTooltip'
 
 interface AiLlmMonitorTabProps {
+  isActive?: boolean
   onNotify?: (msg: string, tone?: 'success' | 'error' | 'info') => void
   onObsChange?: (obs: AdminLlmObservabilityResponse) => void
   onLlmMutated?: () => void
@@ -76,23 +79,37 @@ function formatVnd(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} ₫`
 }
 
-export function AiLlmMonitorTab({ onNotify, onObsChange, onLlmMutated }: AiLlmMonitorTabProps) {
-  const [data, setData] = useState<AdminLlmObservabilityResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+export function AiLlmMonitorTab({ isActive = true, onNotify, onObsChange, onLlmMutated }: AiLlmMonitorTabProps) {
+  const [data, setData] = useState<AdminLlmObservabilityResponse | null>(() =>
+    getCached<AdminLlmObservabilityResponse>('ai-center:llm-obs'),
+  )
+  const [loading, setLoading] = useState(
+    () => !getCached<AdminLlmObservabilityResponse>('ai-center:llm-obs'),
+  )
   const [err, setErr] = useState<string | null>(null)
   const [pinging, setPinging] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [pingResult, setPingResult] = useState<AdminLlmPingResponse | null>(null)
 
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
+  const loadData = useCallback(async (silent = false, force = false) => {
+    const cacheKey = 'ai-center:llm-obs'
+    const cached = getCached<AdminLlmObservabilityResponse>(cacheKey)
+    if (cached && !force) {
+      setData(cached)
+      onObsChange?.(cached)
+      setLoading(false)
+      if (!silent && isCacheFresh(cacheKey, 15_000)) return
+    } else if (!silent && !cached) {
+      setLoading(true)
+    }
     setErr(null)
     try {
       const res = await apiAdminGetLlmObservability(40)
+      setCached(cacheKey, res)
       setData(res)
       onObsChange?.(res)
     } catch (e) {
-      if (!silent) {
+      if (!silent && !cached) {
         setErr(e instanceof Error ? e.message : 'Không thể tải dữ liệu giám sát LLM')
       }
     } finally {
@@ -106,7 +123,7 @@ export function AiLlmMonitorTab({ onNotify, onObsChange, onLlmMutated }: AiLlmMo
 
   useAutoRefresh(() => {
     void loadData(true)
-  }, { intervalMs: 30_000 })
+  }, { intervalMs: 30_000, enabled: isActive })
 
   const handlePing = async () => {
     setPinging(true)
@@ -118,7 +135,8 @@ export function AiLlmMonitorTab({ onNotify, onObsChange, onLlmMutated }: AiLlmMo
       } else {
         onNotify?.(`Ping LLM fallback: ${res.error_summary ?? res.status}`, 'error')
       }
-      await loadData(true)
+      invalidateCache('ai-center:')
+      await loadData(true, true)
       onLlmMutated?.()
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Không thể gửi Ping kiểm tra LLM'
@@ -133,7 +151,8 @@ export function AiLlmMonitorTab({ onNotify, onObsChange, onLlmMutated }: AiLlmMo
     try {
       await apiAdminResetLlmCircuit()
       onNotify?.('Đã đặt lại Circuit Breaker LLM (giữ nguyên bộ đếm quota ngày).', 'success')
-      await loadData(true)
+      invalidateCache('ai-center:')
+      await loadData(true, true)
       onLlmMutated?.()
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Không thể đặt lại Circuit Breaker'
@@ -143,6 +162,7 @@ export function AiLlmMonitorTab({ onNotify, onObsChange, onLlmMutated }: AiLlmMo
     }
   }
 
+  const showSkeleton = useDelayedFlag(loading && !data)
   const rt = data?.runtime
   const s24 = data?.summary_24h
   const reqPct =
@@ -153,6 +173,27 @@ export function AiLlmMonitorTab({ onNotify, onObsChange, onLlmMutated }: AiLlmMo
 
   return (
     <div className="space-y-5 min-w-0" data-testid="bo-ai-llm-monitor-panel">
+      {loading && !data && (
+        showSkeleton ? (
+        <div
+          data-testid="ai-llm-skeleton"
+          role="status"
+          aria-busy="true"
+          className="space-y-5 animate-pulse motion-reduce:animate-none"
+        >
+          <span className="sr-only">Đang tải dữ liệu giám sát LLM...</span>
+          <div className="h-24 rounded-2xl bg-surface-container border border-outline-variant" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-[154px] rounded-[18px] bg-surface-container border border-outline-variant" />
+            ))}
+          </div>
+          <div className="h-64 rounded-2xl bg-surface-container border border-outline-variant" />
+        </div>
+        ) : <div className="min-h-[320px]" aria-hidden="true" />
+      )}
+      {!(loading && !data) && (
+      <>
       {/* Status & Actions Header Card */}
       <div className="rounded-2xl bg-surface-bright border border-outline-variant p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
@@ -446,6 +487,8 @@ export function AiLlmMonitorTab({ onNotify, onObsChange, onLlmMutated }: AiLlmMo
           </table>
         </div>
       </div>
+      </>
+      )}
     </div>
   )
 }

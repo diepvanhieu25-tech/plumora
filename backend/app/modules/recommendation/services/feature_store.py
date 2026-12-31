@@ -253,8 +253,9 @@ def _read_through_state_and_goals_v2(
     dict[str, float],
     dict[str, tuple[int, int]],
     float,
+    str | None,
 ]:
-    """Time-Aware Read-Through Feature Store preserving 14-dim telemetry, attempt counts & goal_targets."""
+    """Time-Aware Read-Through Feature Store preserving 14-dim telemetry, attempt counts, goal_targets & SE focus."""
     node_slugs = [n.concept_slug for n in topology.nodes]
     key = _raw_comp_redis_key(user_id, domain_slug)
     redis_client: redis.Redis | None = None
@@ -268,6 +269,7 @@ def _read_through_state_and_goals_v2(
             if (
                 int(data.get("graph_version", -1)) == topology.graph_version
                 and "cluster_attempt_counts" in data
+                and "preferred_cluster_slug" in data
                 and isinstance(comps_dict, dict)
                 and all(
                     isinstance(v, dict) and "highest_verified_tier" in v
@@ -290,6 +292,8 @@ def _read_through_state_and_goals_v2(
                     else {}
                 )
                 fatigue = float(data.get("session_fatigue_signal", 0.0))
+                pref_cluster_raw = data.get("preferred_cluster_slug")
+                pref_cluster = str(pref_cluster_raw) if isinstance(pref_cluster_raw, str) and pref_cluster_raw else None
                 return (
                     _deserialize_comp_map_from_cache(data["competencies"], now=datetime.now(UTC)),
                     goal_list,
@@ -297,6 +301,7 @@ def _read_through_state_and_goals_v2(
                     c_rates,
                     c_counts,
                     fatigue,
+                    pref_cluster,
                 )
     except (redis.RedisError, OSError, ValueError, KeyError) as exc:
         redis_client = None
@@ -314,8 +319,10 @@ def _read_through_state_and_goals_v2(
     c_rates = dict(getattr(snapshot, "cluster_pass_rates", {}) or {})
     c_counts = dict(getattr(snapshot, "cluster_attempt_counts", {}) or {})
     fatigue = float(getattr(snapshot, "session_fatigue_signal", 0.0) or 0.0)
+    pref_raw = getattr(snapshot, "preferred_cluster_slug", None)
+    pref_cluster = str(pref_raw) if isinstance(pref_raw, str) and pref_raw else None
     if redis_client is None:
-        return comp_map, goal_list, "postgres_fallback", c_rates, c_counts, fatigue
+        return comp_map, goal_list, "postgres_fallback", c_rates, c_counts, fatigue, pref_cluster
 
     try:
         redis_client.incr("plumora:metrics:kg_cache_misses")
@@ -323,19 +330,20 @@ def _read_through_state_and_goals_v2(
             key,
             json.dumps(
                 {
-                    "schema_version": 3,
+                    "schema_version": 4,
                     "state_version": snapshot.state_version,
                     "graph_version": topology.graph_version,
                     "goal_targets": goal_list or [],
                     "cluster_pass_rates": c_rates,
                     "cluster_attempt_counts": {k: [p, t] for k, (p, t) in c_counts.items()},
                     "session_fatigue_signal": fatigue,
+                    "preferred_cluster_slug": pref_cluster,
                     "competencies": _serialize_comp_map_for_cache(comp_map, node_slugs),
                 }
             ),
             ex=settings.redis_state_ttl_seconds,
         )
-        return comp_map, goal_list, "postgres_cache_warm", c_rates, c_counts, fatigue
+        return comp_map, goal_list, "postgres_cache_warm", c_rates, c_counts, fatigue, pref_cluster
     except (redis.RedisError, OSError) as exc:
         logger.warning(
             "Redis raw competency cache warm failed for user %s/%s: %s",
@@ -343,7 +351,7 @@ def _read_through_state_and_goals_v2(
             domain_slug,
             exc,
         )
-        return comp_map, goal_list, "postgres_fallback", c_rates, c_counts, fatigue
+        return comp_map, goal_list, "postgres_fallback", c_rates, c_counts, fatigue, pref_cluster
 
 
 def _read_through_state_and_goals(
@@ -353,7 +361,7 @@ def _read_through_state_and_goals(
     competency_port: CompetencyReaderPort,
 ) -> tuple[dict[str, UserNodeCompetencyDTO], list[str] | None, str]:
     """Backward-compatible 3-tuple wrapper."""
-    comp_map, goal_list, state_source, _, _, _ = _read_through_state_and_goals_v2(
+    comp_map, goal_list, state_source, _, _, _, _ = _read_through_state_and_goals_v2(
         user_id, domain_slug, topology, competency_port
     )
     return comp_map, goal_list, state_source

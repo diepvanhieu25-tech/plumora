@@ -132,3 +132,25 @@ def test_wp1_playbook_readiness_enforces_length_headings_and_micro_checks() -> N
     ok_good_mc, msg_good_mc = evaluate_node_playbook_readiness(valid_md, good_mc_dsl)
     assert ok_good_mc is True
     assert msg_good_mc is None
+
+    legacy_question_mc_dsl = {
+        "micro_checks": [
+            {
+                "prompt": "   ",
+                "question": "Câu hỏi legacy chỉ có key question?",
+                "options": {"A": "Đúng", "B": "Sai"},
+                "correct_key": "A",
+            }
+        ]
+    }
+    ok_legacy_mc, msg_legacy_mc = evaluate_node_playbook_readiness(valid_md, legacy_question_mc_dsl)
+    assert ok_legacy_mc is True
+    assert msg_legacy_mc is None
+
+    non_string_prompt_mc_dsl = {
+        "micro_checks": [
+            {"prompt": 123, "options": {"A": "Đúng", "B": "Sai"}, "correct_key": "A"}
+        ]
+    }
+    ok_non_str_mc, _ = evaluate_node_playbook_readiness(valid_md, non_string_prompt_mc_dsl)
+    assert ok_non_str_mc is False

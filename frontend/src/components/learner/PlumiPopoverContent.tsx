@@ -19,6 +19,7 @@ interface PlumiPopoverContentProps {
   popoverRef?: RefObject<HTMLElement | null>
   activeView: ActiveView
   domainSlug: string
+  displayName?: string
   placement?: 'rail' | 'topbar' | 'inline'
   anchorStyle?: { left: number; top: number }
   rec: V2RecommendationResponse | null
@@ -45,6 +46,7 @@ export function PlumiPopoverContent({
   popoverRef,
   activeView,
   domainSlug,
+  displayName,
   placement = 'topbar',
   anchorStyle,
   rec,
@@ -120,7 +122,7 @@ export function PlumiPopoverContent({
             </span>
             <div className="min-w-0 space-y-0.5">
               <p className="text-sm font-semibold text-on-ai-container truncate">
-                Plumi · Điều phối
+                {displayName?.trim() ? `Plumi đồng hành cùng ${displayName.trim()}` : 'Plumi · Điều phối'}
               </p>
               <p className="text-[11px] text-ai-ink/90 leading-snug break-words whitespace-normal">
                 {isFocus

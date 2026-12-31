@@ -7,13 +7,11 @@ import {
   LogOut,
   Users,
 } from 'lucide-react'
-import type { BackOfficeNotificationItem } from '../api/backofficeNotificationsApi'
 import { BackOfficeAccountMenu } from '../components/ui/BackOfficeAccountMenu'
-import { BackOfficeAlertCenter } from '../components/ui/BackOfficeAlertCenter'
+import { BackOfficeRailBell } from '../components/ui/BackOfficeRailBell'
 import { SafetyConfirmModal } from '../components/ui/SafetyConfirmModal'
 import {
   type NotificationNavTarget,
-  resolveNotificationTarget,
   useBackOfficeAlerts,
 } from '../hooks/useBackOfficeAlerts'
 import type { StudioSubTab } from '../hooks/useExpertCmsWorkspace'
@@ -24,6 +22,7 @@ import { BackOfficeNotificationsPage } from '../pages/backoffice/BackOfficeNotif
 import { CohortAnalyticsPage } from '../pages/expert/CohortAnalyticsPage'
 import { ExpertDomainsPage } from '../pages/expert/ExpertDomainsPage'
 import { useBackOfficeStudio } from '../hooks/useBackOfficeStudio'
+import { prefetchBackOfficeView } from '../utils/backofficePrefetch'
 import type { LearnerUser } from '../types/auth'
 import type { BackOfficeView } from '../types/expert'
 import { BackOfficeStudioProvider } from './BackOfficeStudioContext'
@@ -148,6 +147,31 @@ function viewForCmsTab(tab: StudioSubTab): BackOfficeView {
   return 'expert_domains'
 }
 
+function NotificationsRoutePanel({
+  userRole,
+  auditTrigger,
+  onNavigateTarget,
+}: {
+  userRole: LearnerUser['role']
+  auditTrigger: number
+  onNavigateTarget: (target: NotificationNavTarget) => void
+}) {
+  const alertState = useBackOfficeAlerts({ auditTrigger })
+  return (
+    <BackOfficeNotificationsPage
+      userRole={userRole}
+      notifications={alertState.notifications}
+      unreadCount={alertState.unreadCount}
+      loading={alertState.scanning}
+      onRefresh={alertState.refreshNotifications}
+      onMarkRead={alertState.markRead}
+      onMarkAllRead={alertState.markAllRead}
+      onDismiss={alertState.dismissNotification}
+      onNavigateTarget={onNavigateTarget}
+    />
+  )
+}
+
 function BackOfficeShellInner({
   user,
   activeView,
@@ -161,10 +185,6 @@ function BackOfficeShellInner({
   const studio = useBackOfficeStudio()
   const [auditTrigger, setAuditTrigger] = useState(0)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
-
-  const alertState = useBackOfficeAlerts({
-    auditTrigger,
-  })
 
   const handleNotify = useCallback(
     (msg: string, tone: 'success' | 'error' | 'info' = 'info') => {
@@ -200,20 +220,17 @@ function BackOfficeShellInner({
     })
   }
 
-  function handleNavigateTarget(target: NotificationNavTarget) {
-    handleGuardedNavigate(target.view, {
-      domainSlug: target.domainSlug,
-      conceptSlug: target.conceptSlug,
-      cmsSubTab: target.cmsSubTab,
-    })
-  }
-
-  function handleNavigateNotification(notification: BackOfficeNotificationItem) {
-    if (!notification.read_at) {
-      void alertState.markRead(notification.id)
-    }
-    handleNavigateTarget(resolveNotificationTarget(notification))
-  }
+  const handleNavigateTarget = useCallback(
+    (target: NotificationNavTarget) => {
+      handleGuardedNavigate(target.view, {
+        domainSlug: target.domainSlug,
+        conceptSlug: target.conceptSlug,
+        cmsSubTab: target.cmsSubTab,
+      })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [studio, onNavigate],
+  )
 
   function resolveBackOfficePageTitle(view: BackOfficeView): string {
     if (
@@ -244,6 +261,8 @@ function BackOfficeShellInner({
         aria-label={item.label}
         aria-current={active ? 'page' : undefined}
         title={item.label}
+        onMouseEnter={() => prefetchBackOfficeView(item.view, studio.selectedDomainSlug)}
+        onFocus={() => prefetchBackOfficeView(item.view, studio.selectedDomainSlug)}
         onClick={() => handleGuardedNavigate(item.view)}
         className={`relative group w-10 h-10 rounded-xl flex items-center justify-center bo-btn-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           active
@@ -306,15 +325,10 @@ function BackOfficeShellInner({
         </nav>
 
         <div className="lg:mt-auto flex flex-row lg:flex-col items-center gap-1.5 sm:gap-2 lg:pt-3 lg:border-t lg:border-on-brand/15 shrink-0">
-          <BackOfficeAlertCenter
-            placement="rail"
-            notifications={alertState.notifications}
-            scanning={alertState.scanning}
-            lastScannedAt={alertState.lastScannedAt}
-            badgeCount={alertState.badgeCount}
+          <BackOfficeRailBell
+            auditTrigger={auditTrigger}
             isActivePage={currentView === 'backoffice_notifications'}
-            onNavigateNotification={handleNavigateNotification}
-            onMarkNotificationRead={(id) => void alertState.markRead(id)}
+            onNavigateTarget={handleNavigateTarget}
             onOpenAllNotifications={() => handleGuardedNavigate('backoffice_notifications')}
           />
           <button
@@ -337,7 +351,7 @@ function BackOfficeShellInner({
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-3 z-20 mx-4 sm:mx-6 lg:mx-7 mt-3 rounded-2xl bg-surface-bright/95 border border-outline-variant backdrop-blur-sm shadow-xs px-4 sm:px-5 min-h-[58px] py-2 flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-3 z-20 mx-4 sm:mx-6 lg:mx-7 mt-3 rounded-2xl bg-surface-bright border border-outline-variant shadow-xs px-4 sm:px-5 min-h-[58px] py-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <h1 className="text-sm font-semibold text-on-surface tracking-tight truncate">
               {resolveBackOfficePageTitle(currentView)}
@@ -350,7 +364,7 @@ function BackOfficeShellInner({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:px-7 w-full max-w-none min-w-0 overflow-x-clip">
-          <div key={portalGroupKey} className="bo-panel-enter">
+          <div key={portalGroupKey}>
             {isCmsView && (
               <ExpertDomainsPage
                 initialTab={resolveCmsTab(currentView)}
@@ -360,15 +374,9 @@ function BackOfficeShellInner({
               />
             )}
             {currentView === 'backoffice_notifications' && (
-              <BackOfficeNotificationsPage
+              <NotificationsRoutePanel
                 userRole={user.role}
-                notifications={alertState.notifications}
-                unreadCount={alertState.unreadCount}
-                loading={alertState.scanning}
-                onRefresh={alertState.refreshNotifications}
-                onMarkRead={alertState.markRead}
-                onMarkAllRead={alertState.markAllRead}
-                onDismiss={alertState.dismissNotification}
+                auditTrigger={auditTrigger}
                 onNavigateTarget={handleNavigateTarget}
               />
             )}
@@ -426,10 +434,18 @@ function BackOfficeShellInner({
 }
 
 export function BackOfficeAppShell(props: BackOfficeAppShellProps) {
+  const skipDomainsFetch =
+    props.activeView === 'admin_rl_observability' ||
+    props.activeView === 'admin_online_rl' ||
+    props.activeView === 'admin_registry' ||
+    props.activeView === 'admin_llm_monitor' ||
+    props.activeView === 'admin_users' ||
+    props.activeView === 'admin_pilot'
   return (
     <BackOfficeStudioProvider
       initialDomainSlug={props.initialDomainSlug}
       initialConceptSlug={props.initialConceptSlug}
+      skipInitialFetch={skipDomainsFetch}
     >
       <BackOfficeShellInner
         user={props.user}

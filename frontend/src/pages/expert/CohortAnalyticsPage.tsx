@@ -7,8 +7,9 @@ import { AnimatedCounter } from '../../components/ui/AnimatedCounter'
 import { BackOfficeKpiCard } from '../../components/ui/BackOfficeKpiCard'
 import { InfoTooltip } from '../../components/ui/InfoTooltip'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
+import { useDelayedFlag } from '../../hooks/useDelayedFlag'
 import { useOptionalBackOfficeStudio } from '../../hooks/useBackOfficeStudio'
-import { getCached, setCached } from '../../utils/backofficeCache'
+import { getCached, isCacheFresh, setCached } from '../../utils/backofficeCache'
 import type { StudioSubTab } from '../../hooks/useExpertCmsWorkspace'
 import type { BackOfficeView, CohortAnalyticsResponse } from '../../types/expert'
 import type { DomainListItem } from '../../types/learnerV2'
@@ -30,10 +31,15 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
   const selectedDomain = studio ? studio.selectedDomainSlug : localDomainSlug
   const setSelectedDomain = studio ? studio.setSelectedDomainSlug : setLocalDomainSlug
 
-  const [analytics, setAnalytics] = useState<CohortAnalyticsResponse | null>(null)
+  const [analytics, setAnalytics] = useState<CohortAnalyticsResponse | null>(() =>
+    selectedDomain ? getCached<CohortAnalyticsResponse>(`cohort:${selectedDomain}`) : null,
+  )
   const [conceptQuery, setConceptQuery] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(
+    () => !selectedDomain || !getCached<CohortAnalyticsResponse>(`cohort:${selectedDomain}`),
+  )
   const [error, setError] = useState<string | null>(null)
+  const showSkeleton = useDelayedFlag(loading && !analytics)
 
   useEffect(() => {
     if (studio) return
@@ -56,6 +62,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
         setAnalytics(cached)
         setLoading(false)
         setError(null)
+        if (isCacheFresh(cacheKey, 15_000)) return
       } else if (!silent) {
         setLoading(true)
         setError(null)
@@ -176,7 +183,8 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
       )}
 
       {/* 4 Nature-Inspired SaaS KPI Cards */}
-      {loading ? (
+      {loading && !analytics ? (
+        showSkeleton ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[0, 1, 2, 3].map((i) => (
             <div
@@ -185,6 +193,7 @@ export function CohortAnalyticsPage({ onNavigate, onNotify }: CohortAnalyticsPag
             />
           ))}
         </div>
+        ) : <div className="min-h-[320px]" aria-hidden="true" />
       ) : (
         analytics && (
           <>

@@ -92,6 +92,28 @@ def _extract_initial_eval_metrics(bench_json: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_CKPT_SHA_CACHE: dict[tuple[str, int, int], str] = {}
+
+
+def _cached_ckpt_sha256(ckpt_file: Path) -> str:
+    """Compute SHA-256 once per (path, mtime_ns, size) to avoid reading .zip on every GET."""
+    if not ckpt_file.exists():
+        return "0" * 64
+    try:
+        st = ckpt_file.stat()
+        key = (str(ckpt_file.resolve()), int(st.st_mtime_ns), int(st.st_size))
+        cached = _CKPT_SHA_CACHE.get(key)
+        if cached is not None:
+            return cached
+        digest = hashlib.sha256(ckpt_file.read_bytes()).hexdigest()
+        if len(_CKPT_SHA_CACHE) > 16:
+            _CKPT_SHA_CACHE.clear()
+        _CKPT_SHA_CACHE[key] = digest
+        return digest
+    except OSError:
+        return "0" * 64
+
+
 def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
     ckpt_file = resolve_default_checkpoint_path()
     rel_ckpt_path = (
@@ -99,7 +121,7 @@ def _ensure_prod_model_seeded(db: Session) -> ModelRegistryModel | None:
         if ckpt_file.is_relative_to(REPO_ROOT)
         else str(ckpt_file)
     )
-    sha = hashlib.sha256(ckpt_file.read_bytes()).hexdigest() if ckpt_file.exists() else "0" * 64
+    sha = _cached_ckpt_sha256(ckpt_file)
     version_tag = _version_tag_for_ckpt(ckpt_file)
 
     # Non-destructive lookup: query specifically for current version_tag so any historical
@@ -215,10 +237,15 @@ def _serialize_model(m: ModelRegistryModel) -> ModelRegistryItemOut:
 
 
 def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusResponse:
-    """Return Experience Buffer count and bounded Model Registry status with full eval_metrics."""
+    """Return Experience Buffer count (latest-version eligible) and Model Registry status."""
+    from app.modules.recommendation.services.online_rl_buffer import (
+        get_eligible_online_rl_buffer_stats,
+    )
+
     _ensure_prod_model_seeded(db)
     repo = RecommendationRepository(db)
-    buf_count = repo.count_experience_buffer()
+    buf_stats = get_eligible_online_rl_buffer_stats(db)
+    buf_count = int(buf_stats["eligible_latest_version_count"])
     models = repo.list_models(limit=limit)
     active = repo.get_active_model()
     active_tag = active.version_tag if active is not None else ""
@@ -247,6 +274,10 @@ def get_online_rl_status(db: Session, *, limit: int = 50) -> OnlineRlStatusRespo
 
     return OnlineRlStatusResponse(
         buffer_count=buf_count,
+        total_buffer_count=int(buf_stats["total_non_demo_all_versions"]),
+        new_samples_since_last_train=int(buf_stats["new_samples_since_last_train"]),
+        last_online_train_at=buf_stats["last_online_train_at"],
+        recommended_batch_preset=int(buf_stats["recommended_batch_preset"]),
         kl_target_max=kl_target_val,
         active_model=_serialize_model(active) if active else None,
         models=[_serialize_model(m) for m in models],

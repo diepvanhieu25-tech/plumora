@@ -80,13 +80,14 @@ def test_feature_store_recomputes_ebbinghaus_dynamically_on_redis_cache_hit(
 
     cached_json = json.dumps(
         {
-            "schema_version": 3,
+            "schema_version": 4,
             "state_version": 5,
             "graph_version": 1,
             "goal_targets": ["net-internet"],
             "cluster_pass_rates": {"core": 0.9},
             "cluster_attempt_counts": {"core": [2, 2]},
             "session_fatigue_signal": 0.0,
+            "preferred_cluster_slug": None,
             "competencies": {
                 "net-internet": {
                     "concept_slug": "net-internet",
@@ -118,7 +119,7 @@ def test_feature_store_recomputes_ebbinghaus_dynamically_on_redis_cache_hit(
             user_id=_uid, state_version=5, competencies=()
         )
     )
-    comp_map, _, state_source, _, _, _ = feature_store._read_through_state_and_goals_v2(
+    comp_map, _, state_source, _, _, _, _ = feature_store._read_through_state_and_goals_v2(
         user_id, "backend", topology, dummy_port
     )
 

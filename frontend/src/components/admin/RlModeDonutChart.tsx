@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import { CHART_ANIMATION, CHART_COLORS, shouldAnimateChart } from '../ui/chartTheme'
+import { CHART_COLORS } from '../ui/chartTheme'
 import { ChartTooltipCard } from '../ui/ChartTooltipCard'
 
 interface ModeShareItem {
@@ -117,9 +117,7 @@ export function RlModeDonutChart({ items }: { items: ModeShareItem[] }) {
               stroke="none"
               startAngle={90}
               endAngle={-270}
-              isAnimationActive={shouldAnimateChart()}
-              animationDuration={CHART_ANIMATION.duration}
-              animationEasing={CHART_ANIMATION.easing}
+              isAnimationActive={false}
               onMouseEnter={(_data, idx) => {
                 const seg = segments[idx]
                 if (seg) setHoveredMode(seg.mode)
